@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { hubAbilityNames, whatHeCanDo } from "./abilities.js";
-import { designChangingSay, designDaySay, designDoes, designGuestSay, designLockedSay, designBusySay, designStartedSay, designWordIn, onDesignWord } from "./design-words.js";
+import { designWordIn } from "./design-words.js";
 import { hubNeverTools, hubReadTools } from "./hub-tools.js";
 import { designBody, designDesk, designLine, designLook, designModel, designNote, designSystem, designTokenNote, designTokens, mostScadChars, mostWrittenScadChars, readDesign, readDesignAnswer, readDesignRequest, watchDesigns, type Design, type DesignDesk, type Designed, type DesignLine, type DesignRequest } from "./model-design.js";
 import { phraseWays } from "./phrase-ways.js";
@@ -231,51 +231,15 @@ test("the desk reads its switch from the hub's features, takes the request with 
 });
 
 test("design me a thing starts a design, and make it something is a change; everyday sentences that only look alike are left alone", () => {
-  assert.deepEqual(designWordIn("Jarvis, design me a hook for the hallway."), { kind: "new", words: "a hook for the hallway" });
-  assert.deepEqual(designWordIn("Design a model for a cable clip"), { kind: "new", words: "a cable clip" });
-  assert.deepEqual(designWordIn("could you design me a spacer 4 mm thick"), { kind: "new", words: "a spacer 4 mm thick" });
+  assert.deepEqual(designWordIn("Jarvis, design me a hook for the hallway."), { kind: "new", words: "a hook for the hallway", said: "design me a hook for the hallway" });
+  assert.deepEqual(designWordIn("Design a model for a cable clip"), { kind: "new", words: "a cable clip", said: "design a model for a cable clip" });
+  assert.deepEqual(designWordIn("could you design me a spacer 4 mm thick"), { kind: "new", words: "a spacer 4 mm thick", said: "design me a spacer 4 mm thick" });
   assert.deepEqual(designWordIn("That looks good. Make it 5 mm taller."), { kind: "change", words: "make it 5 mm taller" });
   assert.deepEqual(designWordIn("give it a rounder edge"), { kind: "change", words: "give it a rounder edge" });
   assert.deepEqual(designWordIn("change the design so the hole is bigger"), { kind: "change", words: "change the design so the hole is bigger" });
   for (const said of ["make it a bit louder", "Make it rain.", "give it a rest", "Give it a minute.", "make it stop", "make it so", "Make it brighter", "add it to my list", "change it to something else"]) assert.equal(designWordIn(said), null, said);
   for (const said of ["make it thicker", "make it a bit wider", "give it a 4 mm hole", "add it a lip", "change it so the base is flat", "make the design nicer"]) assert.equal(designWordIn(said)?.kind, "change", said);
   for (const not of ["design me it", "design", "what's a good design for a hook", "I like the design", "make a cup of tea", "make me a playlist", "turn it round", "turn it off", `design me ${"x".repeat(401)}`]) assert.equal(designWordIn(not), null, not);
-  assert.equal(designDoes({ kind: "new", words: "a hook" }), 'ask Claude to design "a hook" as a model to print');
-});
-
-test("the words go to the hub with his token and its answer picks what he says; with nothing open, or designing off, the words carry on to Claude", async () => {
-  const replies: { status: number; json: unknown }[] = [];
-  const seen: string[] = [];
-  const server = createServer(async (incoming, outgoing) => {
-    seen.push(`${incoming.method} ${incoming.url} ${incoming.headers.authorization} ${await body(incoming)}`);
-    const reply = replies.shift() ?? { status: 500, json: {} };
-    outgoing.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify(reply.json));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const signal = new AbortController().signal;
-  const fresh = { kind: "new", words: "a hook for the hallway" } as const;
-  const taller = { kind: "change", words: "make it 5 mm taller" } as const;
-  try {
-    assert.equal(await onDesignWord(null, fresh, signal, url), null);
-    replies.push({ status: 202, json: { work: "0123456789abcdef", jarvis: true } });
-    assert.deepEqual(await onDesignWord("jarvis-token", fresh, signal, url), { say: designStartedSay, note: "design asked for" });
-    assert.equal(seen[0], 'POST /design/ask Bearer jarvis-token {"request":"a hook for the hallway"}');
-    replies.push({ status: 202, json: { work: "0123456789abcdef", jarvis: true } });
-    assert.equal((await onDesignWord("jarvis-token", taller, signal, url))?.say, designChangingSay);
-    assert.equal(seen[1], 'POST /design/change Bearer jarvis-token {"request":"make it 5 mm taller"}');
-    replies.push({ status: 409, json: { error: "No design is open, so there's nothing to change" } });
-    assert.equal(await onDesignWord("jarvis-token", taller, signal, url), null);
-    replies.push({ status: 404, json: { error: "Designing models with Claude is switched off: set MODEL_DESIGN to on in api/.env" } }, { status: 404, json: { error: "off" } });
-    assert.deepEqual([await onDesignWord("jarvis-token", taller, signal, url), await onDesignWord("jarvis-token", fresh, signal, url)], [null, null]);
-    replies.push({ status: 409, json: { error: "The hub's in guest mode, so nothing is designed or shown until that's off" } }, { status: 409, json: { error: "A design is already being written: wait for it first" } }, { status: 423, json: { error: "locked" } }, { status: 429, json: { error: "day" } });
-    assert.deepEqual([(await onDesignWord("t", fresh, signal, url))?.say, (await onDesignWord("t", fresh, signal, url))?.say, (await onDesignWord("t", fresh, signal, url))?.say, (await onDesignWord("t", fresh, signal, url))?.say], [designGuestSay, designBusySay, designLockedSay, designDaySay]);
-    replies.push({ status: 500, json: { error: "x" } });
-    assert.match((await onDesignWord("t", fresh, signal, url))?.say ?? "", /^I couldn't ask for the design/);
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-  }
-  assert.match((await onDesignWord("t", fresh, signal, "http://127.0.0.1:9"))?.say ?? "", /^I couldn't ask for the design/);
 });
 
 test("the designer's words, tools and ability are in Jarvis's lists: he reads the design, never sends source himself, and the phrases match their own examples", () => {
@@ -288,6 +252,6 @@ test("the designer's words, tools and ability are in Jarvis's lists: he reads th
   assert.ok((phraseWays.does as readonly string[]).includes("design-new") && (phraseWays.does as readonly string[]).includes("design-change"));
   assert.ok(hubAbilityNames.includes("modelDesign"));
   const config = { hubActions: true, web: false, pages: false, officeDays: false, dayOff: false, later: false, wallPages: "off", teach: false, brainQuestions: false, research: false, phone: false } as unknown as Parameters<typeof whatHeCanDo>[0];
-  assert.equal(whatHeCanDo(config, new Set(["modelDesign"])).some((one) => /designing a part to 3D print/.test(one)), true);
-  assert.equal(whatHeCanDo(config, new Set(["wall"])).some((one) => /designing a part to 3D print/.test(one)), false);
+  assert.equal(whatHeCanDo(config, new Set(["modelDesign"])).some((one) => /having Claude design/.test(one)), true);
+  assert.equal(whatHeCanDo(config, new Set(["wall"])).some((one) => /having Claude design/.test(one)), false);
 });

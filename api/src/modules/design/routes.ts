@@ -2,9 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { libraryIdPattern, LibraryRefused, type LibraryModel, type ModelLibrary } from "../modellibrary/library.js";
 import { shownModel } from "../modellibrary/routes.js";
 import type { ModelViews } from "../modellibrary/view.js";
+import { knownPart, knownParts, draftOf, type KnownPart } from "./known.js";
+import { droppedSays, madeSays, partOf, questionOf, readAnswer, readChange, readMake, toAsk, type Draft } from "./known-words.js";
 import { createDesignDesk, designWaitMs, jarvisFailures, workIdPattern, type DesignDesk, type DesignFailure, type OpenDesign, type RemixCredit } from "./desk.js";
 import { mayPublish, remixRules } from "./licence.js";
-import { createRenderer, type Renderer } from "./render.js";
+import { createRenderer, notRunningSays, type Renderer, type RenderFailure } from "./render.js";
 import { designWords, mostDesignTitle, mostRequest, mostScadBytes, paramsFromScad, readDesign, valuesOf } from "./scad.js";
 import type { DesignStore } from "./store.js";
 
@@ -24,6 +26,8 @@ export const designLocked = { error: "The hub is locked down, so nothing is desi
 export const designAskShape = { error: `Send { request } in 3 to ${mostRequest} characters saying what to make, and { from } with a library model's id to make something to go with that model` };
 export const designChangeShape = { error: `Send { request } in 3 to ${mostRequest} characters saying what to change` };
 export const designBusy = { error: "A design is already being written: wait for it first" };
+export const designSayShape = { error: `Send { request } in at most ${mostRequest} characters saying which part to make or what to change, or answering the question that was asked` };
+export const designReadyShape = { error: "Send { id }: one of the parts GET /design/ready lists" };
 export const designNothingOpen = { error: "No design is open, so there's nothing to change" };
 export const designNotMade = { error: "The open design has no model yet" };
 export const designStillMaking = { error: "The model is still being made with the new sizes, so save it in a moment" };
@@ -70,7 +74,20 @@ export function fileNameOf(title: string): string {
 export function shownDesign(open: OpenDesign): Record<string, unknown> {
   const rules = remixRules(open.remix?.licence ?? null);
   const publish = mayPublish(rules);
-  return { title: open.design.title, request: open.request, params: open.design.params, rev: open.rev, ready: open.stl !== null, rendering: open.rendering, error: open.error, saved: open.saved, unsaved: open.saved === null || open.changed, triangles: open.triangles, bytes: open.stl?.length ?? 0, file: fileNameOf(open.design.title), remix: open.remix, chips: rules.chips, share: publish.allowed, shareWhy: publish.allowed ? null : publish.why };
+  const part = partOf(open.design);
+  return { part: part?.id ?? null, print: part?.print ?? null, check: open.check?.lines ?? [], title: open.design.title, request: open.request, params: open.design.params, rev: open.rev, ready: open.stl !== null, rendering: open.rendering, error: open.error, saved: open.saved, unsaved: open.saved === null || open.changed, triangles: open.triangles, bytes: open.stl?.length ?? 0, file: fileNameOf(open.design.title), remix: open.remix, chips: rules.chips, share: publish.allowed, shareWhy: publish.allowed ? null : publish.why };
+}
+
+type Made = { open: OpenDesign | null; rev: number; failed: RenderFailure | null; mine: boolean };
+export type SaidReply = { did: "made" | "changed"; says: string; shown: string | null } | { did: "asks" | "failed" | "dropped"; says: string } | { did: "unknown"; claude: boolean; open: boolean };
+
+export function renderFailedSays(failed: RenderFailure, title: string): string {
+  const thing = `the ${title.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase())}`;
+  if (failed === "not running") return `${notRunningSays}, so I couldn't make ${thing}.`;
+  if (failed === "busy") return `The designer is busy with another model, so I couldn't make ${thing}. Try again in a moment.`;
+  if (failed === "too slow") return `The designer took too long over ${thing}, so it was stopped.`;
+  if (failed === "too big") return `The model of ${thing} came out too big to keep.`;
+  return `The designer couldn't make ${thing} at those sizes.`;
 }
 
 export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, options) => {
@@ -88,25 +105,24 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
   let running: { at: number; is: boolean } | null = null;
   let touched = Number.NEGATIVE_INFINITY;
 
-  if (on) {
-    const sweeping = setInterval(() => desk.sweep(now()), designSweepMs);
-    sweeping.unref();
-    app.addHook("onClose", async () => {
-      clearInterval(sweeping);
-      closing.abort();
-    });
-  }
+  const sweeping = setInterval(() => desk.sweep(now()), designSweepMs);
+  sweeping.unref();
+  app.addHook("onClose", async () => {
+    clearInterval(sweeping);
+    closing.abort();
+  });
   app.addHook("onSend", async (_request, reply) => {
     reply.header("cache-control", "no-store");
   });
 
   const state = `GET ${app.prefix}`;
   const forJarvis = new Set([`GET ${app.prefix}/next`, `POST ${app.prefix}/:id/answer`]);
-  const byVoice = new Set([state, `GET ${app.prefix}/source`, `POST ${app.prefix}/ask`, `POST ${app.prefix}/change`]);
+  const byVoice = new Set([state, `GET ${app.prefix}/source`, `POST ${app.prefix}/ask`, `POST ${app.prefix}/change`, `GET ${app.prefix}/ready`, `POST ${app.prefix}/say`]);
+  const forClaude = new Set([...forJarvis, `POST ${app.prefix}/ask`, `POST ${app.prefix}/change`]);
 
   app.addHook("preHandler", async (request, reply) => {
-    if (!on) return reply.code(404).send(designOff);
     const key = `${request.method === "HEAD" ? "GET" : request.method} ${(request.routeOptions.url ?? "").replace(/(.)\/$/, "$1")}`;
+    if (!on && forClaude.has(key)) return reply.code(404).send(designOff);
     if (forJarvis.has(key)) return request.caller === "jarvis" ? undefined : reply.code(403).send(designForJarvis);
     if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(designCallers);
     if (request.caller === "jarvis" && !byVoice.has(key)) return reply.code(403).send(designOwners);
@@ -124,8 +140,12 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
   let making: AbortController | null = null;
 
   async function make(): Promise<OpenDesign | null> {
+    return (await makeOpen()).open;
+  }
+
+  async function makeOpen(): Promise<Made> {
     const open = desk.current();
-    if (open === null) return null;
+    if (open === null) return { open: null, rev: 0, failed: null, mine: false };
     touched = now();
     making?.abort();
     const mine = new AbortController();
@@ -133,15 +153,23 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     desk.rendering(open.rev);
     const made = await renderer.render(open.design.scad, valuesOf(open.design), AbortSignal.any([closing.signal, mine.signal]));
     if (making === mine) making = null;
-    if (mine.signal.aborted) return desk.current();
+    if (mine.signal.aborted) return { open: desk.current(), rev: open.rev, failed: null, mine: false };
     if ("failed" in made && made.failed === "not running") running = { at: now(), is: false };
     if ("stl" in made) running = { at: now(), is: true };
-    desk.rendered(open.rev, made);
+    const kept = desk.rendered(open.rev, made);
     app.log.info({ modelDesign: { event: "rendered", rev: open.rev, made: "stl" in made ? "model" : made.failed, bytes: "stl" in made ? made.stl.length : 0, triangles: "stl" in made ? made.triangles : 0, sizes: open.design.params.length } }, "the designer was asked for a model");
-    return desk.current();
+    return { open: desk.current(), rev: open.rev, failed: "failed" in made ? made.failed : null, mine: kept };
   }
 
-  async function keep(open: OpenDesign): Promise<LibraryModel> {
+  let keeping: Promise<unknown> = Promise.resolve();
+
+  function keep(open: OpenDesign): Promise<LibraryModel> {
+    const kept = keeping.then(() => keepNow({ ...open, saved: desk.savedAs(open) }));
+    keeping = kept.catch(() => undefined);
+    return kept;
+  }
+
+  async function keepNow(open: OpenDesign): Promise<LibraryModel> {
     if (open.stl === null) throw new LibraryRefused("broken", designNotMade.error);
     const credit = open.remix;
     const model = await library.add(open.stl, fileNameOf(open.design.title), { origin: "designed", title: remixTitle(open.design.title, credit), author: credit?.author ?? null, licence: credit?.licence ?? null, source: credit?.source ?? null, ref: null, remixOf: credit?.id ?? null });
@@ -157,9 +185,105 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
   }
 
   app.get("/", quiet, async () => {
-    if (guest()) return { guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null };
+    if (guest()) return { guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null, claude: false, asks: null };
     const view = desk.view(now());
-    return { guest: false, running: await isRunning(), jarvis: view.jarvis, today: view.today, most: view.most, work: view.work, failed: view.failed, design: view.open === null ? null : shownDesign(view.open) };
+    const asked = desk.question(now());
+    const asks = asked === null ? null : { title: asked.draft.part.title, says: asked.says, label: asked.size.label, unit: asked.size.unit, min: asked.size.min, max: asked.size.max, screw: asked.size.screw === true };
+    return { guest: false, running: await isRunning(), jarvis: view.jarvis, today: view.today, most: view.most, work: view.work, failed: view.failed, design: view.open === null ? null : shownDesign(view.open), claude: on, asks };
+  });
+
+  app.get("/ready", async () => ({ parts: knownParts.map(({ id, title, names, group, about, print }) => ({ id, title, names, group, about, print })) }));
+
+  app.post("/ready", small, async (request, reply) => {
+    const body = only(request.body, ["id"]);
+    const part = typeof body?.id === "string" ? knownPart(body.id) : null;
+    if (part === null) return reply.code(400).send(designReadyShape);
+    desk.open(draftOf(part), { request: `${part.title}, at its usual sizes`, remix: null, changed: true });
+    app.log.info({ modelDesign: { event: "known part", part: part.id, by: request.caller } }, "a part the hub knows was opened");
+    const made = await make();
+    return { design: made === null ? null : shownDesign(made) };
+  });
+
+  async function finish(did: "made" | "changed", says: string, part: KnownPart, made: Made, spoken: boolean, before: OpenDesign | null): Promise<SaidReply> {
+    if (!made.mine || made.open === null) return { did: "failed", says: "Something newer was opened or changed before that was made, so it's been left." };
+    const back = () => (before !== null && desk.putBack(made.rev, before) ? " It's still as it was." : "");
+    if (made.failed !== null) return { did: "failed", says: `${renderFailedSays(made.failed, part.title)}${back()}` };
+    if (made.open.check?.fit === "no") return { did: "failed", says: `At those sizes it's too big for the printer.${back()}` };
+    let shown: string | null = null;
+    const more: string[] = [];
+    if (made.open.check !== null && made.open.check.fit !== "fits") more.push(made.open.check.fit === "on its side" ? "It won't fit the printer unless it's on its side." : "It only fits the printer corner to corner.");
+    if (spoken && !guest() && !locked()) {
+      const model = await keep(made.open).catch(() => null);
+      if (model === null) more.push("I couldn't save it to your models, so it isn't on the wall.");
+      else {
+        views.show(model.id);
+        shown = model.id;
+      }
+    }
+    return { did, says: [says, ...more].join(" "), shown };
+  }
+
+  async function makePart(draft: Draft, words: string, spoken: boolean): Promise<SaidReply> {
+    const size = toAsk(draft);
+    if (size !== null) {
+      const says = questionOf(size);
+      desk.hold({ draft, size, says, request: words }, now());
+      return { did: "asks", says };
+    }
+    const design = draftOf(draft.part, draft.values);
+    const before = desk.current();
+    const again = spoken && before !== null && JSON.stringify(before.design) === JSON.stringify(design);
+    desk.open(design, { request: words, remix: null, saved: again ? before.saved : null, changed: true });
+    return finish("made", madeSays(draft), draft.part, await makeOpen(), spoken, null);
+  }
+
+  function changeable(spoken: boolean): boolean {
+    return desk.current() !== null && (!spoken || options.pageOpen?.() === true || now() - touched < voiceChangeMs);
+  }
+
+  async function said(words: string, spoken: boolean): Promise<SaidReply> {
+    const question = desk.question(now());
+    if (question !== null) {
+      const answer = readAnswer(words, question.draft, question.size);
+      if (answer.read === "dropped") {
+        desk.hold(null, now());
+        return { did: "dropped", says: droppedSays };
+      }
+      if (answer.read === "failed") {
+        desk.hold(answer.retry === null ? question : { ...question, ...answer.retry, says: answer.retry.size === question.size ? question.says : answer.says }, now());
+        return { did: "failed", says: answer.says };
+      }
+      if (answer.read === "again") {
+        desk.hold(question, now());
+        return { did: "asks", says: answer.says };
+      }
+      if (answer.read === "answer") return makePart(answer.draft, question.request, spoken);
+    }
+    const open = desk.current();
+    const part = question === null && open !== null && changeable(spoken) ? partOf(open.design) : null;
+    const make = readMake(words);
+    const change = open === null || part === null || (make.read === "make" && !(make.pointed && make.draft.part === part)) ? null : readChange(words, { part, values: valuesOf(open.design) });
+    if (make.read === "make" && change?.read !== "change") return makePart(make.draft, words, spoken);
+    const changing = make.read === "failed" && make.retry !== null && make.retry.pointed && make.retry.draft.part === part && change?.read === "failed";
+    if (make.read === "failed" && make.retry !== null && !changing) {
+      desk.hold({ draft: make.retry.draft, size: make.retry.size, says: make.says, request: words }, now());
+      return { did: "asks", says: make.says };
+    }
+    if (make.read === "failed" && !changing) return { did: "failed", says: make.says };
+    if (open === null || part === null || change === null || change.read === "unknown") return { did: "unknown", claude: on, open: changeable(spoken) };
+    if (change.read === "failed") return { did: "failed", says: change.says.replace("Say another size.", "It's still as it was.") };
+    desk.setValues(change.values);
+    return finish("changed", change.says, part, await makeOpen(), spoken, open);
+  }
+
+  app.post("/say", small, async (request, reply) => {
+    const body = only(request.body, ["request"]);
+    const words = body === null ? null : designWords(body.request, mostRequest);
+    if (body === null || words === null || typeof body.request !== "string" || body.request.length > mostRequest * 4) return reply.code(400).send(designSayShape);
+    const result = await said(words, request.caller === "jarvis");
+    const open = result.did === "made" || result.did === "changed" ? desk.current() : null;
+    app.log.info({ modelDesign: { event: "said", did: result.did, part: open === null ? null : (partOf(open.design)?.id ?? null), by: request.caller, shown: "shown" in result ? result.shown : null } }, "a part was asked for in words");
+    return result;
   });
 
   app.get("/source", async (_request, reply) => {
@@ -185,7 +309,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     const body = only(request.body, ["request"]);
     const asked = body === null ? null : designWords(body.request, mostRequest);
     if (body === null || asked === null || [...asked].length < 3 || typeof body.request !== "string" || body.request.length > mostRequest * 4) return reply.code(400).send(designChangeShape);
-    if (request.caller === "jarvis" && options.pageOpen?.() !== true && !(now() - touched < voiceChangeMs)) return reply.code(409).send(designNothingOpen);
+    if (!changeable(request.caller === "jarvis")) return reply.code(409).send(designNothingOpen);
     const added = desk.ask({ kind: "change", request: asked, show: request.caller === "jarvis" }, now());
     if ("refused" in added) return added.refused === "day" ? reply.code(429).send(designDayFull(desk.view(now()).most)) : reply.code(409).send(added.refused === "busy" ? designBusy : designNothingOpen);
     app.log.info({ modelDesign: { event: "asked", id: added.work, kind: "change", by: request.caller, today: desk.view(now()).today } }, "a change to the design is waiting for Jarvis");

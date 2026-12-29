@@ -760,10 +760,12 @@ test("Save tapped twice on a new part sends it once", async () => {
 
 test("what's asked of Claude is sent once: words typed while it's going stay, and once it's sent the box is empty and nothing's half typed", async () => {
   const ask = slow();
-  const state = { guest: false, running: true, jarvis: true, today: 0, most: 20, work: null, failed: null, design: null };
-  const page = await openPage({ features: { ...featuresOf("all"), modelDesign: true }, replies: { ...pageReplies(), "/api/design": state, "POST /api/design/ask": ask.reply } });
+  const state = { guest: false, claude: true, running: true, jarvis: true, today: 0, most: 20, work: null, failed: null, design: null };
+  const page = await openPage({ features: { ...featuresOf("all"), modelDesign: true }, replies: { ...pageReplies(), "/api/design": state, "POST /api/design/say": { did: "unknown", claude: true }, "POST /api/design/ask": ask.reply } });
   const send = async () => {
     page.byId("design-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+    page.byId("design-claude").click();
     await page.settle();
   };
   await page.open("workshop/models");

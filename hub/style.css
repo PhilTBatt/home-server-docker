@@ -7693,9 +7693,15 @@ dialog::backdrop {
 }
 
 #design-ask,
+#design-answer,
+#design-guess,
+#design-guess-rest,
+#design-claude,
+#design-number,
 #design-start,
 #design-starter,
 #modellib-design,
+#modellib-now,
 #models-design-list {
   min-height: 44px;
 }
@@ -7706,10 +7712,108 @@ dialog::backdrop {
 }
 
 #design-made[hidden],
+#design-ready[hidden],
+.design-asks[hidden],
+.design-screws[hidden],
+.design-unknown[hidden],
 #design-starters[hidden],
 .design-chips[hidden],
 .design-error[hidden] {
   display: none;
+}
+
+#modellib-now {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.design-says {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.design-says:empty {
+  margin: 0;
+}
+
+.design-asks,
+.design-unknown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--line);
+  overflow-wrap: anywhere;
+}
+
+.design-asks > *,
+.design-unknown > * {
+  margin: 0;
+}
+
+.design-unknown > button {
+  align-self: flex-start;
+}
+
+.design-asks > .lists-add-row {
+  flex-wrap: wrap;
+}
+
+.design-screws {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.design-screws > button {
+  flex: 1 1 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+#design-guess,
+#design-guess-rest {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+#design-number {
+  flex: 1 1 6.5rem;
+  min-width: 0;
+}
+
+.design-asks > label {
+  color: inherit;
+}
+
+#design-ready {
+  margin: 12px 0;
+}
+
+.design-parts > h3 {
+  margin: 10px 0 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.design-parts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.design-parts button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 0.875rem;
 }
 
 .design-name {

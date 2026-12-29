@@ -1786,7 +1786,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           ["commute", commuteLog !== undefined],
           ["calendar", calendarReader !== undefined],
           ["lists", options.config.lists !== undefined],
-          ["design", options.config.modelDesign !== undefined],
+          ["design", true],
           ["parts", partsDrawer !== undefined],
           ["backup", true],
           ["canvas", options.config.canvas !== undefined],

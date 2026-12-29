@@ -10,7 +10,7 @@ const on: AbilityConfig = { hubActions: true, web: "auto", wallPages: "on", brai
 const everything = new Set(hubAbilityNames);
 
 test("he only says he can do what's switched on, here and at the hub", () => {
-  assert.deepEqual(whatHeCanDo(off, new Set()), ["how the server's doing: its health, alerts, backups, updates and what's running", "the weather", "which patches are waiting and what went in last, and putting things on his build list", "his print list: things to 3D print, adding to it, reading it and ticking them off as made", "walking him through building a board, light strips, the door opener or whatever he's drawn, step by step", "his workshop log: what settings and filament he used for a print or a board he built, whether it worked, and which filament has worked best"]);
+  assert.deepEqual(whatHeCanDo(off, new Set()), ["how the server's doing: its health, alerts, backups, updates and what's running", "the weather", "which patches are waiting and what went in last, and putting things on his build list", "his print list: things to 3D print, adding to it, reading it and ticking them off as made", "walking him through building a board, light strips, the door opener or whatever he's drawn, step by step", "his workshop log: what settings and filament he used for a print or a board he built, whether it worked, and which filament has worked best", "making a 3D model of a part he knows, like a spacer, free, and changing it"]);
   assert.deepEqual(whatHeCanDo(off, null), whatHeCanDo(off, new Set()), "with the hub unread, nothing is guessed");
   const all = whatHeCanDo(on, everything);
   assert.ok(all.length > 35, String(all.length));

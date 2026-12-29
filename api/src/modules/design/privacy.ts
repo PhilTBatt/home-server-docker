@@ -6,8 +6,8 @@ import type { DesignStore } from "./store.js";
 export function designStore(store: DesignStore, desk: DesignDesk | null): PersonalStore {
   return {
     id: "model-designs",
-    title: "Designs Claude wrote for you",
-    holds: "For each design you saved: its OpenSCAD source, its named sizes, the words you asked with and, for a remix, the original's title, author, licence and link. The open design and a waiting request are only in memory",
+    title: "3D designs you saved",
+    holds: "For each design you saved, Claude's or a part the hub knows: its source, sizes, the words you asked with and, for a remix, the original's title, author, licence and link. What's open, waiting or being asked is only in memory",
     kept: `Until you delete the model on the Workshop page or forget them here, up to ${libraryModelsMost} designs (designs.json in the models folder)`,
     place: "disk",
     async count() {

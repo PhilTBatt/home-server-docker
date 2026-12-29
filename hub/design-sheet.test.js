@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { casesFolder, creditLine, isDesign, isDesignState, makingWords, ndWords, no3dDesignWords, noJarvisWords, notRunningWords, progressWords, readCases, remixChips, remixHonestWords, sizeLine, slideWaitMs, waitingWords, writingWords } from "./design-sheet.js";
+import { askFirstWords, askGoneWords, casesFolder, creditLine, guessRestWords, guessWords, isDesign, isDesignAsks, isDesignState, isSaid, makingWords, ndWords, no3dDesignWords, noJarvisWords, notRunningWords, progressWords, quickTapMs, readCases, readReady, remixChips, remixHonestWords, replaceWords, saysSize, screwNames, sizeLine, slideWaitMs, startsNew, unknownChangeOffWords, unknownChangeWords, unknownOffWords, unknownWords, waitingWords, writingWords } from "./design-sheet.js";
 import { viewerHook } from "./modellib-card.js";
 import { pageEvent } from "./page-dom.js";
-import { pageReplies } from "./page-replies.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -82,9 +82,9 @@ test("the sheet is in the page with its request box, sliders' place, viewer, sav
   assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|outerHTML/);
 });
 
-test("with the designer off there's no way in: no button on Your models, none on a model's sheet", async () => {
+test("with asking Claude off, Make a part is still on Your models, and only what needs Claude is gone", async () => {
   const page = await workshop({}, { models: true });
-  assert.deepEqual([page.shown("modellib-design"), page.shown("models-design")], [false, false]);
+  assert.deepEqual([page.shown("modellib-design"), page.text("modellib-design"), page.shown("models-design")], [true, "Make a part", false]);
   page.byId("modellib-rows").querySelectorAll("li")[0].querySelector("button").click();
   await page.settle();
   assert.deepEqual([page.shown("modellib-remix"), page.shown("modellib-reopen")], [false, false]);
@@ -96,6 +96,7 @@ test("asking from the models card opens the sheet with the search as the request
   let state = /** @type {any} */ (idle);
   const page = await workshop({
     "/api/design": () => state,
+    "POST /api/design/say": { did: "unknown", claude: true },
     "POST /api/design/ask": (/** @type {any} */ ask) => {
       sent.push(ask.body);
       state = { ...idle, jarvis: false, today: 2, work: { id: "0123456789abcdef", kind: "new", state: "waiting", request: ask.body.request } };
@@ -105,14 +106,19 @@ test("asking from the models card opens the sheet with the search as the request
   assert.equal(page.text("models-design"), "Ask Claude to design “cable clip”");
   page.byId("models-design").click();
   await page.settle();
-  assert.deepEqual([page.shown("design-sheet"), page.byId("design-text").value, page.text("design-label"), page.shown("design-made")], [true, "cable clip", "What should Claude design?", false]);
+  assert.deepEqual([page.shown("design-sheet"), page.byId("design-text").value, page.text("design-label"), page.shown("design-made")], [true, "cable clip", "What do you need?", false]);
   page.byId("design-text").value = "ab";
   page.byId("design-form").dispatchEvent(pageEvent("submit"));
   await page.settle();
-  assert.deepEqual([sent, page.text("design-status")], [[], "Say what to design, in a few words."]);
+  assert.deepEqual([sent, page.text("design-status")], [[], "Say what you need, in a few words."]);
   page.byId("design-text").value = "  a cable clip,\n 8 mm wide ";
   page.byId("design-form").dispatchEvent(pageEvent("submit"));
   await page.settle();
+  assert.deepEqual([sent, page.text("design-unknown-says"), page.shown("design-claude"), page.byId("design-text").value], [[], unknownWords, true, "  a cable clip,\n 8 mm wide "], "nothing goes to Claude until he taps for it");
+  page.byId("design-claude").click();
+  page.byId("design-claude").click();
+  await page.settle();
+  assert.equal(page.shown("design-unknown"), false);
   assert.deepEqual(sent, [{ request: "a cable clip, 8 mm wide" }]);
   assert.deepEqual([page.text("design-progress"), page.byId("design-ask").disabled], [noJarvisWords, true]);
   state = { ...state, jarvis: true, work: { ...state.work, state: "working" } };
@@ -146,7 +152,7 @@ test("a finished design shows in 3D with a slider for each size; letting go of o
   });
   page.byId("modellib-design").click();
   await page.settle();
-  assert.deepEqual([page.shown("design-made"), page.text("design-name"), page.text("design-label"), page.text("design-ask"), page.shown("design-canvas"), drawnStl], [true, "Hall hook", "What should change?", "Ask Claude to change it", true, ["open stl 200"]]);
+  assert.deepEqual([page.shown("design-made"), page.text("design-name"), page.text("design-label"), page.text("design-ask"), page.shown("design-canvas"), drawnStl], [true, "Hall hook", "What should change?", "Change it", true, ["open stl 200"]]);
   const sliders = page.byId("design-sizes").querySelectorAll("input");
   assert.deepEqual(sliders.map((/** @type {any} */ one) => [one.type, one.min, one.max, one.step, one.value]), [["range", "10", "80", "1", "30"], ["range", "0", "45", "0.5", "15"]]);
   assert.deepEqual(page.byId("design-sizes").querySelectorAll("span").map((/** @type {any} */ one) => one.textContent), ["Width: 30 mm", "Tilt: 15°"]);
@@ -205,7 +211,7 @@ test("OpenSCAD's failure is shown as plain text, a phone with no 3D still gets t
   assert.match(page.text("design-facts"), /In your models/);
   page.byId("design-close").click();
   await page.settle();
-  assert.deepEqual([calls, page.shown("design-made"), page.text("design-ask")], [["save", "close"], false, "Ask Claude"]);
+  assert.deepEqual([calls, page.shown("design-made"), page.text("design-ask")], [["save", "close"], false, "Make it"]);
 });
 
 test("Change this with Claude on a model's sheet starts a remix: it says honestly what Claude can't do, sends which model it goes with, and the remix shows its credit and its licence's rule", async () => {
@@ -363,4 +369,492 @@ test("a size that couldn't be changed puts its slider back to the size the model
   away = true;
   await slide();
   assert.deepEqual(said(), ["30", "Width: 30 mm", false], "and with the hub out of reach too");
+});
+
+const asks = { title: "Phone stand", says: "How thick is your phone in its case?", label: "Phone thickness", unit: "mm", min: 6, max: 20 };
+const known = { ...idle, claude: false, asks: null };
+const spacer = { ...design, title: "Spacer", part: "spacer", check: ["Measure the screw first."], print: "Stands on its end, no supports.", unsaved: true };
+
+/**
+ * @param {any} page
+ * @param {string} words
+ */
+async function type(page, words) {
+  page.byId("design-text").value = words;
+  page.byId("design-form").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+}
+
+/**
+ * @param {any} state
+ * @param {(ask: any, set: (next: any) => void) => unknown} said
+ * @param {Record<string, unknown>} [more]
+ */
+async function knows(state, said, more = {}) {
+  viewer(async () => ({ openModel: async () => ({ failed: "no 3d", says: "" }), sendThumb: async () => false }));
+  let now = state;
+  const set = (/** @type {any} */ next) => void (now = next);
+  /** @type {any[]} */
+  const sent = [];
+  const page = await workshop({
+    "/api/design": () => now,
+    "POST /api/design/say": (/** @type {any} */ ask) => { sent.push(ask.body.request); return said(ask, set); },
+    "POST /api/design/ready": (/** @type {any} */ ask) => { sent.push(`ready ${ask.body.id}`); now = { ...known, design: { ...spacer, title: `Ready ${ask.body.id}`, part: ask.body.id, rev: sent.length + 10 } }; return replied(200, { design: now.design }); },
+    ...more,
+  }, { models: true });
+  page.byId("modellib-design").click();
+  await page.settle();
+  const chip = async (/** @type {string} */ title) => {
+    page.byId("design-parts").querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === title).click();
+    await page.settle();
+  };
+  return { page, sent, set, chip };
+}
+
+test("the question, the ready parts and what came of a request are each read strictly", () => {
+  assert.ok(isDesignState({ ...known, asks, design: spacer }));
+  for (const bad of [{ ...known, claude: "on" }, { ...known, asks: { ...asks, unit: "inch" } }, { ...known, asks: { ...asks, min: 30 } }, { ...known, asks: { ...asks, says: "" } }, { ...known, guest: true, asks }, { ...known, design: { ...spacer, part: "../x" } }, { ...known, design: { ...spacer, check: [1] } }, { ...known, design: { ...spacer, check: ["a", "b", "c", "d", "e"] } }, { ...known, design: { ...spacer, print: "" } }]) assert.equal(isDesignState(bad), false, JSON.stringify(bad).slice(0, 200));
+  assert.deepEqual([asks, null, { ...asks, max: "20" }].map(isDesignAsks), [true, false, false]);
+  const parts = pageReplies()["/api/design/ready"].parts;
+  assert.equal(readReady({ parts })?.length, 3);
+  for (const bad of [null, { parts: "x" }, { parts: [{ ...parts[0], group: "toString" }] }, { parts: [parts[0], parts[0]] }, { parts: [{ ...parts[0], id: "A b" }] }, { parts: [{ ...parts[0], title: "" }] }]) assert.equal(readReady(bad), null, JSON.stringify(bad));
+  assert.deepEqual([{ did: "made", says: "Made.", shown: null }, { did: "dropped", says: "OK." }, { did: "unknown", claude: false }, { did: "unknown" }, { did: "made" }, { did: "gone", says: "x" }, null].map(isSaid), [true, true, true, false, false, false, false]);
+});
+
+test("a request that starts something new is told apart from one that changes what's open", () => {
+  const { parts } = /** @type {any} */ (pageReplies()["/api/design/ready"]);
+  for (const words of ["a wall hook", "make me a phone stand", "I need another spacer", "can you make a wheel", "wheel 60 mm across", "spacer 20 mm tall", "Wall hooks please"]) assert.equal(startsNew(words, parts, "spacer"), true, words);
+  for (const words of ["make it taller", "make the spacer taller", "a bit taller", "20 mm tall", "M4 instead", "make it 3 mm wider", "wheelbase wider"]) assert.equal(startsNew(words, parts, "spacer"), false, words);
+  const named = parts.map((/** @type {any} */ one) => (one.id === "wheel" ? { ...one, names: ["wheel", "roller"] } : one));
+  assert.deepEqual([startsNew("roller 20 mm wide", parts, "spacer"), startsNew("roller 20 mm wide", named, "spacer"), startsNew("the roller 20 mm wide", named, "wheel")], [false, true, false]);
+  assert.equal(readReady({ parts: named })?.length, parts.length);
+  for (const names of ["wheel", [5], ["<".repeat(61)], Array(21).fill("wheel")]) assert.equal(readReady({ parts: [{ ...parts[0], names }] }), null);
+});
+
+test("a part the hub knows is made from words alone with Claude switched off: what it guessed, what to check and how to print it all show, and the box is ready for a change", async () => {
+  const { page, sent } = await knows(known, (_ask, set) => { set({ ...known, design: { ...spacer, check: ["Measure the screw first.", hostile] } }); return { did: "made", says: `A spacer 12 mm tall. ${hostile}`, shown: null }; });
+  assert.deepEqual([page.text("design-label"), page.byId("design-text").placeholder, page.text("design-ask")], ["What do you need?", "A spacer 12 mm tall for an M3 screw", "Make it"]);
+  page.byId("design-text").value = "a spacer 12 mm tall";
+  for (let tap = 0; tap < 2; tap++) page.byId("design-form").dispatchEvent(pageEvent("submit"));
+  assert.equal(page.text("design-progress"), makingWords);
+  await page.settle();
+  assert.deepEqual(sent, ["a spacer 12 mm tall"], "two quick taps ask once");
+  assert.deepEqual([page.byId("design-says").textContent, page.text("design-name"), page.text("design-label"), page.text("design-ask"), page.byId("design-text").value], [`A spacer 12 mm tall. ${hostile}`, "Spacer", "What should change?", "Change it", ""]);
+  assert.deepEqual([page.byId("design-check").querySelectorAll("li").map((/** @type {any} */ one) => one.textContent), page.text("design-print"), page.byId("design-sheet").querySelectorAll("img").length], [["Measure the screw first.", hostile], "Stands on its end, no supports.", 0]);
+  assert.doesNotMatch(page.text("design-facts"), /Claude/, "no count of Claude's designs while he's switched off");
+  assert.equal(page.asks.some((/** @type {any} */ one) => one.path === "/api/design/ask"), false);
+});
+
+test("the one question gets a number box in its own unit and range, an answer outside it isn't sent, and Just guess goes on without one", async () => {
+  const { page, sent, set } = await knows({ ...known, asks }, (ask, put) => { put({ ...known, design: spacer }); return { did: "made", says: `Made: ${ask.body.request}.`, shown: null }; });
+  const box = page.byId("design-number");
+  assert.deepEqual([page.shown("design-asks"), page.text("design-asks-title"), page.text("design-asks-says"), box.min, box.max, page.text("design-range")], [true, "Phone stand", asks.says, "6", "20", "Between 6 and 20 mm"]);
+  for (const wrong of ["", "5", "21", "x"]) {
+    box.value = wrong;
+    page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+    assert.deepEqual([sent, page.text("design-says")], [[], "Between 6 and 20 mm, please."], wrong);
+  }
+  box.value = "11.5";
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.equal(box.value, "11.5", "a half typed answer is still there");
+  for (let tap = 0; tap < 2; tap++) page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual([sent, page.shown("design-asks"), page.text("design-says")], [["11.5 mm"], false, "Made: 11.5 mm."]);
+  set({ ...known, asks: { ...asks, unit: "deg", says: "What angle?" } });
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.equal(box.value, "", "the last question's answer isn't left in the next one's box");
+  page.byId("design-guess").click();
+  await page.settle();
+  assert.deepEqual(sent, ["11.5 mm", guessWords]);
+  set({ ...known, asks: { ...asks, unit: "", min: 1, max: 8, says: "How many?" } });
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  box.value = "4";
+  page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.equal(sent.at(-1), "4", "a count goes as it is, with no unit");
+});
+
+test("an answer the hub couldn't use says why and keeps the question up, with no second tap for what he's already agreed to", async () => {
+  let turn = 0;
+  const { page, sent } = await knows({ ...known, design: spacer }, (_ask, set) => {
+    turn += 1;
+    set({ ...known, design: spacer, asks });
+    return turn === 1 ? { did: "asks", says: asks.says } : turn === 2 ? { did: "failed", says: "That won't work." } : { did: "asks", says: "I need just one number for that." };
+  });
+  await type(page, "a phone stand");
+  await page.pass(quickTapMs + 50);
+  await type(page, "a phone stand");
+  assert.equal(page.text("design-says"), "", "the question isn't said twice");
+  const answers = [];
+  for (let one = 0; one < 2; one++) {
+    page.byId("design-number").value = "12";
+    page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+    answers.push(page.text("design-says"));
+  }
+  assert.deepEqual([sent.length, answers, page.shown("design-asks")], [3, ["That won't work.", "I need just one number for that."], true]);
+});
+
+test("a question that ran out says so, and isn't taken for a part the hub doesn't know", async () => {
+  const { page } = await knows({ ...known, asks }, (_ask, set) => { set(known); return { did: "unknown", claude: true }; });
+  page.byId("design-number").value = "11";
+  page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual([page.text("design-says"), page.shown("design-asks"), page.shown("design-unknown")], [askGoneWords, false, false]);
+});
+
+test("something the hub doesn't know: with Claude off it says so, keeps his words and shows the parts it does know", async () => {
+  const { page } = await knows(known, () => ({ did: "unknown", claude: false }));
+  page.byId("design-ready").open = false;
+  await type(page, "a dragon");
+  assert.deepEqual([page.text("design-unknown-says"), page.shown("design-claude"), page.byId("design-ready").open, page.byId("design-text").value], [unknownOffWords, false, true, "a dragon"]);
+  const change = await knows({ ...known, design: spacer }, () => ({ did: "unknown", claude: false }));
+  await type(change.page, "make it prettier");
+  assert.equal(change.page.text("design-unknown-says"), unknownChangeOffWords);
+  /** @type {any[]} */
+  const changes = [];
+  const asked = await knows({ ...known, claude: true, design: spacer }, () => ({ did: "unknown", claude: true }), { "POST /api/design/change": (/** @type {any} */ ask) => { changes.push(ask.body); return replied(202, {}); } });
+  await type(asked.page, "make it prettier");
+  assert.equal(asked.page.text("design-unknown-says"), unknownChangeWords);
+  asked.page.byId("design-claude").click();
+  await asked.page.settle();
+  assert.deepEqual(changes, [{ request: "make it prettier" }]);
+});
+
+test("the ready parts are grouped, one tap opens one with its usual sizes, and looking at another needs no second tap until something's been changed", async () => {
+  const { page, sent, set, chip } = await knows(known, () => ({ did: "failed", says: "x" }));
+  assert.deepEqual([page.byId("design-ready").open, page.byId("design-parts").querySelectorAll("h3").map((/** @type {any} */ one) => one.textContent), page.byId("design-parts").querySelectorAll("button").map((/** @type {any} */ one) => one.textContent)], [true, ["Gadgets", "Room", "Robots"], ["Spacer", "Wall hook", "Wheel"]]);
+  await chip("Spacer");
+  assert.deepEqual([sent, page.text("design-name"), page.byId("design-ready").open], [["ready spacer"], "Ready spacer", false]);
+  await chip("Wheel");
+  assert.deepEqual([sent, page.text("design-name")], [["ready spacer", "ready wheel"], "Ready wheel"]);
+  set({ ...known, design: { ...spacer, rev: 40 } });
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  await chip("Wall hook");
+  await chip("Wall hook");
+  assert.deepEqual([sent.length, page.text("design-says")], [2, replaceWords("Spacer")], "a double tap isn't a yes");
+  await page.pass(quickTapMs + 50);
+  await chip("Wheel");
+  assert.equal(sent.length, 2, "nor is a tap on a different one");
+  await page.pass(quickTapMs + 50);
+  await chip("Wheel");
+  assert.deepEqual(sent.slice(2), ["ready wheel"]);
+});
+
+test("asking for something new over an unsaved design takes a second tap, a change to it doesn't, and the question that follows doesn't ask again", async () => {
+  const { page, sent } = await knows({ ...known, design: spacer }, (ask, set) => {
+    if (ask.body.request === "a phone stand") { set({ ...known, design: spacer, asks }); return { did: "asks", says: asks.says }; }
+    return { did: "changed", says: "Done.", shown: null };
+  });
+  await type(page, "make it taller");
+  assert.deepEqual([sent, page.text("design-says")], [["make it taller"], "Done."]);
+  await type(page, "a phone stand");
+  assert.deepEqual([sent.length, page.text("design-says"), page.byId("design-text").value], [1, replaceWords("Spacer"), "a phone stand"]);
+  await page.pass(quickTapMs + 50);
+  await type(page, "a phone stand");
+  assert.deepEqual([sent.slice(1), page.shown("design-asks")], [["a phone stand"], true]);
+  page.byId("design-guess").click();
+  await page.settle();
+  assert.deepEqual(sent.slice(2), [guessWords]);
+  const saved = await knows({ ...known, design: { ...spacer, saved: "000000ac", unsaved: false } }, () => ({ did: "made", says: "Made.", shown: null }));
+  await type(saved.page, "a wheel");
+  assert.deepEqual(saved.sent, ["a wheel"], "one that's saved is in his models, so nothing's lost");
+});
+
+test("a request that failed, a hub that's away and a reply that can't be read each say so and keep his words", async () => {
+  for (const [said, words] of /** @type {[any, string][]} */ ([[{ did: "failed", says: "The designer isn't running." }, "The designer isn't running."], [replied(409, { error: "The hub's in guest mode" }), "Couldn't make it: The hub's in guest mode."], [{ did: "odd" }, "Couldn't make it: the reply couldn't be read."]])) {
+    const { page } = await knows(known, () => said);
+    await type(page, "a spacer");
+    assert.deepEqual([page.text("design-says"), page.byId("design-text").value, page.byId("design-ask").disabled], [words, "a spacer", false]);
+  }
+  const away = await knows(known, () => ({}), { "POST /api/design/say": offline, "POST /api/design/ready": offline });
+  await type(away.page, "a spacer");
+  assert.equal(away.page.text("design-says"), "Couldn't make it: the API couldn't be reached.");
+  await away.chip("Spacer");
+  assert.equal(away.page.text("design-says"), "Couldn't open Spacer: the API couldn't be reached.");
+  const none = await knows(known, () => ({}), { "/api/design/ready": { parts: [] } });
+  assert.equal(none.page.shown("design-ready"), false);
+});
+
+test("Your models says what's open when it was started by voice, opens it on a tap, and says nothing with nothing open, guests here or the hub locked", async () => {
+  let state = /** @type {any} */ ({ ...known, design: { ...spacer, title: `Spacer ${hostile}` } });
+  viewer(async () => ({ openModel: async () => ({ failed: "no 3d", says: "" }), sendThumb: async () => false }));
+  const page = await workshop({ "/api/design": () => state }, { models: true });
+  assert.equal(page.byId("modellib-now").textContent, `Open now: Spacer ${hostile}`);
+  const reads = page.asks.filter((/** @type {any} */ one) => one.path === "/api/design").length;
+  await page.pass(9_000);
+  assert.equal(page.asks.filter((/** @type {any} */ one) => one.path === "/api/design").length, reads, "no clock of its own");
+  page.byId("modellib-now").click();
+  await page.settle();
+  assert.deepEqual([page.shown("design-sheet"), page.shown("design-made")], [true, true]);
+  state = known;
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.equal(page.byId("modellib-now").hidden, true, "it follows the sheet, with nothing else asked");
+  const empty = await workshop({ "/api/design": known }, { models: true });
+  assert.equal(empty.shown("modellib-now"), false);
+  const guest = await workshop({ "/api/design": { ...known, design: spacer }, "/api/model-library": { guest: true, models: [], room: null } }, { models: true });
+  assert.equal(guest.shown("modellib-now"), false);
+  const locked = await workshop({ "/api/design": () => replied(423, { error: "Locked" }), "/api/model-library": () => replied(423, { error: "Locked" }) }, { models: true });
+  assert.equal(locked.byId("modellib-now").hidden, true);
+});
+
+test("words the hub would make afresh always count as new, hyphens, joined names and a bare name too, and a change to one of Claude's designs that shares a part's name is still a change", () => {
+  const { parts } = /** @type {any} */ (pageReplies()["/api/design/ready"]);
+  for (const words of ["the spacer", "I'd like the spacer please", "now the spacer.", "the wall-hook 30 mm", "wallhook 30 mm"]) assert.equal(startsNew(words, parts, "spacer"), true, words);
+  for (const words of ["the spacer 20 mm tall", "make the spacer taller"]) assert.equal(startsNew(words, parts, "spacer"), false, words);
+  assert.deepEqual([startsNew("the wheel 60 mm across", parts, null), startsNew("make the wheel wider", parts, null), startsNew("give the wheel a rim", parts, null, true), startsNew("a wheel", parts, null, true)], [true, false, false, true]);
+});
+
+test("asking for something new over an open design is called a new part, not a change, and Claude isn't told it goes with the model before it", async () => {
+  const saved = { ...spacer, saved: "000000ac", unsaved: false };
+  const off = await knows({ ...known, design: saved }, () => ({ did: "unknown", claude: false }));
+  await type(off.page, "a dragon");
+  assert.deepEqual([off.page.text("design-unknown-says"), off.page.byId("design-ready").open], [unknownOffWords, true]);
+  /** @type {any[]} */
+  const asked = [];
+  viewer(async () => ({ openModel: async () => ({ failed: "no 3d", says: "" }), sendThumb: async () => false }));
+  let state = /** @type {any} */ ({ ...known, claude: true });
+  const page = await workshop({ "/api/design": () => state, "POST /api/design/say": { did: "unknown", claude: true }, "POST /api/design/ask": (/** @type {any} */ ask) => { asked.push(ask.body); state = { ...state, design: saved }; return replied(202, {}); } }, { models: true, modelDesign: true });
+  page.byId("modellib-rows").querySelectorAll("li")[0].querySelector("button").click();
+  await page.settle();
+  page.byId("modellib-remix").click();
+  await page.pass(200, 10);
+  assert.equal(page.shown("design-from"), true);
+  await type(page, "a clip twice as wide");
+  await type(page, "a dragon");
+  assert.equal(page.text("design-unknown-says"), unknownWords);
+  page.byId("design-claude").click();
+  await page.settle();
+  assert.deepEqual(asked, [{ request: "a clip twice as wide", from: "000000aa" }, { request: "a dragon" }]);
+});
+
+test("words typed while a question is up can't replace an unsaved design on one tap, and a change asked for then is told to wait its turn", async () => {
+  const { page, sent } = await knows({ ...known, design: spacer, asks }, () => ({ did: "unknown", claude: false }));
+  await type(page, "20 mm tall");
+  assert.deepEqual([sent, page.text("design-says")], [[], replaceWords("Spacer")]);
+  await page.pass(quickTapMs + 50);
+  await type(page, "20 mm tall");
+  assert.deepEqual([sent, page.text("design-says"), page.shown("design-unknown"), page.shown("design-asks")], [["20 mm tall"], askFirstWords, false, true]);
+});
+
+test("an answer to a question that has gone since isn't sent, so its number can't land on what's open", async () => {
+  const { page, sent, set } = await knows({ ...known, asks }, () => ({ did: "failed", says: "Which size should be 11 mm?" }));
+  set(known);
+  page.byId("design-number").value = "11";
+  page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.deepEqual([sent, page.text("design-says"), page.shown("design-asks"), page.byId("design-ask").disabled], [[], askGoneWords, false, false]);
+});
+
+test("a hub that goes away after making a part doesn't leave the buttons switched off", async () => {
+  let away = false;
+  const { page } = await knows(known, () => { away = true; return { did: "made", says: "Made.", shown: null }; }, { "/api/design": () => (away ? offline() : known) });
+  await type(page, "a spacer");
+  assert.deepEqual([page.byId("design-ask").disabled, page.text("design-progress")], [false, ""]);
+});
+
+test("an older answer that comes in late doesn't put the last part back", async () => {
+  /** @type {((value: any) => void)[]} */
+  const late = [];
+  let slow = false;
+  const { page, chip } = await knows(known, () => ({}), { "/api/design": () => (slow ? new Promise((done) => late.push(done)) : known) });
+  slow = true;
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  await chip("Wheel");
+  assert.equal(late.length, 2);
+  late[1]({ ...known, design: { ...spacer, title: "Wheel", part: "wheel", rev: 9 } });
+  await page.settle();
+  late[0]({ ...known, design: spacer });
+  await page.settle();
+  assert.equal(page.text("design-name"), "Wheel");
+});
+
+test("a slider let go just before another part is asked for changes the part it was on, needs a second tap to lose, and takes down words that are no longer true", async () => {
+  /** @type {any[]} */
+  const calls = [];
+  const { page, sent, chip } = await knows(known, () => { calls.push("say"); return { did: "changed", says: "The tilt is now 20\u00b0.", shown: null }; }, { "POST /api/design/params": (/** @type {any} */ ask) => { calls.push(ask.body.values); return replied(200, { design: { ...spacer, rev: 30 } }); } });
+  await chip("Spacer");
+  const slide = () => {
+    const [slider] = page.byId("design-sizes").querySelectorAll("input");
+    slider.value = "44";
+    slider.dispatchEvent(pageEvent("change"));
+  };
+  slide();
+  await chip("Wheel");
+  assert.deepEqual([sent, page.text("design-says")], [["ready spacer"], replaceWords("Ready spacer")]);
+  await type(page, "make it taller");
+  assert.deepEqual([calls, page.text("design-says")], [[{ width: 44 }, "say"], "The tilt is now 20\u00b0."]);
+  slide();
+  await page.pass(slideWaitMs + 50);
+  assert.equal(page.text("design-says"), "");
+});
+
+test("a design started by voice isn't pushed down by the list of parts the first time the sheet's opened, the number box is named by its question, and what the hub doesn't know is read out", async () => {
+  const { page } = await knows({ ...known, design: spacer, asks }, () => ({}));
+  assert.equal(page.byId("design-ready").open, false);
+  assert.equal(page.byId("design-number").getAttribute("aria-label"), null);
+  assert.match(html, /<label id="design-asks-says" for="design-number">/);
+  assert.match(html, /<p id="design-unknown-says" role="status">/);
+});
+
+test("a change to a part Claude designed goes to Claude as a change, though the hub knows a part of that name, and its sliders wait while something's being made", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const put = (/** @type {string} */ path) => (/** @type {any} */ ask) => { sent.push([path, ask.body]); return replied(202, {}); };
+  const { page } = await knows({ ...known, claude: true, design: { ...spacer, title: "Big wheel", part: null, saved: "000000ac", unsaved: false } }, () => ({ did: "unknown", claude: true }), { "POST /api/design/change": put("change"), "POST /api/design/ask": put("ask") });
+  page.byId("design-text").value = "give the wheel a rim";
+  page.byId("design-form").dispatchEvent(pageEvent("submit"));
+  const sliders = page.byId("design-sizes").querySelectorAll("input");
+  assert.deepEqual(sliders.map((/** @type {any} */ one) => one.disabled), [true, true]);
+  await page.settle();
+  assert.deepEqual([page.text("design-unknown-says"), page.byId("design-sizes").querySelectorAll("input").some((/** @type {any} */ one) => one.disabled)], [unknownChangeWords, false]);
+  page.byId("design-claude").click();
+  await page.settle();
+  assert.deepEqual(sent, [["change", { request: "give the wheel a rim" }]]);
+});
+
+test("a long title with no spaces wraps on a narrow phone, and the words a screen reader waits for are never taken out of the page", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  for (const rule of [/^#modellib-now \{[^}]*overflow-wrap: anywhere;/m, /^\.design-name \{[^}]*overflow-wrap: anywhere;/m]) assert.match(css, rule);
+  assert.doesNotMatch(css, /\.design-says:empty \{[^}]*display: none/);
+});
+
+test("what's open is only looked up while Your models is on the screen, and coming to it from the work log still finds it", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/design": { ...known, design: spacer } } });
+  const reads = () => page.asks.filter((/** @type {any} */ one) => one.path === "/api/design").length;
+  await page.open("workshop/log");
+  await page.pass(6 * 60_000, 30_000);
+  assert.equal(reads(), 0);
+  await page.open("workshop/models");
+  assert.deepEqual([reads() > 0, page.shown("modellib-now"), page.text("modellib-now")], [true, true, "Open now: Spacer"]);
+});
+
+const holeAsks = { title: "Spacer", says: "What screw goes through it?", label: "Screw hole", unit: "mm", min: 1.6, max: 12, screw: true };
+
+test("a question about a screw has a button for each size that sends its name, and the number box under them says it's the hole", async () => {
+  assert.deepEqual([{ ...asks, screw: true }, { ...asks, screw: false }, asks, { ...asks, screw: "yes" }, { ...asks, screw: null }].map(isDesignAsks), [true, true, true, false, false]);
+  assert.equal(isDesignState({ ...known, asks: { ...asks, screw: 1 } }), false);
+  const { page, sent, set } = await knows({ ...known, asks: holeAsks }, (_ask, put) => { put({ ...known, design: spacer }); return { did: "made", says: "Made.", shown: null }; });
+  const buttons = page.byId("design-screws").querySelectorAll("button");
+  assert.deepEqual([page.shown("design-screws"), buttons.map((/** @type {any} */ one) => one.textContent)], [true, ["M2", "M2.5", "M3", "M4", "M5"]]);
+  assert.ok(html.indexOf('id="design-screws"') < html.indexOf('id="design-number"'));
+  assert.equal(page.text("design-range"), "Or type the hole's size in millimetres, between 1.6 and 12. A 3 here is a 3 mm hole, not an M3 screw.");
+  for (let tap = 0; tap < 2; tap++) buttons[2].click();
+  assert.equal(buttons[0].disabled, true, "they wait while it's being made");
+  await page.settle();
+  assert.deepEqual([sent, page.shown("design-asks")], [["M3"], false]);
+  for (const name of screwNames) {
+    set({ ...known, asks: holeAsks });
+    await page.back();
+    page.byId("modellib-design").click();
+    await page.settle();
+    buttons.find((/** @type {any} */ one) => one.textContent === name).click();
+    await page.settle();
+  }
+  assert.deepEqual(sent.slice(1), screwNames);
+  set({ ...known, asks: holeAsks });
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  page.byId("design-number").value = "3";
+  page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+  await page.settle();
+  assert.equal(sent.at(-1), "3 mm", "a typed 3 is the hole");
+  const plain = await knows({ ...known, asks }, () => ({}));
+  assert.deepEqual([plain.page.shown("design-screws"), plain.page.text("design-range")], [false, "Between 6 and 20 mm"], "an older hub sends no screw");
+});
+
+test("Guess the rest is beside Just guess and answers every question left at once", async () => {
+  assert.match(html, /<button id="design-guess" type="button">Just guess<\/button>\s*<button id="design-guess-rest" type="button">Guess the rest<\/button>/);
+  const { page, sent } = await knows({ ...known, asks }, (_ask, put) => { put({ ...known, design: spacer }); return { did: "made", says: "Made.", shown: null }; });
+  for (let tap = 0; tap < 2; tap++) page.byId("design-guess-rest").click();
+  assert.equal(page.byId("design-guess-rest").disabled, true);
+  await page.settle();
+  assert.deepEqual([sent, guessRestWords, page.text("design-says")], [["guess the rest"], "guess the rest", "Made."]);
+});
+
+test("questions that follow each other each start with an empty box, and what's next to do has the focus", async () => {
+  const count = { ...asks, says: "How many holes?", label: "Holes", unit: "", min: 1, max: 6 };
+  const then = [{ asks: holeAsks }, { asks: count }, { asks: count }, { asks: null, design: spacer }];
+  const { page, sent } = await knows({ ...known, asks }, (_ask, put) => {
+    const next = then[sent.length - 1];
+    put({ ...known, ...next });
+    return sent.length === 3 ? { did: "failed", says: "That's too many." } : next.asks === null ? { did: "made", says: "Made.", shown: null } : { did: "asks", says: next.asks.says };
+  });
+  const box = page.byId("design-number");
+  const focused = () => page.byId("design-sheet").ownerDocument.activeElement?.id;
+  const send = async (/** @type {string} */ value) => {
+    box.value = value;
+    page.byId("design-asks").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+  };
+  await send("99");
+  assert.equal(focused(), "design-number", "a number out of range is put right where it is");
+  await send("11");
+  assert.deepEqual([box.value, focused(), page.text("design-asks-says"), page.text("design-says")], ["", "design-screws", holeAsks.says, ""], "the screw buttons, not the keyboard");
+  box.value = "3.4";
+  page.byId("design-screws").querySelectorAll("button")[3].click();
+  await page.settle();
+  assert.deepEqual([box.value, focused(), page.shown("design-screws")], ["", "design-number", false]);
+  page.byId("design-answer").focus();
+  await send("6");
+  assert.deepEqual([box.value, focused(), page.text("design-says")], ["6", "design-number", "That's too many."], "the same question keeps what he typed");
+  page.byId("design-guess-rest").focus();
+  page.byId("design-guess-rest").click();
+  await page.settle();
+  assert.deepEqual([sent, box.value, focused()], [["11 mm", "M4", "6", "guess the rest"], "", "design-says"], "the last answer leaves him on what was made");
+});
+
+test("how big it is shows once: the check's line when it has one, the drawing's when it hasn't", async () => {
+  assert.deepEqual([["62.1 by 85.6 by 60 mm"], ["Flat on the bed."], [], ["Measure it: 3 by 4 mm"]].map(saysSize), [true, false, false, false]);
+  for (const [check, shown] of /** @type {[string[], boolean][]} */ ([[["62.1 by 85.6 by 60 mm", "Fits."], false], [["Fits."], true], [[], true]])) {
+    let state = /** @type {any} */ ({ ...known, design: { ...spacer, check } });
+    viewer(async () => ({ openModel: async () => ({ viewer: { setStl: () => true }, header: null, about: () => ({ size: "62 × 86 × 60 mm.", fit: null }), close: () => {} }), sendThumb: async () => false }));
+    const page = await workshop({ "/api/design": () => state, "/api/design/stl": () => new Response(new Uint8Array(134), { status: 200 }), "POST /api/design/say": () => { state = { ...state, design: { ...state.design, rev: 2 } }; return { did: "changed", says: "Done.", shown: null }; } }, { models: true });
+    page.byId("modellib-design").click();
+    await page.settle();
+    assert.deepEqual([page.shown("design-canvas"), page.shown("design-size")], [true, shown], JSON.stringify(check));
+    await type(page, "make it taller");
+    assert.equal(page.shown("design-size"), shown, `redrawn ${JSON.stringify(check)}`);
+  }
+});
+
+test("Save the change waits until there's a change to save", async () => {
+  const { page, set } = await knows({ ...known, design: { ...spacer, saved: "000000ac", unsaved: false } }, () => ({}));
+  assert.equal(page.byId("design-save").disabled, true);
+  set({ ...known, design: { ...spacer, saved: "000000ac", unsaved: true, rev: 2 } });
+  await page.back();
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.deepEqual([page.byId("design-save").disabled, page.text("design-save")], [false, "Save the change to my models"]);
+});
+
+test("guests aren't told how parts are designed", async () => {
+  const guest = await workshop({ "/api/design": { ...known, guest: true, running: null } }, { models: true });
+  guest.byId("modellib-design").click();
+  await guest.settle();
+  assert.deepEqual([guest.shown("design-guest"), guest.shown("design-about")], [true, false]);
+  const { page } = await knows(known, () => ({}));
+  assert.equal(page.shown("design-about"), true);
+});
+
+test("the screw buttons and Guess the rest are big enough for a thumb", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(css, /^\.design-screws > button \{[^}]*min-width: 44px;[^}]*min-height: 44px;[^}]*white-space: nowrap;/m);
+  assert.match(css, /^#design-guess,\n#design-guess-rest \{[^}]*flex: 1 1 auto;[^}]*white-space: nowrap;/m);
+  assert.match(css, /^#design-guess-rest,\n(?:[^{}]*,\n)*[^{}]*\{\s*min-height: 44px;/m);
+  assert.match(css, /^\.design-screws\[hidden\],/m);
 });

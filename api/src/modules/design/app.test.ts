@@ -81,11 +81,15 @@ test("designing is behind one switch that starts off, with a number for the day'
   assert.equal(designerUrl, "http://openscad:8080");
   assert.equal([...wallTokenRoutes].some((route) => route.includes("/design")), false, "the wall's token reads nothing of the designer");
   const { app, get, post } = await appWith({});
-  for (const reply of [await get("/design"), await get("/design/source"), await get("/design/stl"), await get("/design/next", { headers: jarvis }), await post("/design/ask", { request: "a hook" }), await post("/design/change", { request: "taller" }), await post("/design/scad", hook, { headers: hub }), await post("/design/starter", { title: "x", scad: "a = 1;\ncube(a);" }), await post("/design/params", { values: { width: 40 } }), await post("/design/save", {}), await post("/design/open", { model: "00000001" }), await post(`/design/${"0".repeat(16)}/answer`, { failed: "too-slow" }, { headers: jarvis }), await app.inject({ method: "DELETE", url: "/design", cookies: phone })]) {
+  for (const reply of [await get("/design/next", { headers: jarvis }), await post("/design/ask", { request: "a hook" }), await post("/design/ask", { request: "a hook" }, { headers: jarvis }), await post("/design/change", { request: "taller" }), await post(`/design/${"0".repeat(16)}/answer`, { failed: "too-slow" }, { headers: jarvis })]) {
     assert.equal(reply.statusCode, 404, reply.body);
     assert.deepEqual(reply.json(), designOff);
   }
   assert.equal((await get("/system/features")).json().modelDesign, undefined);
+  assert.deepEqual((await get("/design")).json(), { guest: false, running: true, jarvis: false, today: 0, most: 20, work: null, failed: null, design: null, claude: false, asks: null }, "with Claude off the designer still opens, and says he's off");
+  assert.equal((await post("/design/scad", hook, { headers: hub })).json().design.ready, true);
+  assert.equal((await post("/design/params", { values: { width: 40 } })).json().design.params[0].value, 40);
+  assert.deepEqual([(await get("/design/source")).statusCode, (await get("/design/stl")).statusCode, (await post("/design/save", {})).statusCode, (await post("/design/open", { model: "00000001" })).statusCode, (await post("/design/starter", { title: "x", scad: "a = 1;\ncube(a);" })).statusCode, (await app.inject({ method: "DELETE", url: "/design", cookies: phone })).statusCode], [200, 200, 201, 200, 200, 200]);
   await app.close();
 });
 
@@ -93,7 +97,7 @@ test("the API starts and answers with the designer's container not running, and 
   const { app, get, there, state, post, answers } = await appWith();
   there.is = false;
   assert.equal((await get("/system/features")).json().modelDesign, true);
-  assert.deepEqual(await state(), { guest: false, running: false, jarvis: false, today: 0, most: 20, work: null, failed: null, design: null });
+  assert.deepEqual(await state(), { guest: false, running: false, jarvis: false, today: 0, most: 20, work: null, failed: null, design: null, claude: true, asks: null });
   answers.push({ failed: "not running", says: notRunningSays });
   const sent = await post("/design/scad", hook, { headers: hub });
   assert.equal(sent.statusCode, 200, sent.body);
@@ -130,7 +134,7 @@ test("the phone asks, Jarvis takes it and answers with a design, the hub makes t
   assert.deepEqual(answered.json(), { done: true, kept: true, made: true, shown: null });
   assert.deepEqual(asked, [{ scad: hook.scad, values: { width: 30, height: 40 } }]);
   const now = await state();
-  assert.deepEqual(now.design, { title: "Hall hook", request: "a hook for the hallway, 30 mm wide", params: hook.params, rev: 1, ready: true, rendering: false, error: null, saved: null, unsaved: true, triangles: 3, bytes: 84 + 3 * 50, file: "hall-hook.stl", remix: null, chips: [], share: true, shareWhy: null });
+  assert.deepEqual(now.design, { title: "Hall hook", request: "a hook for the hallway, 30 mm wide", params: hook.params, rev: 1, ready: true, rendering: false, error: null, saved: null, unsaved: true, triangles: 3, bytes: 84 + 3 * 50, file: "hall-hook.stl", remix: null, chips: [], share: true, shareWhy: null, part: null, print: null, check: now.design.check });
   assert.deepEqual([now.work, now.today], [null, 1]);
   const slid = await post("/design/params", { values: { height: 45 } });
   assert.equal(slid.statusCode, 200, slid.body);
@@ -386,7 +390,7 @@ test("guest mode hides the designer and drops a waiting request unsent; locked d
   const sent = await post("/design/ask", { request: "a private thing" });
   assert.equal(sent.statusCode, 202);
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
-  assert.deepEqual(await state(), { guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null });
+  assert.deepEqual(await state(), { guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null, claude: false, asks: null });
   for (const reply of [await get("/design/source"), await get("/design/stl"), await post("/design/ask", { request: "a hook" }), await post("/design/change", { request: "taller" }), await post("/design/scad", hook, { headers: hub }), await post("/design/params", { values: { width: 40 } }), await post("/design/save", {}), await post("/design/open", { model: "00000001" }), await post("/design/starter", { title: "x", scad: "a = 1;\ncube(a);" }), await app.inject({ method: "DELETE", url: "/design", cookies: phone }), await post("/design/ask", { request: "a hook" }, { headers: jarvis })]) assert.deepEqual([reply.statusCode, reply.json()], [409, designGuest]);
   assert.equal((await get("/design/next", { headers: jarvis })).statusCode, 204, "the waiting request isn't handed to Jarvis");
   await modes.set({ mode: "normal", until: null, by: "phone" }, new Date());

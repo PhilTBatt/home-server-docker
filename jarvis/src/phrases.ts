@@ -22,7 +22,8 @@ import { walkAgainWords, walkApartWords, walkBackWords, walkLaterWords, walkMine
 import { lessonWords } from "./lesson-words.js";
 import { pieceNamedWords, pieceThisWords, pieceWordIn, type PieceWord } from "./piece-words.js";
 import { lightOffWords, lightOnWords, needsWords, printerWordIn, statusWords, whatWords as printingWords, whenWords, type PrinterWord } from "./printer-words.js";
-import { designWordIn, type DesignWord } from "./design-words.js";
+import { designWordIn, sizeAnswerIn, type DesignWord } from "./design-words.js";
+import { exampleTitles, partWordIn } from "./known-parts.js";
 import { cameraOffWords, driveOffWords, driveOnWords, driveWordIn, type DriveWord } from "./drive-words.js";
 import { himselfWordIn, himselfWords } from "./drive-himself-words.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
@@ -125,6 +126,8 @@ export const matchers = {
   driveWordIn: { run: (said) => driveWordIn(said), kinds: { on: true, off: true, "camera off": true } satisfies Record<DriveWord["kind"], boolean> },
   himselfWordIn: { run: (said) => { const word = himselfWordIn(said); return word === null ? null : { ...word, kind: "go" }; }, kinds: { go: true } },
   designWordIn: { run: (said) => designWordIn(said), kinds: { new: true, change: true } satisfies Record<DesignWord["kind"], boolean> },
+  partOf: { run: (said) => partWordIn(said, exampleTitles), kinds: { part: true } },
+  designAnswerOf: { run: (said) => yes("size", sizeAnswerIn(said) !== null), kinds: { size: true } },
   startWordOf: { run: (said) => startWordIn(said, routineExamples), kinds: { next: true, due: true, skip: true, run: true } satisfies Record<StartWord["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   emailGoneOf: { run: (said) => yes("gone", emailGoneIn(said)), kinds: { gone: true } },
@@ -255,7 +258,9 @@ export const phrases: readonly Phrase[] = [
   { id: "printer-what", matcher: "printerWordIn", kind: "what", does: "say what the printer is printing", says: printingWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PRINTER"] },
   { id: "printer-when", matcher: "printerWordIn", kind: "when", does: "say when the print will be done", says: whenWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PRINTER"] },
   { id: "printer-light", matcher: "printerWordIn", kind: "light", does: "switch the printer's light on or off", says: [...lightOnWords, ...lightOffWords], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PRINTER"] },
-  { id: "design-new", matcher: "designWordIn", kind: "new", does: "have Claude design a part to print", says: ["design me a hook for the hallway", "design a model for a cable clip"], parts: "design me [a thing]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "part-new", matcher: "partOf", kind: "part", does: "make a model of a part he knows, free", says: ["make me a spacer 12 mm tall for an m3 screw", "make me a phone stand", "i need a hook for the hallway", "print me a cable clip"], parts: "make me a [part he knows, like a spacer or a phone stand]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "part-size", matcher: "designAnswerOf", kind: "size", does: "use that size for the model he asked about", says: ["12 mm", "it's nine and a half", "just guess", "guess the rest"], parts: "[a size], just guess, guess the rest or never mind", phone: "as a question", typed: "to Claude", when: "within 2 minutes of him asking for a size", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "design-new", matcher: "designWordIn", kind: "new", does: "make it, asking before Claude does", says: ["design me a hook for the hallway", "design a model for a cable clip"], parts: "design me [a thing]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "design-change", matcher: "designWordIn", kind: "change", does: "change the open design", says: ["make it 5 mm taller", "make it thicker", "give it a rounder edge"], parts: "make it [a change]", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "printer-needs", matcher: "printerWordIn", kind: "needs", does: "say which of the printer's upkeep jobs are due or due soon", says: needsWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PRINTER"] },
   { id: "drive-on", matcher: "driveWordIn", kind: "on", does: "turn drive mode on for the real robot, if it's been heard in the last minute, and put it on the wall", says: driveOnWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["DRIVE_MODE"] },

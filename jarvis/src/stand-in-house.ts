@@ -15,6 +15,7 @@ import { closeWallPage, findPhone, movePage, openWallPage, phoneFound, projector
 import { conversation } from "./conversation.js";
 import { createDayOff } from "./day-off.js";
 import { onDesignWord } from "./design-words.js";
+import { exampleTitles } from "./known-parts.js";
 import { dogCodeWords } from "./dog-log.js";
 import { createHimself, himselfHub } from "./drive-himself.js";
 import { createManner } from "./drive-himself-manner.js";
@@ -125,6 +126,13 @@ export type StandInHub = { page: { id: string; tab: string | null } | null; pinn
 const idOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 8);
 const json = (body: unknown, status = 200) => ({ status, json: async () => body }) as unknown as Response;
 
+function designSaid(request: string): Record<string, unknown> {
+  if (/^(?:make|give|add|change|alter) (?:it|the design|the model|the part)\b/.test(request)) return { did: "changed", says: "It's changed.", shown: null };
+  if (/\bstand\b/.test(request) && !/\d/.test(request)) return { did: "asks", says: "How thick is your phone in its case?" };
+  if (/\b(?:spacer|hook|clip|stand|box)s?\b|\d|^(?:it's |just guess|guess the rest)|^(?:\w+ ){0,4}(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|teen|twenty)\b/.test(request)) return { did: "made", says: "It's made.", shown: null };
+  return { did: "unknown", claude: true };
+}
+
 export type HouseOptions = { pages: readonly WallPageWords[]; loosely?: boolean; claude?: (question: string) => string | null | Promise<string | null>; changed?: Partial<ChatDeps> };
 
 export async function openHouse(options: HouseOptions): Promise<House> {
@@ -206,6 +214,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "POST /drive/stop") return (hub.driving = false), json({ on: false });
     if (at === "POST /drive/himself/go") return json({ error: "There's something close in front, so I've stayed where I am.", why: "close" }, 409);
     if (at === "POST /door/stop") return hub.doorMoving ? ((hub.doorMoving = false), json({ state: "stopped" })) : json({ error: "The door isn't moving" }, 409);
+    if (at === "POST /design/say") return json(designSaid(String(body.request)));
     if (path.startsWith("/design/")) return json({ id: "0123456789abcdef", state: "working", words: "Designing that now." }, 202);
     if (at === "POST /bench/look") return hub.page?.id === "bench" ? json({ ok: true, step: body.step }) : json({ error: "The workbench isn't open" }, 409);
     if (path.startsWith("/model-library")) return json({ ok: true, name: "octopus" });
@@ -349,6 +358,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     himselfWords: true,
     himself: (room) => createHimself({ ...room, hub: himselfHub(token), think: () => Promise.reject(new Error("unused")), manner: createManner({ random: () => 0 }), turnOn: (one) => onDriveWord(token, { kind: "on" }, one), note: (line) => void (turn.notes += `  (${line})\n`), now: () => now, signal }),
     design: (word, one) => onDesignWord(token, word, one),
+    partTitles: () => exampleTitles,
     lockdown: onLockdownWord(hubLockdownAsk(token)),
     lockdownYes: { needed: async () => true, ms: 60_000 },
     tvs: (word, one) => tvAction(token, word, one),

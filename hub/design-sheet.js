@@ -1,8 +1,23 @@
 // @ts-check
 import { createHalfTyped, halfTypedWords } from "./half-typed.js";
+import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { loadViewer, look3dWords, sayFit } from "./modellib-card.js";
 
+export const sayWaitMs = 100_000;
+export const quickTapMs = 500;
+export const newPlaceholder = "A spacer 12 mm tall for an M3 screw";
+export const changePlaceholder = "Make it 20 mm tall";
+export const guessWords = "just guess";
+export const guessRestWords = "guess the rest";
+export const screwNames = ["M2", "M2.5", "M3", "M4", "M5"];
+export const askGoneWords = "That question had run out. Say what you need again.";
+export const unknownWords = "The hub doesn't know that one by heart. Claude can design it, which uses some of your Claude usage.";
+export const unknownChangeWords = "The hub can't make that change by itself. Claude can, which uses some of your Claude usage.";
+export const unknownOffWords = "That isn't a part the hub knows, and Claude designing new ones is switched off. These are the ones it knows.";
+export const unknownChangeOffWords = "The hub can't make that change by itself, and asking Claude is switched off. Try the sliders, or say a size.";
+export const askFirstWords = "That question comes first. Answer it, or say never mind, then ask for the change again.";
+export const groupNames = { gadget: "Gadgets", room: "Room", robot: "Robots" };
 export const designPollMs = 2000;
 export const designAgainMs = 5000;
 export const closeWords = "Close this design";
@@ -23,8 +38,11 @@ export const ndWords = "No-derivatives licence: for your own use only, don't sha
 /**
  * @typedef {{ name: string, label: string, value: number, min: number, max: number, step: number, unit: string }} DesignParam
  * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null }} DesignRemix
- * @typedef {{ title: string, request: string, params: DesignParam[], rev: number, ready: boolean, rendering: boolean, error: string | null, saved: string | null, unsaved?: boolean, triangles: number, bytes: number, file: string, remix: DesignRemix | null, chips: string[], share: boolean, shareWhy: string | null }} Design
- * @typedef {{ guest: boolean, running: boolean | null, jarvis: boolean, today: number, most: number, work: { id: string, kind: "new" | "change", state: "waiting" | "working", request: string } | null, failed: { why: string, says: string } | null, design: Design | null }} DesignState
+ * @typedef {{ title: string, request: string, params: DesignParam[], rev: number, ready: boolean, rendering: boolean, error: string | null, saved: string | null, unsaved?: boolean, triangles: number, bytes: number, file: string, remix: DesignRemix | null, chips: string[], share: boolean, shareWhy: string | null, part?: string | null, check?: string[], print?: string | null }} Design
+ * @typedef {{ title: string, says: string, label: string, unit: string, min: number, max: number, screw?: boolean }} DesignAsks
+ * @typedef {{ id: string, title: string, names?: string[], group: "gadget" | "room" | "robot", about: string, print: string }} ReadyPart
+ * @typedef {{ did: "made" | "changed" | "asks" | "dropped" | "failed", says: string } | { did: "unknown", claude: boolean, open: boolean }} Said
+ * @typedef {{ guest: boolean, running: boolean | null, jarvis: boolean, today: number, most: number, work: { id: string, kind: "new" | "change", state: "waiting" | "working", request: string } | null, failed: { why: string, says: string } | null, design: Design | null, claude?: boolean, asks?: DesignAsks | null }} DesignState
  * @typedef {{ open(sheet: HTMLDialogElement, from?: HTMLElement | null): void }} Sheets
  * @typedef {{ id: string, title: string, author: string | null, licence: string, origin?: string, remixOf?: string | null }} FromModel
  */
@@ -60,6 +78,99 @@ export function isDesignParam(value) {
 
 /**
  * @param {unknown} value
+ * @returns {value is string}
+ */
+function isPartId(value) {
+  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(value);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is DesignAsks}
+ */
+export function isDesignAsks(value) {
+  if (!isObject(value) || !isWords(value.title, 60) || !isWords(value.says, 400) || !isWords(value.label, 40) || !["mm", "deg", ""].includes(/** @type {string} */ (value.unit)) || !(value.screw === undefined || typeof value.screw === "boolean")) return false;
+  return typeof value.min === "number" && typeof value.max === "number" && Number.isFinite(value.min) && Number.isFinite(value.max) && value.min < value.max;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {ReadyPart[] | null}
+ */
+export function readReady(value) {
+  if (!isObject(value) || !Array.isArray(value.parts) || value.parts.length > 100) return null;
+  /** @type {ReadyPart[]} */
+  const parts = [];
+  for (const one of value.parts) {
+    if (!isObject(one) || !isPartId(one.id) || !isWords(one.title, 60) || typeof one.group !== "string" || !Object.hasOwn(groupNames, one.group) || !isWords(one.about, 240) || !isWords(one.print, 240) || !(one.names === undefined || (Array.isArray(one.names) && one.names.length <= 20 && one.names.every((name) => isWords(name, 60)))) || parts.some((other) => other.id === one.id)) return null;
+    parts.push(/** @type {ReadyPart} */ (/** @type {unknown} */ (one)));
+  }
+  return parts;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Said}
+ */
+export function isSaid(value) {
+  if (!isObject(value)) return false;
+  if (value.did === "unknown") return typeof value.claude === "boolean";
+  return ["made", "changed", "asks", "dropped", "failed"].includes(/** @type {string} */ (value.did)) && isWords(value.says, 1200);
+}
+
+/**
+ * @param {string} words
+ * @param {ReadyPart[]} parts
+ * @param {string | null} open
+ * @param {boolean} [claude]
+ * @returns {boolean}
+ */
+export function startsNew(words, parts, open, claude = false) {
+  const text = words.toLowerCase().replace(/[\s\p{Pd}]+/gu, " ").trim();
+  if (/^(?:please )?(?:(?:can|could) you )?(?:(?:make|build|design|print|give|get|do)(?: me| us)? |i(?: need| want|'d like| would like) )?(?:a|an|another|some|new)\b(?! (?:bit|little|touch|lot|few|couple|tad)\b)/.test(text)) return true;
+  return parts.some((one) => [one.title, ...(one.names ?? [])].some((name) => {
+    const found = new RegExp(` ${name.toLowerCase().replace(/\p{Pd}/gu, " ").replace(/[^a-z0-9 ]/g, ".").replaceAll(" ", " ?")}(?:s|es)?(?![a-z0-9])`).exec(` ${text}`);
+    if (found === null) return false;
+    if ((open !== null && one.id !== open) || !/ (?:the|this|that|my|its?)$/.test(` ${text}`.slice(0, found.index))) return true;
+    const rest = ` ${text}`.slice(found.index + found[0].length).replace(/^[\s.,!?]*(?:please|now|instead|again)?[\s.,!?]*$/, "");
+    return !claude && (open === null ? !/ (?:bigger|smaller|larger|taller|shorter|wider|narrower|thicker|thinner|longer|deeper|shallower|higher|lower)\b/.test(rest) : rest === "");
+  }));
+}
+
+/**
+ * @param {DesignAsks} asks
+ * @returns {string}
+ */
+export function rangeLine(asks) {
+  return `Between ${asks.min} and ${asks.max}${unitWords(asks.unit)}`;
+}
+
+/**
+ * @param {DesignAsks} asks
+ * @returns {string}
+ */
+export function hintLine(asks) {
+  return asks.screw === true ? `Or type the hole's size in millimetres, between ${asks.min} and ${asks.max}. A 3 here is a 3 mm hole, not an M3 screw.` : rangeLine(asks);
+}
+
+/**
+ * @param {string} unit
+ * @returns {string}
+ */
+function unitWords(unit) {
+  return unit === "mm" ? " mm" : unit === "deg" ? " degrees" : "";
+}
+
+/**
+ * @param {string} title
+ * @returns {string}
+ */
+export function replaceWords(title) {
+  return `${title} isn't saved. Tap again and it's replaced.`;
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is Design}
  */
 export function isDesign(value) {
@@ -69,6 +180,8 @@ export function isDesign(value) {
   if (!(value.error === null || (typeof value.error === "string" && value.error.length <= 2400)) || !(value.saved === null || (typeof value.saved === "string" && /^[0-9a-f]{8}$/.test(value.saved)))) return false;
   if (typeof value.file !== "string" || !/^[a-z0-9-]{1,40}\.stl$/.test(value.file) || !(value.shareWhy === null || isWords(value.shareWhy, 240))) return false;
   if (!Array.isArray(value.chips) || value.chips.length > 6 || !value.chips.every((one) => isWords(one, 120))) return false;
+  if (!(value.part === undefined || value.part === null || isPartId(value.part)) || !(value.print === undefined || value.print === null || isWords(value.print, 240))) return false;
+  if (value.check !== undefined && (!Array.isArray(value.check) || value.check.length > 4 || !value.check.every((one) => isWords(one, 240)))) return false;
   const remix = value.remix;
   if (remix === null) return true;
   if (!isObject(remix) || typeof remix.id !== "string" || !/^[0-9a-f]{8}$/.test(remix.id) || !isWords(remix.title, 80) || !isWords(remix.licence, 40) || !(remix.author === null || isWords(remix.author, 40))) return false;
@@ -82,7 +195,9 @@ export function isDesign(value) {
 export function isDesignState(value) {
   if (!isObject(value) || typeof value.guest !== "boolean" || typeof value.jarvis !== "boolean" || typeof value.today !== "number" || typeof value.most !== "number") return false;
   if (!(value.running === null || typeof value.running === "boolean")) return false;
-  if (value.guest) return value.design === null && value.work === null;
+  if (value.claude !== undefined && typeof value.claude !== "boolean") return false;
+  if (value.guest) return value.design === null && value.work === null && (value.asks === undefined || value.asks === null);
+  if (!(value.asks === undefined || value.asks === null || isDesignAsks(value.asks))) return false;
   const work = value.work;
   if (!(work === null || (isObject(work) && typeof work.id === "string" && (work.kind === "new" || work.kind === "change") && (work.state === "waiting" || work.state === "working") && isWords(work.request, 400)))) return false;
   const failed = value.failed;
@@ -190,6 +305,20 @@ let sliding = null;
 let slid = {};
 let casesAsked = false;
 let on = false;
+/** @type {ReadyPart[] | null} */
+let ready = null;
+let readyAsked = false;
+let saying = false;
+/** @type {{ claude: boolean, anew: boolean } | null} */
+let unknown = null;
+let asIs = -1;
+let agreed = -1;
+let armed = "";
+let armedAt = 0;
+let asked = "";
+let looks = 0;
+let reads = 0;
+let newest = 0;
 
 const json = { "Content-Type": "application/json" };
 
@@ -218,6 +347,18 @@ function stopDrawing() {
 }
 
 /**
+ * @param {string[]} check
+ * @returns {boolean}
+ */
+export function saysSize(check) {
+  return check.some((line) => /^\d+(?:\.\d+)?(?: by \d+(?:\.\d+)?){2} mm\b/.test(line));
+}
+
+function saySize() {
+  sayFit(part("design-size"), drawing === null || saysSize(held?.design?.check ?? []) ? null : drawing.about());
+}
+
+/**
  * @param {Design} design
  */
 async function draw(design) {
@@ -241,7 +382,7 @@ async function draw(design) {
       const response = await get();
       if (held?.design?.rev !== rev) return;
       if (!response.ok || !drawing.viewer.setStl(await response.arrayBuffer())) note.textContent = "The new model couldn't be drawn.";
-      else sayFit(part("design-size"), drawing.about());
+      else saySize();
       return;
     }
     canvas.hidden = false;
@@ -263,7 +404,7 @@ async function draw(design) {
     }
     drawing = got;
     note.textContent = look3dWords;
-    sayFit(part("design-size"), got.about());
+    saySize();
   } catch {
     if (held?.design?.rev !== rev) return;
     stopDrawing();
@@ -292,6 +433,8 @@ function slider(param) {
   });
   input.addEventListener("change", () => {
     slid[param.name] = Number(input.value);
+    asIs = -1;
+    agreed = -1;
     if (sliding !== null) clearTimeout(sliding);
     sliding = setTimeout(() => void sendSizes(), slideWaitMs);
   });
@@ -306,6 +449,7 @@ async function sendSizes() {
   if (Object.keys(values).length === 0) return;
   const status = part("design-status");
   part("design-progress").textContent = makingWords;
+  part("design-says").textContent = "";
   const sent = await send("/api/design/params", { method: "POST", headers: json, body: JSON.stringify({ values }) });
   if (!sent.ok || !isObject(sent.reply) || !isDesign(sent.reply.design)) {
     status.textContent = `Couldn't change that size: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
@@ -314,6 +458,7 @@ async function sendSizes() {
     return;
   }
   status.textContent = "";
+  newest = ++reads;
   if (held !== null) show({ ...held, design: sent.reply.design });
 }
 
@@ -321,17 +466,245 @@ let sizesFor = "";
 
 /**
  * @param {DesignState} state
+ * @returns {boolean}
+ */
+function claudeOn(state) {
+  return state.claude ?? on;
+}
+
+/**
+ * @param {boolean} busy
+ */
+function showBusy(busy) {
+  for (const id of ["design-ask", "design-answer", "design-guess", "design-guess-rest", "design-claude", "design-start"]) /** @type {HTMLButtonElement} */ (part(id)).disabled = busy;
+  for (const id of ["design-parts", "design-screws"]) for (const button of part(id).querySelectorAll("button")) button.disabled = busy;
+  for (const input of part("design-sizes").querySelectorAll("input")) input.disabled = saying;
+}
+
+/**
+ * @param {Design | null} design
+ */
+function showNow(design) {
+  part("modellib-now").hidden = design === null;
+  part("modellib-now").textContent = design === null ? "" : `Open now: ${design.title}`;
+}
+
+/**
+ * @param {DesignAsks | null} asks
+ */
+function showAsks(asks) {
+  part("design-asks").hidden = asks === null;
+  const key = asks === null ? "" : JSON.stringify([asks.title, asks.says, asks.label, asks.unit, asks.min, asks.max, asks.screw === true]);
+  if (key === asked) return;
+  asked = key;
+  const number = /** @type {HTMLInputElement} */ (part("design-number"));
+  number.value = "";
+  part("design-asks-title").textContent = asks?.title ?? "";
+  part("design-asks-says").textContent = asks?.says ?? "";
+  part("design-range").textContent = asks === null ? "" : hintLine(asks);
+  part("design-screws").hidden = asks?.screw !== true;
+  if (asks === null) return;
+  number.min = String(asks.min);
+  number.max = String(asks.max);
+  number.step = asks.unit === "" ? "1" : "any";
+  number.placeholder = unitWords(asks.unit).trim();
+}
+
+function focusAsks() {
+  part(held?.asks?.screw === true ? "design-screws" : "design-number").focus();
+}
+
+/**
+ * @param {DesignState} state
+ */
+function showUnknown(state) {
+  part("design-unknown").hidden = unknown === null || state.guest || state.work !== null;
+  part("design-claude").hidden = unknown?.claude !== true;
+  part("design-unknown-says").textContent = unknown === null ? "" : state.design === null || unknown.anew ? (unknown.claude ? unknownWords : unknownOffWords) : unknown.claude ? unknownChangeWords : unknownChangeOffWords;
+}
+
+/**
+ * @param {string} key
+ * @returns {boolean}
+ */
+function mayReplace(key) {
+  const design = held?.design;
+  if (!notSaved(design) || design.rev === asIs || design.rev === agreed) return true;
+  const now = `${design.rev} ${key}`;
+  if (armed === now && Date.now() - armedAt >= quickTapMs) {
+    armed = "";
+    agreed = design.rev;
+    return true;
+  }
+  if (armed !== now) armedAt = Date.now();
+  armed = now;
+  part("design-says").textContent = replaceWords(design.title);
+  return false;
+}
+
+/**
+ * @param {string} path
+ * @param {Record<string, unknown>} body
+ */
+async function make(path, body) {
+  saying = true;
+  unknown = null;
+  part("design-says").textContent = "";
+  part("design-status").textContent = "";
+  if (held !== null) show(held);
+  if (sliding !== null) {
+    clearTimeout(sliding);
+    await sendSizes();
+  }
+  const sent = await send(path, { method: "POST", headers: json, body: JSON.stringify(body), signal: within(sayWaitMs) });
+  saying = false;
+  return sent;
+}
+
+/**
+ * @param {string} words
+ * @param {"asked" | "answered"} how
+ * @returns {Promise<boolean>}
+ */
+async function say(words, how) {
+  const before = held?.design ?? null;
+  const anew = before === null || startsNew(words, ready ?? [], before.part ?? null, true);
+  const sent = await make("/api/design/say", { request: words });
+  const said = sent.ok && isSaid(sent.reply) ? sent.reply : null;
+  if (said?.did === "unknown" && how === "asked") unknown = { claude: said.claude, anew };
+  part("design-says").textContent = said === null ? `Couldn't make it: ${sent.ok ? "the reply couldn't be read" : sent.words}.` : said.did === "unknown" ? (how === "answered" ? askGoneWords : "") : said.did === "asks" ? "" : said.says;
+  await refreshDesign();
+  if (unknown !== null && !anew && held?.asks != null) {
+    unknown = null;
+    show(held);
+    part("design-says").textContent = askFirstWords;
+  }
+  if (said !== null && said.did !== "unknown" && held?.asks == null) agreed = -1;
+  if (said?.did === "asks" && said.says !== held?.asks?.says) part("design-says").textContent = said.says;
+  if (said?.did === "made" && held?.design != null && held.design.rev !== before?.rev) part("design-ready").removeAttribute("open");
+  if (said?.did === "unknown" && how === "asked" && !said.claude && anew) part("design-ready").setAttribute("open", "");
+  if (held?.asks != null && (said?.did === "asks" || how === "answered")) focusAsks();
+  else if (how === "answered") part("design-says").focus();
+  return said !== null && (said.did === "made" || said.did === "changed" || said.did === "asks" || said.did === "dropped");
+}
+
+/**
+ * @param {ReadyPart} one
+ */
+async function openReady(one) {
+  if (saying || held === null || held.work !== null || !mayReplace(`ready ${one.id}`)) return;
+  const sent = await make("/api/design/ready", { id: one.id });
+  const made = sent.ok && isObject(sent.reply) && isDesign(sent.reply.design) ? sent.reply.design : null;
+  agreed = -1;
+  from = null;
+  part("design-says").textContent = made !== null ? "" : `Couldn't open ${one.title}: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
+  if (made !== null) {
+    asIs = made.rev;
+    part("design-ready").removeAttribute("open");
+  }
+  await refreshDesign();
+}
+
+/**
+ * @param {SubmitEvent} event
+ */
+async function answerNumber(event) {
+  event.preventDefault();
+  const asks = held?.asks;
+  if (saying || asks == null) return;
+  const value = /** @type {HTMLInputElement} */ (part("design-number")).value.trim();
+  const number = Number(value);
+  if (value === "" || !Number.isFinite(number) || number < asks.min || number > asks.max) {
+    part("design-says").textContent = `${rangeLine(asks)}, please.`;
+    part("design-number").focus();
+    return;
+  }
+  await answer(`${number}${unitWords(asks.unit)}`);
+}
+
+/**
+ * @param {string} words
+ */
+async function answer(words) {
+  if (saying || held?.asks == null) return;
+  if (!mayReplace(`answer ${words}`)) return;
+  const question = asked;
+  saying = true;
+  showBusy(true);
+  await refreshDesign();
+  saying = false;
+  if (asked === question) return void (await say(words, "answered"));
+  if (held !== null) show(held);
+  if (held?.guest !== true) part("design-says").textContent = askGoneWords;
+}
+
+async function loadReady() {
+  if (ready !== null || readyAsked) return;
+  readyAsked = true;
+  const sent = await send("/api/design/ready");
+  readyAsked = false;
+  const parts = sent.ok ? readReady(sent.reply) : null;
+  if (parts === null) return;
+  ready = parts;
+  part("design-parts").replaceChildren(
+    .../** @type {ReadyPart["group"][]} */ (Object.keys(groupNames)).flatMap((group) => {
+      const mine = parts.filter((one) => one.group === group);
+      if (mine.length === 0) return [];
+      const name = document.createElement("h3");
+      name.textContent = groupNames[group];
+      const row = document.createElement("div");
+      row.append(
+        ...mine.map((one) => {
+          const button = /** @type {HTMLButtonElement} */ (document.createElement("button"));
+          button.type = "button";
+          button.textContent = one.title;
+          button.addEventListener("click", () => void openReady(one));
+          return button;
+        }),
+      );
+      return [name, row];
+    }),
+  );
+  if (held === null) return;
+  if (held.design === null) part("design-ready").setAttribute("open", "");
+  show(held);
+}
+
+/**
+ * @param {boolean} shut
+ */
+export async function lookDesign(shut) {
+  looks += 1;
+  const mine = looks;
+  if (shut) return showNow(null);
+  if (/** @type {HTMLDialogElement} */ (part("design-sheet")).open) return;
+  const sent = await send("/api/design");
+  if (mine !== looks || /** @type {HTMLDialogElement} */ (part("design-sheet")).open) return;
+  if (sent.ok && isDesignState(sent.reply)) showNow(sent.reply.design);
+  else if (sent.status !== 0) showNow(null);
+}
+
+/**
+ * @param {DesignState} state
  */
 function show(state) {
   held = state;
+  looks += 1;
   const design = state.design;
   part("design-guest").hidden = !state.guest;
   part("design-form").hidden = state.guest;
-  part("design-progress").textContent = progressWords(state);
-  const busy = state.work !== null;
-  /** @type {HTMLButtonElement} */ (part("design-ask")).disabled = busy;
-  part("design-label").textContent = design === null ? (from === null ? "What should Claude design?" : "What do you need, and which sizes matter?") : "What should change?";
-  part("design-ask").textContent = design === null ? "Ask Claude" : "Ask Claude to change it";
+  part("design-about").hidden = state.guest;
+  part("design-progress").textContent = saying ? makingWords : progressWords(state);
+  const busy = state.work !== null || saying;
+  showBusy(busy);
+  showNow(design);
+  if (state.guest) part("design-says").textContent = "";
+  part("design-label").textContent = design === null ? (from === null ? "What do you need?" : "What do you need, and which sizes matter?") : "What should change?";
+  /** @type {HTMLTextAreaElement} */ (part("design-text")).placeholder = design === null ? newPlaceholder : changePlaceholder;
+  part("design-ask").textContent = design !== null ? "Change it" : from === null ? "Make it" : "Ask Claude";
+  showAsks(state.guest ? null : (state.asks ?? null));
+  showUnknown(state);
+  part("design-ready").hidden = state.guest || ready === null || ready.length === 0;
   const fromLine = part("design-from");
   fromLine.hidden = from === null || design !== null;
   fromLine.textContent = from === null ? "" : `To go with ${from.title}${from.author === null ? "" : ` by ${from.author}`}. ${remixHonestWords}`;
@@ -358,13 +731,24 @@ function show(state) {
   const error = part("design-error");
   error.hidden = design.error === null;
   error.textContent = design.error ?? "";
+  const check = part("design-check");
+  check.hidden = (design.check ?? []).length === 0;
+  check.replaceChildren(
+    ...(design.check ?? []).map((words) => {
+      const line = document.createElement("li");
+      line.textContent = words;
+      return line;
+    }),
+  );
+  part("design-print").hidden = (design.print ?? null) === null;
+  part("design-print").textContent = design.print ?? "";
   const key = `${design.title}|${design.params.map((one) => `${one.name}:${one.min}:${one.max}:${one.step}:${one.value}`).join(",")}`;
   if (key !== sizesFor && sliding === null) {
     sizesFor = key;
     part("design-sizes").replaceChildren(...design.params.map(slider));
   }
   part("design-close").textContent = sureClose === design.rev ? sureCloseWords : closeWords;
-  /** @type {HTMLButtonElement} */ (part("design-save")).disabled = !design.ready || design.rendering || busy;
+  /** @type {HTMLButtonElement} */ (part("design-save")).disabled = !design.ready || design.rendering || busy || design.unsaved === false;
   part("design-save").textContent = design.saved === null ? "Save to my models" : "Save the change to my models";
   const download = /** @type {HTMLAnchorElement} */ (part("design-download"));
   download.hidden = !design.ready;
@@ -372,7 +756,7 @@ function show(state) {
     download.setAttribute("href", "/api/design/stl");
     download.setAttribute("download", design.file);
   } else download.removeAttribute("href");
-  part("design-facts").textContent = [design.ready ? `${design.triangles} triangles, ${design.bytes >= 1024 * 1024 ? `${(design.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(design.bytes / 1024))} KB`}` : null, design.saved === null ? null : "In your models", `${state.today} of ${state.most} designs asked of Claude today`].filter((one) => one !== null).join(" · ");
+  part("design-facts").textContent = [design.ready ? `${design.triangles} triangles, ${design.bytes >= 1024 * 1024 ? `${(design.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(design.bytes / 1024))} KB`}` : null, design.saved === null ? null : "In your models", claudeOn(state) ? `${state.today} of ${state.most} designs asked of Claude today` : null].filter((one) => one !== null).join(" · ");
   void draw(design);
 }
 
@@ -394,16 +778,23 @@ function lookAgain() {
  */
 export async function refreshDesign() {
   const status = part("design-status");
+  const mine = ++reads;
   const sent = await send("/api/design");
+  if (mine < newest) return true;
   if (!sent.ok || !isDesignState(sent.reply)) {
     sayLoad(status, `Couldn't read the designer: ${sent.ok ? "the reply couldn't be read" : sent.words}.`);
     if (held === null) lookAgain();
-    else pollOn();
+    else {
+      show(held);
+      pollOn();
+    }
     return false;
   }
+  newest = mine;
   clearLoad(status);
   const before = held;
   show(sent.reply);
+  if (!sent.reply.guest) void loadReady();
   if (before?.work != null && sent.reply.work === null && sent.reply.design?.saved != null && sent.reply.design.saved !== before.design?.saved) void links.saved?.();
   pollOn();
   return true;
@@ -463,24 +854,51 @@ async function ask(event) {
   const box = /** @type {HTMLTextAreaElement} */ (part("design-text"));
   const words = box.value.replace(/\s+/g, " ").trim();
   if ([...words].length < 3) {
-    status.textContent = held.design === null ? "Say what to design, in a few words." : "Say what to change, in a few words.";
+    status.textContent = held.design === null ? "Say what you need, in a few words." : "Say what to change, in a few words.";
     return;
   }
-  const changing = held.design !== null;
-  /** @type {HTMLButtonElement} */ (part("design-ask")).disabled = true;
+  if (saying || held.work !== null) return;
+  if (from !== null && held.design === null) return void askClaude();
+  if ((held.asks != null || startsNew(words, ready ?? [], held.design?.part ?? null)) && !mayReplace(`say ${words}`)) return;
   const sending = typed.sending();
-  const sent = await send(changing ? "/api/design/change" : "/api/design/ask", { method: "POST", headers: json, body: JSON.stringify(changing || from === null ? { request: words } : { request: words, from: from.id }) });
+  if (await say(words, "asked")) sentOff(sending);
+}
+
+/**
+ * @param {ReturnType<typeof typed.sending>} sending
+ */
+function sentOff(sending) {
+  typed.saved(sending);
+  if (!typed.still(sending) || typed.changed()) return;
+  /** @type {HTMLTextAreaElement} */ (part("design-text")).value = "";
+  typed.saved(typed.sending());
+}
+
+async function askClaude() {
+  const status = part("design-status");
+  const words = /** @type {HTMLTextAreaElement} */ (part("design-text")).value.replace(/\s+/g, " ").trim();
+  if (saying || held === null || held.work !== null) return;
+  if ([...words].length < 3) {
+    part("design-says").textContent = "Say what you need, in a few words.";
+    return;
+  }
+  const anew = held.design === null || startsNew(words, ready ?? [], held.design.part ?? null, true);
+  if (anew && !mayReplace(`say ${words}`)) return;
+  saying = true;
+  showBusy(true);
+  const sending = typed.sending();
+  const sent = await send(anew ? "/api/design/ask" : "/api/design/change", { method: "POST", headers: json, body: JSON.stringify(held.design !== null || from === null ? { request: words } : { request: words, from: from.id }) });
+  saying = false;
   if (!sent.ok) {
     status.textContent = `Couldn't ask: ${sent.words}.`;
-    /** @type {HTMLButtonElement} */ (part("design-ask")).disabled = false;
+    showBusy(false);
     return;
   }
+  agreed = -1;
+  unknown = null;
   status.textContent = "";
-  typed.saved(sending);
-  if (typed.still(sending) && !typed.changed()) {
-    box.value = "";
-    typed.saved(typed.sending());
-  }
+  part("design-says").textContent = "";
+  sentOff(sending);
   await refreshDesign();
 }
 
@@ -512,17 +930,27 @@ async function closeDesign() {
   const sent = await send("/api/design", { method: "DELETE" });
   part("design-status").textContent = sent.ok ? "" : `Couldn't close it: ${sent.words}.`;
   from = null;
+  unknown = null;
+  armed = "";
+  part("design-says").textContent = "";
   await refreshDesign();
+  part("design-ready").toggleAttribute("open", held?.design == null);
 }
 
 /**
  * @param {{ request?: string, from?: FromModel | null, reopen?: FromModel | null, button?: HTMLElement | null }} [how]
  */
 export async function openDesign(how = {}) {
-  if (!on) return;
+  if (sheets === null || (how.from != null && !on)) return;
   const status = part("design-status");
   from = how.from ?? null;
   sureClose = -1;
+  agreed = -1;
+  armed = "";
+  unknown = null;
+  part("design-says").textContent = "";
+  const first = held === null;
+  part("design-ready").toggleAttribute("open", held?.design == null);
   /** @type {HTMLTextAreaElement} */ (part("design-text")).value = how.request ?? "";
   status.textContent = typed.opened(how.from?.id ?? how.reopen?.id ?? how.request ?? "") ? halfTypedWords : "";
   sheets?.open(/** @type {HTMLDialogElement} */ (part("design-sheet")), how.button ?? null);
@@ -548,6 +976,7 @@ export async function openDesign(how = {}) {
     }
   }
   await refreshDesign();
+  if (first && held?.design != null) part("design-ready").removeAttribute("open");
   void loadCases();
 }
 
@@ -561,18 +990,31 @@ export function designOn() {
 let wired = false;
 
 /**
- * @param {boolean} shown
+ * @param {boolean} claude
  * @param {Sheets} opener
  * @param {{ saved?: () => unknown, printListChanged?: () => unknown }} [more]
  */
-export function showDesignSheet(shown, opener, more = {}) {
-  on = shown;
+export function showDesignSheet(claude, opener, more = {}) {
+  on = claude;
   sheets = opener;
   links = more;
-  part("modellib-design").hidden = !shown;
-  if (wired || !shown) return;
+  if (wired) return;
   wired = true;
   part("modellib-design").addEventListener("click", () => void openDesign({ button: part("modellib-design") }));
+  part("modellib-now").addEventListener("click", () => void openDesign({ button: part("modellib-now") }));
+  part("design-asks").addEventListener("submit", (event) => void answerNumber(/** @type {SubmitEvent} */ (event)));
+  part("design-guess").addEventListener("click", () => void answer(guessWords));
+  part("design-guess-rest").addEventListener("click", () => void answer(guessRestWords));
+  part("design-screws").replaceChildren(
+    ...screwNames.map((name) => {
+      const button = /** @type {HTMLButtonElement} */ (document.createElement("button"));
+      button.type = "button";
+      button.textContent = name;
+      button.addEventListener("click", () => void answer(name));
+      return button;
+    }),
+  );
+  part("design-claude").addEventListener("click", () => void askClaude());
   part("design-form").addEventListener("submit", (event) => void ask(/** @type {SubmitEvent} */ (event)));
   part("design-save").addEventListener("click", () => void save());
   part("design-close").addEventListener("click", () => void closeDesign());

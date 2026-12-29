@@ -79,6 +79,7 @@ import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
 import { forgeGateOn } from "./forge-tools.js";
 import { buttonGateOn } from "./button-may.js";
 import { createButtonYes } from "./button-yes.js";
+import { createKnownParts } from "./known-parts.js";
 import { designDesk, designLook, designModel, watchDesigns } from "./model-design.js";
 import { emailModel } from "./email-asks.js";
 import { emailDesk, emailLook, watchEmail } from "./email-desk.js";
@@ -489,6 +490,8 @@ try {
   ({ mode: voice, speaker } = started);
   if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);
   let guestNow = false;
+  const knownParts = config.hubToken === null ? undefined : createKnownParts(config.hubToken);
+  knownParts?.titles();
   if (config.hubToken !== null) void watchWiring({ desk: wiringDesk(config.hubToken), look: wiringLook({ apiKey: config.apiKey, prices: pricesPerMTok[wiringModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : (lockdownWatch?.shut() ?? true) ? "locked" : null) });
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   const partsBoxShut = () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null);
@@ -648,7 +651,8 @@ try {
     buildWalk,
     bench,
     himself: driverToken === null ? undefined : (room) => createHimself({ ...room, hub: himselfHub(driverToken), think: driveThinker({ apiKey: config.apiKey, prices: pricesPerMTok[driveThinkModel] }), manner: createManner({ random: Math.random }), turnOn: (signal) => onDriveWord(driverToken, { kind: "on" }, signal), shut: () => room.shut() ?? (lockdownWatch?.locked() === true ? "locked" : null), record: (line) => void recordAside(line), note: noteLine, now: () => Date.now(), signal: closing.signal }),
-    design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
+    design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal, { ...(knownParts === undefined ? {} : { parts: knownParts }), shut: () => guestNow || lockdownWatch?.locked() === true }),
+    partTitles: knownParts?.titles,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken, undefined, undefined, undefined, fileHomeDays()) : undefined,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,

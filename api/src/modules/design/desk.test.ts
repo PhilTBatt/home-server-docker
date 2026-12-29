@@ -182,3 +182,12 @@ test("a design saved for the first time while its change is being written is the
   desk.answer(second.work, { ...hook, title: "Wide hook" }, t0 + 30);
   assert.equal(desk.current()?.saved, "0000000d", "saving the other design meanwhile changes nothing");
 });
+
+test("a change put back keeps the model that was saved while it was being made", () => {
+  const desk = createDesignDesk();
+  const before = desk.open(hook, { request: "a hook", remix: null, changed: true });
+  const changed = desk.setValues({ width: 40 });
+  desk.saved(before.rev, "0000000b");
+  assert.equal(desk.putBack(changed?.rev ?? 0, before), true);
+  assert.deepEqual([desk.current()?.design, desk.current()?.saved, desk.current()?.changed], [before.design, "0000000b", false]);
+});

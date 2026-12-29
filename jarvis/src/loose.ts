@@ -17,7 +17,7 @@ import { wayOfId } from "./phrase-ways.js";
 import { stopWords } from "./interrupt.js";
 import { bareHalt, haltIn, plainHaltIn } from "./stopping.js";
 
-export const strictPhrases: readonly string[] = ["list-remove", "list-clear", "print-remove", "print-tick", "build-off", "forget-word", "reminder-cancel", "reminder-stop", "day-off", "day-off-undo", "away", "away-until", "design-new", "design-change", "server-explain", "look-up", "teach", "quiz", "brain-questions", "research-findings", "email-question", "email-reply", "email-send", "email-gone", "lockdown-yes", "that-phone"];
+export const strictPhrases: readonly string[] = ["list-remove", "list-clear", "print-remove", "print-tick", "build-off", "forget-word", "reminder-cancel", "reminder-stop", "day-off", "day-off-undo", "away", "away-until", "part-new", "part-size", "design-new", "design-change", "server-explain", "look-up", "teach", "quiz", "brain-questions", "research-findings", "email-question", "email-reply", "email-send", "email-gone", "lockdown-yes", "that-phone"];
 
 export function mayLoosen(id: string): boolean {
   return wayOfId(id) !== "never" && !strictPhrases.includes(id);
