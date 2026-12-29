@@ -194,6 +194,7 @@ check "Byparr isn't back on 3.0.4, which opens other people's pages without its 
 check "Prowlarr isn't back on 2.5.2.5491, which believes any address a request on the home network claims to come from" "" "$(git -C "$repo" grep -l -e '91844f''a2c927')"
 check "Sonarr isn't back on 4.0.19.2979, which believes any address a request on the home network claims to come from" "" "$(git -C "$repo" grep -l -e '4d9df3''14875e')"
 check "Radarr isn't back on 6.3.0.10514, which believes any address a request on the home network claims to come from" "" "$(git -C "$repo" grep -l -e '119aaa''4a4f73')"
+check "qBittorrent isn't back on 5.2.3, from before titles were made safe in its page and only web links could be opened from a feed" "" "$(git -C "$repo" grep -l -e '8d48fa''8c619c')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT

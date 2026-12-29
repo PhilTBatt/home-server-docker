@@ -93,7 +93,7 @@ services:
       - /dev/dri/renderD128:/dev/dri/renderD128
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest@sha256:8d48fa8c619caadfb103f04efea8747e2a2762d6c7551690919cffb987e61cee
+    image: lscr.io/linuxserver/qbittorrent:latest@sha256:1ea873647c43d566f251a7122aee330b184509c57ee3257ed19f62dac0f8f24b
     container_name: qbittorrent
     restart: unless-stopped
     security_opt:
