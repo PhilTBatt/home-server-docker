@@ -56,8 +56,8 @@ test("a Pico gadget is added, has its parts changed and is set up only by the ph
   const pad = await joined();
   const seen = await app.inject({ url: "/gadgets/pico", headers: hub });
   assert.equal(seen.statusCode, 200);
-  assert.deepEqual(seen.json().kinds.map((kind: { id: string }) => kind.id), ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld", "face", "littlescreen", "clipon"]);
-  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "dialtwo", "oled", "buzz", "sensors", "filament", "door", "window", "light", "tags", "run", "wheels", "sweep", "trolley", "nunchuk", "face", "wire", "follow"]);
+  assert.deepEqual(seen.json().kinds.map((kind: { id: string }) => kind.id), ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test", "robot", "nunchuk", "camera", "handheld", "face", "littlescreen", "clipon", "oldphone"]);
+  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "dialtwo", "oled", "buzz", "sensors", "filament", "door", "window", "light", "tags", "run", "wheels", "sweep", "trolley", "nunchuk", "face", "wire", "follow", "page"]);
   assert.equal(seen.json().rootThere, true);
   const ask = { method: "POST" as const, url: "/gadgets/pico", payload: { kind: "controller", name: "Sofa controller", parts: ["screen"] } };
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }, { headers: fromServer(pad.token) }]) assert.ok([401, 403].includes((await app.inject({ ...ask, ...who })).statusCode));
@@ -217,7 +217,7 @@ test("the same parts ticked in another order are the same gadget, so saving them
 });
 
 test("the registry, the manifest and the set-up file hold together", () => {
-  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys]);
+  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "GET /gadgets/page", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys]);
   assert.equal(new Set(gadgetParts.map((part) => part.id)).size, gadgetParts.length);
   for (const part of gadgetParts) assert.match(part.id, /^[a-z]{1,12}$/);
   assert.deepEqual(readParts(["oled", "tags"], "shortcuts"), ["oled", "tags"]);

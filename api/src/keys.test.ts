@@ -22,6 +22,7 @@ import { hubSettings } from "./modules/settings/registry.js";
 const whoMayUse = {
   "no key": `
     POST /auth/login /auth/logout
+    POST /gadgets/join
     GET /p/:key
     GET /wall/pair
     POST /wall/logout /wall/pair
@@ -352,7 +353,7 @@ const whoMayUse = {
     PUT /gadget-studio/:id
     DELETE /gadget-studio/:id
     GET /gadgets/:id/files /gadgets/:id/live /gadgets/code /gadgets/pico/python/:chip
-    POST /gadgets/:id/setup /gadgets/:id/token /gadgets/:id/update /gadgets/code /gadgets/pair/allow /gadgets/pico
+    POST /gadgets/:id/code /gadgets/:id/setup /gadgets/:id/token /gadgets/:id/update /gadgets/code /gadgets/pair/allow /gadgets/pico
     PUT /gadgets/:id/buttons/:button /gadgets/:id/options /gadgets/:id/parts
     DELETE /gadgets/:id /gadgets/:id/buttons /gadgets/:id/buttons/:button /gadgets/:id/pads/:pad /gadgets/code
     POST /gadgets/bluetooth/:what
@@ -439,7 +440,7 @@ const whoMayUse = {
     POST /drive/himself/go /drive/himself/hold /drive/himself/look /drive/himself/move /drive/himself/plan
   `,
   "its own key": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
@@ -467,34 +468,34 @@ const alsoOpenTo = {
     POST /wall/speed
   `,
   "a gadget": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
   `,
   "a robot": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
     POST /drive/robot /drive/stop
   `,
   "a nunchuk": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
     POST /drive/hand /drive/sticks /drive/stop
   `,
   "a camera": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
     POST /drive/cameras/:id/frame /drive/cameras/:id/ready
   `,
   "a controller": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
@@ -502,7 +503,7 @@ const alsoOpenTo = {
     POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view
   `,
   "a handheld": `
-    GET /gadgets/mine /gadgets/update /gadgets/update/:file
+    GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks

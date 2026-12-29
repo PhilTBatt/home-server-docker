@@ -104,6 +104,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MODELS", name: "finding 3D models to print", category: "house", phone: "desk" },
   { key: "SENSORS", name: "your sensor boards", category: "house", phone: "desk" },
   { key: "PICO_GADGETS", name: "gadgets you built from a Pico", category: "making", phone: "desk" },
+  { key: "OLD_PHONES", name: "letting an old phone or tablet join with a code", category: "making", phone: "desk" },
   { key: "DRIVE_MODE", name: "driving a robot and seeing through its camera", category: "making", phone: "desk" },
   { key: "JARVIS_DRIVES", name: "Jarvis driving the robot, pictures go to Claude", category: "making", phone: "desk" },
   { key: "SENSORS_WAKE_WALL", name: "movement in your room wakes the wall", category: "house", phone: "desk" },

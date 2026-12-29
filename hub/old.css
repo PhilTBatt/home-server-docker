@@ -1,0 +1,301 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #080c13;
+  color: #e4ecf5;
+  font-family: "Space Grotesk", "Inter", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.3;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-border-radius: 12px;
+  border-radius: 12px;
+}
+
+button:focus,
+input:focus {
+  outline: 3px solid #5fd4f4;
+}
+
+.join {
+  display: block;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+.join h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+
+.join p {
+  margin: 0 0 16px;
+  color: #a9b8ca;
+}
+
+.join label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.join input {
+  display: block;
+  width: 100%;
+  height: 60px;
+  padding: 0 14px;
+  border: 1px solid #34507a;
+  background: #0d1522;
+  font-size: 28px;
+  letter-spacing: 3px;
+}
+
+.go {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin: 12px 0 16px;
+  border: 1px solid #5fd4f4;
+  background: #18283f;
+  font-size: 20px;
+}
+
+.join .join-said {
+  min-height: 42px;
+  color: #ff9f5a;
+}
+
+.page {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+}
+
+.top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 38%;
+  padding: 8px 12px 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.time {
+  font-size: 60px;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.day {
+  margin-top: 2px;
+  color: #a9b8ca;
+  font-size: 15px;
+}
+
+.title,
+.under {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title {
+  margin-top: 8px;
+  color: #5fd4f4;
+  font-size: 20px;
+}
+
+.under {
+  color: #a9b8ca;
+  font-size: 15px;
+}
+
+.buttons {
+  position: absolute;
+  top: 38%;
+  right: 4px;
+  bottom: 48px;
+  left: 4px;
+}
+
+.slot {
+  float: left;
+  width: 50%;
+  height: 33.33%;
+  padding: 4px;
+}
+
+.few1 .slot {
+  width: 100%;
+  height: 100%;
+}
+
+.few2 .slot {
+  width: 100%;
+  height: 50%;
+}
+
+.few3 .slot {
+  width: 100%;
+}
+
+.few4 .slot {
+  height: 50%;
+}
+
+.press {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 1px solid #22314a;
+  background: #111a28;
+  font-size: 17px;
+  line-height: 1.2;
+  white-space: normal;
+  cursor: pointer;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -ms-touch-action: manipulation;
+  touch-action: manipulation;
+}
+
+.press .hold {
+  display: block;
+  margin-top: 3px;
+  color: #a9b8ca;
+  font-size: 13px;
+}
+
+.press.down {
+  border-color: #5fd4f4;
+  background: #18283f;
+}
+
+.away .press {
+  opacity: 0.35;
+}
+
+.away .title {
+  color: #ff9f5a;
+}
+
+.foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 48px;
+  padding: 0 8px;
+  line-height: 44px;
+}
+
+.name {
+  float: left;
+  width: 48%;
+  height: 44px;
+  overflow: hidden;
+  color: #a9b8ca;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.forget {
+  float: right;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #a9b8ca;
+  font-size: 14px;
+}
+
+.said {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #34507a;
+  -webkit-border-radius: 12px;
+  border-radius: 12px;
+  background: #18283f;
+  font-size: 17px;
+  text-align: center;
+}
+
+.said.wrong {
+  border-color: #ff9f5a;
+}
+
+@media (orientation: landscape) and (min-width: 460px) {
+  .top {
+    right: 60%;
+    bottom: 48px;
+    height: auto;
+    padding-top: 24px;
+  }
+
+  .buttons {
+    top: 4px;
+    left: 40%;
+  }
+}
+
+@media (min-width: 700px) {
+  .time {
+    font-size: 110px;
+  }
+
+  .day,
+  .under {
+    font-size: 22px;
+  }
+
+  .title {
+    margin-top: 24px;
+    font-size: 32px;
+  }
+
+  .press {
+    font-size: 26px;
+  }
+
+  .press .hold {
+    font-size: 18px;
+  }
+
+  .slot {
+    padding: 8px;
+  }
+}

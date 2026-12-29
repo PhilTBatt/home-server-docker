@@ -187,6 +187,7 @@ export type LoginSettings = {
   guard: boolean;
   sessions?: boolean;
   originCheck?: boolean;
+  oldPhones?: boolean;
 };
 
 export type Config = {
@@ -881,6 +882,8 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const dogLogOn = readChoice("DOG_LOG", ["off", "on"] as const, false) === "on";
   const picoGadgetsOn = readChoice("PICO_GADGETS", ["off", "on"] as const, false) === "on";
   if (picoGadgetsOn && !login.sessions) notAllowed.push("PICO_GADGETS (on needs LOGIN_SESSIONS=on too)");
+  if (readChoice("OLD_PHONES", ["off", "on"] as const, false) === "on") login.oldPhones = true;
+  if (login.oldPhones === true && !picoGadgetsOn) notAllowed.push("OLD_PHONES (on needs PICO_GADGETS=on too)");
   const driveModeOn = readChoice("DRIVE_MODE", ["off", "on"] as const, false) === "on";
   const jarvisDrivesOn = readChoice("JARVIS_DRIVES", ["off", "on"] as const, false) === "on";
   if (jarvisDrivesOn && (!driveModeOn || !login.sessions || jarvisToken === "")) notAllowed.push("JARVIS_DRIVES (on needs DRIVE_MODE=on, LOGIN_SESSIONS=on and Jarvis's own token, JARVIS_API_TOKEN, too)");

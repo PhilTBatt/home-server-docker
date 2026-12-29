@@ -3,7 +3,7 @@ import { within } from "./kept.js";
 import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
-import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, stuckBox, updateBox, wirePico } from "./gadgets-pico.js";
+import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, phoneJoined, phoneKind, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, stuckBox, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { damagedWords as boardsDamaged, emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
 
@@ -1332,7 +1332,7 @@ function gadgetRow(gadget, now) {
   if (pico) acts.append(...picoActs(gadget));
   if (gadget.changed.length > 0) acts.append(button("All buttons back to default", `Put every button on ${gadget.name} back to its default`, () => void allToDefault(gadget)));
   const fresh = button("New token", `Give ${gadget.name} a new token`, () => void newToken(gadget, fresh));
-  if (!joinsAgain.includes(gadget.kind) && !off && (!pico || isSetUp(gadget))) acts.append(fresh);
+  if (!joinsAgain.includes(gadget.kind) && gadget.kind !== phoneKind && !off && (!pico || isSetUp(gadget))) acts.append(fresh);
   if (gadget.pad === undefined) acts.append(button("Remove", `Remove ${gadget.name}`, () => void removeGadget(gadget)));
   else if (gadget.connected === 0) acts.append(button("Forget", `Forget ${gadget.name}`, () => void forgetPad(gadget)));
   if (acts.children.length > 0) row.append(acts);
@@ -1385,6 +1385,7 @@ function showGadgets(reply, now) {
   }
   const key = JSON.stringify([reply.gadgets.map(steady), moves, choices, picoRead?.off ?? null, picoRead?.reply?.options ?? null, picoRead?.reply?.parts ?? null, picoRead?.reply?.sensors ?? null, picoRead?.reply?.lights ?? null, boardsOn]);
   gadgets = reply.gadgets;
+  phoneJoined();
   leaveOut(gadgets.map((gadget) => gadget.id), on ? (picoRead?.reply?.boards ?? []) : [], on);
   if (key !== drawnKey) {
     drawnKey = key;

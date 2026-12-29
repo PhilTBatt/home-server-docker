@@ -20,6 +20,10 @@ export const unsavedSays = "The file was closed without being saved, so its toke
 export const lookAgainSays = "Still missing. Run the command, then tap Look again.";
 export const takenSoon = ["buzz", "rowslow"];
 export const followPart = "follow";
+export const phoneKind = "oldphone";
+export const phonePart = "page";
+export const codeEndedSays = "That code has run out. Tap New code.";
+export const phoneJoinedSays = "It's joined. You can shut this.";
 export const soonSays = "It picks that up within a minute.";
 export const restartSays = "Switch it off and on again, or unplug it and plug it back in, and it picks that up.";
 export const mostWifiBytes = 32;
@@ -69,8 +73,10 @@ const wordShape = /^[a-z]{1,20}$/;
 const idShape = /^[a-z0-9-]{1,24}$/;
 const versionShape = /^[0-9a-f]{12}$/;
 const fileShape = /^(?:[a-z-]{1,40}\.py|camera_key\.h|home-hub-drive\.json)$/;
+const codeShape = /^\d{8}$/;
+const hostShape = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i;
 const mostFile = 200_000;
-const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-put", "gadgets-file", "gadgets-fitted-form", "gadgets-token"];
+const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-put", "gadgets-file", "gadgets-fitted-form", "gadgets-token", "gadgets-phone"];
 
 /**
  * @typedef {{ id: string, name: string, parts: string[], says?: string }} Kind
@@ -379,6 +385,8 @@ let ticks = new Map();
 let working = null;
 /** @type {{ text: string, name: string, saved: boolean, gadget: PicoGadget } | null} */
 let file = null;
+/** @type {{ gadget: PicoGadget, before: string | undefined, timer: ReturnType<typeof setTimeout> | null } | null} */
+let joining = null;
 let named = "";
 const put = createPut();
 /** @type {{ words: string[], steps: Element[] } | null} */
@@ -591,6 +599,87 @@ function addOtherWifi() {
   part("gadgets-wifi-typed").after(box);
 }
 
+/**
+ * @param {string} says
+ */
+function dropCode(says) {
+  if (joining !== null && joining.timer !== null) clearTimeout(joining.timer);
+  joining = null;
+  part("gadgets-phone-number").textContent = "";
+  part("gadgets-phone-code").hidden = true;
+  part("gadgets-phone-status").textContent = says;
+}
+
+/**
+ * @param {number} seconds
+ * @returns {string}
+ */
+export function codeLasts(seconds) {
+  const minutes = Math.max(1, Math.floor(seconds / 60));
+  return `It works once, and only for the next ${minutes === 1 ? "minute" : `${minutes} minutes`}.`;
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is { code: string, seconds: number, server?: string }}
+ */
+export function isPhoneCode(reply) {
+  if (!isObject(reply) || typeof reply.code !== "string" || !codeShape.test(reply.code)) return false;
+  return typeof reply.seconds === "number" && Number.isFinite(reply.seconds) && reply.seconds > 0 && reply.seconds <= 3600 && (reply.server === undefined || (typeof reply.server === "string" && hostShape.test(reply.server)));
+}
+
+/**
+ * @param {PicoGadget} gadget
+ */
+async function newCode(gadget) {
+  if (hands === null) return;
+  dropCode("Asking for a code.");
+  const again = /** @type {HTMLButtonElement} */ (part("gadgets-phone-again"));
+  again.hidden = true;
+  const mine = { gadget, before: (hands.find(gadget.id) ?? gadget).tokenAt, timer: /** @type {ReturnType<typeof setTimeout> | null} */ (null) };
+  joining = mine;
+  const reply = await hands.change("POST", `/api/gadgets/${gadget.id}/code`, part("gadgets-phone-status"), "Couldn't get a code");
+  if (joining !== mine) return;
+  again.hidden = false;
+  if (reply === null) {
+    joining = null;
+    return;
+  }
+  if (!isPhoneCode(reply)) {
+    dropCode("Couldn't get a code: the hub's reply wasn't one.");
+    return;
+  }
+  part("gadgets-phone-number").textContent = `${reply.code.slice(0, 4)} ${reply.code.slice(4)}`;
+  part("gadgets-phone-lasts").textContent = codeLasts(reply.seconds);
+  part("gadgets-phone-server").textContent = reply.server === undefined ? "https://, then the server's own name, then /old.html" : `https://${reply.server}/old.html`;
+  part("gadgets-phone-code").hidden = false;
+  mine.timer = setTimeout(() => dropCode(codeEndedSays), reply.seconds * 1000);
+}
+
+/**
+ * @param {PicoGadget} gadget
+ * @param {HTMLElement | null} from
+ */
+function showPhone(gadget, from) {
+  working = gadget;
+  part("gadgets-phone-old").hidden = !isSetUp(gadget);
+  showPane("gadgets-phone", `Set up ${gadget.name}`);
+  hands?.open(from);
+  void newCode(gadget);
+}
+
+export function phoneJoined() {
+  if (joining === null || joining.timer === null) return;
+  const found = hands?.find(joining.gadget.id) ?? null;
+  if (found === null || found.tokenAt === undefined || found.tokenAt === joining.before) return;
+  if (!joining.before) {
+    joining.before = found.tokenAt;
+    return;
+  }
+  dropCode(phoneJoinedSays);
+  part("gadgets-phone-again").hidden = true;
+}
+
 const canMask = () => globalThis.CSS?.supports?.("-webkit-text-security", "disc") === true;
 
 /**
@@ -620,6 +709,10 @@ function showRoot(there) {
  * @param {HTMLElement | null} from
  */
 export function showSetup(gadget, from) {
+  if (gadget.kind === phoneKind) {
+    showPhone(gadget, from);
+    return;
+  }
   working = gadget;
   file = null;
   forgetWifi();
@@ -895,7 +988,7 @@ async function setOption(gadget, option, tick) {
   const done = await hands.change("PUT", `/api/gadgets/${gadget.id}/options`, part("gadgets-status"), "Couldn't change it", { [option.id]: on });
   tick.disabled = false;
   if (done === null) tick.checked = !on;
-  else part("gadgets-status").textContent = `Saved for ${gadget.name}. ${takenSoon.includes(option.id) || option.part === followPart ? soonSays : restartSays}`;
+  else part("gadgets-status").textContent = `Saved for ${gadget.name}. ${takenSoon.includes(option.id) || option.part === followPart || option.part === phonePart ? soonSays : restartSays}`;
   await hands.reload();
 }
 
@@ -932,6 +1025,7 @@ export function forgetPico() {
   file = null;
   working = null;
   put.stop();
+  dropCode("");
   forgetWifi();
   part("gadgets-file-saved").textContent = "";
   part("gadgets-setup-status").textContent = "";
@@ -953,5 +1047,8 @@ export function wirePico(given) {
   part("gadgets-wifi-show").addEventListener("click", () => hidePassword(!part("gadgets-wifi-password").classList.contains("gp-masked")));
   part("gadgets-root-again").addEventListener("click", () => void lookAgain());
   part("gadgets-file-save").addEventListener("click", saveFile);
+  part("gadgets-phone-again").addEventListener("click", () => {
+    if (working !== null) void newCode(working);
+  });
   part("gadgets-fitted-form").addEventListener("submit", (event) => void saveFitted(/** @type {SubmitEvent} */ (event)));
 }

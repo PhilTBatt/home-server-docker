@@ -13,6 +13,7 @@ paths:
   - "hub/gadgets-bluetooth.js"
   - "hub/gadgets-bluetooth.test.js"
   - "host/bluetooth-setup.sh"
+  - "hub/old.*"
 ---
 
 # Gadgets
@@ -95,3 +96,7 @@ paths:
 - `host/bluetooth-setup.sh` is the only thing that changes the server's own files, run by hand with sudo. The page gives its command and never runs it, and no `sudo` rule may be made for the runner.
 - Every change from the Gadgets page goes through one ask with an end (`change` in `hub/gadgets-card.js`, `send` in `gadgets-bluetooth.js`, `put` in `gadgets-menu.js`, each `within` 20 seconds): `saving`, `sending` and a disabled Save are only let go when it settles, so one with no end leaves the page's buttons dead until it's reloaded.
 - A test board's run keeps an unfinished line in `tail`, and `take` in `run.ts` puts it in front of whatever it's given: `end` hands it only the new line, never the tail again, or the last thing printed shows twice over and its reading is wrong.
+- An old phone or tablet (record @@RECORD:old-phones-join@@) is kind `oldphone`: `old-phone.ts` and the page `hub/old.html`, `old.js`, `old.css`. **That page is for browsers from about 2014: ES5 and plain CSS only, with no modules, `fetch`, grid or custom properties.** Never modernise it or import a hub script into it; `hub/old.test.js` holds it to that.
+- `POST /gadgets/join` is the one gadget route with no credential, and `OLD_PHONES` (off to begin with) is its switch. It opens only with a code the phone's tap made (`createJoinCodes`: one at a time, 10 minutes, once, five wrong tries, in memory), over https, with a 256-byte body, and never in guest mode or a lockdown. Never let anything but the tap make a code, never log one, and never let the route answer over plain http, which would send the key readable across the Wi-Fi.
+- An old phone's key is an ordinary gadget key in that browser's `localStorage`. The page keeps it through a 401, since the hub answers one with Pico gadgets off or an unreadable `gadgets.json` too. `GET /gadgets/page` is for its kind alone, and it isn't in `yesKinds`: it may not answer for him.
+- A new gadget kind or part makes `gadgets.json` or `gadget-parts.json` unreadable to the hub before it (`isKept`, `readSaved`), and an unreadable `gadgets.json` takes no gadget's token. So old phones are in `old-phones.json` beside it (`keep` in `gadgets.ts` picks the file by kind), and their one part, `page`, is never written to `gadget-parts.json`. Never save either in the shared files, and do the same for the next new kind.

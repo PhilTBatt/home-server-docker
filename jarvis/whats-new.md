@@ -417,3 +417,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: The hub app's Home has one line of what needs you, and your lamp and what's playing are there to tap. I only listen while you hold my button.
 - 2026-12-29 DRIVE_MODE: Your Nunchuk works the new TV look by itself. Hold Z and lean for the next place along the top. The places light up under a mouse or the Nunchuk's pointer too, and a click opens one.
 - 2026-12-29: One command on the server tries a whole backup: it brings everything back into a private folder, checks it and deletes it. Another gets a new machine ready if this one ever dies.
+- 2026-12-29: An old phone or tablet can be a little hub screen, with the time, what's on and six big buttons you choose. On your phone, open Gadgets, tap Add a gadget, and type the code it gives you on the old one. It has a switch of its own, off to begin with.

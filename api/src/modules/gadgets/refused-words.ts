@@ -16,7 +16,7 @@ import { wallNotUp } from "./wall-moves.js";
 
 export const refusedShownMs = 3_000;
 export const mostDown = 32;
-export const screenParts: readonly string[] = ["screen", "oled", "follow"];
+export const screenParts: readonly string[] = ["screen", "oled", "follow", "page"];
 export const offSaid = "That's switched off on the hub";
 export const spotifySaid = "Spotify couldn't do that just now";
 export const elseSaid = "That didn't work just now";

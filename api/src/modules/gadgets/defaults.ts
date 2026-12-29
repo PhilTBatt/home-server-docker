@@ -84,7 +84,21 @@ const clipon: KindDefaults = {
   inMenu: { ...steerClip, b: { press: { move: "menu-close" } } },
 };
 
+export const phoneButtons = ["b1", "b2", "b3", "b4", "b5", "b6"] as const;
+
+const oldphone: KindDefaults = {
+  buttons: {
+    b1: { press: { move: "lights-switch" } },
+    b2: { press: { move: "music-play-pause" } },
+    b3: { press: { move: "music-next" } },
+    b4: { press: { move: "timer", with: 10 } },
+    b5: { press: { move: "home" } },
+    b6: { press: { move: "mute" } },
+  },
+  inMenu: {},
+};
+
 const bare: KindDefaults = { buttons: {}, inMenu: {} };
 
-export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller, shortcuts, roombox: bare, filamentbox: bare, doorboard: bare, windowboard: bare, test: bare, robot: bare, nunchuk: bare, camera: bare, handheld: bare, face: bare, littlescreen: bare, clipon };
-export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: controllerButtons, shortcuts: shortcutButtons, roombox: [], filamentbox: [], doorboard: [], windowboard: [], test: [], robot: [], nunchuk: [], camera: [], handheld: [], face: [], littlescreen: [], clipon: clipButtons };
+export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller, shortcuts, roombox: bare, filamentbox: bare, doorboard: bare, windowboard: bare, test: bare, robot: bare, nunchuk: bare, camera: bare, handheld: bare, face: bare, littlescreen: bare, clipon, oldphone };
+export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: controllerButtons, shortcuts: shortcutButtons, roombox: [], filamentbox: [], doorboard: [], windowboard: [], test: [], robot: [], nunchuk: [], camera: [], handheld: [], face: [], littlescreen: [], clipon: clipButtons, oldphone: phoneButtons };
