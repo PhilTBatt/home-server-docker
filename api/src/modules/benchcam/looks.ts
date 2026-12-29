@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { saveAtomically } from "../auth/sessions.js";
 import type { Circuit } from "../circuits/model.js";
+import { londonDayOf } from "../rtt/clock.js";
 import { readLookAnswer, type LookedWith } from "./read.js";
 import type { LookAnswer, LookFailure, LookFlat, LookPiece, LookPost, LookSince, StepNow } from "./types.js";
 
@@ -28,10 +29,6 @@ export type Looks = {
 
 type Entry = { id: string; bytes: Buffer | null; width: number; height: number; asked: LookAsked; seen: LookedWith; at: number; taken: boolean };
 
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
-
 type Day = { date: string; count: number };
 
 export function readLooksDay(text: string): Day {
@@ -39,26 +36,30 @@ export function readLooksDay(text: string): Day {
   return date === undefined ? { date: "", count: 0 } : { date, count: Number(count) };
 }
 
-function keptDay(file: string): Day {
+function keptDay(file: string, note?: (line: string) => void): Day {
+  let text = "";
   try {
-    return readLooksDay(readFileSync(file, "utf8"));
-  } catch {
-    return { date: "", count: 0 };
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { date: "", count: 0 };
   }
+  const day = readLooksDay(text);
+  if (day.date === "") note?.("how many closer looks went to Claude today couldn't be read, so the count starts again from nothing");
+  return day;
 }
 
-export function createLookCount(most = mostLooksADay, file?: string): LookCount {
-  let day: Day = file === undefined ? { date: "", count: 0 } : keptDay(file);
+export function createLookCount(most = mostLooksADay, file?: string, note?: (line: string) => void): LookCount {
+  let day: Day = file === undefined ? { date: "", count: 0 } : keptDay(file, note);
   let saving: Promise<unknown> = Promise.resolve();
   return {
     most,
-    today: (at) => (day.date === dayOf(at) ? day.count : 0),
+    today: (at) => (day.date === londonDayOf(at) ? day.count : 0),
     spend(at) {
-      if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
+      if (day.date !== londonDayOf(at)) day = { date: londonDayOf(at), count: 0 };
       if (day.count >= most) return false;
       day.count += 1;
       const text = `${JSON.stringify(day)}\n`;
-      if (file !== undefined) saving = saving.then(() => saveAtomically(file, text)).catch(() => undefined);
+      if (file !== undefined) saving = saving.then(() => saveAtomically(file, text)).catch(() => note?.("how many closer looks went to Claude today couldn't be saved, so a restart would start the count again"));
       return true;
     },
   };

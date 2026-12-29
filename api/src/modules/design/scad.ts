@@ -132,9 +132,9 @@ export function paramsFromScad(scad: string): DesignParam[] {
     const value = Number(found[2]);
     const range = /\[\s*(-?\d+(?:\.\d+)?)\s*:\s*(?:(\d+(?:\.\d+)?)\s*:\s*)?(-?\d+(?:\.\d+)?)\s*\]/.exec(found[3] ?? "");
     const whole = Number.isInteger(value);
-    const min = range === null ? (value > 0 ? Math.round((value / 4) * 10) / 10 : value < 0 ? value * 4 : 0) : Number(range[1]);
+    const min = range === null ? (whole && value > 1 ? Math.max(1, Math.round(value / 4)) : value > 0 ? Math.round((value / 4) * 10) / 10 : value < 0 ? value * 4 : 0) : Number(range[1]);
     const max = range === null ? (value > 0 ? value * 4 : value < 0 ? Math.round((value / 4) * 10) / 10 : 10) : Number(range[3]);
-    const step = range !== null && range[2] !== undefined ? Number(range[2]) : whole && max - min >= 4 ? 1 : 0.1;
+    const step = range !== null && range[2] !== undefined ? Number(range[2]) : whole && Number.isInteger(min) && max - min >= 4 ? 1 : Math.min(0.1, 10 ** -(found[2]?.split(".")[1] ?? "").length);
     const unit: ParamUnit = /angle|deg|tilt|slope/.test(found[1]) ? "deg" : /count|number|holes|sides|teeth/.test(found[1]) ? "" : "mm";
     if (!(min < max) || value < min || value > max || !(step > 0) || step > max - min) continue;
     params.push({ name: found[1], label: labelFrom(found[1], found[3]), value, min, max, step, unit });

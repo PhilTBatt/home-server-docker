@@ -343,7 +343,7 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       async count() {
         const held = await notebook.list().catch(() => null);
         const oldest = held === null || held.length === 0 ? null : held.map((entry) => entry.at).sort()[0];
-        return { items: held?.length ?? null, unit: "entries", bytes: await bytesOn([files.notebook ?? notebookFolder]), oldest };
+        return { items: held?.length ?? null, unit: "entries", bytes: await bytesOn([files.notebook ?? notebookFolder, join(files.notebook ?? notebookFolder, "photos")]), oldest };
       },
       noForget: notebookNoForget,
     });

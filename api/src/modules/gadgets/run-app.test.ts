@@ -359,6 +359,17 @@ test("the small pieces: who may start a run, what a board may say, and the limit
   assert.deepEqual(runs.readings(0, 30), { board: null, minutes: 10, running: false, dropped: 0, readings: [] }, "ten minutes is as far back as it goes");
 });
 
+test("a last line with no new line after it is shown once and read once, however the program ends", () => {
+  for (const state of ["ended", "crashed", "stopped", "cut"] as const) {
+    const runs = createRuns();
+    const run = runs.start("test-1", blink, 0);
+    runs.heard("test-1", { run, state: "running", seq: 1, text: "temp: 20\ntemp", dropped: 0, error: null }, 0, false);
+    runs.heard("test-1", { run, state, seq: 2, text: ": 21", dropped: 0, error: null }, 0, false);
+    assert.deepEqual(runs.view(0, 0)?.lines.map((line) => line.text), ["temp: 20", "temp: 21"], state);
+    assert.deepEqual(runs.readings(0, 10).readings.map((one) => [one.name, one.last, one.readings]), [["temp", 21, 2]], state);
+  }
+});
+
 test("a program still going on a run the hub has ended is told to stop: stopped just as the board fetched it, or gone quiet and back", () => {
   const board = "test-1";
   const idle = { run: null, state: "idle" as const, seq: 0, text: "", dropped: 0, error: null };

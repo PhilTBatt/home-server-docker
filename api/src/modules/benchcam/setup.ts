@@ -42,7 +42,7 @@ export type CameraSetup = {
 export type Bench = { desk: CameraDesk; looks: LookCount };
 
 export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Bench {
-  const looks = createLookCount(mostLooksADay, options.looksFile);
+  const looks = createLookCount(mostLooksADay, options.looksFile, (line) => app.log.warn({ bench: { event: "look count" } }, line));
   const now = options.now ?? (() => Date.now());
   const desk = createCameraDesk({ link: createWalkLink(options.walk), looksOn: options.looksOn, count: looks, pieceSays: options.pieces?.says, changed: options.changed, now });
   options.whenLocked?.(() => desk.end("locked", now()));

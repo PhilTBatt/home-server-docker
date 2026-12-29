@@ -166,6 +166,16 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
     });
   }
 
+  function untell(ids: readonly string[]): Promise<void> {
+    return inTurn(async () => {
+      if (kept === null) return;
+      const late = Object.entries(kept.tasks).filter(([id, one]) => ids.includes(id) && one.told);
+      if (late.length === 0) return;
+      kept = { ...kept, tasks: { ...kept.tasks, ...Object.fromEntries(late.map(([id, one]) => [id, { ...one, told: false }])) } };
+      await persist();
+    });
+  }
+
   return {
     async load() {
       await inTurn(async () => {
@@ -202,7 +212,7 @@ export function createUpkeep(options: UpkeepOptions): Upkeep {
       kept = { ...file, tasks: next };
       void inTurn(persist);
       const note = upkeepNotification(newly.map((view) => view.title));
-      if (note !== null) void options.send?.(note).catch(() => undefined);
+      if (note !== null) void options.send?.(note).catch(() => untell(newly.map((view) => view.id)));
     },
     view: () => ({ at: new Date(now()).toISOString(), ...(bad ? { damaged: true as const } : {}), ...(known() ? {} : { hoursUnread: true as const }), hours: hoursNow(), checked: intervalsChecked, note: intervalsNote, tasks: views() }),
     brief() {

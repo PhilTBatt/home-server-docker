@@ -1,5 +1,5 @@
 import { picoPins, stripOf, type Circuit, type Hole, type Kind, type Part } from "../circuits/model.js";
-import { drawnFaults } from "./drawn-faults.js";
+import { drawnFaults, switched } from "./drawn-faults.js";
 import { kitFaults } from "./kit-faults.js";
 import { calledIn } from "./looks.js";
 import { linked, type Nets } from "./nets.js";
@@ -101,6 +101,10 @@ function backwards(circuit: Circuit, nets: Nets, worked: readonly Worked[]): Tro
     found.push({ part: part.id, say: `By the sums ${calledIn(circuit, part)} is drawn backwards, so it blocks the current and ${kept}. ${again}` });
   }
   return found;
+}
+
+export function unsettled(circuit: Circuit): boolean {
+  return [...statesOf(circuit), ...pinStates(circuit), ...switched(circuit)].some((state) => workedOut(circuit, state) === null);
 }
 
 export function faultsIn(circuit: Circuit, nets: Nets): Faults {

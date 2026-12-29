@@ -2,7 +2,7 @@ import type { Need } from "../benchcam/types.js";
 import { catalogue, columnsOf, orderNames, picoPins, pinOrder, pinsAlong, stripOf, type Circuit, type Hole, type Kind, type Part, type Wire } from "../circuits/model.js";
 import { doneMost, lookDone, lookSay, markOfPart, markOfWire, sayMost, shortMost, type Guide, type GuideStep } from "./guides.js";
 import { bandsOf, bandsSaid, calledIn, isElectrolytic, nameOf, needMeter, needOf, needOfWire, placeSaid, railSaid, shortEnd, shortName, wireLong } from "./looks.js";
-import { faultsIn, guardOf, mostMinds } from "./faults.js";
+import { faultsIn, guardOf, mostMinds, unsettled } from "./faults.js";
 import { dividerOf, netsOf, sources, type Net, type Nets } from "./nets.js";
 import { reached, type Reached } from "./reach.js";
 import { ampsSaid, ohmsAcross, ohmsSaid, troubleIn, workedOut, type Trouble, type Worked } from "./sums.js";
@@ -14,6 +14,7 @@ export const halfWay = 31;
 export const flatHoles = 3;
 export const buzzerHoles = 3;
 export const chirpFarads = 1e-4;
+const unsureSay = "The sums wouldn't settle for all of this one, so a short or too many volts could be missed. Check every power lead against the drawing before you plug it in.";
 const orders: Readonly<Record<Kind, number>> = { pico: 0, imu: 1, sht: 1, lux: 1, bme: 1, veml: 1, oled: 1, dial: 1, resistor: 2, diode: 2, button: 3, switch: 3, npn: 4, ldr: 4, led: 4, capacitor: 5, buzzer: 5, pot: 5, nmos: 5, pir: 5, motor: 6, strip: 6, reed: 6, beam: 6, joystick: 6, keypad: 6, lcd: 6, servo: 6, sonar: 6, battery: 7, supply: 7 };
 const firsts: Readonly<Record<Kind, number>> = { pico: 0, imu: 1, sht: 2, lux: 3, bme: 4, veml: 5, oled: 6, dial: 7, pir: 8, beam: 9, lcd: 10, keypad: 11, joystick: 12, sonar: 13, servo: 14, strip: 15, npn: 16, nmos: 17, led: 18, motor: 19, buzzer: 20, button: 21, switch: 22, reed: 23, pot: 24, ldr: 25, capacitor: 26, diode: 27, resistor: 28, battery: 29, supply: 30 };
 const named: readonly Kind[] = ["imu", "sht", "lux", "pir", "bme", "veml", "oled", "dial"];
@@ -514,9 +515,10 @@ export function guideFrom(drawn: Circuit, options: MakeOptions): Guide {
   const faults = faultsIn(circuit, nets);
   const trouble = faults.stop ?? troubleIn(circuit);
   const stop = trouble === null ? null : stopSteps(trouble, circuit);
+  const unsure: Trouble[] = stop === null && unsettled(circuit) ? [{ part: "", say: unsureSay }] : [];
   const steps: GuideStep[] = [
     ...(stop === null ? [] : [stop.first]),
-    ...[...stuck, ...faults.minds].slice(0, mostMinds).map((mind, index) => mindStep(mind, index, circuit)),
+    ...[...unsure, ...stuck, ...faults.minds].slice(0, mostMinds).map((mind, index) => mindStep(mind, index, circuit)),
     ...order.filter((part) => !sources.includes(part.kind)).map((part) => partStep(circuit, nets, part, was)),
     ...wireOrder(circuit).map((wire) => wireStep(circuit, nets, wire, was)),
     ...checkSteps(circuit, nets),

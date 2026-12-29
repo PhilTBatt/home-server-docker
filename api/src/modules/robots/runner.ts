@@ -51,6 +51,7 @@ export function createRunner(options: RunnerOptions) {
   let savedAt = 0;
   let pingedAt = 0;
   let dirty: RunRecord | null = null;
+  let endAgainAt = 0;
 
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const next = turn.then(work, work);
@@ -78,12 +79,19 @@ export function createRunner(options: RunnerOptions) {
     down = 0;
     if (handle === null) handle = timer.every(() => void tick(), every);
   };
-  const keep = async (record: RunRecord, force: boolean): Promise<void> => {
+  const keep = async (record: RunRecord, force: boolean): Promise<boolean> => {
     dirty = record;
-    if (!force && now().getTime() - savedAt < saveEveryMs) return;
+    if (!force && now().getTime() - savedAt < saveEveryMs) return true;
     savedAt = now().getTime();
     dirty = null;
-    await runs.put(record).catch(() => options.note?.({ event: "not saved" }, "a robot run couldn't be saved"));
+    try {
+      await runs.put(record);
+      return true;
+    } catch {
+      dirty = record;
+      options.note?.({ event: "not saved" }, "a robot run couldn't be saved");
+      return false;
+    }
   };
   const current = async (id: string): Promise<RunRecord | null> => (dirty !== null && dirty.id === id && active === id ? dirty : runs.get(id));
   const taken = (record: RunRecord, run: Run, ms: number, rss: number): RunRecord => {
@@ -99,10 +107,16 @@ export function createRunner(options: RunnerOptions) {
     options.ping?.("Robots", `${record.name} found something much better at generation ${best.gen}: ${scoreWords(record, best.score)}, up from ${scoreWords(record, record.pinged)}.`);
     return { ...record, pinged: best.score };
   };
-  const finish = async (record: RunRecord, state: RunRecord["state"], why: string | null): Promise<RunRecord> => {
+  const finish = async (record: RunRecord, state: RunRecord["state"], why: string | null, byHand = false): Promise<RunRecord | null> => {
+    if (!byHand && now().getTime() < endAgainAt) return null;
     const ended: RunRecord = { ...record, state, why, changed: now().toISOString() };
     rest();
-    await keep(ended, true);
+    if (!(await keep(ended, true)) && !byHand) {
+      go(record.id);
+      dirty = record;
+      endAgainAt = now().getTime() + saveEveryMs;
+      return null;
+    }
     await evolver.forget();
     return ended;
   };
@@ -118,6 +132,7 @@ export function createRunner(options: RunnerOptions) {
       const last = await evolver.stop();
       if (last?.job?.id === id && last.job.run !== null) record = taken(record, last.job.run, last.job.ms, last.job.rss);
       const ended = await finish(record, "done", "it reached the time you set");
+      if (ended === null) return;
       const best = bestNode(ended.run);
       options.ping?.("Robots", `${ended.name} stopped at the time you set, after ${ended.run.gen} generations${best === null ? "" : `: best ${scoreWords(ended, best.score)}`}.`);
       return;
@@ -142,6 +157,7 @@ export function createRunner(options: RunnerOptions) {
     if (job.done === null) return;
     if (job.done === "reached") {
       const ended = await finish(record, "done", null);
+      if (ended === null) return;
       const best = bestNode(ended.run);
       options.ping?.("Robots", `${ended.name} has finished its ${ended.run.gen} generations${best === null ? "" : `: best ${scoreWords(ended, best.score)}`}.`);
     } else if (job.done === "stopped") await finish(record, "stopped", null);
@@ -198,7 +214,7 @@ export function createRunner(options: RunnerOptions) {
         }
         const got = await evolver.stop();
         if (got?.job?.id === id && got.job.run !== null) record = taken(record, got.job.run, got.job.ms, got.job.rss);
-        return finish(record, "stopped", null);
+        return finish(record, "stopped", null, true);
       }),
     steer: (id: string, how: (run: Run, base: Robot) => Run | null): Promise<Steered> =>
       change(async () => {

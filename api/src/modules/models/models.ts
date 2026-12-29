@@ -36,6 +36,8 @@ export function mixed(lists: readonly ModelResult[][], most: number): ModelResul
 export function createModels(options: { printables: Printables; thingiverse: Thingiverse | null; pictures: ModelPictures; now?: () => number; log?: (facts: Record<string, string | number>) => void }): Models {
   const now = options.now ?? Date.now;
   let found: ModelsFound | null = null;
+  let asked = 0;
+  let newest = 0;
   const shown = (model: ModelRead): ModelResult => {
     const { image, ...rest } = model;
     return { ...rest, picture: options.pictures.keyOf(image) };
@@ -50,6 +52,7 @@ export function createModels(options: { printables: Printables; thingiverse: Thi
   };
   return {
     async search(query, by) {
+      const turn = ++asked;
       const [printables, thingiverse] = await Promise.all([
         options.printables.search(query).then(
           (list) => ({ list: list.map(shown), state: { state: "ok", found: list.length } as SourceState }),
@@ -64,9 +67,13 @@ export function createModels(options: { printables: Printables; thingiverse: Thi
       ]);
       const kept = current();
       const links = kept !== null && kept.query.toLowerCase() === query.toLowerCase() ? kept.results.filter((one) => one.source === "makerworld") : [];
-      found = { query, at: new Date(now()).toISOString(), by, sources: { printables: printables.state, thingiverse: thingiverse.state, makerworld: { search: makerWorldSearch(query), links: links.length } }, results: [...mixed([printables.list, thingiverse.list], modelResultsMost * 2), ...links], design: designText(query) };
-      options.log?.({ event: "searched", by, found: found.results.length, printables: printables.state.state, thingiverse: thingiverse.state.state });
-      return found;
+      const made: ModelsFound = { query, at: new Date(now()).toISOString(), by, sources: { printables: printables.state, thingiverse: thingiverse.state, makerworld: { search: makerWorldSearch(query), links: links.length } }, results: [...mixed([printables.list, thingiverse.list], modelResultsMost * 2), ...links], design: designText(query) };
+      options.log?.({ event: "searched", by, found: made.results.length, printables: printables.state.state, thingiverse: thingiverse.state.state });
+      if (turn > newest) {
+        newest = turn;
+        found = made;
+      }
+      return made;
     },
     last: () => current(),
     addLinks(query, links) {
@@ -88,6 +95,7 @@ export function createModels(options: { printables: Printables; thingiverse: Thi
     },
     forget() {
       found = null;
+      newest = asked;
       options.printables.forget();
       options.thingiverse?.forget();
     },

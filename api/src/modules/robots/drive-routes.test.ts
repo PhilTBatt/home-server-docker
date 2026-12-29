@@ -14,6 +14,7 @@ import type { WallDoes } from "../wall/routes.js";
 import { noBeatSaid, noMotorsSaid } from "./controls.js";
 import { drivePageMs } from "./drive.js";
 import { controlsPhone, controlsShape, driveCallers, driveGuest, driveLocked, driveOwn, driveScreens, driveShape, noneOpen, noRobot, notDriving, padWords, screenOn, sticksAfter, sticksPads, sticksShape } from "./drive-routes.js";
+import { createKeptControls } from "./kept-controls.js";
 import type { Robot } from "./model.js";
 import { createRunStore } from "./runs.js";
 import { setUpRobots } from "./setup.js";
@@ -198,6 +199,13 @@ test("what each stick does is chosen on the phone, kept, put back with null and 
   await set.personal.forget?.(new Date());
   assert.deepEqual([JSON.parse(await readFile(controlsFile, "utf8")), set.drive.current()], [{}, null]);
   await app.close();
+});
+
+test("forgetting the robots just as the first sticks are being saved forgets those too", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "robots-sticks-")), "robots-controls.json");
+  const kept = createKeptControls({ file });
+  await Promise.all([kept.set("00000001", { hipl: { to: "rx", flip: true } }), kept.forget()]);
+  assert.deepEqual([await kept.of("00000001"), JSON.parse(await readFile(file, "utf8"))], [null, {}]);
 });
 
 test("only a game pad's own token sends the sticks or waits for a drive; they're answered with whether to go on, never logged, and refused in any other shape", async () => {

@@ -8,7 +8,7 @@ import { readName } from "../parts/drawer.js";
 import { mostSteps } from "./builds.js";
 import { guideById, guideNamed, shapeOf } from "./guides.js";
 import { isLesson, lessonGuide, readLessonAsk } from "./lessons.js";
-import { circuitsUnread, noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
+import { circuitsUnread, isKept, noSuchGuide, type GuideDesk, type OpenAnswer, type OpenAsk } from "./open.js";
 import { isColour, moves, nothingOpen, type By, type Move, type Moved, type Walk, type WalkView } from "./walk.js";
 
 export const lockedSay = "The hub's locked down, so no walk-through is open";
@@ -155,9 +155,9 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
 
   app.delete("/open", async (request, reply) => {
     const open = openNow();
-    const kept = walk.place()?.source.what === "walk";
+    const kept = open !== null && walk.place()?.source.what === "walk" && isKept(open.guide);
     const closed = open === null ? null : walk.close(byOf(request.caller));
     if (open === null || closed === null) return reply.code(404).send({ error: nothingOpen });
-    return { open: null, say: !kept || isLesson(open.guide) || open.step === open.of ? closed.say : `${closed.say} ${carryOnHint}` };
+    return { open: null, say: !kept || open.step === open.of ? closed.say : `${closed.say} ${carryOnHint}` };
   });
 };

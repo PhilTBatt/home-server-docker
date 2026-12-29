@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { decodeMesh } from "../modellibrary/mesh.js";
 import type { ModelLibrary } from "../modellibrary/library.js";
+import { ModelRefused } from "../modellibrary/threemf.js";
 import type { PrintFiles } from "../printer/prints.js";
 import { plateGcode, plateObjects } from "../printer/sliced.js";
 import { readPrintSettings } from "../workshoplog/sliced-file.js";
@@ -21,13 +22,14 @@ export type Shapes = {
   forget(): Promise<void>;
   settled(): Promise<void>;
 };
-export type ShapeOptions = { dir: string; files?: Pick<PrintFiles, "get" | "path">; library?: Pick<ModelLibrary, "get" | "path" | "mesh" | "files">; busy?: () => boolean; pause?: () => Promise<void>; waitMs?: number; log?: (event: string) => void };
+export type ShapeOptions = { dir: string; files?: Pick<PrintFiles, "get" | "path">; library?: Pick<ModelLibrary, "get" | "path" | "mesh" | "files">; busy?: () => boolean; pause?: () => Promise<void>; waitMs?: number; now?: () => number; log?: (event: string) => void };
 
 export const shapesFolder = "shapes";
 export const mostShapes = 400;
 export const mostShapeBytes = 200 * 1024 * 1024;
 export const mostWaiting = 12;
 export const busyWaitMs = 5_000;
+export const tryAgainMs = 10 * 60_000;
 export const printKey = /^p([0-9a-f]{8})([0-9a-f]{2})$/;
 export const modelKey = /^m([0-9a-f]{8})([0-9a-f]{3})$/;
 
@@ -51,15 +53,22 @@ export function isShape(value: unknown): value is Shape {
 
 export function createShapes(options: ShapeOptions): Shapes {
   const { files, library } = options;
+  const now = options.now ?? Date.now;
   const store = createFileStore({ dir: join(options.dir, shapesFolder), mostBytes: mostShapeBytes, mostFiles: mostShapes, mostFileBytes: outlineMostBytes });
   const nameOf = (key: string) => `${key}.json`;
   const waiting: string[] = [];
   const none = new Set<string>();
+  const failed = new Map<string, number>();
   const ready = new Set<string>();
   let making: string | null = null;
   let running: Promise<void> | null = null;
   let last: { key: string; shape: Shape } | null = null;
   let looked = false;
+  let forgotten = 0;
+
+  function nothing(key: string): boolean {
+    return none.has(key) || now() - (failed.get(key) ?? -Infinity) < tryAgainMs;
+  }
 
   async function look(): Promise<void> {
     if (looked) return;
@@ -98,6 +107,7 @@ export function createShapes(options: ShapeOptions): Shapes {
   }
 
   async function make(key: string): Promise<void> {
+    const before = forgotten;
     const print = printKey.exec(key);
     const model = modelKey.exec(key);
     const shape = print !== null ? await fromPrint(print[1], Number.parseInt(print[2], 16)) : model !== null ? await fromModel(model[1], Number.parseInt(model[2], 16)) : null;
@@ -105,6 +115,7 @@ export function createShapes(options: ShapeOptions): Shapes {
       none.add(key);
       return;
     }
+    if (before !== forgotten) return;
     await store.put(nameOf(key), Buffer.from(JSON.stringify(shape)));
     ready.add(key);
     options.log?.("made a shape");
@@ -119,13 +130,14 @@ export function createShapes(options: ShapeOptions): Shapes {
     for (;;) {
       const key = waiting.shift();
       if (key === undefined) break;
-      if (ready.has(key) || none.has(key)) continue;
+      if (ready.has(key) || nothing(key)) continue;
       making = key;
       try {
         await free();
         await make(key);
-      } catch {
-        none.add(key);
+      } catch (error) {
+        if (error instanceof ModelRefused) none.add(key);
+        else failed.set(key, now());
         options.log?.("a shape couldn't be made");
       } finally {
         making = null;
@@ -163,11 +175,11 @@ export function createShapes(options: ShapeOptions): Shapes {
   return {
     store,
     want(key) {
-      if (!isShapeKey(key) || none.has(key) || ready.has(key) || making === key || waiting.includes(key) || waiting.length >= mostWaiting) return;
+      if (!isShapeKey(key) || nothing(key) || ready.has(key) || making === key || waiting.includes(key) || waiting.length >= mostWaiting) return;
       waiting.push(key);
       start();
     },
-    state: (key) => (ready.has(key) ? "ready" : !isShapeKey(key) || none.has(key) ? "none" : "coming"),
+    state: (key) => (ready.has(key) ? "ready" : !isShapeKey(key) || nothing(key) ? "none" : "coming"),
     async get(key) {
       if (!isShapeKey(key)) return null;
       if (last?.key === key && ready.has(key)) return last.shape;
@@ -197,6 +209,7 @@ export function createShapes(options: ShapeOptions): Shapes {
       return { items: found.length, bytes: await store.bytes(), oldest: found.reduce<string | null>((least, one) => (least === null || one.at < least ? one.at : least), null) };
     },
     async forget() {
+      forgotten += 1;
       waiting.length = 0;
       last = null;
       for (const file of await store.list()) await store.remove(file.name);

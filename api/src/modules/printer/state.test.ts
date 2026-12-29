@@ -182,6 +182,20 @@ test("the clock time it finishes comes from when the printer last said how long 
   assert.equal(summer.view(july).doneClock, "14:35");
 });
 
+test("a print that's been paused finishes that much later: carrying on counts what's left from then, even when the printer doesn't say it again", () => {
+  const state = printing(10, 40);
+  assert.equal(state.view(at).minutesLeft, 32);
+  state.take(report({ gcode_state: "PAUSE", stg_cur: 16 }), at + 60_000);
+  const resumed = at + 121 * 60_000;
+  state.take(report({ gcode_state: "RUNNING", stg_cur: 0, mc_remaining_time: 0 }), resumed);
+  const view = state.view(resumed);
+  assert.deepEqual([view.word, view.minutesLeft, view.doneAt], ["Printing", 32, "2026-12-30T12:33:00.000Z"]);
+  state.take(report({ nozzle_temper: 219.5 }), resumed + 5 * 60_000);
+  assert.equal(state.view(resumed + 5 * 60_000).doneAt, "2026-12-30T12:33:00.000Z", "an ordinary report doesn't push it back");
+  state.take(report({ mc_remaining_time: 20 }), resumed + 6 * 60_000);
+  assert.equal(state.view(resumed + 6 * 60_000).doneAt, "2026-12-30T12:27:00.000Z", "and what the printer says next is what counts");
+});
+
 test("heating is said while either heater is well below its target, and not once it's there", () => {
   const state = started();
   state.take(report({ gcode_state: "RUNNING", stg_cur: 2, bed_target_temper: 60, bed_temper: 31 }), at);

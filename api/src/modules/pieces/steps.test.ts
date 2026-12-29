@@ -108,6 +108,12 @@ test("the desk hands a picture over once and drops it, takes one answer in the r
   assert.equal(desk.view("0000000a", 2e6 + stepsWorkMs).failed, stepsFailureSays["too-slow"]);
   desk.ask(ask, 3e6);
   assert.deepEqual([desk.drop("guest", 3e6), desk.take(3e6), desk.view("0000000a", 3e6).failed], [true, null, stepsFailureSays.guest]);
+  for (const [at, why] of [[32e5, "guest"], [34e5, "locked"]] as const) {
+    desk.ask(ask, at);
+    desk.take(at);
+    assert.deepEqual([desk.drop(why, at), desk.view("0000000a", at)], [true, { working: false, failed: stepsFailureSays[`${why}-late`] }]);
+    assert.doesNotMatch(stepsFailureSays[`${why}-late`], /nothing was sent/);
+  }
   desk.ask(ask, 4e6);
   desk.gone("0000000a");
   assert.deepEqual([desk.busy(4e6), desk.view("0000000a", 4e6)], [false, { working: false, failed: null }]);
@@ -169,6 +175,7 @@ test("each step has a short name of its own for the wall's bar, and says where t
   const names = { p1: "The left side panel of the frame", p2: "left side panel of the door", p3: "Supercalifragilisticexpialidocious", p4: "Threaded standoff 11", p5: "Threaded standoff 12", p6: "lid", p7: "Lid" };
   const all = [["p1"], ["p2"], ["p3"], ["p4"], ["p5"], ["p6"], ["p7"], ["p1", "p2", "p3"], ["p6", "p7"], [], []].map((pieces) => step({ pieces }));
   assert.deepEqual(stepShorts(all, names), ["Left side panel", "Left side 2", "Supercalifragili", "Threaded 11", "Threaded 12", "Lid", "Lid 2", "Left side + 2", "Lid + 1", "Check", "Check 2"]);
+  assert.deepEqual(stepShorts([[], [], [], [], ["p6", "p7"], ["p6", "p7"], ["p6", "p7"]].map((pieces) => step({ pieces })), names), ["Check", "Check 2", "Check 3", "Check 4", "Lid + 1", "Lid + 1 2", "Lid + 1 3"]);
   const many = Array.from({ length: mostSteps }, () => step({ pieces: ["p3"] }));
   const shorts = stepShorts(many, names);
   assert.ok(new Set(shorts.map((one) => one.toLowerCase())).size === mostSteps && shorts.every((one) => one.length <= shortMost));

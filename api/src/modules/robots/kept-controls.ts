@@ -77,6 +77,7 @@ export function createKeptControls(options: { file?: string; note?: RobotNote } 
       return asideAt(file);
     },
     async forget() {
+      await last;
       if ((await load()).size > 0) await save((all) => all.clear());
       if (shut) await rm(file, { force: true });
       await rm(`${file}.bad`, { force: true });

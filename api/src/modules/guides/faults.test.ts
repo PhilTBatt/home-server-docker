@@ -5,6 +5,7 @@ import { starters } from "../circuits/starters.js";
 import { faultsIn, guardOf } from "./faults.js";
 import { guideFrom } from "./make.js";
 import { netsOf } from "./nets.js";
+import { statesOf, troubleIn, workedOut } from "./sums.js";
 
 const pico: Part = { id: "pico1", kind: "pico", at: Array.from({ length: 40 }, (_, index) => (index < 20 ? `c${index + 1}` : `h${40 - index}`)) as Hole[] };
 const wired = (parts: Part[], wires: [Hole, Hole][], board: "half" | "full" = "full"): Circuit => {
@@ -60,4 +61,23 @@ test("a diode from the switched side straight to the supply counts across a buzz
   assert.equal(all.some((step) => step.id === "mind" || step.id === "stop"), false, all[0]?.say);
   assert.match(all.find((step) => step.part === "d1")?.say ?? "", /It soaks up the buzzer's kick when it stops\./);
   assert.match(steps(kit(["tp33", "b33"]))[0]?.say ?? "", /^Stop first\./, "backwards it's a short through the transistor");
+});
+
+test("a circuit the sums can't settle says first that its volts weren't checked, and an ordinary one never does", () => {
+  const odd = (circuit: Circuit, id: string): Circuit => ({ ...circuit, parts: circuit.parts.map((part) => (part.id === id ? { ...part, value: Number.NaN } : part)) });
+  const starter = (id: string): Circuit => (starters.find((one) => one.id === id) as (typeof starters)[number]).circuit;
+  for (const circuit of [odd(starter("distance-sensor"), "r1"), odd(starter("one-led"), "r1")]) {
+    assert.equal(workedOut(circuit), null);
+    assert.deepEqual(steps(circuit)[0], { id: "mind", say: "One thing before you start. The sums wouldn't settle for all of this one, so a short or too many volts could be missed. Check every power lead against the drawing before you plug it in." });
+  }
+  assert.match(steps(odd(driven(motor), "r1")).map((step) => step.say).slice(0, 2).join(" "), /wouldn't settle .* There's no diode across the motor\./);
+  for (const { id, circuit } of starters) assert.equal(steps(circuit).some((step) => step.say.includes("so a short or too many volts could be missed")), false, id);
+});
+
+test("however many states a big circuit has, its last pin is still tried", () => {
+  const sensors = Array.from({ length: 30 }, (_, index): Part => ({ id: `ldr${index + 1}`, kind: "ldr", at: [`a${index + 22}`, `b${index + 22}`], set: 0.5 }));
+  const circuit = wired([pico, ...sensors, { id: "led1", kind: "led", at: ["c61", "c63"], colour: "green" }], [["i7", "a61"], ["a63", "tn63"], ["b3", "tn3"]]);
+  assert.deepEqual(statesOf(circuit).at(-1), { high: [28] });
+  assert.match(troubleIn(circuit)?.say ?? "", /GP28 pin would have to give/);
+  assert.equal(steps(circuit)[0]?.id, "stop");
 });

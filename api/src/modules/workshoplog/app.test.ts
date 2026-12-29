@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -279,6 +279,31 @@ test("anything in the log can be marked, changed and sent to the brain, whicheve
   await tap("POST", "/privacy/workshop-log/forget", { yes: "workshop-log" });
   assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")), { v: 1, worked: {}, sent: {} });
   assert.equal((await read("/workshop-log/all")).count, 0);
+});
+
+test("a note that went to the brain but couldn't be marked as sent isn't written a second time when it's sent again, from either book", async () => {
+  const { tap, dir } = await hubWith({ builds: [build("0123456789ab", "Room sensor board")] });
+  const { id } = (await tap("POST", "/notebook", { kind: "experiment", title: "Servo jitter", notes: "" })).json().entry;
+  for (const [url, file] of [[`/notebook/${id}/brain`, join(dir, "notebook", "entries.json")], ["/workshop-log/0123456789ab/brain", join(dir, marksFileName)]] as const) {
+    await rm(file, { force: true });
+    await mkdir(join(file, "in-the-way"), { recursive: true });
+    assert.equal((await tap("POST", url)).statusCode, 500, url);
+    await rm(file, { recursive: true });
+    assert.equal((await tap("POST", url)).statusCode, 201, url);
+  }
+  assert.deepEqual((await readdir(dir)).filter((name) => name.endsWith(".md")).map((name) => name.slice(11)).sort(), ["lab-notebook-servo-jitter.md", "workshop-log-room-sensor-board.md"]);
+});
+
+test("forgetting the workshop log keeps whether hand-logged entries worked, since those entries stay, and the privacy page says so", async () => {
+  const { app, tap, read, dir } = await hubWith({ builds: [build("0123456789ab", "Room sensor board")] });
+  const { id } = (await tap("POST", "/notebook", { kind: "board", title: "Lamp driver", notes: "" })).json().entry;
+  assert.equal((await tap("PUT", `/workshop-log/notebook/${id}`, { worked: "partly" })).statusCode, 200);
+  const forgot = await tap("POST", "/privacy/workshop-log/forget", { yes: "workshop-log" });
+  assert.equal(forgot.statusCode, 200, forgot.body);
+  assert.deepEqual((await read("/workshop-log/all")).rows.map((row: { entry: { id: string }; worked: string }) => [row.entry.id, row.worked]), [[id, "partly"]]);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")), { v: 1, worked: { [id]: "partly" }, sent: {} });
+  const store = (await app.inject({ url: "/privacy", headers: hub })).json().stores.find((one: { id: string }) => one.id === "workshop-log");
+  assert.match(store.kept, /Forgetting it keeps whether your hand-logged ones worked$/);
 });
 
 test("a marks file that can't be read is never written over, and the log still shows; guests get none of it and a lockdown shuts it", async () => {

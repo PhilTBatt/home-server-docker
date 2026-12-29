@@ -104,6 +104,35 @@ test("one ordinary ping when a job becomes due, never a second for the same job,
   assert.equal(quick.pings.length, 1, "it looks once a minute, not every second");
 });
 
+test("a ping that can't be sent isn't counted as told: it's tried again at the next look until it goes, once", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "upkeep-unsent-"));
+  const file = join(folder, upkeepFileName);
+  const clock = { now: start, hours: 0 };
+  const pings: Notification[] = [];
+  let reaches = false;
+  const made = () => createUpkeep({ file, now: () => clock.now, hours: () => clock.hours, send: async (note) => (reaches ? void pings.push(note) : Promise.reject(new Error("no answer"))), tasks: few });
+  const upkeep = made();
+  await upkeep.load();
+  const look = async (on: Upkeep) => {
+    clock.now += checkEveryMs;
+    on.tick();
+    await new Promise((resolve) => setImmediate(resolve));
+    await on.settled();
+  };
+  clock.hours = 50;
+  await look(upkeep);
+  assert.equal(readUpkeepFile(await readFile(file, "utf8"), few.map((task) => task.id))?.tasks.plate.told, false);
+  reaches = true;
+  const restarted = made();
+  await restarted.load();
+  for (const on of [upkeep, restarted]) {
+    pings.length = 0;
+    await look(on);
+    await look(on);
+    assert.deepEqual(pings.map((note) => note.message), ["Wash the build plate is due. The steps are on the Workshop page."]);
+  }
+});
+
 test("Done records when and at how many hours and starts the count again; Snooze a week hides it and pings again after", async () => {
   const on = await bench();
   on.clock.hours = 60;

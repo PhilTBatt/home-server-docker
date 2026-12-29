@@ -92,12 +92,14 @@ export function createLapses(options: LapseOptions): Lapses {
 
   const bytesOf = (one: Held) => [...one.sizes.values()].reduce((sum, size) => sum + size, 0);
 
-  async function drop(id: string, one: Held, layers: readonly number[]): Promise<void> {
+  async function drop(id: string, one: Held, layers: readonly number[]): Promise<boolean> {
+    let gone = true;
     for (const layer of layers) {
-      await store.remove(lapseFileOf(id, layer)).catch(() => false);
+      await store.remove(lapseFileOf(id, layer)).catch(() => (gone = false));
       one.sizes.delete(layer);
     }
     one.layers = one.layers.filter((layer) => !layers.includes(layer));
+    return gone;
   }
 
   async function trim(found: Map<string, Held>, running: string): Promise<void> {
@@ -172,12 +174,14 @@ export function createLapses(options: LapseOptions): Lapses {
       inTurn(async () => {
         const found = await all();
         const gone: string[] = [];
+        let left = false;
         for (const [id, one] of [...found.entries()]) {
           if (known.has(id)) continue;
-          await drop(id, one, [...one.layers]);
+          if (!(await drop(id, one, [...one.layers]))) left = true;
           found.delete(id);
           gone.push(id);
         }
+        if (left) throw new Error("some timelapse pictures couldn't be deleted");
         return gone;
       }),
     kept: () =>

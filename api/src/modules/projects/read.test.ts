@@ -398,6 +398,30 @@ test("a token that can read no repos says so, and PROJECTS set never asks for th
   }
 });
 
+test("a token that can read no repos still says so on the next round, and once it's given one a restart within the hour finds it", async () => {
+  let repos: unknown[] = [];
+  const github = stand({ list: (_request, response) => json(response, 200, repos) });
+  try {
+    let at = now;
+    const folder = await scratch();
+    const none = createProjects({ repos: [], token }, { folder, fetcher: github.fetcher, now: () => at });
+    const nothing = { source: { state: "failed", why: projectsWhys.noneListed }, at: null, projects: [] };
+    for (const minutes of [0, 30, 60]) {
+      at = now + minutes * 60_000;
+      assert.deepEqual(await none.refresh(), nothing, `${minutes} minutes in`);
+    }
+    repos = [listed("alpha", null)];
+    at += 5 * 60_000;
+    const found = await new Promise<number>((resolve) => {
+      const again = createProjects({ repos: [], token }, { folder, fetcher: github.fetcher, now: () => at, log: (facts) => (again.stop(), resolve(Number(facts.projects))) });
+      again.start();
+    });
+    assert.equal(found, 1);
+  } finally {
+    await github.close();
+  }
+});
+
 test("the hour is counted from the start of the round that listed, so a slow list doesn't push the next one back half an hour", async () => {
   let at = now;
   const github = stand({ list: (_request, response) => ((at += 5_000), json(response, 200, [listed("alpha", null)])) });

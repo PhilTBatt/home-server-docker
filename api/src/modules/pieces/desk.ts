@@ -7,7 +7,7 @@ export const stepsWorkMs = 260_000;
 export const stepsFailureKeptMs = 10 * 60_000;
 export const stepsWorkIdPattern = /^[0-9a-f]{16}$/;
 export const stepsJarvisFailures = ["claude-failed", "bad-answer", "too-slow", "guest", "locked"] as const;
-export type StepsFailure = (typeof stepsJarvisFailures)[number] | "no-jarvis";
+export type StepsFailure = (typeof stepsJarvisFailures)[number] | "no-jarvis" | "guest-late" | "locked-late";
 export const stepsFailureSays: Readonly<Record<StepsFailure, string>> = {
   "no-jarvis": "Jarvis isn't running, so nobody could ask Claude. Start him and try again, or write the steps yourself",
   "claude-failed": "Claude couldn't be reached. Try again shortly",
@@ -15,6 +15,8 @@ export const stepsFailureSays: Readonly<Record<StepsFailure, string>> = {
   "too-slow": "That took too long, so it was stopped. Try again",
   guest: "The hub went into guest mode, so nothing was sent to Claude",
   locked: "The hub was locked down, so nothing was sent to Claude",
+  "guest-late": "The hub went into guest mode while the steps were being written, so they were thrown away. The picture may already have gone to Claude",
+  "locked-late": "The hub was locked down while the steps were being written, so they were thrown away. The picture may already have gone to Claude",
 };
 
 export type AskedPiece = { id: string; name: string; size: Vec; plate: number | null };
@@ -101,7 +103,7 @@ export function createStepsDesk(): StepsDesk {
     drop(why, at) {
       sweep(at);
       if (work === null) return false;
-      end(work, why, at);
+      end(work, work.state === "taken" ? `${why}-late` : why, at);
       return true;
     },
     view(model, at) {

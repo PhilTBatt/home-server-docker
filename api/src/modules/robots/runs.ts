@@ -20,6 +20,7 @@ export const statuses: readonly RunStatus[] = ["running", "done", "stopped", "fa
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const recordKeys = "base,changed,id,memory,name,parent,perMinute,pinged,robot,robotName,run,started,state,until,why";
 const nodePattern = /^\d{1,4}-\d{1,2}$/;
+const filePattern = /^([0-9a-f]{8})\.json$/;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,6 +97,10 @@ export function createRunStore(options: { folder?: string; note?: (facts: Record
     queue = next.catch(() => undefined);
     return next;
   };
+  const gone = (name: string): Promise<void> =>
+    unlink(join(folder, name)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
   const loaded = async (): Promise<Map<string, RunRecord>> => {
     if (held !== null) return held;
     const found = new Map<string, RunRecord>();
@@ -107,7 +112,7 @@ export function createRunStore(options: { folder?: string; note?: (facts: Record
     }
     let bad = 0;
     for (const name of names.sort()) {
-      const id = /^([0-9a-f]{8})\.json$/.exec(name)?.[1];
+      const id = filePattern.exec(name)?.[1];
       if (id === undefined || found.size >= mostRuns) continue;
       try {
         const text = await readFile(join(folder, name), "utf8");
@@ -148,7 +153,7 @@ export function createRunStore(options: { folder?: string; note?: (facts: Record
       inTurn(async () => {
         const all = await loaded();
         if (!all.has(id)) return false;
-        await unlink(join(folder, `${id}.json`)).catch(() => undefined);
+        await gone(`${id}.json`);
         all.delete(id);
         return true;
       }),
@@ -160,10 +165,17 @@ export function createRunStore(options: { folder?: string; note?: (facts: Record
       inTurn(async () => {
         const all = await loaded();
         const count = all.size;
-        for (const id of [...all.keys()]) {
-          await unlink(join(folder, `${id}.json`)).catch(() => undefined);
+        const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return [];
+          throw error;
+        });
+        for (const name of names) {
+          const id = filePattern.exec(name)?.[1];
+          if (id === undefined) continue;
+          await gone(name);
           all.delete(id);
         }
+        all.clear();
         return count;
       }),
   };

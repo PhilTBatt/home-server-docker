@@ -92,6 +92,7 @@ test("a project is found by what he calls it: its whole name first, then the wor
     return found === "none" ? found : Array.isArray(found) ? found.map((one) => one.name) : found.name;
   };
   assert.deepEqual(["walker", "the walker project", "Walker mark 2", "mark 2", "my desk lamp", "00000004", "lamp", "the project", "robot", "the"].map(named), ["Walker", "Walker", "Walker mark 2", "Walker mark 2", "The desk lamp", "Hallway lamp", ["The desk lamp", "Hallway lamp"], "none", "none", "none"]);
+  for (const said of ["an arm", "an arm project", "arm"]) for (const exactly of [true, false]) assert.equal((makingNamed([...all, project("00000005", "Arm")], said, exactly) as Making).id, "00000005", said);
   assert.deepEqual(["the walker project", "desk lamp", "a night light", "project"].map(startName), ["Walker", "Desk lamp", "Night light", "Project"]);
 });
 

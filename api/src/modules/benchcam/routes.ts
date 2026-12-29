@@ -77,6 +77,7 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
   const now = options.now ?? (() => Date.now());
   const closing = new AbortController();
   let pageReadAt: number | null = null;
+  let buzzed: Promise<boolean> = Promise.resolve(false);
 
   const shut = (): { code: 409 | 423; words: { error: string } } | null => {
     if (options.locked()) {
@@ -220,8 +221,8 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
     const there = pageReadAt !== null && Math.abs(at - pageReadAt) < hubPageMs;
     const fresh = !desk.wanted(at);
     desk.want(at);
-    const buzzed = fresh && options.buzz !== undefined ? await options.buzz() : !fresh;
-    return reply.code(202).send({ asked: buzzed || there, there } satisfies WantedReply);
+    if (fresh || !(await buzzed)) buzzed = options.buzz?.() ?? Promise.resolve(false);
+    return reply.code(202).send({ asked: (await buzzed) || there, there } satisfies WantedReply);
   });
 
   app.post("/look", { ...byPhone, bodyLimit: mostLookBytes }, async (request, reply) => {

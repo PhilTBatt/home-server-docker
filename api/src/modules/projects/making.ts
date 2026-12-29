@@ -98,7 +98,7 @@ export function wordsOf(text: string): string[] {
 export function makingNamed(projects: readonly Making[], said: string, exactly = false): Making | "none" | Making[] {
   const byId = projects.find((one) => one.id === said);
   if (byId !== undefined) return byId;
-  const plain = (text: string) => wordsOf(text).filter((one, index) => !(index === 0 && /^(?:the|my|our|a)$/.test(one)));
+  const plain = (text: string) => wordsOf(text).filter((one, index) => !(index === 0 && /^(?:the|my|our|an?)$/.test(one)));
   const asked = plain(said);
   const trimmed = asked.at(-1) === "project" && asked.length > 1 ? asked.slice(0, -1) : asked;
   if (trimmed.length === 0) return "none";

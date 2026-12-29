@@ -57,10 +57,15 @@ export function partName(part: Part, guided = false): string {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
+function plural(name: string): string {
+  if (/[^aeiou]y$/.test(name)) return `${name.slice(0, -1)}ies`;
+  return name.endsWith("s") ? name : `${name}${/(?:ch|sh|x)$/.test(name) ? "es" : "s"}`;
+}
+
 export function listed(names: readonly string[], most = 5): string {
   const counts = new Map<string, number>();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  const said = [...counts].map(([name, count]) => (count === 1 ? name : `${count} ${name.endsWith("s") ? name : `${name}s`}`));
+  const said = [...counts].map(([name, count]) => (count === 1 ? name : `${count} ${plural(name)}`));
   const shown = said.length > most ? [...said.slice(0, most - 1), `${said.length - (most - 1)} more kinds`] : said;
   const low = shown.map((name, index) => (index === 0 || /^[A-Z]{2}|^Pico|^[0-9.]+ ?(?:V|k|M|µF|nF|pF)\b/.test(name) ? name : `${name.charAt(0).toLowerCase()}${name.slice(1)}`));
   return low.length <= 1 ? (low[0] ?? "") : `${low.slice(0, -1).join(", ")} and ${low[low.length - 1]}`;

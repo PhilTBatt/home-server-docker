@@ -415,7 +415,7 @@ export function createProjects(settings: ProjectsSettings, options: ProjectsOpti
         if (found.length >= projectsCaps.projects) break;
         if (one.private || (await granted(one.repo, round))) found.push(one.repo);
       }
-      listedAt = started;
+      listedAt = found.length === 0 ? null : started;
       repos = found.sort(byName);
       return found.length === 0 ? projectsWhys.noneListed : null;
     } catch (error) {

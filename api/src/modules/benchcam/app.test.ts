@@ -14,9 +14,11 @@ import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import type { Notification } from "../notify/notifier.js";
 import { madeJpeg } from "../notebook/stand-in.js";
+import { londonDayOf } from "../rtt/clock.js";
 import { hubSettings } from "../settings/registry.js";
 import { benchOff, benchAskers, benchCircuitReaders, benchForJarvis, benchFrameRead, benchFromPhone, benchGuest, benchLocked, benchLooker, benchPictures, benchTaken, lookHeader, mostFrameBytes, mostLookBytes, notYourBench, sessionHeader } from "./routes.js";
 import { flatSize, lookScale } from "./flat.js";
+import { createLookCount } from "./looks.js";
 import { benchNote } from "./setup.js";
 import { nothingWrong } from "./test-rig.js";
 import type { LookPost, SeenPost } from "./types.js";
@@ -459,6 +461,24 @@ test("Jarvis can ask the phone to open the bench, which starts nothing: one noti
   assert.match(note.click ?? "", /^https:\/\/hub\.home\/benchcam\.html$/);
 });
 
+test("a notification that didn't go is never said to have reached his phone, and asking again sends it", async () => {
+  const replies = [500, 200];
+  let sent = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response("{}", { status: replies[sent++] ?? 200 })) as typeof fetch;
+  try {
+    const { app } = await made({ settings: { NTFY_TOPIC: "test-topic" } });
+    const want = async () => (await app.inject({ method: "POST", url: "/benchcam/wanted", headers: jarvis, payload: {} })).json();
+    assert.deepEqual([await want(), sent], [{ asked: false, there: false }, 1]);
+    assert.deepEqual([await want(), sent], [{ asked: true, there: false }, 2], "the first never went, so this one is sent");
+    assert.deepEqual([await want(), sent], [{ asked: true, there: false }, 2], "that one went, so it isn't sent again");
+    const quiet = await made({ settings: { NTFY_TOPIC: "" } });
+    for (const time of ["first", "second"]) assert.deepEqual((await quiet.app.inject({ method: "POST", url: "/benchcam/wanted", headers: jarvis, payload: {} })).json(), { asked: false, there: false }, `${time}, with nowhere to send one`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("nothing of a picture, or of what he asked, reaches the log", async () => {
   const lines: string[] = [];
   const stream = new Writable({
@@ -487,9 +507,29 @@ test("nothing of a picture, or of what he asked, reaches the log", async () => {
 });
 
 test("a hub that's restarted goes on from the looks it had already asked for today", async () => {
-  const { start, seen } = await made({ looked: `${JSON.stringify({ date: new Date().toISOString().slice(0, 10), count: 41 })}\n` });
+  const { start, seen } = await made({ looked: `${JSON.stringify({ date: londonDayOf(Date.now()), count: 41 })}\n` });
   await start();
   assert.equal((await seen()).json().looks.usedToday, 41);
+});
+
+test("a count of the day's looks that can't be read or saved is said in the log, the count goes on, and a first run says nothing", async () => {
+  const lines: string[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      lines.push(chunk.toString());
+      done();
+    },
+  });
+  const about = () => lines.flatMap((line) => /closer looks went to Claude today couldn't be (read|saved)/.exec(line)?.[1] ?? []);
+  await made({ stream });
+  assert.deepEqual(about(), []);
+  const { folder } = await made({ stream, looked: "EXAMPLE" });
+  assert.deepEqual(about(), ["read"]);
+  const count = createLookCount(2, folder, (line) => lines.push(line));
+  assert.deepEqual([count.spend(1), count.spend(1), count.spend(1), count.today(1)], [true, true, false, 2]);
+  for (let tries = 0; tries < 200 && about().length < 4; tries++) await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual(about(), ["read", "read", "saved", "saved"]);
+  assert.ok(!lines.join("").includes("EXAMPLE"));
 });
 
 test("the wall is given the picture only while the bench is what's on it, and a read from any other page never asks his phone for one", async () => {

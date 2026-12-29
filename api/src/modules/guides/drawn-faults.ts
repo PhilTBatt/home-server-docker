@@ -36,7 +36,7 @@ function legOf(part: Part, name: string): Hole {
   return part.at[catalogue[part.kind].legs.indexOf(name)] as Hole;
 }
 
-function switched(circuit: Circuit): State[] {
+export function switched(circuit: Circuit): State[] {
   const buttons = circuit.parts.filter((part) => part.kind === "button").map((part) => part.id);
   const flips = Object.fromEntries(circuit.parts.filter((part) => part.kind === "switch" || part.kind === "reed").map((part) => [part.id, part.set === 1 ? 0 : 1]));
   return [{}, ...(buttons.length > 0 ? [{ pressed: buttons }] : []), ...(Object.keys(flips).length > 0 ? [{ set: flips }] : [])];

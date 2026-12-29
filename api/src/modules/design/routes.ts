@@ -147,8 +147,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     const model = await library.add(open.stl, fileNameOf(open.design.title), { origin: "designed", title: remixTitle(open.design.title, credit), author: credit?.author ?? null, licence: credit?.licence ?? null, source: credit?.source ?? null, ref: null, remixOf: credit?.id ?? null });
     await store.put(model.id, { design: open.design, request: open.request, remix: credit });
     if (open.saved !== null && open.saved !== model.id) {
-      await library.remove(open.saved).catch(() => false);
-      await store.remove(open.saved).catch(() => false);
+      if (await library.remove(open.saved).catch(() => false)) await store.remove(open.saved).catch(() => false);
       if (views.view().id === open.saved) views.show(model.id);
     }
     desk.saved(open.rev, model.id);

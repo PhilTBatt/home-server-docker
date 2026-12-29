@@ -120,6 +120,7 @@ export function createPrintables(options: PrintablesOptions): Printables {
   const rest = options.rest ?? createRest(printablesBlockedMs, now);
   const works = { search: 0, details: 0 };
   const workedAt = { search: 0, details: 0 };
+  let forgotten = 0;
   const stop = (why: ModelSourceFailed): ModelSourceFailed => {
     rest.start(why);
     options.log?.({ event: "resting", why: why.kind });
@@ -173,19 +174,22 @@ export function createPrintables(options: PrintablesOptions): Printables {
       const key = query.toLowerCase();
       const held = searches.get(key);
       if (held !== null) return held;
+      const before = forgotten;
       const found = await through("search", "SearchModels", printablesSearches, { query, limit: modelResultsMost }, printablesFound);
-      searches.set(key, found);
+      if (before === forgotten) searches.set(key, found);
       options.log?.({ event: "searched", found: found.length });
       return found;
     },
     async details(id) {
       const held = detailed.get(id);
       if (held !== null) return held;
+      const before = forgotten;
       const found = await through("details", "PrintDetails", printablesDetails, { id }, (data) => printablesDetail(data, id));
-      detailed.set(id, found);
+      if (before === forgotten) detailed.set(id, found);
       return found;
     },
     forget() {
+      forgotten += 1;
       searches.clear();
       detailed.clear();
     },

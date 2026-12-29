@@ -91,7 +91,7 @@ export function createRuns(options: { newId?: () => string } = {}): Runs {
   };
   const end = (state: RunState, now: number) => {
     if (run === null || run.endedAt !== null) return;
-    if (run.tail !== "") take(`${run.tail}\n`, now);
+    if (run.tail !== "") take("\n", now);
     run.state = state;
     run.endedAt = now;
     run.code = "";

@@ -80,7 +80,13 @@ export function createApartCache(options: { dir: string; library: ModelLibrary; 
     async gone(id) {
       if (id === null) held.clear();
       else held.delete(id);
-      for (const file of await files.list().catch(() => [])) if (id === null || file.name === nameOf(id)) await files.remove(file.name).catch(() => false);
+      const problems: unknown[] = [];
+      const listed = await files.list().catch((error: unknown) => {
+        problems.push(error);
+        return [];
+      });
+      for (const file of listed) if (id === null || file.name === nameOf(id)) await files.remove(file.name).catch((error: unknown) => problems.push(error));
+      if (problems.length > 0) throw new Error("some models' taken-apart shapes couldn't be deleted");
     },
     bytes: () => files.bytes().catch(() => 0),
   };
