@@ -73,7 +73,7 @@ export function viewAction(view: Notification["view"]): string | null {
   return `view, ${view.label}, ${url}, clear=true`;
 }
 
-async function sendOrHold(topic: string, notification: Notification, timeoutMs?: number): Promise<"sent" | "held"> {
+export async function sendOrHold(topic: string, notification: Notification, timeoutMs?: number): Promise<"sent" | "held"> {
   if (notification.urgent !== true && holder?.(topic, notification) === true) return "held";
   if (batcher?.(topic, notification) === true) return "held";
   await postToNtfy(topic, notification, timeoutMs);

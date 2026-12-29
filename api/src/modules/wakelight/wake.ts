@@ -47,8 +47,8 @@ export function wakeLevel(progress: number): number {
 }
 
 export function windLevel(start: number, progress: number): number {
-  const from = Math.max(lowest, start);
-  return Math.round(from - (from - lowest) * Math.min(1, Math.max(0, progress)));
+  const least = Math.min(lowest, start);
+  return Math.round(start - (start - least) * Math.min(1, Math.max(0, progress)));
 }
 
 type Active = { key: string; kind: FadeKind; last: number; lights: { light: RoomLight; start: number }[] };

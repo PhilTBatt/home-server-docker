@@ -136,7 +136,7 @@ export function createForecastHere(settings: ForecastSettings, options: Forecast
       }
     }
     const view = viewOf(source, (kept as { key: string; slot: Slot }).slot, now());
-    return { on: true, where: "away", forecastFor: "here", why: view.state === "failed" ? view.why : null, lastSeen, forecast: view, summary: summaryOf(view), home: options.forecast.read().summary, credit: credits[source] };
+    return { on: true, where: "away", forecastFor: "here", why: view.state === "failed" ? view.why : null, lastSeen, forecast: view, summary: summaryOf(view, now()), home: options.forecast.read().summary, credit: credits[source] };
   };
 
   const readNow = async (): Promise<ForecastHereRead> => {

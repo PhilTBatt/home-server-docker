@@ -74,7 +74,7 @@ export function tidyWords(value: unknown, most: number): string | null {
   return text === "" || [...text].length > most ? null : text;
 }
 
-const linkWords = /\b(?:https?:\/\/|www\.)[^\s<>"]+|(?<![@\p{L}\p{N}.-])(?:[\p{L}\p{N}-]{1,63}\.){1,8}[a-z]{2,24}(?![\p{L}\p{N}@])(?:\/[^\s<>"]*)?/gu;
+const linkWords = /\b(?:https?:\/\/|www\.)[^\s<>"]+|(?<![@\p{L}\p{N}.-])(?:[\p{L}\p{N}-]{1,63}\.){1,8}[a-z]{2,24}(?![\p{L}\p{N}@])(?:\/[^\s<>"]*)?/giu;
 const addressWords = /[^\s<>,;:()"]{1,64}@[^\s<>,;:()"]{1,253}/g;
 const longNumbers = /\+?\(?\d(?:[ ()\u2010-\u2015-]{0,3}\d){4,30}/g;
 const amounts = /(?:[£$€]\s?\d[\d,]{0,15}(?:\.\d{1,2})?|\d[\d,]{0,15}(?:\.\d{1,2})?\s?(?:pounds?|quid|euros?|dollars?|gbp|eur|usd|pence)\b)/gi;

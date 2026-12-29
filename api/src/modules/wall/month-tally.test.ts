@@ -60,6 +60,8 @@ test("a file of the wrong shape is kept as .bad and it starts again; one that ca
     assert.equal((await tally.view(at("2026-12-18"))).counts.trains, 2);
     assert.deepEqual((await readdir(folder)).sort(), ["month-tally.json", "month-tally.json.bad"]);
     assert.equal(notes.length, 1);
+    await tally.forget(at("2026-12-18"));
+    assert.deepEqual(await readdir(folder), ["month-tally.json"], "forgetting takes the damaged copy too");
   });
   await inFolder(async (file) => {
     let fail = false;

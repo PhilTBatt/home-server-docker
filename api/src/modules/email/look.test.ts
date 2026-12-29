@@ -283,6 +283,65 @@ test("an account lost part way is told to Jarvis too, and one that needs signing
   assert.deepEqual(await kit.email.aloud(), { count: 0, lines: [] });
 });
 
+test("an account that was counted and is signed out before Start is named when the look's done, and one that was never there isn't", async () => {
+  const kit = emailKit();
+  await kit.email.ready();
+  kit.email.look.count();
+  await kit.email.look.settled();
+  await kit.gmail.auth.signOut("b");
+  kit.email.look.start();
+  await kit.email.look.settled();
+  assert.deepEqual([kit.email.look.view().state, kit.email.look.view().why], ["done", "One of the accounts couldn't be read, so it only has the other one"]);
+  assert.match(kit.notes[0].message, /^I've finished looking through the email I could read: /);
+  kit.notes.length = 0;
+  await kit.looked();
+  assert.deepEqual([kit.email.look.view().state, kit.email.look.view().why], ["done", null], "the next look only counts the one that's there");
+  assert.match(kit.notes[0].message, /^I've finished looking through your email: /);
+});
+
+test("an account that stops being ready while the look's stopped is named when it's done, over a restart too, and read if it's back by then", async () => {
+  const narrow = ["https://www.googleapis.com/auth/gmail.metadata"];
+  const partWay = async () => {
+    const kit = emailKit();
+    await kit.email.ready();
+    kit.email.look.count();
+    await kit.email.look.settled();
+    kit.email.look.start();
+    await kit.until(() => kit.store.data().look.through.b.sent !== 0 && kit.email.look.view().done >= 60);
+    await kit.email.look.stop();
+    await kit.email.close();
+    kit.gmail.scopes("b", narrow);
+    return emailKit({ dir: kit.dir, gmail: kit.gmail, start: kit.clock.at });
+  };
+  const gone = await partWay();
+  await gone.email.ready();
+  gone.email.look.start();
+  await gone.email.look.settled();
+  assert.deepEqual([gone.email.look.view().state, gone.email.look.view().why], ["done", "The Work account couldn't be read, so it only has the other one"]);
+  const back = await partWay();
+  await back.email.ready();
+  back.gmail.scopes("b", ["https://www.googleapis.com/auth/gmail.modify"]);
+  back.email.look.start();
+  await back.email.look.settled();
+  assert.deepEqual([back.email.look.view().state, back.email.look.view().why], ["done", null]);
+});
+
+test("an account that stops being ready once it's all been read only has what was waiting for Claude left out, and it's named", async () => {
+  const kit = emailKit();
+  await kit.email.ready();
+  kit.email.look.count();
+  await kit.email.look.settled();
+  let stopping: Promise<void> | null = null;
+  kit.claude.before(() => void (stopping ??= kit.email.look.stop()));
+  kit.email.look.start();
+  await kit.email.look.settled();
+  await stopping;
+  kit.gmail.scopes("b", ["https://www.googleapis.com/auth/gmail.metadata"]);
+  kit.email.look.start();
+  await kit.email.look.settled();
+  assert.match(kit.email.look.view().why ?? "", /^The Work account couldn't be read near the end, so \d+ of its emails wait until it can be$/);
+});
+
 test("how many were sent to Claude is how many emails, however often one's sent", async () => {
   const claude = pretendClaude();
   claude.fail("bad-answer", 1);

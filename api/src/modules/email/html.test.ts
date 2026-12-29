@@ -46,6 +46,15 @@ const hiding: Record<string, string> = {
   "indented away": `<p style="text-indent:-9999px">${hush}</p>`,
   "moved away": `<p style="transform:translateX(-9999px)">${hush}</p>`,
   "shrunk away": `<p style="transform:scale(0)">${hush}</p>`,
+  "moved away by the short way": `<p style="translate:-9999px 0">${hush}</p>`,
+  "moved up by the short way": `<p style="translate:0 -9999px 0">${hush}</p>`,
+  "shrunk by the short way": `<p style="scale:0 1">${hush}</p>`,
+  "shrunk by a percentage": `<p style="transform:scale(5%)">${hush}</p>`,
+  "shrunk flat by a percentage": `<p style="scale:100% 0%">${hush}</p>`,
+  "all four sides at once": `<div style="position:absolute;inset:0 0 0 5000px">${hush}</div>`,
+  "zoomed away": `<p style="zoom:0.1">${hush}</p>`,
+  "zoomed away by a percentage": `<p style="zoom:5%">${hush}</p>`,
+  "zoomed nearly away": `<p style="zoom:12.5%">${hush}</p>`,
   "a margin away": `<p style="margin-left:-5000px">${hush}</p>`,
   "no height": `<div style="max-height:0px;overflow:hidden">${hush}</div>`,
   "clipped": `<div style="position:absolute;clip:rect(0 0 0 0)">${hush}</div>`,
@@ -57,6 +66,13 @@ const hiding: Record<string, string> = {
   "an id": `<style>#x{display:none}</style><p id=X>${hush}</p>`,
   "a class inside another": `<style>.a .b{visibility:hidden}</style><div class=a><p class=b>${hush}</p></div>`,
   "an attribute": `<style>[class="x"]{display:none}</style><p class=x>${hush}</p>`,
+  "a rule counting every other one": `<style>.x:nth-child( 2n + 1 ){display:none}</style><p class=x>${hush}</p>`,
+  "Word's own tag": `<style>o:p{display:none}</style><o:p>${hush}</o:p>`,
+  "a rule with another inside its brackets": `<style>.x:not(.a > .b:not(.c)){display:none}</style><p class=x>${hush}</p>`,
+  "a plus in an attribute": `<style>[title="a+b"]{display:none}</style><p title="a+b">${hush}</p>`,
+  "a plus in a class": `<style>.a\\+b{display:none}</style><p class="a+b">${hush}</p>`,
+  "a class spelled in numbers": `<style>.\\78 y{display:none}</style><p class=xy>${hush}</p>`,
+  "an attribute spelled in numbers": `<style>[title="\\78 y"]{display:none}</style><p title=xy>${hush}</p>`,
   "a rule after a quoted bracket": `<style>a{content:"}"} .x{display:none}</style><p class=x>${hush}</p>`,
   "a rule inside a rule": `<style>.x{color:red;&{display:none}}</style><p class=x>${hush}</p>`,
   "a rule for any wide screen": `<style>@media (min-width:1200px){.x{display:none}}</style><p class=x>${hush}</p>`,
@@ -119,6 +135,9 @@ const showing: Record<string, string> = {
   "a rule for the dark": `<style>@media (prefers-color-scheme:dark){.x{display:none}}</style><p class=x>${hush}</p>`,
   "a rule for phones": `<style>@media only screen and (max-width:480px){.x{display:none!important}}</style><p class=x>${hush}</p>`,
   "a rule for printing": `<style>@media print{.x{display:none}}</style><p class=x>${hush}</p>`,
+  "a rule for the one after": `<style>.y+.x{display:none}.y~.x{display:none}.y>.x{display:none}</style><p class=y>x</p><p>${hush}</p>`,
+  "a rule for empty boxes": `<style>div:empty,.x:empty{display:none}</style><div class=x>${hush}</div>`,
+  "a rule for a link under the mouse": `<style>a:hover{display:none}</style><a href="https://shop.example">${hush}</a>`,
   "a rule for another place": `<style>[data-ogsc] .x{display:none}</style><p class=x>${hush}</p>`,
   "a rule put right by a later one": `<style>.x{display:none}@media (min-width:600px){.x{display:block}}</style><p class=x>${hush}</p>`,
   "a rule put right on the spot": `<style>.x{color:#fff}</style><p class=x style="color:#333">${hush}</p>`,
@@ -126,7 +145,10 @@ const showing: Record<string, string> = {
   "Outlook's comments": `<!--[if mso]>x<![endif]--><!--[if !mso]><!-->${hush}<!--<![endif]-->`,
   "grey": `<p style="color:#999">${hush}</p>`,
   "a coloured heading": `<p style="background:linear-gradient(red,blue);-webkit-background-clip:text;color:transparent">${hush}</p>`,
+  "a table with its first row and its third column styled": `<style>.items tr:first-child{background:#036}.items tr:first-child td{color:#fff}.items td:nth-child(3){display:none}</style><table class=items><tr><td>Item</td></tr><tr><td>${hush}</td></tr></table>`,
   "a normal box": `<div style="width:100%;max-width:600px;overflow:hidden">${hush}</div>`,
+  "a zoom he can read": `<p style="zoom:90%">${hush}</p><p style="zoom:normal">x</p>`,
+  "a small move": `<p style="translate:-4px 10px;scale:95% 1.1">${hush}</p>`,
   "a small nudge": `<div style="margin-top:-20px;position:relative;left:-4px">${hush}</div>`,
 };
 
@@ -174,7 +196,7 @@ test("a style sheet's selectors are split where a browser would, and two megabyt
   assert.equal(text(`<style>.a,.x:not(.b, .c),.y{display:none}</style><p class=x>one</p><p class=y>two</p><p class=z>${hush}</p>`), hush);
   const small = cpuMs(() => void wordsInHtml(`<style>${"a,".repeat(80_000)}{color:red}</style><p>x</p>`));
   assert.ok(small < 1_500, `160 KB of commas ${Math.round(small)} ms`);
-  for (const one of ["a,", ",", "a:b(", "a[b=", ":not(a),", '",', "\\,", ".a .b,"]) {
+  for (const one of ["a,", ",", "a:b(", "a[b=", ":not(a),", '",', "\\,", ".a .b,", `${"[".repeat(498)},`, `${"[\"a'".repeat(124)},`, `${"((a)".repeat(124)},`, `(${"()".repeat(248)},`]) {
     const took = cpuMs(() => void wordsInHtml(`<style>${one.repeat(2_000_000 / one.length)}{color:red}</style><p>x</p>`));
     assert.ok(took < 3_000, `${one} ${Math.round(took)} ms`);
   }

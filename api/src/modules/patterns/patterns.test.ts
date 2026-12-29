@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventFeed, eventKinds, titleFor, type EventKind, type Facts, type HubEvent } from "../events/feed.js";
@@ -85,6 +85,15 @@ test("a reminder snoozed 3 times today or yesterday that's still there is a patt
   assert.deepEqual(actionFor(found[0] as never, now, context), { kind: "snooze", id: "0000000a", minutes: 21 * 60 });
   assert.deepEqual(actionFor(found[1] as never, now, context), { kind: "done", id: "0000000c" });
   assert.deepEqual(findPatterns(kept, now, { ...context, reminders: null }), [], "without reminders there's nothing to offer");
+});
+
+test("a yes after midnight moves the reminder to the day he'll wake up to, not the day after it", () => {
+  const minutes = (first: string, now: string) => actionFor({ key: "snooze-0000000a", kind: "snooze", seen: "", offer: "", at: null }, at(now), { ...quiet, reminders: [reminder({ first })] });
+  const evening = "2026-11-28T21:00:00.000Z";
+  assert.deepEqual(minutes(evening, "2026-11-28T23:50:00.000Z"), { kind: "snooze", id: "0000000a", minutes: 21 * 60 + 10 });
+  assert.deepEqual(minutes(evening, "2026-11-29T00:20:00.000Z"), { kind: "snooze", id: "0000000a", minutes: 20 * 60 + 40 });
+  assert.deepEqual(minutes(evening, "2026-11-29T04:00:00.000Z"), { kind: "snooze", id: "0000000a", minutes: 41 * 60 });
+  assert.deepEqual(minutes("2026-11-28T00:30:00.000Z", "2026-11-29T00:20:00.000Z"), { kind: "snooze", id: "0000000a", minutes: 24 * 60 + 10 }, "one due in the small hours waits for the next night");
 });
 
 test("bedtime by hand at about the same time on 5 of the last 7 nights is a pattern, unless BEDTIME_FROM or a nightly switch already does it", () => {
@@ -221,6 +230,22 @@ test("accepting a bedtime pattern sets a nightly timed switch, and a pattern tha
   assert.ok("refused" in gone && /isn't there any more/.test(gone.refused));
 });
 
+test("two yeses at once do a suggestion once, and one that couldn't be saved can be tried again", async () => {
+  const evenings = ["2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"].map((day) => event(`${day}T23:00:00.000Z`, "mode.switched", { to: "bedtime", from: "normal", by: "voice" }));
+  const { patterns, reminders } = await setUp({ events: evenings });
+  const now = at("2026-11-28T12:00:00.000Z");
+  await patterns.load(now);
+  await patterns.offer("bedtime", now);
+  const add = reminders.add;
+  reminders.add = async () => Promise.reject(new Error("disk full"));
+  await assert.rejects(patterns.accept("bedtime", now), /disk full/);
+  reminders.add = add;
+  const [first, second] = await Promise.all([patterns.accept("bedtime", now), patterns.accept("bedtime", now)]);
+  assert.deepEqual(first, { done: "set a timed switch to bedtime every night, the reminder 0000000e" });
+  assert.ok("refused" in second && second.status === 409 && /already done/.test(second.refused));
+  assert.equal(reminders.list().length, 1);
+});
+
 test("events posted in the last minute before midnight, after the last count, are still counted the next day, and the feed's own answer is as before", async () => {
   let clock = at("2026-11-29T23:58:30.000Z");
   const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 }, now: () => clock });
@@ -258,4 +283,16 @@ test("forgetting the patterns starts the tally again from today, saves that at o
   assert.deepEqual(saves.at(-1), { since: "2026-11-30", seq, days: {}, offers: [] });
   assert.deepEqual(patterns.kept?.(), { days: 0, offers: 0, since: "2026-11-30" });
   assert.equal(await patterns.sync(clock), 0, "nothing old is counted again");
+});
+
+test("forgetting the patterns takes the damaged copy it had set aside too", async () => {
+  const clock = at("2026-11-29T12:00:00.000Z");
+  const dir = await mkdtemp(join(tmpdir(), "patterns-aside-"));
+  await writeFile(join(dir, "patterns.json"), "not json");
+  const feed = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 }, now: () => clock });
+  const patterns = createPatterns({ store: createPatternStore(join(dir, "patterns.json")), feed, context: () => quiet, mode: () => "normal" });
+  await patterns.load(clock);
+  assert.deepEqual(await readdir(dir), ["patterns.json.bad"]);
+  await patterns.forget?.(clock);
+  assert.deepEqual(await readdir(dir), ["patterns.json"]);
 });

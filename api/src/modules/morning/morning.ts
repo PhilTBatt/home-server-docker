@@ -108,7 +108,13 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
   let today: MorningDay | null = null;
   let offDays: string[] = [];
   let onDays: string[] = [];
+  let turn: Promise<unknown> = Promise.resolve();
 
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const mine = turn.then(run, run);
+    turn = mine.catch(() => undefined);
+    return mine;
+  };
   const kept = (day: string): MorningDay => (today !== null && today.day === day ? today : { day, upAt: null, by: null, snoozedUntil: null });
   const isOff = (day: string) => offDays.includes(day) || (bankHolidayOn(day) !== null && !onDays.includes(day) && options.office?.(day) !== true);
 
@@ -161,7 +167,7 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       log?.info?.({ morning: { at: shown.at, days: settings.days.join(","), phase: shown.phase, up: shown.upAt !== null } }, "the morning at start");
     },
     view,
-    async up(by, now) {
+    up: (by, now) => inTurn(async () => {
       const before = view(now);
       if (before.phase === "up") return { done: true, view: before };
       if (!["early", "brightening", "sound", "speaking", "snoozed"].includes(before.phase)) return { refused: notWakingTime };
@@ -169,8 +175,8 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       log?.info?.({ morning: { by, was: before.phase, slot: before.speakSlot } }, "up for the morning");
       events?.post("morning.up", { by }, now);
       return { done: true, view: view(now) };
-    },
-    async setOff(when, off, now) {
+    }),
+    setOff: (when, off, now) => inTurn(async () => {
       const day = londonNow(now).day;
       const target = when === "today" ? day : nextDay(day);
       const was = isOff(target);
@@ -186,14 +192,14 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
         log?.info?.({ morning: { dayOff: when, off } }, off ? "a day off: no morning that day" : "a day off was called off");
       }
       return { changed: was !== off, day: target, view: view(now) };
-    },
-    async snooze(by, now) {
+    }),
+    snooze: (by, now) => inTurn(async () => {
       const before = view(now);
       if (before.phase !== "speaking" && before.phase !== "snoozed") return { refused: notSpeakingTime };
       const until = new Date(now.getTime() + snoozeMinutes * 60_000).toISOString();
       await keep({ ...kept(before.day), snoozedUntil: until });
       log?.info?.({ morning: { by, slot: before.speakSlot } }, "the morning was put off for five minutes");
       return { done: true, view: view(now) };
-    },
+    }),
   };
 }

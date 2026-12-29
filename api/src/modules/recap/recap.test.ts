@@ -39,6 +39,22 @@ test("without names, the day's places are counted and timed, and no place name i
   assert.equal(recap.names, false);
 });
 
+test("a stay at home that began before midnight counts on the days it lasted through, and leaving it is never called staying in", async () => {
+  const home = (from: string, to: string | null) => ({ id: "home", name: "Example Home", from, to });
+  const said = async (span: "today" | "yesterday", visits: VisitDay[]) => (await createRecaps({ days: async () => visits }, { now: () => sunday }).day(span, true)).sentences[0];
+  const sinceFriday = [{ day: "2026-11-27", visits: [home("2026-11-27T18:00:00.000Z", null)] }];
+  assert.equal(await said("today", sinceFriday), "You stayed home today.");
+  assert.equal(await said("yesterday", sinceFriday), "You stayed home yesterday.");
+  const leftToday = [{ day: "2026-11-27", visits: [home("2026-11-27T18:00:00.000Z", "2026-11-29T10:00:00.000Z")] }];
+  assert.equal(await said("yesterday", leftToday), "You stayed home yesterday.");
+  assert.equal(await said("today", leftToday), "You were at home until 10:00.");
+  assert.equal(await said("today", [{ day: "2026-11-29", visits: [home("2026-11-29T15:00:00.000Z", null)] }, ...leftToday]), "You were at home until 10:00, and home by 15:00.");
+  const office = { id: "office", name: "Example Office", from: "2026-11-29T08:40:00.000Z", to: "2026-11-29T17:30:00.000Z" };
+  assert.equal(await said("today", [{ day: "2026-11-29", visits: [office] }, { day: "2026-11-28", visits: [home("2026-11-28T18:00:00.000Z", "2026-11-29T08:00:00.000Z")] }]), "You were at Example Office from 08:40 to 17:30.");
+  const weekend = { id: "gym", name: "Example Gym", from: "2026-11-27T20:00:00.000Z", to: "2026-11-29T16:00:00.000Z" };
+  assert.equal(await said("yesterday", [{ day: "2026-11-27", visits: [weekend] }]), "You were at Example Gym from 00:00.", "he left the day after, so no time that day");
+});
+
 test("London times follow summer time", () => {
   const facts: DayFacts = { day: "2026-07-01", up: null, stays: null, played: null, commits: null, house: null };
   assert.equal(placesSentence(facts, "today"), "I can't say where you went today.");

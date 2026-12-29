@@ -7,6 +7,7 @@ import { fetchOpenMeteo, oneDecimal, openMeteoBase, openMeteoWhy } from "./openm
 import { sourcesOf, type ForecastSettings } from "./settings.js";
 import { skyWords } from "./sky.js";
 import type { Fetched, Forecast, ForecastCompare, ForecastDay, ForecastHour, ForecastRead, ForecastSourceName, LeadGap, SourceForecast } from "./types.js";
+import { sinceWords } from "./ahead.js";
 import { createPastWeather } from "./past.js";
 import { cutWhole } from "../../unseen.js";
 
@@ -85,7 +86,7 @@ function degrees(value: number): string {
   return `${Math.round(value) === 0 ? 0 : Math.round(value)}\u00b0C`;
 }
 
-export function summaryOf(view: SourceForecast): string | null {
+export function summaryOf(view: SourceForecast, at = Date.now()): string | null {
   if (view.now === null && view.days.length === 0) return null;
   const parts: string[] = [];
   if (view.now !== null) {
@@ -99,7 +100,7 @@ export function summaryOf(view: SourceForecast): string | null {
   else if (next.length >= 6 && next.every((hour) => hour.rainChance !== null && hour.rainChance < rainUnlikely)) parts.push("dry for the next few hours");
   const today: ForecastDay | undefined = view.days[0];
   if (today !== undefined && (today.high !== null || today.low !== null)) parts.push([today.high === null ? "" : `high ${degrees(today.high)}`, today.low === null ? "" : `low ${degrees(today.low)}`].filter((one) => one !== "").join(", "));
-  if (view.stale && view.fetchedAt !== null) parts.push(`forecast from ${clock(view.fetchedAt)}`);
+  if (view.stale && view.fetchedAt !== null) parts.push(`forecast from ${sinceWords(view.fetchedAt, new Date(at))}`);
   if (parts.length === 0) return null;
   let line = parts.join("; ");
   line = line.charAt(0).toUpperCase() + line.slice(1);
@@ -345,7 +346,7 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
     const views = names.map((name) => viewOf(name, slots.get(name) as Slot, at));
     const chosen = chosenOf(names, views);
     const view = views.find((one) => one.source === chosen);
-    return { on: true, chosen, sources: views, summary: view === undefined ? null : summaryOf(view), credit: creditOf(names) };
+    return { on: true, chosen, sources: views, summary: view === undefined ? null : summaryOf(view, at), credit: creditOf(names) };
   };
 
   const round = async (skip: ReadonlySet<ForecastSourceName> = new Set()) => {

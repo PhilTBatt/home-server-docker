@@ -41,6 +41,8 @@ test("a sentence with something to lose or do, and a day still to come, is the p
     "Your refund isn't automatic: claim it before 30 December.",
     "The card we have on file has expired, so we'll skip your next delivery unless you update it by Monday 28th.",
     "Your parcel is at the depot and goes back to the sender after 29 December.",
+    "We've taken £25 off your bill, so please pay the rest by 5 January.",
+    "We've taken £25 off your rent, so please pay the rest by 5 January.",
   ];
   for (const text of points) assert.ok((pointOf(`Hello there. ${text}`, daysAgo(8), now)?.score ?? 0)  >= enoughUndated, text);
   for (const text of ["If yours is one of them please unplug it and don't use it again.", "Because your Direct Debit was cancelled we have no bank account to pay this into."]) assert.ok((pointOf(`Hello there. ${text}`, daysAgo(200), now)?.score ?? 0) >= enoughUndated, text);
@@ -58,6 +60,7 @@ test("a sentence with something to lose or do, and a day still to come, is the p
     "Our branch is open until 2pm on Christmas Eve and will then be closed until Tuesday 29 December.",
     "Tickets from £12 for our show on 9 January.",
     "Save up to £50 when you book by 3 January.",
+    "Use your £10 off before 5 January.",
   ];
   for (const text of nothing) assert.equal(pointOf(`Hello there. ${text}`, daysAgo(3), now), null, text);
   assert.equal(pointOf("Your booking will be cancelled unless you pay the balance by 2 January.", daysAgo(400), now), null, "last winter's");

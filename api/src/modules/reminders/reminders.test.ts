@@ -203,6 +203,40 @@ test("snoozing a repeating reminder adds one more time and keeps its next one", 
   assert.deepEqual([reminders.list()[0].at, reminders.list()[0].snoozedTo], ["2026-11-28T19:00:00.000Z", null]);
 });
 
+test("snoozing a one-off just before its time puts it off, so it goes off once, when the snooze ends", { timeout: 5_000 }, async () => {
+  const { reminders, sent, saves } = setUp();
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+  await reminders.snooze("0000000a", 30, at("2026-11-27T18:58:00.000Z"));
+  assert.deepEqual(readKept(JSON.stringify(saves.at(-1)))?.reminders, reminders.list(), "a restart keeps it put off");
+  await reminders.tick(at("2026-11-27T19:00:00.000Z"));
+  assert.equal(sent.length, 0);
+  await reminders.tick(at("2026-11-27T19:28:00.000Z"));
+  await reminders.tick(at("2026-11-27T19:40:00.000Z"));
+  assert.deepEqual(sent.map((one) => one.title), ["Reminder"]);
+});
+
+test("a snooze that ends before a reminder's own time, or on one that repeats, keeps that time too", { timeout: 5_000 }, async () => {
+  const { reminders } = setUp();
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask({ repeat: "daily" }), at("2026-11-27T12:00:00.000Z"));
+  await reminders.snooze("0000000a", 10, at("2026-11-27T13:00:00.000Z"));
+  await reminders.snooze("0000000b", 30, at("2026-11-27T18:58:00.000Z"));
+  assert.deepEqual(reminders.list().map((one) => [one.id, one.at, one.snoozedTo]), [["0000000a", "2026-11-27T19:00:00.000Z", "2026-11-27T13:10:00.000Z"], ["0000000b", "2026-11-27T19:00:00.000Z", "2026-11-27T19:28:00.000Z"]]);
+});
+
+test("a snooze before its time that couldn't be saved leaves its own time as it was", { timeout: 5_000 }, async () => {
+  const disk = { full: false };
+  const reminders = createReminders({ store: { load: async () => "missing", save: async () => (disk.full ? Promise.reject(new Error("disk full")) : undefined) }, send: async () => {}, makeId: () => "0000000a" });
+  await reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await reminders.add(ask(), at("2026-11-27T12:00:00.000Z"));
+  const before = reminders.list();
+  disk.full = true;
+  await assert.rejects(reminders.snooze("0000000a", 30, at("2026-11-27T18:58:00.000Z")), RemindersNotSaved);
+  assert.deepEqual(reminders.list(), before);
+});
+
 test("done removes a one-off reminder, and for a repeating one drops a snooze and keeps its next time", { timeout: 5_000 }, async () => {
   const { reminders } = setUp();
   await reminders.load(at("2026-11-27T12:00:00.000Z"));
@@ -804,6 +838,18 @@ test("the feed says when a reminder repeats, so Jarvis can cancel one time witho
   assert.deepEqual(due.map((one) => [one.text, one.repeats]), [["Take the bins out", true], ["Post the letter", undefined]]);
   const done = await reminders.done(due[0].id, at("2026-11-27T19:01:00.000Z"));
   assert.equal(done?.done?.at, "2026-12-04T19:00:00.000Z", "done on one that repeats keeps its next time");
+});
+
+test("the feed still says a reminder repeats after a restart, so cancelling one time then doesn't end it for good", { timeout: 5_000 }, async () => {
+  const before = setUp();
+  await before.reminders.load(at("2026-11-27T12:00:00.000Z"));
+  await before.reminders.add(ask({ repeat: "daily" }), at("2026-11-27T12:00:00.000Z"));
+  await before.reminders.add(ask({ text: "Post the letter" }), at("2026-11-27T12:00:00.000Z"));
+  await before.reminders.tick(at("2026-11-27T19:00:00.000Z"));
+  const after = setUp({ start: readKept(JSON.stringify(before.saves.at(-1))) });
+  await after.reminders.load(at("2026-11-27T19:00:05.000Z"));
+  assert.deepEqual(after.reminders.due(0), before.reminders.due(0));
+  assert.deepEqual(after.reminders.due(0).due.map((one) => one.repeats), [true, undefined]);
 });
 
 test("when the save fails nothing is changed, and it says so: not set, not cancelled, not snoozed, not done", async () => {

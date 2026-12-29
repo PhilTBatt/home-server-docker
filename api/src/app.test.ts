@@ -34,6 +34,8 @@ import type { GoogleParts } from "./modules/google/setup.js";
 import { standInSettings } from "./modules/google/stand-in.js";
 import type { Projector } from "./modules/projector/projector.js";
 import { createStationBoards } from "./modules/stations/board.js";
+import { londonDayOf } from "./modules/rtt/clock.js";
+import type { RepoReport } from "./modules/catchup/catchup.js";
 
 const config: Config = {
   apiToken: "test-token",
@@ -1403,6 +1405,17 @@ test("the wall's token reads the code page, saying what's off, and with chores o
   const withCommits = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, chores: false } }, catchUp: { read: async () => Promise.reject(new Error("not this")), commits: async (count) => (days.push(count), [{ repo: "alpha/one", count: 1, more: false, latestAt: new Date().toISOString(), days: [{ day: new Date().toISOString().slice(0, 10), commits: [{ sha: "abcdef1", at: new Date().toISOString(), message: "Add the code page" }] }] }]) } });
   const commits = (await withCommits.inject({ method: "GET", url: "/wall/pages/code", cookies: { wall_token: wallToken } })).json().details.commits;
   assert.deepEqual([commits.total, commits.latest[0].what, commits.latest[0].repo, days], [1, "Add the code page", "one", [28]]);
+});
+
+test("the recap doesn't say there were no commits when GitHub couldn't be read for any repo", async (t) => {
+  const failed = { repo: "alpha/one", failed: "GitHub didn't answer" };
+  const read = { repo: "alpha/two", count: 1, more: false, latestAt: new Date().toISOString(), days: [{ day: londonDayOf(Date.now()), commits: [{ sha: "abcdef1", at: new Date().toISOString(), message: "Add a page" }] }] };
+  const commitsIn = async (reports: RepoReport[]) => {
+    const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, catchUp: true }, catchUp: { ...config.catchUp, repos: ["alpha/one", "alpha/two"] }, recap: { on: true, sunday: false } }, catchUp: { read: async () => Promise.reject(new Error("not this")), commits: async () => reports } });
+    t.after(() => app.close());
+    return (await app.inject({ method: "GET", url: "/recap?span=today", headers: goodHeader })).json().facts.commits;
+  };
+  assert.deepEqual([await commitsIn([failed, failed]), await commitsIn([failed, read])], [null, 1]);
 });
 
 test("the wall's token reads the health page, from the same kept server check as the picture and the hub's own readings", async () => {

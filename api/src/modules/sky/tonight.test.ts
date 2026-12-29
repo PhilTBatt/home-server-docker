@@ -133,6 +133,19 @@ test("the planets are the ones up in the dark: the brightest before half one is 
   assert.ok(cleared !== null && cleared.main.from >= Date.parse("2026-12-24T01:00:00Z"), "not before it clears");
 });
 
+test("the planet to look for is one that's up while it's clear, at its highest before the cloud comes back", () => {
+  const until = (now: string, start: string, clear: number) => skyTonight(sea, at(now), hoursFrom(start, [...many("clear", clear), ...many("cloudy", 12)])).planets;
+  const jupiter = until("2026-12-23T21:40:00Z", "2026-12-23T21:00:00Z", 2);
+  assert.deepEqual([jupiter?.main.name, new Date(jupiter?.main.best ?? 0).toISOString(), jupiter?.scene.at], ["Jupiter", "2026-12-23T23:00:00.000Z", "2026-12-23T23:00:00.000Z"], "he's highest at half three, behind the cloud");
+  assert.equal(jupiter?.scene.planets.some((one) => one.name === "Jupiter"), true);
+  const early = until("2026-12-23T18:00:00Z", "2026-12-23T18:00:00Z", 2);
+  assert.equal(early?.main.name, "Saturn", "Jupiter isn't up until it's clouded over");
+  assert.ok(early !== null && early.main.best <= Date.parse("2026-12-23T20:00:00Z"));
+  assert.deepEqual(early.others.find((one) => one.name === "Jupiter"), { name: "Jupiter", words: "up after ten" });
+  const allNight = until("2026-12-23T21:40:00Z", "2026-12-23T21:00:00Z", 12);
+  assert.deepEqual(allNight?.main, skyTonight(sea, at("2026-12-23T21:40:00Z"), null).planets?.main);
+});
+
 test("where one thing is from another is said the way it looks: right is further round clockwise", () => {
   const here = { az: 180, alt: 40 };
   assert.equal(sideWords(here, { az: 220, alt: 41 }), "to the right");

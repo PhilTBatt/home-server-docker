@@ -234,6 +234,30 @@ test("a day off that couldn't be saved isn't set, and calling one off that could
   assert.equal((await morning.setOff("today", false, monday("05:00"))).changed, false, "nothing to save, so nothing failed");
 });
 
+test("today and tomorrow set off at the same moment are saved one at a time, and one that can't be saved doesn't undo the other", async () => {
+  const saves: MorningDay[] = [];
+  let going = 0;
+  let most = 0;
+  let fails = 1;
+  const store: MorningStore = {
+    load: async () => "missing",
+    save: async (day) => {
+      most = Math.max(most, (going += 1));
+      await new Promise((resolve) => setImmediate(resolve));
+      going -= 1;
+      if (fails-- > 0) throw new Error("Couldn't save the morning");
+      saves.push(day);
+    },
+  };
+  const morning = createMorning({ settings: { at: 6 * 60 + 45, days: weekdays }, store });
+  const [today, tomorrow] = await Promise.allSettled([morning.setOff("today", true, monday("04:50")), morning.setOff("tomorrow", true, monday("04:50"))]);
+  assert.deepEqual([today.status, tomorrow.status], ["rejected", "fulfilled"]);
+  assert.deepEqual([morning.view(monday("04:50")).dayOff, morning.view(monday("04:50")).offTomorrow], [undefined, true]);
+  await Promise.all([morning.up("phone", monday("04:50")), morning.setOff("tomorrow", false, monday("04:50"))]);
+  assert.equal(most, 1);
+  assert.deepEqual(saves.map((day) => [day.upAt, day.off]), [[null, ["2026-12-01"]], ["2026-11-30T04:50:00.000Z", ["2026-12-01"]], ["2026-11-30T04:50:00.000Z", undefined]]);
+});
+
 test("a morning file that's damaged or can't be read is moved aside, never written over", async () => {
   const dir = await mkdtemp(join(tmpdir(), "morning-aside-"));
   try {

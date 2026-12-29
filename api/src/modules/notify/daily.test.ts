@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
 import type { Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
 import type { BackupState } from "../system/backup.js";
-import { batchWith } from "./notifier.js";
-import { createDailySummary, formatLondonTime, formatUptime, londonTime, summaryFor } from "./daily.js";
+import { batchWith, holdWith } from "./notifier.js";
+import { createDailySummary, createDayStore, formatLondonTime, formatUptime, londonTime, summaryFor } from "./daily.js";
 
 const status: Status = {
   uptimeSeconds: 273600,
@@ -486,4 +489,50 @@ test("the daily summary is never held by the batcher: it's already one message f
   }
   assert.deepEqual(offered, [true]);
   assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("a restart in the summary's hour doesn't send it again, and the next day still gets its own", async () => {
+  const fetchMock = fakeNtfy();
+  const dir = await mkdtemp(join(tmpdir(), "summary-"));
+  try {
+    const path = join(dir, "daily-summary.json");
+    const started = () => createDailySummary("my-topic", async () => status, async () => [], 8, allOn, async () => 0, async () => neverRun, undefined, undefined, undefined, { store: createDayStore(path) });
+    assert.equal(await started()(new Date("2026-11-13T08:02:00Z")), true);
+    assert.equal((await stat(path)).mode & 0o777, 0o600);
+    assert.equal(await started()(new Date("2026-11-13T08:07:00Z")), false);
+    assert.equal(await started()(new Date("2026-11-14T08:02:00Z")), true);
+    assert.equal(fetchMock.mock.callCount(), 2);
+    for (const bad of ["{half", "null", "[]", '{"day":"today"}']) {
+      await writeFile(path, bad);
+      assert.equal(await createDayStore(path).load(), null, bad);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a summary bedtime still holds isn't counted as sent, so a restart that loses it sends it again", async () => {
+  const fetchMock = fakeNtfy();
+  const days: string[] = [];
+  const store = { load: async () => days.at(-1) ?? null, save: async (day: string) => void days.push(day) };
+  const started = () => createDailySummary("my-topic", async () => status, async () => [], 8, allOn, async () => 0, async () => neverRun, undefined, undefined, undefined, { store });
+  holdWith(() => true);
+  try {
+    assert.equal(await started()(new Date("2026-11-13T08:02:00Z")), true);
+  } finally {
+    holdWith(undefined);
+  }
+  assert.deepEqual([days, fetchMock.mock.callCount()], [[], 0]);
+  assert.equal(await started()(new Date("2026-11-13T08:07:00Z")), true);
+  assert.deepEqual([days, fetchMock.mock.callCount()], [["2026-11-13"], 1]);
+});
+
+test("a day that can't be saved still sends the summary once, and says so", async () => {
+  const fetchMock = fakeNtfy();
+  const warned: string[] = [];
+  const send = createDailySummary("my-topic", async () => status, async () => [], 8, allOn, async () => 0, async () => neverRun, undefined, undefined, undefined, { store: { load: async () => null, save: async () => Promise.reject(new Error("disk full")) }, warn: (message) => void warned.push(message) });
+  assert.equal(await send(new Date("2026-11-13T08:02:00Z")), true);
+  assert.equal(await send(new Date("2026-11-13T08:07:00Z")), false);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.deepEqual(warned, ["the daily summary's day couldn't be saved, so a restart this hour may send it again"]);
 });

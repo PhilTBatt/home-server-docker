@@ -217,16 +217,20 @@ export function pickOf(settings: SkySettings, eye: Eye, noon: number, dark: Dark
 export function planetsOf(settings: SkySettings, eye: Eye, noon: number, dark: Darkness, clouds: Clouds, now: number): PlanetsTonight | null {
   const from = Math.max(now, dark.from, clouds.state === "clear" ? clouds.from : 0);
   const times = steps(Math.min(from, dark.to), dark.to);
+  const until = clouds.state === "clear" ? clouds.to : dark.to;
   const all = planetNames.flatMap((name): PlanetTonight[] => {
     const up = times.map((at) => ({ at, ...eye.body(Body[name], at) })).filter((one) => one.alt >= planetLowest);
     if (up.length === 0) return [];
     const mag = Math.round(Illumination(Body[name], new Date(up[0].at)).mag * 10) / 10;
     if (mag >= nakedEye) return [];
-    const best = up.reduce((top, one) => (one.alt > top.alt ? one : top));
+    const clear = up.filter((one) => one.at <= until);
+    const best = (clear.length > 0 ? clear : up).reduce((top, one) => (one.alt > top.alt ? one : top));
     return [{ name, mag, from: up[0].at, to: up[up.length - 1].at, best: best.at, ...whole(best), direction: directionOf(best.az), outBy: up[0].at === times[0] }];
   });
   const bright = [...all].sort((a, b) => a.mag - b.mag);
-  const main = bright.find((one) => one.from - noon <= lateAfterMinutes * 60_000) ?? bright[0];
+  const seen = bright.filter((one) => one.from <= until);
+  const worth = seen.length > 0 ? seen : bright;
+  const main = worth.find((one) => one.from - noon <= lateAfterMinutes * 60_000) ?? worth[0];
   if (main === undefined) return null;
   const at = main.best;
   const spot = eye.body(Body[main.name], at);

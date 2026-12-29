@@ -197,6 +197,17 @@ test("adverts, newsletters, receipts and the rest of the noise don't reach Claud
   assert.deepEqual(let1, []);
 });
 
+test("so many pounds off, or a voucher for so many, is an advert wherever it comes in the line, and money off his own bill isn't", () => {
+  const adverts = ["\u00a310 off your next order", "Get \u00a310 off", "Here's \u00a35.50 off", "$10 off when you spend $30", "\u00a310 voucher for your next shop", "Your \u00a320 voucher is waiting"];
+  for (const subject of adverts) assert.equal(judged("Corner Shop <news@shop.example>", subject, "", listed).verdict, "rubbish", subject);
+  const his: [string, string][] = [
+    ["\u00a3150 off your energy bill: your Warm Home Discount", "We'll take it off your account by March"],
+    ["Your complaint: we've taken \u00a325 off your January bill", "Sorry about that"],
+  ];
+  for (const [subject, snippet] of his) for (const made of [listed, promotion]) assert.deepEqual([judged("Brightwell Energy <bills@brightwell.example>", subject, snippet, made)].map(({ verdict, kind }) => [verdict, kind]), [["doubtful", "bill"]], subject);
+  for (const subject of ["\u00a315 off your next payment", "We've taken \u00a350 off January's rent"]) assert.equal(judged("Brightwell Homes <hello@brightwell.example>", subject, "Sorry about the delay", listed).verdict, "doubtful", subject);
+});
+
 test("a person's email is never put down as a receipt, a thank-you or an out-of-office by a word in it, and a shop's still is", () => {
   const people: [string, string, string][] = [
     ["Robin Hill <robin.hill@gmail.com>", "the tent", "Have you still got the receipt? The shop wants it before they'll swap the pole"],

@@ -93,7 +93,13 @@ export function createOfficeStore(path: string): OfficeStore {
 export function createOfficeDays(options: { settings: OfficeSettings; store: OfficeStore; log?: OfficeLog }): OfficeDays {
   const { settings, store, log } = options;
   let oneOffs: OneOff[] = [];
+  let turn: Promise<unknown> = Promise.resolve();
 
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const mine = turn.then(run, run);
+    turn = mine.catch(() => undefined);
+    return mine;
+  };
   const current = (today: string) => oneOffs.filter((one) => one.day >= today);
   const usual = (day: string) => usuallyIn(settings.days, day);
   const dayOf = (day: string): OfficeDay => {
@@ -117,7 +123,7 @@ export function createOfficeDays(options: { settings: OfficeSettings; store: Off
     officeToday(now) {
       return dayOf(londonNow(now).day).office;
     },
-    async set(when, office, now) {
+    set: (when, office, now) => inTurn(async () => {
       const today = londonNow(now).day;
       const day = when === "today" ? today : nextDay(today);
       const before = dayOf(day);
@@ -130,6 +136,6 @@ export function createOfficeDays(options: { settings: OfficeSettings; store: Off
         log?.info?.({ office: { when, office, oneOffs: next.length } }, "a one-off day was set");
       }
       return { view: view(now), changed, day: dayOf(day) };
-    },
+    }),
   };
 }

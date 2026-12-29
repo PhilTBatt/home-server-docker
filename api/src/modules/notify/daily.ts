@@ -1,8 +1,9 @@
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { switchedOff, type Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
 import { backupMissing, type BackupState } from "../system/backup.js";
 import { appLinks } from "./app-links.js";
-import { sendToNtfy, type Notification } from "./notifier.js";
+import { sendOrHold, type Notification } from "./notifier.js";
 
 export function londonTime(now: Date): { day: string; hour: number } {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -91,6 +92,23 @@ export function summaryFor(status: Status, problems: Problem[], features: Featur
   return { title: "Home Hub: daily summary", message: lines.join("\n"), tags: "memo", click: appLinks.health };
 }
 
+export type DayStore = { load(): Promise<string | null>; save(day: string): Promise<void> };
+
+export function createDayStore(path: string): DayStore {
+  return {
+    async load() {
+      const value: unknown = await readFile(path, "utf8").then(JSON.parse).catch(() => null);
+      const day = typeof value === "object" && value !== null ? (value as Record<string, unknown>).day : null;
+      return typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day) ? day : null;
+    },
+    async save(day) {
+      const temporary = `${path}.tmp`;
+      await writeFile(temporary, JSON.stringify({ day }), { mode: 0o600 });
+      await rename(temporary, path);
+    },
+  };
+}
+
 export function createDailySummary(
   topic: string,
   getStatus: () => Promise<Status>,
@@ -101,12 +119,17 @@ export function createDailySummary(
   getBackup: () => Promise<BackupState>,
   getDeals?: () => DealCount,
   getExpiring?: (now: Date) => Promise<string | null>,
-  backupStaleDays?: number
+  backupStaleDays?: number,
+  kept: { store?: DayStore; warn?: (message: string) => void } = {},
 ) {
-  let lastSentDay = "";
+  let lastSentDay: string | null = null;
   return async function sendIfDue(now: Date): Promise<boolean> {
     const time = londonTime(now);
-    if (time.hour !== hour || time.day === lastSentDay) {
+    if (time.hour !== hour) {
+      return false;
+    }
+    lastSentDay ??= (await kept.store?.load()) ?? "";
+    if (time.day === lastSentDay) {
       return false;
     }
     const status = await getStatus();
@@ -114,8 +137,9 @@ export function createDailySummary(
     const waiting = features.memoryInbox ? await getWaiting().catch(() => null) : null;
     const backup = await getBackup().catch(() => null);
     const expiring = getExpiring === undefined ? undefined : await getExpiring(now).catch(() => unreadExpiryLine);
-    await sendToNtfy(topic, { ...summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring, backupStaleDays, now), unbatched: true });
+    const went = await sendOrHold(topic, { ...summaryFor(status, problems, features, waiting, backup, getDeals?.(), expiring, backupStaleDays, now), unbatched: true });
     lastSentDay = time.day;
+    if (went === "sent") await kept.store?.save(time.day).catch(() => kept.warn?.("the daily summary's day couldn't be saved, so a restart this hour may send it again"));
     return true;
   };
 }

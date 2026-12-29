@@ -126,6 +126,7 @@ test("a long line is cut to the build list's size at a word, and never halves an
   const cut = buildWordsOf(long) ?? "";
   assert.ok([...cut].length <= patchesCaps.askedWords);
   assert.match(cut, /^word( word)*…$/);
+  assert.match(buildWordsOf(`${"word ".repeat(27)}x${"😀".repeat(4)}`) ?? "", /^word( word)*…$/, "one that only its emoji take past the size is cut too, never refused");
   const emoji = buildWordsOf("😀".repeat(200)) ?? "";
   assert.ok([...emoji].length <= patchesCaps.askedWords && emoji.endsWith("…"));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emoji));

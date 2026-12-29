@@ -1,7 +1,9 @@
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import type { HubEvent } from "../events/feed.js";
 import { bankHolidayOn } from "../google/holidays.js";
+import { nightEndsMinutes } from "../goodnight/goodnight.js";
 import { londonAt, nextDay, nextLondon, type Mode } from "../modes/modes.js";
+import { saidWhen } from "../office/days.js";
 import type { Asked, Reminder } from "../reminders/reminders.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 
@@ -12,7 +14,7 @@ export type PatternKind = "snooze" | "bedtime" | "trains" | "backup";
 export type Pattern = { key: string; kind: PatternKind; seen: string; offer: string; at: string | null };
 export type Context = { reminders: Reminder[] | null; bedtimeFrom: number | null; trainDays: string[] | null; trainReminder: number | null };
 export type Action = { kind: "snooze"; id: string; minutes: number } | { kind: "done"; id: string } | { kind: "add"; asked: Asked };
-export type PatternStore = { load(): Promise<Kept | "missing" | null>; save(kept: Kept): Promise<void> };
+export type PatternStore = { load(): Promise<Kept | "missing" | null>; save(kept: Kept): Promise<void>; removeAside?(): Promise<void> };
 
 export const keptDays = 14;
 export const keptOffersMs = 8 * 24 * 60 * 60 * 1000;
@@ -114,6 +116,7 @@ export function createPatternStore(path: string): PatternStore {
         throw new Error("Couldn't save the patterns");
       }
     },
+    removeAside: () => rm(`${path}.bad`, { force: true }),
   };
 }
 
@@ -274,9 +277,9 @@ export function blockedBy(kept: Kept, now: Date, mode: Mode | null): "bedtime" |
 }
 
 function sameMinutesTomorrow(reminder: Reminder, now: Date): number {
-  const due = Date.parse(reminder.first);
-  const tomorrow = nextDay(londonNow(now).day);
-  const at = londonAt(tomorrow, londonNow(new Date(due)).minutes);
+  const { day } = londonNow(now);
+  const { minutes } = londonNow(new Date(Date.parse(reminder.first)));
+  const at = londonAt(minutes >= nightEndsMinutes && saidWhen("tomorrow", now) === "today" ? day : nextDay(day), minutes);
   return Math.max(1, Math.ceil((at.getTime() - now.getTime()) / 60_000));
 }
 

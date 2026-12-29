@@ -20,6 +20,9 @@ function memory(makeIds: string[] = ["0a1b2c3d", "1a1b2c3d", "2a1b2c3d"]) {
 test("a routine is a name of 2 to 40 characters and 1 to 5 steps of 2 to 100, with nothing else, tidied of hidden characters and extra spaces", () => {
   assert.deepEqual(readRoutineAsk({ name: " I'm  off ", steps: ["I'm up", "keep the trains up"] }), { name: "I'm off", steps: ["I'm up", "keep the trains up"] });
   for (const body of [{ name: "x", steps: ["ok"] }, { name: "fine", steps: [] }, { name: "fine", steps: ["a"] }, { name: "fine", steps: Array(6).fill("ok go") }, { name: "fine", steps: "ok go" }, { name: "fine", steps: ["ok"], extra: 1 }, { name: "y".repeat(41), steps: ["ok"] }, null, []]) assert.equal(readRoutineAsk(body), null, JSON.stringify(body));
+  const whole = `${"y".repeat(49)} ${"z".repeat(50)}`;
+  assert.deepEqual(readRoutineAsk({ name: "n".repeat(40), steps: [`  ${whole.replace(" ", " ".repeat(900))}  `] }), { name: "n".repeat(40), steps: [whole] });
+  for (const body of [{ name: "fine", steps: [`${whole} and then the rest`] }, { name: `${"n".repeat(40)} and more`, steps: ["ok go"] }]) assert.equal(readRoutineAsk(body), null, "a space just past the end doesn't let it in cut short");
   assert.equal(sameName("I'm off!", "im OFF"), false);
   assert.equal(sameName("I'm off!", "i'm  OFF"), true);
 });

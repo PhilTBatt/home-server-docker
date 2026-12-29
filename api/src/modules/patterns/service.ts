@@ -29,6 +29,7 @@ export function createPatterns(options: { store: PatternStore; feed: Pick<EventF
   const { log } = options;
   let kept: Kept = emptyKept(new Date());
   let saving: Promise<void> = Promise.resolve();
+  const accepting = new Set<string>();
 
   function save(): Promise<void> {
     const snapshot: Kept = JSON.parse(JSON.stringify(kept)) as Kept;
@@ -71,7 +72,7 @@ export function createPatterns(options: { store: PatternStore; feed: Pick<EventF
     async forget(now) {
       kept = { ...emptyKept(now), seq: kept.seq };
       const snapshot: Kept = JSON.parse(JSON.stringify(kept)) as Kept;
-      const writing = saving.then(() => options.store.save(snapshot));
+      const writing = saving.then(() => options.store.save(snapshot)).then(() => options.store.removeAside?.());
       saving = writing.catch(() => undefined);
       await writing;
       log?.info?.({ seq: kept.seq }, "the patterns were forgotten");
@@ -97,26 +98,31 @@ export function createPatterns(options: { store: PatternStore; feed: Pick<EventF
       if (options.mode() === "guest") return { refused: "No suggestions in guest mode", status: 409 };
       const offer = [...kept.offers].reverse().find((one) => one.key === key && now.getTime() - Date.parse(one.at) < acceptWithinMs);
       if (offer === undefined) return { refused: "That suggestion wasn't offered in the last 12 hours: offer it first", status: 409 };
-      if (offer.accepted) return { refused: "That suggestion was already done", status: 409 };
+      if (offer.accepted || accepting.has(key)) return { refused: "That suggestion was already done", status: 409 };
       const context = options.context();
       const pattern = findPatterns(kept, now, context).find((one) => one.key === key);
       const action = pattern === undefined ? null : actionFor(pattern, now, context);
       if (action === null || options.reminders === undefined) return { refused: "That pattern isn't there any more, so nothing was changed", status: 409 };
       let done: string;
-      if (action.kind === "snooze") {
-        const result = await options.reminders.snooze(action.id, action.minutes, now);
-        if (result === null || "refused" in result) return { refused: "The reminder couldn't be moved", status: 409 };
-        done = `moved the reminder ${action.id} to tomorrow`;
-      } else if (action.kind === "done") {
-        const result = await options.reminders.done(action.id, now);
-        if (result === null) return { refused: "The reminder couldn't be skipped", status: 409 };
-        done = `skipped the reminder ${action.id} until its next time`;
-      } else {
-        const result = await options.reminders.add(action.asked, now);
-        if ("refused" in result) return { refused: result.refused, status: 409 };
-        done = action.asked.kind === "mode" ? `set a timed switch to bedtime every night, the reminder ${result.added.id}` : `set the reminder ${result.added.id}`;
+      accepting.add(key);
+      try {
+        if (action.kind === "snooze") {
+          const result = await options.reminders.snooze(action.id, action.minutes, now);
+          if (result === null || "refused" in result) return { refused: "The reminder couldn't be moved", status: 409 };
+          done = `moved the reminder ${action.id} to tomorrow`;
+        } else if (action.kind === "done") {
+          const result = await options.reminders.done(action.id, now);
+          if (result === null) return { refused: "The reminder couldn't be skipped", status: 409 };
+          done = `skipped the reminder ${action.id} until its next time`;
+        } else {
+          const result = await options.reminders.add(action.asked, now);
+          if ("refused" in result) return { refused: result.refused, status: 409 };
+          done = action.asked.kind === "mode" ? `set a timed switch to bedtime every night, the reminder ${result.added.id}` : `set the reminder ${result.added.id}`;
+        }
+        offer.accepted = true;
+      } finally {
+        accepting.delete(key);
       }
-      offer.accepted = true;
       log?.info?.({ key, action: action.kind }, "a pattern's suggestion was done after Phil's yes");
       await save();
       return { done };

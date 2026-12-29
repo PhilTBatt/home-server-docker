@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { GoogleAccountId } from "../google/settings.js";
+import { googleAccountIds, type GoogleAccountId } from "../google/settings.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { costOf } from "./cost.js";
@@ -129,6 +129,7 @@ export function createLook(options: {
   const pauses = new Map<string, string>();
   const record = () => store.data().look;
   let farthest = 0;
+  let counted: readonly GoogleAccountId[] = [];
   const shutWhy = () => (options.locked() ? lookWhy.locked : options.guest() ? lookWhy.guest : null);
 
   function shut(): void {
@@ -192,6 +193,7 @@ export function createLook(options: {
       Object.assign(record(), { state: "failed", why: lookWhy.nobody });
       return;
     }
+    counted = accounts.map((one) => one.id);
     const counts = await Promise.allSettled(
       accounts.map(async ({ id }) => {
         const historyId = await patiently(id, false, signal, (one) => box.latest(id, one));
@@ -339,7 +341,10 @@ export function createLook(options: {
   async function looking(signal: AbortSignal): Promise<void> {
     const look = record();
     sift.wake();
-    const all = await step("accounts", false, signal, () => readyAccounts());
+    const signedIn = await step("accounts", false, signal, () => box.accounts());
+    const all = signedIn.filter((one) => one.ready).map(({ id, label }) => ({ id, label }));
+    const away = googleAccountIds.filter((id) => !all.some((one) => one.id === id) && (counted.includes(id) || look.through[id].lost || look.through[id].sent !== 0));
+    const each = [...all, ...away.map((id) => ({ id, label: signedIn.find((one) => one.id === id)?.label ?? null }))];
     const accounts = all.filter((one) => !look.through[one.id].lost);
     if (accounts.length === 0) {
       Object.assign(look, { state: "failed", why: lookWhy.nobody });
@@ -375,9 +380,10 @@ export function createLook(options: {
     for (const { id } of accounts) if (!lost.some((one) => one.id === id)) data.missed[id] = null;
     Object.assign(data.aside, { judged: null, key: null });
     const found = options.found();
-    const waitWhy = later === 0 ? null : few ? `The last ${later} couldn't be finished, so they're gone through with each day's new email` : `${named(unread)} couldn't be read near the end, so ${later} of its emails wait until it can be`;
+    const waitWhy = later === 0 ? null : few ? `The last ${later} couldn't be finished, so they're gone through with each day's new email` : `${named(each.filter((one) => holding.has(one.id)))} couldn't be read near the end, so ${later} of its emails wait until it can be`;
     for (const { id } of lost) look.through[id].lost = true;
-    const without = all.filter((one) => look.through[one.id].lost);
+    for (const id of away) if (look.through[id].group < lookQueries(0).length || look.through[id].scan !== null) look.through[id].lost = true;
+    const without = each.filter((one) => look.through[one.id].lost);
     Object.assign(look, { state: "done", why: without.length === 0 ? waitWhy : lostWhy(without), finishedAt: now() });
     await store.save().catch(() => store.changed());
     options.log?.({ event: "finished", heads: look.done, sorted: look.sorted, full: look.full, left, later, found }, "finished looking through the email");

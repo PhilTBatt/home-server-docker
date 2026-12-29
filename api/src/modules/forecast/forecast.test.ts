@@ -71,6 +71,17 @@ test("a failed fetch keeps the last good forecast, says why in fixed words, and 
   assert.ok(!JSON.stringify(read).includes("secret detail"));
 });
 
+test("a kept forecast from another London day says which day it's from", async (t) => {
+  const { forecast, state } = await world(t, "openmeteo");
+  await forecast.refresh();
+  state.openMeteo = () => ({ status: 500, body: {} });
+  state.at += 26 * 60 * 60_000;
+  await forecast.refresh();
+  assert.ok(forecast.read().summary?.endsWith("; forecast from 12:05 yesterday"), forecast.read().summary ?? "");
+  state.at += 24 * 60 * 60_000;
+  assert.ok(forecast.read().summary?.endsWith("; forecast from 12:05 on Sunday"), forecast.read().summary ?? "");
+});
+
 test("concurrent refreshes share one fetch", async (t) => {
   const { forecast, om } = await world(t, "openmeteo");
   await Promise.all([forecast.refresh(), forecast.refresh(), forecast.refresh()]);

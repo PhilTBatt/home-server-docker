@@ -193,19 +193,20 @@ export function hidesIn(says: Declared, name: string): boolean {
   const opacity = of("opacity") ?? /opacity\(\s*=?\s*([\d.]+%?)/.exec(of("filter") ?? "")?.[1];
   if (opacity !== undefined && (/^(?:calc|min|max|clamp|var)\(/.test(opacity) || Number.parseFloat(opacity) / (opacity.endsWith("%") ? 100 : 1) <= 0.1)) return true;
   if (/opacity\s*=\s*[0-9](?!\d)/.test(of("filter") ?? "")) return true;
-  if (/^(?:0|0?\.0*[1-9]?\d*|[0-9]%)$/.test(of("zoom") ?? "") && Number.parseFloat(of("zoom") ?? "1") < 0.2) return true;
+  const zoom = of("zoom") ?? "1";
+  if (Number.parseFloat(zoom) / (zoom.endsWith("%") ? 100 : 1) < 0.2) return true;
   const tall = of("line-height");
   if (zero(tall !== undefined && /^\d*\.?\d+$/.test(tall) ? `${tall}em` : tall, 1) && /hidden|clip/.test(of("overflow") ?? "")) return true;
   if (/hidden|clip/.test(`${of("overflow") ?? ""} ${of("overflow-x") ?? ""} ${of("overflow-y") ?? ""}`) && ["height", "max-height", "width", "max-width"].some((key) => zero(of(key)))) return true;
   if (/^rect\(\s*[01](?:px)?[\s,]+[01](?:px)?[\s,]+[01](?:px)?[\s,]+[01](?:px)?\s*\)$/.test(of("clip") ?? "")) return true;
   const clip = of("clip-path") ?? of("-webkit-clip-path") ?? "";
   if (/^inset\(\s*(?:[5-9]\d|\d{3})(?:\.\d+)?%/.test(clip) || /^(?:circle|ellipse)\(\s*0/.test(clip) || /^polygon\(\s*0(?:px|%)? 0(?:px|%)?\s*,\s*0(?:px|%)? 0(?:px|%)?\s*,\s*0(?:px|%)? 0/.test(clip)) return true;
-  const turned = `${of("transform") ?? ""} ${of("-webkit-transform") ?? ""} scale(${of("scale") ?? "1"}) translate(${of("translate") ?? "0"})`;
-  if (/scale(?:3d|x|y)?\(\s*(?:0(?:\.0\d*)?|\.0\d*)\s*[,)]/.test(turned) || /scale\(\s*[\d.]+\s*[, ]\s*0(?:\.0\d*)?\s*\)/.test(turned)) return true;
+  const turned = `${of("transform") ?? ""} ${of("-webkit-transform") ?? ""} scale(${(of("scale") ?? "1").replace(/[\s,]+/g, ",")}) translate(${(of("translate") ?? "0").replace(/[\s,]+/g, ",")})`;
+  if (/scale(?:3d|x|y)?\(\s*(?:0(?:\.0\d*)?|\.0\d*|\d?(?:\.\d+)?%)\s*[,)]/.test(turned) || /scale\(\s*[\d.]+%?\s*[, ]\s*(?:0(?:\.0\d*)?|\d?(?:\.\d+)?%)\s*\)/.test(turned)) return true;
   if ([...turned.matchAll(/translate(?:3d|x|y)?\(([^()]{0,80})\)/g)].some((one) => one[1].split(",").some((part) => Math.abs(lengthOf(part, 16, 100) ?? 0) >= farRight || (lengthOf(part, 16, 100) ?? 0) <= -farAway))) return true;
   if (["text-indent", "margin", "margin-left", "margin-top", "margin-right", "margin-bottom", "letter-spacing"].some((key) => gone(of(key))) || (lengthOf(of("letter-spacing") ?? "0") ?? 0) <= -5) return true;
   if ((lengthOf(of("text-indent") ?? "0") ?? 0) >= farRight) return true;
-  if (/^(?:absolute|fixed|relative|sticky)$/.test(of("position") ?? "") && ["left", "top", "right", "bottom", "inset"].some((key) => gone(of(key)) || (lengthOf(of(key) ?? "0", 16, 100) ?? 0) >= farRight)) return true;
+  if (/^(?:absolute|fixed|relative|sticky)$/.test(of("position") ?? "") && ["left", "top", "right", "bottom", "inset"].some((key) => gone(of(key)) || (of(key) ?? "0").split(/\s+/).some((one) => (lengthOf(one, 16, 100) ?? 0) >= farRight))) return true;
   return false;
 }
 
@@ -233,8 +234,8 @@ function partIn(text: string): Part | null {
     if (found[1] !== undefined) part.tag = found[1] === "*" ? null : found[1].toLowerCase();
     else if (found[2] !== undefined) part.id = unescaped(found[2]).toLowerCase();
     else if (found[3] !== undefined) part.classes.push(unescaped(found[3]).toLowerCase());
-    else if (found[4] !== undefined) part.has.push({ name: found[4].toLowerCase(), how: found[5] ?? "", value: (found[6] ?? found[7] ?? found[8] ?? "").toLowerCase() });
-    else if (found[9] !== undefined && /^:(?::|root|hover|focus|active|visited|target|checked|disabled|before|after|first-letter|first-line|placeholder)/i.test(found[9])) return null;
+    else if (found[4] !== undefined) part.has.push({ name: found[4].toLowerCase(), how: found[5] ?? "", value: unescaped(found[6] ?? found[7] ?? found[8] ?? "").toLowerCase() });
+    else if (found[9] !== undefined && /^:(?::|root|hover|focus|active|visited|target|checked|disabled|before|after|first-letter|first-line|placeholder|empty)/i.test(found[9])) return null;
     rest = rest.slice(found[0].length);
   }
   return part;
@@ -242,7 +243,10 @@ function partIn(text: string): Part | null {
 
 function selectorIn(text: string): Omit<Rule, "says"> | null {
   if (text.length > mostSelector) return null;
-  const pieces = text.trim().replace(/\([^()]*\)/g, (inside) => inside.replace(/\s+/g, "")).replace(/\s*>\s*/g, " ").replace(/\s*[+~](?!=)\s*/g, " + ").split(/\s+(?![^[]*\])/);
+  const pieces = text
+    .trim()
+    .replace(/\\([0-9a-f]{1,6})\s?|\\[^]|\[(?:"[^"]*"|'[^']*'|[^[\]"'])*\]|\((?:[^()]|\([^()]*\))*\)|\s*>\s*|\s*[+~](?!=)\s*/gi, (found, hex?: string) => (hex !== undefined ? `\\${hex.padStart(6, "0")}` : /^[\\[]/.test(found) ? found : found.startsWith("(") ? found.replace(/\s+/g, "") : found.includes(">") ? " " : " + "))
+    .split(/\s+(?![^[]*\])/);
   const parts: Part[] = [];
   for (let i = 0; i < pieces.length; i += 1) {
     if (pieces[i] === "+" || pieces[i + 1] === "+" || pieces[i] === "") continue;

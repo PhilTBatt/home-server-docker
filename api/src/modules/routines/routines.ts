@@ -71,7 +71,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function plainOf(value: unknown, least: number, most: number): string | null {
   if (typeof value !== "string") return null;
-  const text = cleanText(value, most + 1).replace(/\s+/g, " ").trim();
+  const text = cleanText(value, Infinity).replace(/\s+/g, " ").trim();
   const length = [...text].length;
   return length < least || length > most ? null : text;
 }

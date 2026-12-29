@@ -70,6 +70,13 @@ export function upOf(events: HubEvent[]): string | null {
   return up === undefined ? null : clockOf(up.at);
 }
 
+export function visitsIn(days: VisitDay[], from: number, to: number): DayVisit[] {
+  return days
+    .flatMap((one) => one.visits)
+    .filter((visit) => Date.parse(visit.from) < to && (visit.to === null || Date.parse(visit.to) > from))
+    .map((visit) => ({ ...visit, from: Date.parse(visit.from) < from ? new Date(from).toISOString() : visit.from, to: visit.to !== null && Date.parse(visit.to) >= to ? null : visit.to }));
+}
+
 export function staysOf(visits: DayVisit[], names: boolean): Stay[] {
   return [...visits].sort((a, b) => Date.parse(a.from) - Date.parse(b.from)).map((visit) => ({ name: names ? visit.name : null, home: visit.id === homePlace, from: clockOf(visit.from), to: visit.to === null ? null : clockOf(visit.to) }));
 }
@@ -104,13 +111,19 @@ function stayWords(stay: Stay): string {
   return stay.to === null ? `${stay.name ?? "one of your places"} from ${stay.from}` : `${stay.name ?? "one of your places"} from ${stay.from} to ${stay.to}`;
 }
 
+function homeWords(stays: Stay[], when: string): string {
+  const last = stays[stays.length - 1];
+  if (last.to !== null) return `you were at home until ${last.to}`;
+  return stays.length === 1 ? `you stayed home ${when}` : `you were at home until ${stays[0].to}, and home by ${last.from}`;
+}
+
 export function placesSentence(facts: DayFacts, when: string): string {
   if (facts.stays === null) return facts.up === null ? `I can't say where you went ${when}.` : `You were up at ${facts.up}.`;
   const away = facts.stays.filter((stay) => !stay.home);
   const homeAfter = facts.stays.filter((stay) => stay.home && (away.length === 0 || stay.from >= away[away.length - 1].from));
   const up = facts.up === null ? "" : `You were up at ${facts.up}, then `;
   const start = (text: string) => (up === "" ? `${capital(text)}` : `${up}${text}`);
-  if (away.length === 0) return facts.stays.length === 0 ? (facts.up === null ? `The hub didn't see you at any of your places ${when}.` : `You were up at ${facts.up}.`) : `${start(`you stayed home ${when}`)}.`;
+  if (away.length === 0) return facts.stays.length === 0 ? (facts.up === null ? `The hub didn't see you at any of your places ${when}.` : `You were up at ${facts.up}.`) : `${start(homeWords(facts.stays, when))}.`;
   const back = homeAfter.length > 0 && away[away.length - 1].to !== null ? `, and home by ${homeAfter[homeAfter.length - 1].from}` : "";
   if (away.every((stay) => stay.name === null)) {
     const first = away[0].from;
@@ -200,11 +213,10 @@ export function createRecaps(sources: RecapSources, options: { waitMs?: number; 
       const to = span === "today" ? at.getTime() : londonMidnight(today);
       const [visits, played, commits] = await Promise.all([visitDays(), sources.played === undefined ? null : within(() => (sources.played as NonNullable<RecapSources["played"]>)(from, to), waitMs), commitDays(weekDays, at)]);
       const events = sources.events?.(day) ?? null;
-      const found = visits?.find((one) => one.day === day);
       const facts: DayFacts = {
         day,
         up: events === null ? null : upOf(events),
-        stays: visits === null ? null : staysOf(found?.visits ?? [], names),
+        stays: visits === null ? null : staysOf(visitsIn(visits, from, to), names),
         played: played === null ? null : Math.round(played),
         commits: commits === null ? null : (commits.get(day) ?? 0),
         house: events === null ? null : houseOf(events),
