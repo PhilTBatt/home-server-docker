@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hub_ground"
+    android:clickable="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp"
+    android:theme="@android:style/ThemeOverlay.Material.Dark">
+
+    <ImageView
+        android:layout_width="160dp"
+        android:layout_height="160dp"
+        android:alpha="0.55"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ring" />
+
+    <LinearLayout
+        android:id="@+id/away_about"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="invisible">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="@string/away_title"
+            android:textColor="#E4ECF5"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/away_words"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="#A9B8CA"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/away_retry"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/dark_button"
+            android:paddingHorizontal="28dp"
+            android:text="@string/away_retry"
+            android:textAllCaps="false"
+            android:textColor="#E4ECF5"
+            android:textSize="16sp" />
+    </LinearLayout>
+</LinearLayout>

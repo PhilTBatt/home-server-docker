@@ -42,6 +42,7 @@ const agents: [string, string][] = [
   ["Mozilla/5.0 (Linux; Android 11; X96Q Build/RP1A.200720.011; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Safari/537.36", "TV \u00b7 Chrome"],
   ["Mozilla/5.0 (Linux; Android 11; X96Q Build/RP1A.200720.011; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Safari/537.36 Fully/1.55.3", "TV \u00b7 Fully Kiosk"],
   ["Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36", "Android phone \u00b7 Chrome"],
+  ["Mozilla/5.0 (Linux; Android 16; Pixel 7 Build/BP2A.250605.031; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 HomeHubApp/1", "Android phone \u00b7 Home Hub app"],
   ["Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Unknown device \u00b7 Chrome"],
   ["curl/8.5.0", "Unknown device \u00b7 Other browser"],
   ["", "Unknown device \u00b7 Other browser"],

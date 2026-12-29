@@ -8,7 +8,7 @@ export const sessionDays = 60;
 export const sessionLifeMs = sessionDays * 24 * 60 * 60 * 1000;
 export const seenWriteMs = 5 * 60 * 1000;
 export const deviceWords = ["Android phone", "iPhone", "iPad", "Windows PC", "Mac", "Linux PC", "Xbox", "TV", "Unknown device"] as const;
-export const browserWords = ["Chrome", "Edge", "Firefox", "Safari", "Samsung Internet", "Fully Kiosk", "Other browser"] as const;
+export const browserWords = ["Chrome", "Edge", "Firefox", "Safari", "Samsung Internet", "Fully Kiosk", "Home Hub app", "Other browser"] as const;
 export const badStoreMessage = "the login sessions file couldn't be used, so every device logs in again";
 export const tokenChangedMessage = "the hub's token isn't the one these logins were made with, so every device logs in again";
 export const fingerprintLabel = "home-hub login sessions v1";
@@ -85,7 +85,8 @@ export function labelFor(userAgent: string | undefined): string {
     : /Linux|X11|CrOS/.test(agent) ? "Linux PC"
     : "Unknown device";
   const browser =
-    /Fully/.test(agent) ? "Fully Kiosk"
+    /HomeHubApp\//.test(agent) ? "Home Hub app"
+    : /Fully/.test(agent) ? "Fully Kiosk"
     : /SamsungBrowser\//.test(agent) ? "Samsung Internet"
     : /Edg(e|A|iOS)?\//.test(agent) ? "Edge"
     : /Firefox\/|FxiOS\//.test(agent) ? "Firefox"

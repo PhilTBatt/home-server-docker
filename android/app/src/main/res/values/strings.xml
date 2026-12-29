@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Home Hub</string>
+    <string name="away_title">Can\'t reach the hub</string>
+    <string name="away_words">%1$s.\nTrying again by itself in %2$d seconds.</string>
+    <string name="away_retry">Try now</string>
+</resources>

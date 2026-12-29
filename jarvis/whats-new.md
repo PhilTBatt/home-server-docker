@@ -303,6 +303,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 JARVIS_HUB_TOOLS: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
 - 2026-12-28: If an update stops anything on the server coming back up, me included, it notices by itself now and the last lot of patches is taken back out.
 - 2026-12-28: When the disk's filling up, you can clear what old builds left behind, from the server's terminal. It only says what would go and how much that frees until you tell it to clear.
+- 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
+- 2026-12-29: There's an Android app of your own for the hub, to put on your phone from the laptop with Android Studio. It opens the hub full screen, with a login of its own that you can end from Security on your phone's page.
 
 ## Already told
 
