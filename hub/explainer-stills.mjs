@@ -68,19 +68,24 @@ export function draw({ film, loaded, basisOf, tan }, t, width, height) {
       const size = Math.hypot(...n) || 1;
       const away = dot(n, sub([world[a], world[a + 1], world[a + 2]], basis.eye)) > 0;
       const shine = 0.3 + 0.5 * Math.abs(dot(n, basis.forward)) / size + 0.2 * Math.max(0, n[2] / size);
+      const [za, zb, zc] = [flat[a + 2], flat[b + 2], flat[c + 2]];
+      const [sa, sb, sc] = cut === null ? [0, 0, 0] : [world[a + cut.axis], world[b + cut.axis], world[c + cut.axis]];
       for (let y = top; y <= bottom; y += 1) {
+        const py = y + 0.5;
         for (let x = left; x <= right; x += 1) {
-          const [px, py] = [x + 0.5, y + 0.5];
+          const px = x + 0.5;
           const wa = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+          if (wa < 0) continue;
           const wb = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+          if (wb < 0) continue;
           const wc = 1 - wa - wb;
-          if (wa < 0 || wb < 0 || wc < 0) continue;
-          const over = wa / flat[a + 2] + wb / flat[b + 2] + wc / flat[c + 2];
+          if (wc < 0) continue;
+          const over = wa / za + wb / zb + wc / zc;
           const deep = 1 / over;
           const here = y * width + x;
           if (deep >= into[here]) continue;
           if (cut !== null) {
-            const place = (wa * world[a + cut.axis] / flat[a + 2] + wb * world[b + cut.axis] / flat[b + 2] + wc * world[c + cut.axis] / flat[c + 2]) * deep;
+            const place = (wa * sa / za + wb * sb / zb + wc * sc / zc) * deep;
             if ((place - cut.at) * cut.keep < 0) continue;
           }
           into[here] = deep;

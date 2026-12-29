@@ -1074,13 +1074,44 @@ export class PageDocument extends PageTarget {
     return found;
   }
 
-  /** @param {string} selector */
-  querySelectorAll(selector) {
-    return this.documentElement.querySelectorAll(selector);
+  /**
+   * @param {string} selector
+   * @returns {PageElement | null | undefined}
+   */
+  under(selector) {
+    const chains = readSelector(selector);
+    const id = chains.length === 1 ? chains[0][0]?.simple.id : null;
+    if (id === null || id === undefined || id === "") return undefined;
+    const some = [...this.named(id)].filter((one) => one.id === id && one.isConnected);
+    return some.length > 1 ? undefined : (some[0] ?? null);
   }
 
-  /** @param {string} selector */
+  /**
+   * @param {string} selector
+   * @returns {PageElement[]}
+   */
+  querySelectorAll(selector) {
+    const top = this.under(selector);
+    if (top === undefined || top === this.documentElement) return this.documentElement.querySelectorAll(selector);
+    const chains = readSelector(selector);
+    if (top === null) return [];
+    if (chains[0].length === 1) return top.fitsAny(chains, this.documentElement) ? [top] : [];
+    /** @type {PageElement[]} */
+    const all = [];
+    top.everyOf(chains, this.documentElement, all);
+    return all;
+  }
+
+  /**
+   * @param {string} selector
+   * @returns {PageElement | null}
+   */
   querySelector(selector) {
-    return this.documentElement.querySelector(selector);
+    const top = this.under(selector);
+    if (top === undefined || top === this.documentElement) return this.documentElement.querySelector(selector);
+    const chains = readSelector(selector);
+    if (top === null) return null;
+    if (chains[0].length === 1) return top.fitsAny(chains, this.documentElement) ? top : null;
+    return top.firstOf(chains, this.documentElement);
   }
 }
