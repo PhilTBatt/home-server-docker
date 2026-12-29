@@ -34,6 +34,9 @@ services:
     image: louislam/uptime-kuma:2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
     container_name: kuma
     restart: unless-stopped
+    command: ["sh", "-c", "setcap -r /usr/bin/ping; exec node server/server.js"]
+    cap_drop:
+      - NET_RAW
     security_opt:
       - no-new-privileges:true
     environment:
