@@ -75,7 +75,7 @@ private fun oneOf(train: Train): String = when {
     else -> train.leaves
 }
 
-private fun andWords(words: List<String>): String = if (words.size < 2) words.joinToString() else "${words.dropLast(1).joinToString()} and ${words.last()}"
+fun andWords(words: List<String>): String = if (words.size < 2) words.joinToString() else "${words.dropLast(1).joinToString()} and ${words.last()}"
 
 private fun othersOf(next: Trains.Next): String? {
     val before = if (next.before.isEmpty()) null else "${andWords(next.before)} cancelled"

@@ -389,3 +389,29 @@ test("a train he's on stays his until it gets in, past the end of the morning to
   assert.deepEqual([riding.way, riding.train?.leaves, riding.train?.onIt], ["out", "08:51", true]);
   assert.equal((await my.read(at("09:46"))).way, "home");
 });
+
+test("his train cancelled after he set off makes the next one his, before it goes and after it has left the board", async () => {
+  const off = (due: string) => departure(due, "Cancelled", null, true);
+  let rows = [off("18:51"), departure("19:06"), departure("19:21")];
+  const { my } = reader({ his: () => ({ train: "18:51", going: true }) }, () => board(rows));
+  const see = async (clock: string) => { const { train } = await my.read(at(clock)); return [train?.leaves, train?.onIt, train?.insteadOf]; };
+  assert.deepEqual(await see("18:55"), ["19:06", false, "18:51"]);
+  rows = [departure("19:06"), departure("19:21")];
+  assert.deepEqual(await see("18:58"), ["19:06", false, "18:51"], "the cancelled one has gone from the board");
+  rows = [off("18:51"), departure("19:21")];
+  assert.deepEqual(await see("19:09"), ["19:06", true, "18:51"], "the cancelled one is still listed after his has gone");
+  rows = [departure("19:21")];
+  assert.deepEqual(await see("19:12"), ["19:06", true, "18:51"]);
+});
+
+test("when the next one is cancelled too it moves on again, and a train put back on is his again", async () => {
+  const off = (due: string) => departure(due, "Cancelled", null, true);
+  let rows = [off("18:51"), departure("19:06"), departure("19:21")];
+  const { my } = reader({ his: () => ({ train: "18:51", going: true }) }, () => board(rows));
+  const see = async (clock: string) => { const { train } = await my.read(at(clock)); return [train?.leaves, train?.insteadOf]; };
+  assert.deepEqual(await see("18:40"), ["19:06", "18:51"]);
+  rows = [departure("18:51"), departure("19:06"), departure("19:21")];
+  assert.deepEqual(await see("18:43"), ["18:51", undefined]);
+  rows = [off("18:51"), off("19:06"), departure("19:21")];
+  assert.deepEqual(await see("18:52"), ["19:21", "18:51"]);
+});

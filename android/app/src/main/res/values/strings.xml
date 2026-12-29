@@ -12,4 +12,5 @@
     <string name="talk_yes">Yes</string>
     <string name="talk_no">No</string>
     <string name="talk_close">Close</string>
+    <string name="live_channel">Your train, while you\'re on the way</string>
 </resources>

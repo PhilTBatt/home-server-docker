@@ -28,6 +28,10 @@ sealed interface Trains {
     ) : Trains
 }
 
+data class Change(val at: String, val leaves: String, val platform: String?, val tight: Boolean, val missed: Boolean, val bus: Boolean)
+
+data class Ride(val nextStop: String?, val nextTime: String?, val arrives: String?, val late: Int?, val along: Double?, val change: Change?)
+
 data class Item(val title: String, val time: String, val on: Boolean, val till: Instant?)
 
 data class Today(val answered: Boolean, val items: List<Item>, val more: Int, val tomorrow: String?)
@@ -39,6 +43,7 @@ data class Answer(
     val talk: Boolean,
     val off: String?,
     val trains: Trains?,
+    val ride: Ride?,
     val today: Today?,
 )
 
@@ -84,6 +89,15 @@ private fun trainsFrom(train: Fields): Trains = when (train["state"]) {
     else -> throw BadAnswer("train")
 }
 
+private fun rideFrom(ride: Fields) = Ride(
+    nextStop = ride.group("next")?.words("name"),
+    nextTime = ride.group("next")?.words("time"),
+    arrives = ride.words("arrives"),
+    late = ride.whole("late"),
+    along = (ride["along"] as? Number)?.toDouble()?.coerceIn(0.0, 1.0),
+    change = ride.group("change")?.let { Change(it.need("at"), it.need("leaves"), it.words("platform"), it.yes("tight"), it.yes("missed"), it.yes("bus")) },
+)
+
 private fun todayFrom(today: Fields) = Today(
     answered = today["state"] != "failed",
     items = today.list("items").filterIsInstance<Map<*, *>>().map { Item(it.need("title"), it.need("when"), it.yes("on"), it.moment("till")) },
@@ -98,5 +112,6 @@ fun answerFrom(fields: Map<*, *>): Answer = Answer(
     talk = fields.yes("talk"),
     off = fields.words("off"),
     trains = fields.group("train")?.let(::trainsFrom),
+    ride = fields.group("ride")?.let(::rideFrom),
     today = fields.group("today")?.let(::todayFrom),
 )

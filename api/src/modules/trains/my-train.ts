@@ -27,7 +27,7 @@ export type MyTrain = {
   standIn: boolean;
   credit: string | null;
   walk: number | null;
-  train: (MyRow & { onIt: boolean; stops: number | null; coaches: number | null; change: MyChange | null; tightOnly?: { leaves: string; minutes: number | null; bus: boolean } }) | null;
+  train: (MyRow & { onIt: boolean; stops: number | null; coaches: number | null; change: MyChange | null; tightOnly?: { leaves: string; minutes: number | null; bus: boolean }; insteadOf?: string }) | null;
   legs: MyLeg[];
   cantSee: boolean;
   after: MyRow[];
@@ -183,6 +183,7 @@ export async function askMyBoard(settings: TrainSettings, now: Date): Promise<Bo
 
 type Boarded = { page: TrainPageMore; at: number };
 type Held = { day: string; way: MyWay; row: TrainRowMore; until: number };
+type Moved = { day: string; from: string; to: string };
 
 export function createMyTrain(options: MyTrainOptions): MyTrainReader {
   const askBoard = options.board ?? askMyBoard;
@@ -197,6 +198,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
   const askedRun = createKeptPage<{ leg: MyLeg; view: RunView; at: number } | null>(runRereadMs, () => clock);
   const lasts = new Map<MyWay, { day: string; at: number; time: string | null }>();
   let held: Held | null = null;
+  let moved: Moved | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
   const wayAt = (now: Date): MyWay => {
@@ -229,6 +231,24 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
   };
 
   const canAsk = () => options.explorer !== undefined && options.explorer.client.budget().left.day > dayReadsLeft;
+
+  const followedOn = (rows: MyRow[], going: string | null, day: string, until: (clock: string) => number | null): string | null => {
+    const runs = (leaves: string) => rows.some((row) => row.leaves === leaves && !row.cancelled);
+    const ahead = (leaves: string) => rows.some((row) => row.leaves === leaves && !row.cancelled && minutesLeft(row, until) >= 0);
+    if (moved !== null && going === moved.from && ahead(going) && ahead(moved.to)) {
+      held = null;
+      moved = null;
+    }
+    if (moved !== null && (moved.day !== day || moved.from !== going)) moved = null;
+    if (going === null) return null;
+    const train = moved?.to ?? going;
+    const place = rows.findIndex((row) => row.leaves === train);
+    if (place === -1 || runs(train)) return train;
+    const next = rows.slice(place + 1).find((row) => !row.cancelled && minutesLeft(row, until) >= 0);
+    if (next === undefined) return train;
+    moved = { day, from: going, to: next.leaves };
+    return next.leaves;
+  };
 
   const legOf = async (index: 0 | 1, ask: RunAsk, bus: boolean, settings: TrainSettings, live: "live" | "quiet" | null): Promise<{ leg: MyLeg | null; blind: boolean }> => {
     const key = `${ask.day}|${ask.from}|${ask.at}|${ask.to}|${bus}`;
@@ -295,7 +315,8 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     const his = way === "out" ? (options.his?.(now) ?? null) : null;
     if (held !== null && (held.day !== day || held.way !== way || held.until <= clock || rows.some((row) => row.cancelled && row.leaves === held?.row.leaves && row.bus === held?.row.bus))) held = null;
     let index = pickRow(rows, minutes, timing.walk, his?.train ?? null, until);
-    const goingIndex = his?.going === true && (held === null || held.row.leaves === his.train) ? rows.findIndex((row) => row.leaves === his.train && !row.cancelled) : -1;
+    const following = followedOn(rows, his?.going === true ? his.train : null, day, until);
+    const goingIndex = following !== null && (held === null || held.row.leaves === following) ? rows.findIndex((row) => row.leaves === following && !row.cancelled) : -1;
     if (goingIndex !== -1) {
       index = goingIndex;
       const row = page.rows[index];
@@ -322,7 +343,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
       state: "ok",
       standIn: live && options.explorer?.client.standIn === true,
       credit: live ? (options.explorer?.client.credit ?? null) : null,
-      train: { ...mine, leaveBy: heldRow !== null || goingIndex !== -1 || left ? null : mine.leaveBy, platform: mine.bus ? null : (mine.platform ?? on?.platform ?? null), getsIn, minutes: minutesBetween(mine.expected ?? mine.leaves, getsIn), onIt: heldRow !== null || (goingIndex !== -1 && left), stops: counted, coaches: legs[0].coaches, change: changeOf(source, page, legs), ...(source.change !== null || source.tightChange === null ? {} : { tightOnly: { leaves: source.tightChange.leaves, minutes: source.tightChange.minutes, bus: source.tightChange.bus } }) },
+      train: { ...mine, leaveBy: heldRow !== null || goingIndex !== -1 || left ? null : mine.leaveBy, platform: mine.bus ? null : (mine.platform ?? on?.platform ?? null), getsIn, minutes: minutesBetween(mine.expected ?? mine.leaves, getsIn), onIt: heldRow !== null || (goingIndex !== -1 && left), stops: counted, coaches: legs[0].coaches, change: changeOf(source, page, legs), ...(source.change !== null || source.tightChange === null ? {} : { tightOnly: { leaves: source.tightChange.leaves, minutes: source.tightChange.minutes, bus: source.tightChange.bus } }), ...(moved !== null && source.leaves === moved.to ? { insteadOf: moved.from } : {}) },
       legs,
       cantSee,
       after: rows.filter((row, place) => (heldRow === null ? place > index : minutesLeft(row, until) >= 0)),

@@ -1833,7 +1833,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       talk: features.talk,
       office: (now) => goesIn(officeDays === undefined ? undefined : (day) => officeDays.officeToday(day), now),
       isIn: homeSeen?.home,
+      going: (now) => {
+        const his = hisTrain(leaveNudge, now);
+        return his?.going === true ? his.train : null;
+      },
       train: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
+      changeWalk: options.config.trains.journey?.walk,
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
       reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined,
     }),

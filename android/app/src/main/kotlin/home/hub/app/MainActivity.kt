@@ -1,6 +1,7 @@
 package home.hub.app
 
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
     private var backIsOurs = false
     private var failed = false
     private var engineGone = false
+    private var askedToShow = false
     private var asking: PermissionRequest? = null
     private var picking: ValueCallback<Array<Uri>>? = null
     private var photo: Uri? = null
@@ -159,6 +161,14 @@ class MainActivity : Activity() {
         triesSoFar = 0
         wanted = worthReturningTo(web.url)
         away.visibility = View.GONE
+        mayShowTrain()
+    }
+
+    private fun mayShowTrain() {
+        if (askedToShow || checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED) return
+        if (!HubWidget.isOut(this) || Kept(this).read().answer?.trains == null) return
+        askedToShow = true
+        requestPermissions(arrayOf(POST_NOTIFICATIONS), FOR_TRAIN)
     }
 
     fun couldNotReach(why: String, address: String? = null) {
@@ -285,6 +295,7 @@ class MainActivity : Activity() {
         private const val FOR_PAGE = 1
         private const val FOR_PHOTO = 2
         private const val FOR_FILES = 3
+        private const val FOR_TRAIN = 4
         private val phonePermissions = mapOf(
             PermissionRequest.RESOURCE_VIDEO_CAPTURE to CAMERA,
             PermissionRequest.RESOURCE_AUDIO_CAPTURE to RECORD_AUDIO,

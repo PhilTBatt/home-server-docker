@@ -22,6 +22,7 @@ class HubWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ASK) ask(context)
+        if (intent.action == LiveTrain.STOPPED) LiveTrain.stopped(context, intent)
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = ask(context)
@@ -32,6 +33,7 @@ class HubWidget : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
         context.getSystemService(android.app.AlarmManager::class.java).cancel(Asking.askAgain(context))
         Kept(context).forget()
+        LiveTrain.show(context, null)
     }
 
     private fun ask(context: Context) {
@@ -157,7 +159,7 @@ private fun colourOf(tone: Tone): Int = when (tone) {
     Tone.QUIET -> R.color.muted
 }
 
-private fun opening(context: Context, page: Page): PendingIntent {
+fun opening(context: Context, page: Page): PendingIntent {
     val intent = Intent(context, MainActivity::class.java).setAction("home.hub.app.OPEN").putExtra(MainActivity.PAGE, page.name)
     return PendingIntent.getActivity(context, 10 + page.ordinal, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }

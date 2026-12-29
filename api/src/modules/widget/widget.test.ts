@@ -10,8 +10,8 @@ import type { CalendarEvent, CalendarRead } from "../google/calendar.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import type { Reminder } from "../reminders/reminders.js";
-import type { MyRow, MyTrain } from "../trains/my-train.js";
-import { createWidget, itemsMost, soonAgain, todayOf, trainOf, usualAgain, type WidgetParts } from "./widget.js";
+import type { MyLeg, MyRow, MyTrain } from "../trains/my-train.js";
+import { createWidget, itemsMost, readMs, rideAgain, rideOf, soonAgain, todayOf, trainOf, usualAgain, type WidgetParts } from "./widget.js";
 
 const tuesday = new Date("2026-11-24T07:30:00Z");
 const row = (leaves: string, more: Partial<MyRow> = {}): MyRow => ({ leaves, expected: leaves, late: 0, delayed: false, cancelled: false, bus: false, platform: null, platformWas: null, leaveBy: null, getsIn: null, minutes: null, ...more });
@@ -119,6 +119,76 @@ test("when the trains or the calendar break, the other still answers", async () 
   assert.deepEqual([noTrains.train, noTrains.today?.items.length], [{ state: "failed", checked: null }, 1]);
   const noCalendar = await createWidget(parts({ calendar: broken }))(tuesday);
   assert.deepEqual([noCalendar.train?.state, noCalendar.today?.state], ["ok", "failed"]);
+});
+
+const stop = (name: string, booked: string, more: Partial<MyLeg["stops"][number]> = {}): MyLeg["stops"][number] => ({ name, booked, expected: null, late: null, platform: null, cancelled: false, seen: false, me: null, ...more });
+const legTo = (stops: MyLeg["stops"], where: Partial<NonNullable<MyLeg["where"]>> | null = null): MyLeg => ({ leaves: stops[0].booked as string, from: stops[0].name, to: stops[stops.length - 1].name, stops, before: 0, where: where === null ? null : { kind: "between", stop: 0, next: 1, fraction: 0.5, reported: true, name: null, nextName: null, ...where }, away: null, reported: null, coaches: null, source: "live" });
+const first = [stop("Elmfield", "08:02", { me: "on" }), stop("Oakley", "08:11", { cancelled: true }), stop("Ashby", "08:15", { expected: "08:22" }), stop("Northgate", "08:20", { expected: "08:27", me: "off" })];
+const second = [stop("Northgate", "08:35", { me: "on" }), stop("City", "08:50", { expected: "08:52", me: "off" })];
+const change = { at: "Northgate", arrives: "08:27", leaves: "08:35", expected: null, platform: "2", platformWas: null, minutes: 8, bus: false, tight: false, fallback: null };
+
+test("on the way it says the next stop, when he gets there and his change, only from what's been seen", () => {
+  const on = his({ via: "Northgate", train: picked(row("08:02", { late: 7, expected: "08:09" }), { onIt: true, change }), legs: [legTo(first, { stop: 0, next: 1, fraction: 0.5 }), legTo(second)] });
+  assert.deepEqual(rideOf(on, null), { next: { name: "Ashby", time: "08:22" }, arrives: "08:52", late: null, along: 0.5 / 3 / 2, change: { at: "Northgate", leaves: "08:35", platform: "2", tight: false, missed: false, bus: false } });
+  const guessed = rideOf({ ...on, legs: [legTo(first, { reported: false }), legTo(second)] }, null);
+  assert.deepEqual([guessed?.next, guessed?.along], [null, null], "where the timetable says it should be is never said to be where it is");
+  const changed = rideOf({ ...on, legs: [legTo(first, { kind: "arrived", stop: 3, next: null }), legTo(second, { stop: 0, next: 1, fraction: 0.2 })] }, null);
+  assert.deepEqual([changed?.next?.name, changed?.along, changed?.change], ["City", 0.6, null]);
+});
+
+test("once he's on it, how late it is and his change come from the train as it is now, not as it left", () => {
+  const ride = (leg: Partial<MyLeg>, on: Partial<MyLeg["stops"][number]> = {}, off = "08:27") => rideOf(his({ via: "Northgate", train: picked(row("08:02"), { onIt: true, change }), legs: [{ ...legTo([first[0], { ...first[3], expected: off }], {}), ...leg }, legTo([{ ...second[0], ...on }, second[1]])] }), null, 5);
+  assert.equal(ride({ reported: { at: "08:17", late: 15 } })?.late, 15);
+  assert.equal(ride({ reported: { at: "08:17", late: 15 }, where: null })?.late, null);
+  assert.deepEqual(ride({}, { expected: "08:40", platform: "6" })?.change, { at: "Northgate", leaves: "08:40", platform: "6", tight: false, missed: false, bus: false });
+  assert.deepEqual([ride({}, {}, "08:30")?.change?.tight, ride({}, {}, "08:30")?.change?.missed], [true, false]);
+  assert.equal(ride({}, {}, "08:36")?.change?.missed, true);
+  assert.equal(ride({}, { cancelled: true })?.change?.missed, true);
+});
+
+test("at the change it still says what to get on until that train has left, and a missed one's times are never his", () => {
+  const ride = (where: Parameters<typeof legTo>[1], off = "08:27", on: Partial<MyLeg["stops"][number]> = {}) => rideOf(his({ via: "Northgate", train: picked(row("08:02"), { onIt: true, change }), legs: [legTo([first[0], { ...first[3], expected: off }], { kind: "arrived", stop: 1, next: null }), legTo([{ ...second[0], ...on }, second[1]], where)] }), null, 5);
+  const waiting = ride({ kind: "at", stop: 0, next: null, fraction: 0 });
+  assert.deepEqual([waiting?.change?.leaves, waiting?.change?.platform, waiting?.next, waiting?.arrives, waiting?.along], ["08:35", "2", null, "08:52", 0.5]);
+  assert.equal(ride({ kind: "waiting", stop: null, next: null, reported: false })?.change?.leaves, "08:35");
+  const gone = ride({ stop: 0, next: 1, fraction: 0.5 }, "08:38");
+  assert.deepEqual([gone?.change?.missed, gone?.next, gone?.arrives, gone?.late], [true, null, null, null]);
+  const off = ride({ kind: "at", stop: 0, next: null }, "08:27", { cancelled: true });
+  assert.deepEqual([off?.change?.missed, off?.arrives], [true, null]);
+});
+
+test("his train cancelled after he set off moves the ride to the next one, before the nudge has noticed", () => {
+  const moved = his({ train: picked(row("08:17"), { insteadOf: "08:02" }), board: [row("08:17")], legs: [legTo(first)] });
+  assert.notEqual(rideOf(moved, "08:02"), null);
+  assert.equal(rideOf(moved, null), null);
+});
+
+test("the ride is his own train's, from when he sets off until he's off it", () => {
+  const near = his({ legs: [legTo(first)] });
+  assert.equal(rideOf(near, null), null);
+  assert.deepEqual([rideOf(near, "08:02")?.next, rideOf(near, "08:02")?.arrives], [null, "08:27"]);
+  assert.equal(rideOf(near, "07:32"), null, "once he's there the hub has moved on to the next train, which isn't his");
+  assert.equal(rideOf(his({ state: "failed" }), "08:02"), null);
+});
+
+test("while he's travelling it's asked again every minute, with the train's live place", async () => {
+  const asks: unknown[] = [];
+  const answer = await createWidget(parts({ going: () => "08:02", train: async (_now, ask) => (asks.push(ask), his({ legs: [legTo(first)] })) }))(tuesday);
+  assert.deepEqual([asks, answer.again, answer.ride?.arrives], [[{ live: false }, { live: true }], rideAgain, "08:27"]);
+  const slow = await createWidget(parts({ going: () => "08:02", train: async (_now, ask) => { if (ask.live) throw new Error("no more reads today"); return his(); } }))(tuesday);
+  assert.equal(slow.train?.state, "ok");
+  const failed = await createWidget(parts({ going: () => "08:02", train: async () => his({ state: "failed", train: null }) }))(tuesday);
+  assert.deepEqual([failed.train?.state, failed.again], ["failed", rideAgain]);
+  assert.equal((await createWidget(parts({ going: () => "08:02", guest: () => true }))(tuesday)).ride, null);
+});
+
+test("a live read that never comes back leaves the times the board gave", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const asked = createWidget(parts({ going: () => "08:02", train: (_now, ask) => (ask.live ? new Promise<MyTrain>(() => {}) : Promise.resolve(his())) }))(tuesday);
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+  t.mock.timers.tick(readMs);
+  const answer = await asked;
+  assert.deepEqual([answer.train?.state, answer.ride !== null, answer.again], ["ok", true, rideAgain]);
 });
 
 const env = { ...offs, API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_SESSIONS: "on", LOCKDOWN: "on", MODES: "on" };

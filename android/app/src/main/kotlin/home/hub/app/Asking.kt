@@ -73,6 +73,7 @@ object Asking {
 
     private fun show(context: Context, known: Known) {
         HubWidget.draw(context, pictureOf(known, Instant.now()))
+        if (!keepsShowing(known)) LiveTrain.show(context, liveOf(known, Instant.now()))
     }
 
     private fun ask(context: Context, kept: Kept, login: Login) {
