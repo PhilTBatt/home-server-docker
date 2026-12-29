@@ -18,6 +18,8 @@ import { endOf, lineFrom, start, tripAt } from "./train-line.js";
  */
 
 export const low = 142;
+export const lowOnItsSide = 96;
+export const wordsFrom = 10;
 export const high = 430;
 export const actionWide = 48;
 export const drawEveryMs = 50;
@@ -26,6 +28,15 @@ export const sleepsAfterMs = 20_000;
 const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long" });
 const subs = /** @type {Readonly<Record<string, string>>} */ ({ media: "Films, shows, music and downloads", workshop: "Print it, wire it, build it", more: "How the server and your apps are doing", settings: "What's switched on" });
 export const artOfTab = /** @type {Readonly<Record<string, string>>} */ ({ train: "train", outside: "home", server: "server", print: "printer", next: "calendar" });
+
+/**
+ * @param {number} words
+ * @param {boolean} onItsSide
+ * @returns {number}
+ */
+export function lowFor(words, onItsSide) {
+  return Math.max(onItsSide ? lowOnItsSide : low, Math.ceil(words) + wordsFrom);
+}
 
 /**
  * @param {unknown} read
@@ -161,7 +172,7 @@ export function createTops(deps) {
     node.prepend(canvas, press, words);
     node.append(facts, grip);
     node.style.setProperty("--tone", colours[id]);
-    const head = { id, node, canvas, press, kick, big, sub, facts, open: false, p: 0, said: /** @type {Said | null} */ (null), handle: /** @type {HTMLElement | null} */ (null), hint: /** @type {HTMLElement | null} */ (null), x: start, held: false, away: { x: 0, y: 0, ux: 1, uy: 0 }, line: /** @type {import("./train-line.js").Line | null} */ (null) };
+    const head = { id, node, canvas, press, words, low, kick, big, sub, facts, open: false, p: 0, said: /** @type {Said | null} */ (null), handle: /** @type {HTMLElement | null} */ (null), hint: /** @type {HTMLElement | null} */ (null), x: start, held: false, away: { x: 0, y: 0, ux: 1, uy: 0 }, line: /** @type {import("./train-line.js").Line | null} */ (null) };
     press.addEventListener("click", () => set(head, !head.open));
     if (id === "travel") wireTrain(head);
     return /** @type {const} */ ([id, head]);
@@ -236,6 +247,7 @@ export function createTops(deps) {
         return fact;
       }));
     }
+    fit(head);
     head.facts.hidden = said.facts.length === 0 || head.line !== null;
     if (head.handle !== null && head.line !== null) {
       head.handle.setAttribute("aria-valuenow", String(Math.round(((head.x - start) / (endOf(head.line) - start)) * 100)));
@@ -244,7 +256,17 @@ export function createTops(deps) {
   }
 
   /** @param {any} head */
+  function fit(head) {
+    const words = head.words.offsetHeight;
+    if (head.open || !(words > 0)) return;
+    head.low = lowFor(words, typeof window.matchMedia === "function" && window.matchMedia("(max-height: 500px)").matches);
+    if (head.p === 0) head.node.style.setProperty("--high", `${head.low}px`);
+  }
+
+  /** @param {any} head */
   function paint(head) {
+    fit(head);
+    const low = head.low;
     const tall = low + (high - low) * head.p;
     head.node.style.setProperty("--high", `${tall.toFixed(1)}px`);
     const wide = head.node.clientWidth;
@@ -292,7 +314,7 @@ export function createTops(deps) {
         head.p += (goal - head.p) * Math.min(1, between * 14);
         if (Math.abs(goal - head.p) < 0.004) head.p = goal;
       }
-      if (window.scrollY < low + (high - low) * head.p) paint(head);
+      if (window.scrollY < head.low + (high - head.low) * head.p) paint(head);
     }
     if (head.p !== goal || head.held || (head.open && moves() && performance.now() - woke < sleepsAfterMs)) requestAnimationFrame(step);
     else running = false;
@@ -342,7 +364,7 @@ export function createTops(deps) {
       if (was !== undefined && was.id !== showing && was.open) {
         set(was, false);
         was.p = 0;
-        was.node.style.setProperty("--high", `${low}px`);
+        was.node.style.setProperty("--high", `${was.low}px`);
       }
       if (showing === null) return;
       fill(showing);

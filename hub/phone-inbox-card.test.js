@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { showInbox, emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
+import { loadInbox, showInbox, emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
 const fromTheApi = { most: 20, keptDays: 7, items: [{ id: "0a1b2c3d", from: "jarvis", title: null, text: "The next train is at 08:12.\n\nThen 08:42.", at: "2026-12-05T10:00:00.000Z" }] };
@@ -75,6 +75,34 @@ test("clearing the inbox says whether it worked, why not, or that the API couldn
     assert.equal(await press(), "Couldn't reach the API.");
     assert.equal(await press(), "Couldn't clear it: the API replied 502.");
     assert.equal(await press(), "Cleared.");
+  } finally {
+    Object.assign(globalThis, was);
+  }
+});
+
+test("the inbox never says nothing's waiting while it couldn't be read, and says it again once it could", async () => {
+  const was = { document: globalThis.document, fetch: globalThis.fetch };
+  /** @type {Record<string, any>} */
+  const page = {};
+  const element = () => ({ hidden: false, textContent: "", replaceChildren: () => {}, closest: () => null });
+  /** @type {(() => Response)[]} */
+  const answers = [];
+  Object.assign(globalThis, {
+    document: { getElementById: (/** @type {string} */ id) => (page[id] ??= element()) },
+    fetch: async () => /** @type {() => Response} */ (answers.shift())(),
+  });
+  const good = () => new Response(JSON.stringify({ ...fromTheApi, items: [] }));
+  try {
+    for (const bad of [() => { throw new Error("away"); }, () => new Response("{}", { status: 502 }), () => new Response("{}")]) {
+      answers.push(good, bad, good);
+      await loadInbox();
+      assert.equal(page["inbox-empty"].hidden, false);
+      assert.equal(await loadInbox(), false);
+      assert.equal(page["inbox-empty"].hidden, true);
+      assert.notEqual(page["inbox-status"].textContent, "");
+      assert.equal(await loadInbox(), true);
+      assert.equal(page["inbox-empty"].hidden, false);
+    }
   } finally {
     Object.assign(globalThis, was);
   }

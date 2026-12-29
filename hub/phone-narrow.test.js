@@ -214,3 +214,10 @@ test("the parts drawer's gaps are even, the log's Show lines up, and the wake-up
   assert.match(ruleOf(".worklog-tools > select"), /margin: 0;/);
   assert.match(ruleOf("#wake-state:not(:empty)::before"), /content: "\\00b7 ";/);
 });
+
+test("with bigger text a countdown's name keeps its words whole, and the lessons button grows instead of cutting its own", () => {
+  assert.match(ruleOf("#countdowns-list > .row"), /flex-wrap: wrap;/);
+  assert.match(ruleOf("#countdowns-list .row-words"), /flex-basis: 8rem;/);
+  const circuits = readFileSync(new URL("./circuits.css", import.meta.url), "utf8");
+  assert.match(ruleOf("\n.cs-welcome-main", circuits), /flex: none;/);
+});

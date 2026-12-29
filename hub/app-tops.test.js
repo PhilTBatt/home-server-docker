@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readLeads } from "./app-leads.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
-import { actionWide, elseWords, saidFor, trainSaid } from "./app-tops.js";
+import { actionWide, elseWords, low, lowFor, lowOnItsSide, saidFor, trainSaid } from "./app-tops.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { openPage } from "./page-rig.js";
 import { pageOf, tabIds } from "./sections.js";
@@ -151,4 +151,19 @@ test("House's top names only what's showing there", async () => {
   await page.click("tab-button-room");
   await page.settle();
   assert.equal(page.page.querySelector('[data-top="room"] .top-sub')?.textContent, "Gadgets and build walk-throughs");
+});
+
+test("a shut top grows with bigger text so its words never run into the card below, and is shorter with the phone on its side", async () => {
+  assert.deepEqual([lowFor(78, false), lowFor(132, false), lowFor(170.4, false)], [low, low, 181]);
+  assert.deepEqual([lowFor(78, true), lowFor(110, true)], [lowOnItsSide, 120]);
+  const css = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  assert.match(css, new RegExp(`@media \\(max-height: 500px\\) \\{\\n  \\[data-top\\] \\{\\n    --high: ${lowOnItsSide}px;`));
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const top = /** @type {HTMLElement} */ (page.page.querySelector('[data-top="more"]'));
+  Object.defineProperty(top.querySelector(".top-said"), "offsetHeight", { configurable: true, value: 190 });
+  let tall = "";
+  Object.defineProperty(top.style, "setProperty", { configurable: true, value: (/** @type {string} */ name, /** @type {string} */ value) => { if (name === "--high") tall = value; } });
+  await page.click("tab-button-more");
+  await page.settle();
+  assert.equal(tall, "200px");
 });
