@@ -16,6 +16,8 @@ import { conversation } from "./conversation.js";
 import { createDayOff } from "./day-off.js";
 import { onDesignWord } from "./design-words.js";
 import { dogCodeWords } from "./dog-log.js";
+import { createHimself, himselfHub } from "./drive-himself.js";
+import { createManner } from "./drive-himself-manner.js";
 import { onDriveWord } from "./drive-words.js";
 import type { EarsVoice } from "./ears-client.js";
 import { emailOnPhoneSay, onEmailWord } from "./email-words.js";
@@ -202,6 +204,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "GET /drive") return json({ on: hub.driving, robot: { pretend: false, ageMs: 100 } });
     if (at === "POST /drive/start") return (hub.driving = true), json({ on: true });
     if (at === "POST /drive/stop") return (hub.driving = false), json({ on: false });
+    if (at === "POST /drive/himself/go") return json({ error: "There's something close in front, so I've stayed where I am.", why: "close" }, 409);
     if (at === "POST /door/stop") return hub.doorMoving ? ((hub.doorMoving = false), json({ state: "stopped" })) : json({ error: "The door isn't moving" }, 409);
     if (path.startsWith("/design/")) return json({ id: "0123456789abcdef", state: "working", words: "Designing that now." }, 202);
     if (at === "POST /bench/look") return hub.page?.id === "bench" ? json({ ok: true, step: body.step }) : json({ error: "The workbench isn't open" }, 409);
@@ -343,6 +346,8 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     bench,
     printer: (word, one) => onPrinterWord(token, word, one, clock()),
     drive: (word, one) => onDriveWord(token, word, one),
+    himselfWords: true,
+    himself: (room) => createHimself({ ...room, hub: himselfHub(token), think: () => Promise.reject(new Error("unused")), manner: createManner({ random: () => 0 }), turnOn: (one) => onDriveWord(token, { kind: "on" }, one), note: (line) => void (turn.notes += `  (${line})\n`), now: () => now, signal }),
     design: (word, one) => onDesignWord(token, word, one),
     lockdown: onLockdownWord(hubLockdownAsk(token)),
     lockdownYes: { needed: async () => true, ms: 60_000 },

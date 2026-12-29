@@ -1699,3 +1699,70 @@ Turn that creepy sodding camera off.
 - Don't turn the cameras off, I'm driving it.
 - My camera turned itself off halfway through the wedding.
 - They caught him on the speed cameras.
+
+# drive-himself
+= robot, have a look round
+Robot, have a look around.
+Have a look round with the robot.
+Send the robot round the room.
+Send the robot to have a look round.
+Get the robot to look round the kitchen.
+Can you have a look round for me?
+Could you have a look round please?
+Jarvis, have a look round.
+Hey Jarvis, have a good look round.
+Have a look round, would you?
+Go and have a nose round.
+Have a nose about.
+Go for a wander.
+Take a look round the room.
+Explore the room.
+Drive yourself round the room.
+Right, have a look round.
+Have a look round and tell me what you see.
+What can you see down there?
+Look behind you.
+= robot, go and find the door
+Find the door.
+Go and find the dog's bed.
+Can you find the dog's bed?
+Go and look for my slippers.
+See if you can find the remote.
+Robot, find the ball.
+Send the robot to find the door.
+Get the robot to look for the dog's bed.
+Have a look round for my keys.
+Tell the robot to find the blue chair.
+Robot, go to the door.
+= robot, come back here
+Come back.
+Come back here.
+Come back to me.
+Come here.
+Robot, come home.
+Tell the robot to come back.
+Go back to where you started.
+Come all the way back.
+Come back now please.
+= robot, go forward a little
+Go forward a bit.
+Go forward a bit and tell me what you see.
+A bit further.
+Creep forward a little.
+Move forward a touch.
+A bit closer.
+Robot, go forwards.
+- Don't have a look round.
+- Find my phone. > find-phone
+- Find the cheapest train on Friday.
+- Come back to that later.
+- Look round for a deal on a monitor.
+- Did you have a look round?
+- I had a look round the shops with Sam.
+- When's Priya coming back?
+- Find out when the bins go.
+- Go to the next tab.
+- Have a look at the print.
+- Find me a good film for tonight.
+- Go on then.
+- I'm going to have a look round the house on Saturday.

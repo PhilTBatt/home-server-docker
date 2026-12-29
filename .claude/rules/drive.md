@@ -11,6 +11,7 @@ paths:
   - "api/src/modules/drive/himself*"
   - "api/src/modules/drive/small-picture*"
   - "hub/drive-himself*"
+  - "jarvis/src/drive-himself*"
   - "docs/drive-himself.md"
 ---
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { withoutLeadingThis } from "./code-words.js";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { himselfWords } from "./drive-himself-words.js";
 import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
 import { isSetPhrase, changesThings, emailNone, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
@@ -19,8 +20,9 @@ test("every set phrase is in exactly one group, so a new one has to be given a g
 });
 
 test("the ones only Phil can say, and the ones that need his yes, are the ones he chose", () => {
-  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "drive-on", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
+  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "drive-himself", "drive-on", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
   assert.deepEqual([...phraseWays.asks].sort(), ["away", "away-until", "day-off"]);
+  for (const said of himselfWords) assert.equal(wayOf(said), "never", `${said}: no tool of Claude's may send the robot off`);
 });
 
 test("what has a tool of his own that asks first is in a group of its own, off the list, and every phrase that's free after someone else's words is a real one Claude can use", () => {

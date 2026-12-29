@@ -155,6 +155,7 @@ export type Config = {
   printer?: true;
   emailReader?: true;
   driveMode?: true;
+  jarvisDrives?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;
