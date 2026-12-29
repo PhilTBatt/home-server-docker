@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { turnWithNunchuk } from "../../studio/nunchuk.js";
-import { homeLook, nearer, turned, type Looking } from "../frame.js";
+import { between, homeLook, nearer, robotLooks, turned, type Looking } from "../frame.js";
 import { createGadgetView, type GadgetView, type Shown, type Tapped } from "../view.js";
 
 export type MakeView = (canvas: HTMLCanvasElement) => GadgetView;
-export type StageProps = { name: string; shown: Shown | null; chosen: Tapped | null; waiting: string | null; onTap: (id: Tapped) => void; makeView?: MakeView };
+export type StageProps = { name: string; shown: Shown | null; chosen: Tapped | null; waiting: string | null; robot?: boolean; onTap: (id: Tapped) => void; makeView?: MakeView };
 
 const pullMs = 750;
 const stillPx = 8;
@@ -12,11 +12,12 @@ const reduced = (): boolean => window.matchMedia?.("(prefers-reduced-motion: red
 const eased = (t: number): number => t * t * (3 - 2 * t);
 type Finger = { x: number; y: number };
 
-export function Stage({ name, shown, chosen, waiting, onTap, makeView = createGadgetView }: StageProps) {
+export function Stage({ name, shown, chosen, waiting, robot = false, onTap, makeView = createGadgetView }: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const view = useRef<GadgetView>(null);
-  const look = useRef<Looking>(homeLook);
+  const look = useRef<Looking>(robot ? robotLooks.shut : homeLook);
+  const held = useRef(false);
   const moving = useRef<number | null>(null);
   const fingers = useRef(new Map<number, Finger>());
   const press = useRef<{ moved: number; many: boolean } | null>(null);
@@ -24,9 +25,14 @@ export function Stage({ name, shown, chosen, waiting, onTap, makeView = createGa
   const [open, setOpen] = useState(0);
   const openNow = useRef(0);
 
+  const see = (next: Looking) => {
+    look.current = next;
+    view.current?.look(next);
+  };
   const pull = (by: number) => {
     openNow.current = by;
     setOpen(by);
+    if (robot && !held.current) see(between(robotLooks.shut, robotLooks.open, by));
     view.current?.pull(by);
   };
   const still = () => {
@@ -47,8 +53,8 @@ export function Stage({ name, shown, chosen, waiting, onTap, makeView = createGa
     moving.current = window.requestAnimationFrame(step);
   };
   const turn = (next: Looking) => {
-    look.current = next;
-    view.current?.look(next);
+    held.current = true;
+    see(next);
   };
 
   useLayoutEffect(() => {

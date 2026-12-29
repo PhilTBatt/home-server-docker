@@ -6,18 +6,21 @@ export type Laid = { circuit: Circuit; ids: Readonly<Partial<Record<PartId, stri
 type Joins = Readonly<Record<string, "plus" | "minus" | "scl" | "sda" | number | null>>;
 type Seat = { kind: Kind; id: string; fields: Partial<Part>; legs: readonly string[]; order: readonly string[]; joins: Joins };
 
-export const programParts: Readonly<Record<PartId, string>> = { keypad: "keypad", oled: "oled", dial: "dial", dialtwo: "dialtwo", air: "sensors", light: "sensors", door: "door" };
-export const partKinds: Readonly<Record<PartId, Kind>> = { keypad: "keypad", oled: "oled", dial: "dial", dialtwo: "dial", air: "bme", light: "veml", door: "reed" };
+export const programParts: Readonly<Record<PartId, string | null>> = { keypad: "keypad", oled: "oled", dial: "dial", dialtwo: "dialtwo", air: "sensors", light: "sensors", door: "door", wheels: "wheels", phone: null };
+export const partKinds: Readonly<Record<PartId, Kind | null>> = { keypad: "keypad", oled: "oled", dial: "dial", dialtwo: "dial", air: "bme", light: "veml", door: "reed", wheels: "servo", phone: null };
 export const keypadColumn = 23;
 const firstFree = 22;
 const colours = { plus: "red", minus: "black", scl: "yellow", sda: "blue" } as const;
 const keypadPins = [6, 7, 8, 9, 10, 11, 12, 13] as const;
 const doorPin = 14;
 const bus = { scl: 5, sda: 4 } as const;
+export const motorIds = { left: "srv1", right: "srv2" } as const;
+export const motorPins = { left: 0, right: 1 } as const;
+export const motorVolts = 6;
 const power = { plus: "3V3(OUT)", minus: "GND" } as const;
 
 export function programsFor(parts: readonly PartId[]): string[] {
-  return [...new Set(parts.map((id) => programParts[id]))];
+  return [...new Set(parts.map((id) => programParts[id]).filter((one) => one !== null))];
 }
 
 function seatOf(id: PartId, gadget: Pick<Gadget, "first">): Seat {
@@ -31,8 +34,25 @@ function seatOf(id: PartId, gadget: Pick<Gadget, "first">): Seat {
   return { kind: "reed", id: "reed1", fields: { set: 1 }, legs: ["a", "b"], order: ["a", "b"], joins: { a: doorPin, b: "minus" } };
 }
 
+function robotOn(gadget: Pick<Gadget, "parts">, board: Board): Laid | Problem {
+  const pico = footprint("pico", board, "c1", 0) as Hole[];
+  const ground = pico[picoPins.findIndex((pin) => pin.role === "gnd")] as Hole;
+  const signal = (gpio: number): Hole => `b${(pico[picoPins.findIndex((pin) => pin.gpio === gpio)] as Hole).slice(1)}`;
+  const last = columnsOf(board);
+  const parts: Part[] = [
+    { id: "pico1", kind: "pico", at: pico },
+    { id: "bat1", kind: "battery", at: [`bp${last}`, `bn${last}`], value: motorVolts },
+    { id: motorIds.left, kind: "servo", at: ["bn8", "bp8", signal(motorPins.left)] },
+    { id: motorIds.right, kind: "servo", at: ["bn12", "bp12", signal(motorPins.right)] },
+  ];
+  const wires: Wire[] = [{ id: "w1", from: `b${ground.slice(1)}`, to: `bn${ground.slice(1)}`, colour: "black" }];
+  const read = readCircuit({ v: 1, board, parts, wires, code: gadgetProgramWith(programsFor(gadget.parts)) });
+  return "problem" in read ? { problem: read.problem } : { circuit: read.circuit, ids: Object.fromEntries(gadget.parts.filter((id) => id === "wheels").map((id) => [id, motorIds.left])) };
+}
+
 export function layOut(gadget: Pick<Gadget, "parts" | "first">, board: Board): Laid | Problem {
   const { parts: wanted } = gadget;
+  if (wanted.includes("wheels")) return robotOn(gadget, board);
   const pico = footprint("pico", board, "c1", 0) as Hole[];
   const parts: Part[] = [{ id: "pico1", kind: "pico", at: pico }];
   const ids: Partial<Record<PartId, string>> = {};

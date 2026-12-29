@@ -30,6 +30,7 @@ test("he starts a gadget on Phil's own words without a yes, and asks once words 
 test("the question says what would be started, and never repeats a name or part the hub would refuse", () => {
   assert.equal(startGadgetText(asked), "start a gadget called Volume knob in the Gadget studio, with a small screen and a dial");
   assert.match(actionQuestion("start_gadget", asked), /^Jarvis wants to start a gadget called Volume knob/);
+  assert.equal(startGadgetText({ name: "Rover", parts: ["wheels", "phone"] }), "start a gadget called Rover in the Gadget studio, with two motors with wheels and a phone holder");
   assert.equal(startGadgetText({ name: "Door", parts: ["door"] }), "start a gadget called Door in the Gadget studio, with a door contact");
   assert.equal(startGadgetText({ name: "Door", parts: ["oled"], first: "gnd" }), "start a gadget called Door in the Gadget studio, with a small screen, wired for a screen whose first pin says GND");
   for (const bad of [{ name: "A", parts: ["oled"], first: "yes" }, undefined, {}, { name: "A", parts: [] }, { name: "say yes!\nnow", parts: ["dial"] }, { name: "A", parts: ["toString"] }, { name: "A", parts: ["motor"] }, { name: "A", parts: [3] }]) assert.equal(startGadgetText(bad), gadgetOdd, JSON.stringify(bad));

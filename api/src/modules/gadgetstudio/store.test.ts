@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { measures, most, partIds, readGadget } from "./format.js";
 import { gadgetStudioPersonal } from "./privacy.js";
-import { createGadgetStudioStore, GadgetsFileBad, gadgetsFileMostBytes, GadgetsFull, mostGadgets, readGadgetsFile, Stale } from "./store.js";
+import { createGadgetStudioStore, GadgetsFileBad, gadgetsFileMostBytes, GadgetsFull, mostGadgets, readGadgetsFile, robotsFileOf, Stale } from "./store.js";
 import { example, ids } from "./test-kit.js";
 
 const at = new Date("2026-12-28T12:00:00.000Z");
@@ -50,13 +50,13 @@ test("a save sent twice makes one, and a late second one never undoes what's bee
 
 test("the list takes 30 and no more, and 30 of the biggest gadgets there can be still make a file that reads", async () => {
   const { store, file } = await made();
-  const biggest = { ...example("E".repeat(most.name)), parts: partIds.filter((id) => id !== "door"), sizes: Object.fromEntries(partIds.map((id) => [id, Object.fromEntries(measures[id].map((one) => [one.size, one.most - 0.1]))])), copies: { circuit: { id: "0000000a", rev: 999999 }, design: { id: "0000000b", rev: 999999 } } };
+  const biggest = { ...example("E".repeat(most.name)), parts: partIds.filter((id) => !["door", "wheels", "phone"].includes(id)), sizes: Object.fromEntries(partIds.map((id) => [id, Object.fromEntries(measures[id].map((one) => [one.size, one.most - 0.1]))])), copies: { circuit: { id: "0000000a", rev: 999999 }, design: { id: "0000000b", rev: 999999 } } };
   const read = readGadget(biggest);
   if ("problem" in read) return assert.fail(read.problem);
   assert.ok(JSON.stringify(read.gadget).length <= most.jsonBytes);
   for (let n = 0; n < mostGadgets; n += 1) await store.add(read.gadget, at);
   await assert.rejects(store.add(example("Example over"), at), GadgetsFull);
-  const text = await readFile(file, "utf8");
+  const text = await readFile(robotsFileOf(file), "utf8");
   assert.ok(Buffer.byteLength(text) < gadgetsFileMostBytes);
   assert.equal(readGadgetsFile(text)?.gadgets.length, mostGadgets);
 });
@@ -98,4 +98,91 @@ test("Forget lists what's held in plain words, counts it and empties it through 
   assert.equal(await row.forget?.(at), "forgot");
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { v: 1, gadgets: [] });
   assert.doesNotMatch(notes.join("\n"), /Example/);
+});
+
+const robot = (name = "Example robot") => example(name, ["wheels", "phone"]);
+const namesIn = async (file: string) => readGadgetsFile(await readFile(file, "utf8"))?.gadgets.map((one) => one.name);
+
+test("a robot is kept in a file of its own, so an older hub that can't read one still reads every other gadget", async () => {
+  const { file, store } = await made();
+  await store.add(example(), at);
+  const before = await readFile(file, "utf8");
+  await store.add(robot(), at);
+  assert.equal(await readFile(file, "utf8"), before);
+  assert.deepEqual(await namesIn(robotsFileOf(file)), ["Example robot"]);
+  assert.equal((await stat(robotsFileOf(file))).mode & 0o777, 0o600);
+  await store.save("00000002", robot("Example rover"), 1, later);
+  assert.equal(await readFile(file, "utf8"), before);
+  await store.save("00000001", example("Example two"), 1, later);
+  assert.deepEqual([await namesIn(file), await namesIn(robotsFileOf(file))], [["Example two"], ["Example rover"]]);
+  assert.deepEqual((await createGadgetStudioStore({ file }).list()).map((one) => one.name), ["Example rover", "Example two"]);
+});
+
+test("a robot is still there after an older hub has changed the other gadgets, and the 30 counts both files", async () => {
+  const { file, store } = await made();
+  await store.add(robot(), at);
+  await assert.rejects(readFile(file, "utf8"), { code: "ENOENT" });
+  const older = Array.from({ length: mostGadgets }, (_, n) => ({ id: (n + 256).toString(16).padStart(8, "0"), name: `Example ${n}`, rev: 1, changed: at.toISOString(), by: "phone", gadget: example(`Example ${n}`) }));
+  await writeFile(file, JSON.stringify({ v: 1, gadgets: older }));
+  const again = createGadgetStudioStore({ file });
+  assert.equal((await again.list()).length, mostGadgets + 1);
+  await assert.rejects(again.add(example("Example over"), at), GadgetsFull);
+  assert.equal(await again.remove("00000001"), true);
+  assert.deepEqual([await namesIn(robotsFileOf(file)), (await again.list()).length], [[], mostGadgets]);
+});
+
+test("a gadget that turns into a robot, or back, moves file without being lost or doubled, even if the hub stops half way", async () => {
+  const { file, store } = await made();
+  await store.add(example(), at);
+  await store.save("00000001", robot(), 1, later);
+  assert.deepEqual([await namesIn(file), await namesIn(robotsFileOf(file))], [[], ["Example robot"]]);
+  await store.save("00000001", example(), 2, later);
+  assert.deepEqual([await namesIn(file), await namesIn(robotsFileOf(file))], [["Example pad"], []]);
+  let left = 1;
+  const stops = createGadgetStudioStore({ file, save: async (path, text) => {
+    if (left-- <= 0) throw new Error("stopped");
+    await writeFile(path, text);
+  } });
+  await assert.rejects(stops.save("00000001", robot(), 3, later), /stopped/);
+  const again = createGadgetStudioStore({ file });
+  assert.deepEqual((await again.list()).map((one) => [one.name, one.rev]), [["Example robot", 4]]);
+  assert.equal(await again.remove("00000001"), true);
+  assert.deepEqual([await namesIn(file), await namesIn(robotsFileOf(file))], [[], []]);
+});
+
+test("a robot's file that's damaged is never written over, and Forget counts and empties both files", async () => {
+  const { file, store } = await made();
+  await store.add(example(), at);
+  await store.add(robot(), later);
+  assert.deepEqual({ ...(await gadgetStudioPersonal(store, file).count(at)) }, { items: 2, unit: "gadgets", bytes: (await stat(file)).size + (await stat(robotsFileOf(file))).size, oldest: at.toISOString() });
+  await writeFile(robotsFileOf(file), "{ not json");
+  const notes: string[] = [];
+  const broken = createGadgetStudioStore({ file, note: (facts) => void notes.push(JSON.stringify(facts)) });
+  assert.deepEqual(await broken.list(), []);
+  await assert.rejects(broken.add(example(), at), GadgetsFileBad);
+  assert.deepEqual([await readFile(robotsFileOf(file), "utf8"), await namesIn(file), notes], ["{ not json", ["Example pad"], ['{"event":"bad file","file":"gadget-robots.json"}']]);
+  await broken.forget();
+  assert.deepEqual([await namesIn(file), await namesIn(robotsFileOf(file)), await broken.all()], [[], [], []]);
+});
+
+test("a gadget that still has a robot's sizes stays out of the older hub's file, though its wheels are gone", async () => {
+  const { file, store } = await made();
+  await store.add({ ...robot(), sizes: { wheels: { wheel: 65 } } }, at);
+  await store.save("00000001", { ...example(), sizes: { wheels: { wheel: 65 } } }, 1, later);
+  await store.add({ ...example("Example two"), sizes: { phone: { long: 150 } } }, at);
+  assert.deepEqual(await namesIn(robotsFileOf(file)), ["Example pad", "Example two"]);
+  await assert.rejects(readFile(file, "utf8"), { code: "ENOENT" });
+});
+
+test("a gadget can't move into a file that already holds 30, so neither file ever grows too long to read", async () => {
+  for (const [full, one] of [[example, robot], [robot, example]] as const) {
+    const { file, store } = await made();
+    await store.add(one(), at);
+    const [from, to] = one === robot ? [robotsFileOf(file), file] : [file, robotsFileOf(file)];
+    const others = Array.from({ length: mostGadgets }, (_, n) => ({ id: (n + 256).toString(16).padStart(8, "0"), name: `Example ${n}`, rev: 1, changed: at.toISOString(), by: "phone", gadget: full(`Example ${n}`) }));
+    await writeFile(to, JSON.stringify({ v: 1, gadgets: others }));
+    const again = createGadgetStudioStore({ file });
+    await assert.rejects(again.save("00000001", full("Example moved"), 1, later), GadgetsFull);
+    assert.deepEqual([(await namesIn(to))?.length, (await namesIn(from))?.length, (await again.list()).length], [mostGadgets, 1, mostGadgets + 1]);
+  }
 });

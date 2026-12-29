@@ -43,6 +43,17 @@ test("a gadget started by saying it is the one the page would make, with the siz
   assert.doesNotMatch((await start({ name: "Door", parts: ["door"] })).body.say, /first pin/);
 });
 
+test("a robot is started as a robot, with the stop check said before the floor, and only the phone goes with it", async () => {
+  const { start, store } = await build();
+  const check = "Try it with its wheels in the air first, and check it stops, before it goes on the floor.";
+  assert.equal((await start({ name: "Rover", parts: ["phone", "wheels"] })).body.say, `Started Rover: a robot on two wheels, with a phone for its eyes. ${startedWhere} ${check}`);
+  assert.equal((await start({ name: "Plain rover", parts: ["wheels"] })).body.say, `Started Plain rover: a robot on two wheels. ${startedWhere} ${check}`);
+  assert.deepEqual((await store.get("00000001"))?.gadget.parts, ["wheels", "phone"]);
+  for (const parts of [["phone"], ["wheels", "dial"], ["wheels", "oled", "phone"]]) assert.equal((await start({ name: "Odd one", parts })).status, 400, parts.join());
+  assert.equal((await start({ name: "Odd one", parts: ["wheels", "dial"] })).body.error, "Only a phone can go on a robot.");
+  assert.equal((await store.list()).length, 2);
+});
+
 test("only Jarvis and the hub's token can start one, and neither gets at the ones he has", async () => {
   const { start, store, app } = await build();
   for (const caller of callers) {

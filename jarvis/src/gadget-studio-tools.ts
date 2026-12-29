@@ -1,5 +1,5 @@
 export const gadgetStudioNoYesTools = ["start_gadget"];
-export const gadgetPartWords: Readonly<Record<string, string>> = { keypad: "a keypad", oled: "a small screen", dial: "a dial", dialtwo: "a second dial", air: "an air sensor", light: "a light sensor", door: "a door contact" };
+export const gadgetPartWords: Readonly<Record<string, string>> = { keypad: "a keypad", oled: "a small screen", dial: "a dial", dialtwo: "a second dial", air: "an air sensor", light: "a light sensor", door: "a door contact", wheels: "two motors with wheels", phone: "a phone holder" };
 export const gadgetOdd = "start a gadget in the Gadget studio with details the hub won't accept";
 
 const namePattern = /^[A-Za-z0-9][A-Za-z0-9 .,:+&()'/_-]{0,39}$/;

@@ -14,8 +14,9 @@ export const keyNames = ["1", "2", "3", "a", "4", "5", "6", "b", "7", "8", "9", 
 /**
  * @param {any} circuit
  * @param {string} code
+ * @param {Record<string, string>} [own]
  */
-export function bench(circuit, code) {
+export function bench(circuit, code, own = {}) {
   /** @type {any[]} */
   const heard = [];
   const pico = engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => heard.push(event), reportEvery: 4 });
@@ -40,7 +41,7 @@ export function bench(circuit, code) {
   };
   /** @type {Record<string, any>} */
   const screens = {};
-  const state = { text: "", error: /** @type {string | null} */ (null), ended: false };
+  const state = { text: "", error: /** @type {string | null} */ (null), ended: false, kit: /** @type {any} */ (null) };
   let taken = 0;
   const drain = () => {
     for (; taken < heard.length; taken += 1) {
@@ -49,7 +50,10 @@ export function bench(circuit, code) {
         for (const pin of event.pins) pins[pin.gpio] = pin;
         state.text += event.text;
         for (const screen of event.screens ?? []) screens[screen.id] = screen;
-      } else if (event.type === "kit") runner.setKit(event.kit);
+      } else if (event.type === "kit") {
+        state.kit = event.kit;
+        runner.setKit(event.kit);
+      }
       else if (event.type === "ended") {
         state.ended = true;
         if (event.error !== null) state.error = event.error.message;
@@ -58,7 +62,7 @@ export function bench(circuit, code) {
   };
   runner.tick(1 / 60);
   cosim.wire(port, wiring, runner.frame());
-  pico.setFiles(files.boardFilesFor(code));
+  pico.setFiles({ ...files.boardFilesFor(code), ...own });
   pico.run(code);
   const api = {
     state,

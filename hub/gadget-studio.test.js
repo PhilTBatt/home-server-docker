@@ -179,7 +179,7 @@ const window = Object.assign(screenEvents, stage, { setTimeout: later(0), clearT
 Object.assign(globalThis, { gadgetStage: { ...stage, window } });
 
 const bundle = await build({
-  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio, fileName } from "./src/gadget/ui/studio.tsx"; export { createHub } from "./src/gadget/api.ts"; export { shortcutPad } from "./src/gadget/ready.ts"; export { createEngine } from "./src/forge/engine.ts"; export { readDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
+  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio, fileName } from "./src/gadget/ui/studio.tsx"; export { drawerWords, PartsPanel } from "./src/gadget/ui/panels.tsx"; export { createHub } from "./src/gadget/api.ts"; export { shortcutPad } from "./src/gadget/ready.ts"; export { createEngine } from "./src/forge/engine.ts"; export { readDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
   banner: { js: `const { ${[...Object.keys(stage), "window"].join(", ")} } = globalThis.gadgetStage;` },
   bundle: true,
   format: "esm",
@@ -187,7 +187,7 @@ const bundle = await build({
   logLevel: "silent",
   absWorkingDir: new URL(".", import.meta.url).pathname,
 });
-const { render, h, options, Studio, fileName, createHub, shortcutPad, createEngine, readDesign } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+const { render, h, options, Studio, fileName, drawerWords, PartsPanel, createHub, shortcutPad, createEngine, readDesign } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 options.requestAnimationFrame = (/** @type {() => void} */ work) => void Promise.resolve().then(work);
 const engine = createEngine(await manifold());
 const at = "2026-12-28T10:00:00.000Z";
@@ -334,6 +334,37 @@ test("the shortcut pad opens as the finished thing in 3D at the measured sizes, 
   assert.ok(page.has("Close it up"));
   await page.done();
   assert.equal(view.stopped, true);
+});
+
+test("the ready robot opens on the shelf's word, with a print for each of its pieces and its own steps", async () => {
+  const home = house();
+  const page = await opened(home);
+  await page.tap("Two-wheeled robot");
+  const [one] = view.shown;
+  assert.deepEqual(one.others.map((/** @type {any} */ each) => each.id).sort(), ["holder", "skid"]);
+  assert.match(page.says(), /Wheels, motors and battery boxes/);
+  view.hit = "wheels";
+  const canvas = page.root.all((each) => each.localName === "canvas")[0];
+  canvas.fire("pointerdown", { pointerId: 1, clientX: 50, clientY: 50 });
+  canvas.fire("pointerup", { pointerId: 1, clientX: 50, clientY: 50 });
+  await pass(60);
+  assert.match(page.says(), /the body follows/);
+  assert.match(page.says(), /for the motor's sizes only/);
+  await page.tap("Close");
+  await page.tap("Print");
+  assert.doesNotMatch(page.says(), /lid that clicks on/);
+  await page.tap("Get the body");
+  await page.tap("Get the lid and skid");
+  await page.tap("Get the phone holder");
+  assert.deepEqual(home.given.map((/** @type {any} */ each) => each.name), ["two-wheeled-robot-body.3mf", "two-wheeled-robot-lid-and-skid.3mf", "two-wheeled-robot-phone-holder.3mf"]);
+  await page.tap("Build");
+  assert.match(page.says(), /2 × FS90R turning motors/);
+  assert.doesNotMatch(page.says(), /Hobby servo/);
+  assert.match(page.says(), /First go, with its wheels in the air/);
+  await page.tap("Film");
+  await page.tap("Make the film");
+  assert.equal(home.films[0].name, "Two-wheeled robot");
+  await page.done();
 });
 
 test("changing a size saves it, redraws the case around it, and undo puts both back", async () => {
@@ -611,4 +642,18 @@ test("a print file's name is plain letters, and says which half it is when there
   assert.equal(fileName("My box (2)", 0, 1, "3mf"), "my-box-2.3mf");
   assert.equal(fileName("My box", 0, 2, "stl"), "my-box-bottom.stl");
   assert.equal(fileName("My box", 1, 2, "stl"), "my-box-lid.stl");
+  assert.equal(fileName("My robot", 1, 3, "stl", ["body", "lid and skid", "phone holder"]), "my-robot-lid-and-skid.stl");
+});
+
+test("a small servo in the drawer isn't taken for the robot's turning motors, and a phone isn't looked for there", () => {
+  const drawer = [{ id: "00000001", name: "SG90 servo", count: 2, place: null }, { id: "00000002", name: "4x4 matrix keypad", count: 1, place: null }];
+  assert.equal(drawerWords("wheels", drawer), null);
+  assert.equal(drawerWords("phone", drawer), null);
+  assert.equal(drawerWords("keypad", drawer), "In your drawer.");
+});
+
+test("a robot that could nose over says so on Parts, and one that couldn't doesn't", () => {
+  const told = (/** @type {boolean} */ tippy) => JSON.stringify(PartsPanel({ gadget: { ...shortcutPad, parts: ["wheels"], sizes: {} }, made: { shell: { robot: { tippy } }, laid: { circuit: { board: "half" } } }, drawer: null, onPart() {}, onAdd() {}, onBoard() {} }), (key, value) => (key.startsWith("__") ? undefined : value));
+  assert.match(told(true), /nose over when it stops/);
+  assert.doesNotMatch(told(false), /nose over/);
 });

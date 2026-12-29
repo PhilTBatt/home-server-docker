@@ -2,6 +2,8 @@ import { knownSizes, measures, partNames, partsProblem, readGadget, sizeOf, type
 
 export const shortcutPad: Gadget = { v: 1, name: "Shortcut pad", board: "auto", first: "vcc", parts: ["keypad", "oled"], sizes: knownSizes, copies: {} };
 
+export const robot: Gadget = { v: 1, name: "Two-wheeled robot", board: "auto", first: "vcc", parts: ["wheels", "phone"], sizes: {}, copies: {} };
+
 export { started } from "./format.js";
 
 export type Edit =
@@ -25,7 +27,7 @@ export function edited(gadget: Gadget, edit: Edit): { gadget: Gadget } | Problem
 export function labelOf(edit: Edit): string {
   if (edit.do === "add") return `put the ${partNames[edit.id].toLowerCase()} in`;
   if (edit.do === "remove") return `took the ${partNames[edit.id].toLowerCase()} out`;
-  if (edit.do === "size") return `the ${partNames[edit.id].toLowerCase()}'s size`;
+  if (edit.do === "size") return edit.id === "wheels" ? "the wheels' size" : edit.id === "phone" ? "the phone's size" : `the ${partNames[edit.id].toLowerCase()}'s size`;
   return edit.do === "board" ? "the breadboard" : edit.do === "first" ? "the screen's first pin" : "its name";
 }
 
@@ -46,7 +48,7 @@ export function guessedOf(gadget: Pick<Gadget, "sizes">, id: PartId): number {
 export function sizeWords(gadget: Pick<Gadget, "sizes">, id: PartId): string {
   const guessed = guessedOf(gadget, id);
   const [first, second] = measures[id];
-  const across = second === undefined || first === undefined ? "" : `${sizeOf(gadget, id, first.size)} × ${sizeOf(gadget, id, second.size)} mm. `;
+  const across = id === "wheels" ? `Wheels ${sizeOf(gadget, id, "wheel")} mm across. ` : second === undefined || first === undefined ? "" : `${sizeOf(gadget, id, first.size)} × ${sizeOf(gadget, id, second.size)} mm. `;
   if (guessed === 0) return `${across}Measured.`;
   return `${across}${guessed === measures[id].length ? "Every size is a guess." : `${guessed} of ${measures[id].length} sizes ${guessed === 1 ? "is a guess" : "are guesses"}.`}`;
 }

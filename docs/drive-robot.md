@@ -4,6 +4,8 @@ Two or three turning servos, a Pico and a distance sensor on a small servo, driv
 
 The same build, a step at a time on the wall or your phone, is the walk-through called **The robot**. Tell Jarvis "walk me through the robot board", or on your phone open House, Build, and pick it.
 
+With a printer, the [Gadget studio](../README.md#gadget-studio) can draw a body for the two-wheeled one. It has no place for the distance sensor, and none has been printed yet, so the build here is still the one to follow for the rest.
+
 ## What you need
 **Not in your parts yet:** two FS90R turning servos with their wheels, a 4 x AA battery box with bare leads, cable ties, double-sided foam tape, a food tub or thick card about 15 to 20 cm long, a dome-headed bolt about 5 cm long with two nuts for its foot, and, for a plastic tub, a small drill and a bit of scrap wood. For three wheels, later: a third FS90R, and three omni wheels that fit it.
 

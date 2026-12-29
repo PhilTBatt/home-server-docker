@@ -3,10 +3,11 @@ import { catalogue, type Circuit } from "../circuits/model.js";
 import { bed, emptyDesign, type Colour, type Design, type Part, type Shape, type Vec } from "../forge/model.js";
 import type { Gadget, PartId, Problem } from "./format.js";
 import { partKinds } from "./layout.js";
+import { robotCase, type RobotBody } from "./robot.js";
 import { bodyOf, boardThick, picoSize, type Body } from "./shapes.js";
 
 export type OnFace = { id: PartId; body: Body; at: [number, number] };
-export type Case = { design: Design; plates: Design[]; look: Design; face: OnFace[]; inside: { board: [number, number]; top: number; wall: number }; outside: [number, number, number] };
+export type Case = { design: Design; plates: Design[]; plateNames: string[]; look: Design; face: OnFace[]; inside: { board: [number, number]; top: number; wall: number }; outside: [number, number, number]; robot: RobotBody | null };
 
 export const caseRules = { wall: 2, floor: 2, lid: 2, gap: 6, spare: 0.25, fit: 0.3, lip: 5, lipThick: 1.6, snap: 0.4, corner: 3, plug: 14, bend: 5, pitch: 2.54, pinsIn: 1.6, usb: [12, 7.5], stop: 1.6, stopTall: 3 } as const;
 export const boards = { full: [165.5, 55, 9], half: [83, 55, 9] } as const;
@@ -87,13 +88,16 @@ const plugged = (circuit: Circuit): [number, number][] => {
 
 function plugsMeet({ id, body, at }: OnFace, plugs: readonly [number, number][]): boolean {
   const { pitch, pinsIn } = caseRules;
-  const half = ((catalogue[partKinds[id]].legs.length - 1) / 2) * pitch;
+  const kind = partKinds[id];
+  if (kind === null) return false;
+  const half = ((catalogue[kind].legs.length - 1) / 2) * pitch;
   const row = at[1] + body.size[1] / 2 - pinsIn;
   return plugs.some(([x, y]) => Math.abs(y - row) < pitch && Math.abs(x - at[0]) < half + pitch);
 }
 
 export function caseFor(gadget: Pick<Gadget, "parts" | "sizes">, circuit: Circuit): Case | Problem {
   const { wall, floor, lid, gap, spare, fit, lip, lipThick, corner, plug, bend, usb, stop, stopTall } = caseRules;
+  if (gadget.parts.includes("wheels")) return robotCase(gadget, circuit);
   const under = boards[circuit.board];
   const known = gadget.parts.map((id) => ({ id, body: bodyOf(gadget, id) }));
   const rows = rowsOf(known.filter((one) => one.body.where !== "wall"), under[0] + 2 * gap);
@@ -166,5 +170,5 @@ export function caseFor(gadget: Pick<Gadget, "parts" | "sizes">, circuit: Circui
   const design = flat(beside ? [bottomAt([-outside[0] / 2 - 3, 0, 0]), topDown([outside[0] / 2 + 3, 0, lid])] : [bottomAt([0, -outside[1] / 2 - 3, 0]), topDown([0, outside[1] / 2 + 3, lid])]);
   const plates = beside || stacked ? [design] : [flat([bottomAt([0, 0, 0])]), flat([topDown([0, 0, lid])])];
   const look = flat([bottomAt([0, 0, 0]), part("lid", "Lid", "orange", [0, 0, topAt], top, topDoes), ...inside, ...fitted]);
-  return { design, plates, look, face, inside: { board: [boardX, boardY], top: topAt, wall: inX / 2 }, outside };
+  return { design, plates, plateNames: plates.length === 1 ? ["case and lid"] : ["bottom", "lid"], look, face, inside: { board: [boardX, boardY], top: topAt, wall: inX / 2 }, outside, robot: null };
 }

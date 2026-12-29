@@ -59,11 +59,12 @@ function SizeField({ id, measure, value, onEdit }: { id: PartId; measure: Measur
 
 export function PartSheet({ gadget, id, onEdit, onRemove, onClose }: { gadget: Gadget; id: PartId; onEdit: (edit: Edit) => void; onRemove: () => void; onClose: () => void }) {
   const source = sources[id];
+  const [credit, ...rest] = source.title.split(". ");
   const stuck = takingOut(gadget, id);
   const body = bodyOf(gadget, id);
   return (
     <Sheet title={partNames[id]} onClose={onClose}>
-      <p class="gt-note">Measure yours with a ruler and the case follows. An empty box uses the guess.</p>
+      <p class="gt-note">Measure yours with a ruler and the {body.where === "robot" ? "body" : "case"} follows. An empty box uses the guess.</p>
       {measures[id].map((measure) => (
         <SizeField key={measure.size} id={id} measure={measure} value={gadget.sizes[id]?.[measure.size]} onEdit={onEdit} />
       ))}
@@ -83,8 +84,9 @@ export function PartSheet({ gadget, id, onEdit, onRemove, onClose }: { gadget: G
         <p class="gt-note">
           Guesses from{" "}
           <a href={source.url} target="_blank" rel="noreferrer noopener">
-            {source.title}
+            {credit}
           </a>
+          {rest.length === 0 ? null : `. ${rest.join(". ")}.`}
         </p>
       )}
       {stuck === null ? (
@@ -120,9 +122,9 @@ export function BoardSheet({ gadget, problem, onEdit, onClose }: { gadget: Gadge
   );
 }
 
-export function CaseSheet({ size, onPrint, onClose }: { size: readonly number[] | null; onPrint: () => void; onClose: () => void }) {
+export function CaseSheet({ size, robot, onPrint, onClose }: { size: readonly number[] | null; robot: boolean; onPrint: () => void; onClose: () => void }) {
   return (
-    <Sheet title="The case" onClose={onClose}>
+    <Sheet title={robot ? "The body" : "The case"} onClose={onClose}>
       {size === null ? null : <p class="gt-size">{size.map((one) => Math.round(one * 10) / 10).join(" × ")} mm</p>}
       <p class="gt-note">It's worked out from the parts, so it has no sizes of its own to set. Change a part and it follows.</p>
       <button type="button" class="gt-pill gt-main" onClick={onPrint}>
