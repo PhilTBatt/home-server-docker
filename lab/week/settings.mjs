@@ -99,7 +99,6 @@ export const settings = {
   NOTIFY_BATCH: "on",
   RECAP_SUNDAY: "on",
   REMINDERS_LATER: "on",
-  DOG_LOG: "off",
   LOCKDOWN: "on",
   PRIVACY: "on",
   PATTERNS: "on",

@@ -16,7 +16,6 @@ export const measured = {
   EBAY_ENVIRONMENT: "production",
   EBAY_CLIENT_ID: "lab-ebay-client-id",
   EBAY_CLIENT_SECRET: "lab-ebay-client-secret",
-  DOG_LOG: "on",
   CHORES: "on",
   GMAIL: "on",
   EMAIL_READER: "on",

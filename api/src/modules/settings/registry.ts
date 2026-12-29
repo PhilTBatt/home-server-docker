@@ -28,7 +28,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "GMAIL", name: "unread email counts", category: "day", phone: "off-only" },
   { key: "RECAP_SUNDAY", name: "the recap on Sunday evening", category: "day", phone: "off-only" },
   { key: "DIARY", name: "a note each morning about yesterday", category: "day", phone: "off-only" },
-  { key: "DOG_LOG", name: "when the dogs were fed and walked", category: "day", phone: "off-only" },
   { key: "TRAIN_ALERTS", name: "morning train alerts to your phone", category: "commute", phone: "both" },
   { key: "WATCHERS_TRAINS", name: "tell me when a train is nearly due", category: "trains", phone: "both" },
   { key: "FORECAST_SOURCE", name: "where the forecast comes from", category: "day", words: ["openmeteo", "metoffice", "both"], phone: "desk" },

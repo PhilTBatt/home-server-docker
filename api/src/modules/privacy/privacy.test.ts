@@ -34,7 +34,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
   return { app, dogLog, dogFile, modes, lines };
 }
 
-const forgetting = { PRIVACY: "on", PRIVACY_FORGET: "on", DOG_LOG: "on" };
+const forgetting = { PRIVACY: "on", PRIVACY_FORGET: "on" };
 
 test("PRIVACY and PRIVACY_FORGET are off unless set to on, forgetting needs the list, and anything else is refused", () => {
   assert.equal(readConfig(fewest).privacy, undefined);
@@ -46,7 +46,7 @@ test("PRIVACY and PRIVACY_FORGET are off unless set to on, forgetting needs the 
 });
 
 test("with PRIVACY off every route is a 404 that says so, the features list leaves it out, and the dog log works as before", async () => {
-  const { app } = await appWith({ DOG_LOG: "on" });
+  const { app } = await appWith({});
   for (const [method, url, body] of [["GET", "/privacy", undefined], ["POST", "/privacy/dogs/forget", { yes: "dogs" }], ["POST", "/privacy/jarvis", { answers: null, lookUps: null, forgot: [] }]] as const) {
     const reply = await app.inject({ method, url, headers: hub, payload: body });
     assert.equal(reply.statusCode, 404, url);
@@ -58,7 +58,7 @@ test("with PRIVACY off every route is a 404 that says so, the features list leav
 });
 
 test("the list says what each store holds, how much, how long it's kept and whether it can be forgotten, for the hub's token or a login but never the wall's", async () => {
-  const { app, dogLog } = await appWith({ PRIVACY: "on", DOG_LOG: "on" });
+  const { app, dogLog } = await appWith({ PRIVACY: "on" });
   await dogLog.log("fed", "phone", new Date(Date.now() - 60_000));
   assert.equal((await app.inject({ url: "/privacy", cookies: wall })).statusCode, 401);
   const reply = await app.inject({ url: "/privacy", headers: hub });

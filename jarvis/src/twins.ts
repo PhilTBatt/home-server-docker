@@ -24,7 +24,7 @@ export const twins: readonly Twin[] = [
   { hub: "DISRUPTIONS", was: "JARVIS_DISRUPTIONS", key: "disruptions", field: "disruptions", builtIn: true },
   { hub: "RECAP_SUNDAY", was: "JARVIS_RECAP_SUNDAY", key: "recapSunday", field: "recapSunday" },
   { hub: "PATTERNS", was: "JARVIS_PATTERNS", key: "patterns", field: "patterns", needs: "actions" },
-  { hub: "DOG_LOG", was: "JARVIS_DOG_LOG", key: "dogLog", field: "dogLog" },
+  { hub: "DOG_LOG", was: "JARVIS_DOG_LOG", key: "dogLog", field: "dogLog", builtIn: true },
   { hub: "LIGHTS", was: "JARVIS_LIGHTS", key: "lights", field: "lights" },
   { hub: "PRINTER", was: "JARVIS_PRINTER", key: "printer", field: "printer" },
   { hub: "EMAIL_READER", key: "emailReader", field: "emailReader" },

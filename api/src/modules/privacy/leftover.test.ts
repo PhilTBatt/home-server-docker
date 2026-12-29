@@ -25,12 +25,14 @@ const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-u
 
 type Row = { id: string; title: string; holds: string; kept: string; items: number | null; unit: string; bytes: number | null; forget: string; why: string | null };
 
+const noStores: Partial<Config> = { dogLog: undefined, lists: undefined };
+
 async function folderOf() {
   const dir = await mkdtemp(join(tmpdir(), "left-"));
   return { dir, dogs: join(dir, "dogs.json"), shared: join(dir, "shared.json"), lists: join(dir, "lists.json"), party: join(dir, "party.json") };
 }
 
-async function appWith(env: Record<string, string>, files: Awaited<ReturnType<typeof folderOf>>, guest = false, without: Partial<Config> = {}) {
+async function appWith(env: Record<string, string>, files: Awaited<ReturnType<typeof folderOf>>, guest = false, without: Partial<Config> = noStores) {
   const config = { ...readConfig({ ...fewest, ...env }), ...without };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
@@ -39,12 +41,12 @@ async function appWith(env: Record<string, string>, files: Awaited<ReturnType<ty
 }
 
 const rowsOf = async (app: Awaited<ReturnType<typeof appWith>>): Promise<Row[]> => (await app.inject({ url: "/privacy", headers: hub })).json().stores;
-const allOn = { DOG_LOG: "on", SHARED: "on", PARTY: "on" };
+const allOn = { SHARED: "on", PARTY: "on" };
 const four = ["dogs", "shared", "lists", "party"];
 
 test("a store whose switch is off but whose file is still there is listed as switched off, and Forget empties it without switching anything on", async () => {
   const files = await folderOf();
-  const on = await appWith(allOn, files);
+  const on = await appWith(allOn, files, false, {});
   await createDogLog({ file: files.dogs }).log("fed", "phone", new Date(Date.now() - 60_000));
   await createShared({ file: files.shared }).add({ title: "A page", text: mark, link: null, print: false }, at);
   await createLists({ file: files.lists }).add("shopping", mark, at);
@@ -56,7 +58,7 @@ test("a store whose switch is off but whose file is still there is listed as swi
   await on.close();
   for (const id of four) assert.equal((await stat(files[id as "dogs"])).size > 0, true, id);
 
-  const off = await appWith({}, files, false, { lists: undefined });
+  const off = await appWith({}, files);
   const rows = await rowsOf(off);
   for (const id of four) {
     const row = rows.find((one) => one.id === id);
@@ -87,7 +89,7 @@ test("a store whose switch is off but whose file is still there is listed as swi
 test("a store whose switch is off with nothing saved isn't listed and has no Forget, and an emptied file counts as nothing", async () => {
   const files = await folderOf();
   await writeFile(files.lists, "");
-  const off = await appWith({}, files, false, { lists: undefined });
+  const off = await appWith({}, files);
   const ids = (await rowsOf(off)).map((row) => row.id);
   for (const id of four) assert.equal(ids.includes(id), false, id);
   const reply = await off.inject({ method: "POST", url: "/privacy/dogs/forget", cookies: phone, payload: { yes: "dogs" } });
@@ -102,7 +104,7 @@ test("a switched-off store is as hidden in guest mode as any other, and one that
   for (const reply of [await guest.inject({ url: "/privacy", headers: hub }), await guest.inject({ method: "POST", url: "/privacy/dogs/forget", cookies: phone, payload: { yes: "dogs" } })]) assert.deepEqual([reply.statusCode, reply.json()], [409, notInGuest]);
   assert.equal((await stat(files.dogs)).size > 0, true);
   await guest.close();
-  const on = await appWith({ DOG_LOG: "on" }, files);
+  const on = await appWith({}, files, false, {});
   assert.equal((await rowsOf(on)).find((row) => row.id === "dogs")?.title, "The dog log");
   await on.close();
 });

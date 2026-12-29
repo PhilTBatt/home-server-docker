@@ -89,6 +89,7 @@ test("reads every setting into its own field", () => {
     connections: { on: true },
     goodnight: { on: true },
     diagnostics: { on: true },
+    dogLog: { on: true },
     labNotebook: { on: true },
     parts: { deals: false },
     canvas: { on: true },
@@ -144,6 +145,7 @@ test("ignores anything else in the environment", () => {
     "connections",
     "goodnight",
     "diagnostics",
+    "dogLog",
     "labNotebook",
     "parts",
     "canvas",
@@ -1294,12 +1296,10 @@ test("PARTY_LIGHTS is off unless set, isn't a switch chore, and needs PARTY and 
   assert.throws(() => readConfig({ ...complete, PARTY: "on", ...wled, PARTY_LIGHTS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PARTY_LIGHTS (off or on)" });
 });
 
-test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {
-  assert.ok(!("dogLog" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("dogLog" in readConfig({ ...complete, DOG_LOG: "off" })));
-  assert.deepEqual(readConfig({ ...complete, DOG_LOG: "on" }).dogLog, { on: true });
-  assert.equal(Object.keys(readConfig({ ...complete, DOG_LOG: "on" }).features).length, featureCount);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
+test("the dog log is always there, isn't a switch chore, and a line left for it does nothing", () => {
+  assert.deepEqual(readConfig(complete).dogLog, { on: true });
+  assert.equal(Object.keys(readConfig(complete).features).length, featureCount);
+  for (const value of ["on", "off", "yes", "1"]) assert.deepEqual(readConfig({ ...complete, DOG_LOG: value }), readConfig(complete), value);
 });
 
 test("PARTS_DEALS is off unless set to on, isn't a switch chore, and needs DEALS; the parts list itself is always there", () => {
