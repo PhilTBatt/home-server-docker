@@ -358,6 +358,8 @@ Optional:
 
 The hub asks TfGM at most once a minute, for every stop at once, and picks out yours, so no stop name is ever in an address. It works out each tram's time from TfGM's wait in minutes. `GET /trams` (the hub's token, never the wall's) gives `out` and `home`: each stop's next trams heading your way (up to 6, with when they leave, minutes away, destination, platform if TfGM gives one, status and carriages), its display message, when TfGM updated it and `stale` past 10 minutes; `get_trams` gives the same to Jarvis and Claude Code.
 
+A tram that was due to go over a minute ago isn't listed, even when TfGM hasn't updated the stop since, until the stop is `stale`.
+
 With `TRAINS_CHANGE_AT` set, each journey in `GET /trains` also gets `tram`: the first tram leaving at least `TRAMS_CHANGE_MINUTES` after the best connection's expected arrival at `TRAINS_TO` (the tight one's when there's no best) (`leaves`, `platform`, `catch`, the minutes to change, and `tight` when there's only an earlier one under your minutes), or null when none is on TfGM's board yet. TfGM's live board only looks about half an hour ahead, so the tram usually appears once you're on the train. The phone's Next train card, the wall's train page, Jarvis's train times and `GET /trains/leave` show it. The morning reminder adds a line for each journey whose tram is known, and the evening reminder ("Evening trains") the next three trams from `TRAMS_HOME_FROM`, by time only: the words never name a stop. Trams are never counted as late. A TfGM failure, or an answer slower than 2 seconds, never stops or slows the train times: the tram is just null, and so is it when TfGM hasn't updated the stop for over 10 minutes. The phone's card leaves the tram line out for a cancelled train or one with no connection.
 
 ### Scheduled trams from TfGM's timetable
@@ -475,6 +477,7 @@ How it counts:
 - Late means 5 minutes or more (your answer). A train's lateness is the last time the board gave for it: leaving your station on a plain board, or arriving at the change with `TRAINS_CHANGE_AT`. Early counts as on time, and "Delayed" with no time is "not known".
 - The train taken is the one you tapped On my way for (the phone's button, there with the leave-now nudge or `TRAINS_CHANGE_WATCH`), or else the first train still to leave after the tap and `LEAVE_WALK_MINUTES`; with no tap, your usual train (`LEAVE_TRAIN`), or the next one running if it's cancelled. With neither, the journey is kept with the train "not known" and only counts towards the most reliable train.
 - With a change: the planned connection is the timetabled one for the train taken (the earliest in after `TRAINS_CHANGE_MINUTES`), and the connection caught is worked out from the last times shown, by the same walk. A different one, or a cancelled one, is a change missed. Minutes lost are at the end of the journey: the connection caught's arrival against the planned connection's timetabled arrival. Without a change, minutes lost are how late the train left.
+- An earlier connection that's running late and gets you in sooner than yours isn't a change missed: it counts as made.
 - The connection counts as a second train for "trains late". The most reliable train is the one on time most often over at least 3 days in the month, counting every train in your window, not just the ones taken. The worst is the other end of the same list, named only when it's been late or cancelled at least once.
 - Trams aren't counted (your answer for patch 116): each journey keeps an empty `tram` slot for the tram leg, always `null` for now.
 - One journey per office day and way is kept, written once the day's checks are over (the window's end plus an hour). The day's notes are in memory until then, so restarting the API mid-morning loses what it had seen that morning. The log is `api/data/commute.json` (mode 600): the day, the way, train times, the platform yours went from, how many minutes the ride took, and yes or no only, never a station's name or a reason. The ride comes from the board when it gives your last arrival, otherwise from where your phone was (with `DAY_MAP`); neither, and it's kept as not known, as it is for every journey from before this. It keeps 400 days and at most 1,000 journeys. If the file is there but can't be read, the hub shows nothing and records nothing until it's fixed or moved. Its log lines hold counts and minutes only.
@@ -1554,6 +1557,8 @@ How it's worked out: the stations within 20 minutes' walk (only stations inside 
 
 What it costs: at most 10 of Realtime Trains' reads a map (4 on the stand-in), only when the map is asked for or its page is open, never in the background. It never takes the minute's last 2 reads (it waits, up to two and a half minutes in all), and stops while 20 or fewer are left this hour or 160 this day, or while Realtime Trains has asked the hub to wait, keeping what it has and saying so (`cutShort`). A finished map is kept in memory until midnight (one cut short, half an hour), one for home and one for work, so the wall's reads and repeated asks cost nothing; at most 20 reads a day for both. While it's being worked out, replies say `working` with the reads so far; a reply waits up to 20 seconds for it; the page waits a quarter of a second and, while it's being worked out, asks again every 3 seconds instead of every 30.
 
+A map made while the trams' timetable couldn't be read is worked out again once it can be, so it isn't left without trams until midnight.
+
 - `GET /reach` (the hub's token, never the wall's; optional `from=home` or `from=work`, nothing else): `state` (`ready`, `working`, `waiting`, `failed`), `why`, `from`, `day`, `leaves`, `standIn`, `bands` (stations up to 15, 30, 45 and 60 minutes), `stations` (up to 60 by minutes: `name`, `kind` train or tram, `minutes`, `changes`, `band`), `more`, `starts` (the stops walked to first, with walk minutes), `rail` (reads, at most, stations read, why it was cut short), `trams`, `working`, `computedAt`, `keptUntil`, `left`, `walking`, `cost`, `note` and `credit`. No positions. Only `{"guest": true}` in guest mode.
 - Jarvis and Claude Code read it with `get_reach_map` (no live fact, so nothing asks in the background); he shows the page with its words or `open_wall_page`.
 
@@ -1596,8 +1601,11 @@ When it checks: at `DISRUPTIONS_EVENING` (19:00 unless set) the evening before a
 
 - `GET /disruptions?day=today|tomorrow` (the hub's token, never the wall's): `day`, `office`, `items` (each `mode` train or tram, `source` feed, board, timetable or tram-board, `kind` planned, unplanned, message, closure or fewer, `summary` (the source's words, with tags and hidden characters taken out, at most 160 characters), `stations`, `startsAt`, `endsAt`, `bus`), `way` (`state` found, bus, none, off, failed or trams, `text`, `departs`, `arrives`, `via`, `avoided`), `sources` (each ok, off, failed, budget or not-today), `warned`, `credit` and `unverified`. With `both`, each item's `source` is how the two compare. `get_disruptions` reads it for Jarvis and Claude Code.
 - **Any journey you look up**: with `DISRUPTIONS` on, `GET /train-explorer/journeys` (the phone's From A to B card and `get_journeys`) adds `disruption`: `state` (clear, warn, failed or unchecked), `line`, `count` and `bus`, for the journey's own stations (the Disruptions API for those stations; with the board alone only your commute's stations are known). The wall's journeys view is unchanged.
+- With the board alone, that line is about the board as it is now, so a journey on another day says it wasn't checked.
 - **The wall**: on the morning board, a "Disruption today" card at the bottom right, clear of Jarvis's caption, on a morning it warned, never in guest mode or with a page open. Static, so nothing to pause.
+- What the departure board said the evening before is never on that card, since the board only knows about now: it waits for the morning's check.
 - **Jarvis**: he says a heads-up (Jarvis's settings, below).
+- A way round whose train has left isn't given again: asking about today looks for the next one, and the wall's card and Jarvis's heads-up leave it out.
 
 ### The train diagram and the train on the map
 The third part of the train explorer (patch 221, record 0208): the journeys or the train put up last as a train diagram, and trains' routes on the map with where each is now. Off unless set; with both switches off `GET /train-lines/diagram`, `GET /train-lines/map` and `POST /train-lines/show` are 404s that say so and neither page is offered. None is a switch chore.
@@ -1611,6 +1619,7 @@ What it costs: the diagram reads at most 4 trains' runs a look (`GET /gb-nr/serv
 
 - `GET /train-lines/diagram` (the hub's token): `kind`, `state` (`none`, `ok` or `failed`), `why`, `standIn`, `what` (`journeys`, `train` or null), `from`, `to`, `mode`, `time`, `day`, `at`, `startMs`, `endMs`, `ticks`, `stations` (each `name` and `kind`: end, change or stop), `lines` (each train's `option`, `headcode`, `ride`, `before` and `after` as `[row, time]` pairs, `full`, `late`, `cancelled`), `meets` (each change: `row`, `arrives`, `departs`, `minutes`, `need`, `ok`, `tight`), `options`, `hidden`, `endsOnly` and `credit`. No positions.
 - `GET /train-lines/map` (the hub's token): `trains` (each `source`, `label`, `stops`, `placed`, `dot` and `asOf`), `places`, `note` and `credit`. No positions: those go only to the open `trainmap` page.
+- When the train put up can't be read, the map keeps the last it had of that train, with the time of its dot, beside any watched trains, and `why` in the reply says what went wrong.
 - `POST /train-lines/show` (the hub's token): `{ "view": "diagram" | "map", "by"?: "jarvis" | "words", "train"?: { from, at, day?, to? }, "journeys"?: { from, to, day?, leave? | arrive?, change?, via? } }`, nothing else; puts up the train or journeys first if given (journeys only on the diagram), then opens the page for two minutes; 403 while the page is private in guest mode.
 - Jarvis and Claude Code read with `get_train_lines`; Jarvis puts a page up with `show_train_lines` (only with `MCP_WALL_PAGES`). No live fact, so nothing asks in the background. Logs hold counts and milliseconds, never a station.
 
@@ -2129,6 +2138,7 @@ What's kept, in `api/data/location/` (mode 700, files mode 600, in the restic ba
 Reading it:
 - `GET /location` (the hub's token or a login, never the wall's): where you are now, the last position's time, today's and the last 14 days' summaries with place names, the places (id, name and radius, never coordinates), and how many trail days are kept. No route ever gives a coordinate; the day map (patch 139) will need its own.
 - `GET /location/places`: where you are, when the phone last posted, and today's and yesterday's visits, as place names and times only. It's all `get_places` reads.
+  - A visit that lasted past midnight is in both days, with the time it really began.
 - Nothing location-based is on the wall, apart from the private "Your year" page (patch 141, record 0167): the year's distance, days and the names of your places visited most, never in guest mode.
 - Logs hold counts and fixed words only, never a coordinate or a place name or id.
 
@@ -2177,6 +2187,7 @@ Reading it:
 - The phone's Your day page (Map): today or yesterday, from a dropdown, with Rewind, 1×, 8× and 60× and a scrub bar. 1× is live; 8× plays the whole day in 3 hours, 60× in 24 minutes; Rewind goes back to just before you first moved and plays at 8×.
 - The wall (with `WALL_DAY_MAP`): the page replays the day in its first 12 seconds and then shows now. The wall takes no pointer on full pages, so the speeds are the phone's; low power and reduced motion show now at once.
 - `GET /daymap?day=today` (or `yesterday`): the hub's token or a login only, never the wall's token or `LOCATION_TOKEN`. `GET /daymap/summary`: names, times and counts only, no drawing, for `get_day_map`, which Jarvis gets with `JARVIS_PLACES` and Claude Code with `MCP_PLACES`.
+- In the summary, a count of songs or commits the hub couldn't read all of (Spotify or GitHub not answering, or more commits than the 30 it keeps of each project) is `null`, never 0 or too few.
 - In guest mode every route answers `{"guest": true}` and nothing else.
 - Logs hold counts only.
 

@@ -183,6 +183,19 @@ function memoryStore(places: string | "missing" = placesFile) {
   };
 }
 
+test("a stay that began the day before is among the day's places, on every day it lasted through", async () => {
+  const evening = Date.parse("2026-11-28T18:00:00.000Z");
+  let now = evening + 60_000;
+  const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store: memoryStore(), now: () => now });
+  await location.load();
+  await location.take([colota(evening, northOf(home, 10)), colota(evening + 60_000, northOf(home, 20))]);
+  const stay = { name: "Example Home", from: "2026-11-28T18:00:00.000Z", to: null };
+  now = Date.parse("2026-11-30T09:00:00.000Z");
+  const { today, yesterday } = await location.places();
+  assert.deepEqual([today, yesterday], [[stay], [stay]]);
+  assert.deepEqual((await location.view()).today.visits, [], "the days on the phone list a visit once, on the day it began");
+});
+
 test("taking positions keeps the trail by London day, sums each day, names visits, and posts arriving and leaving with no place in them", async () => {
   const store = memoryStore();
   let now = start + 10 * 60_000;
@@ -365,6 +378,25 @@ test("positions that arrive out of order, as Colota's ten-at-once sync and its r
   assert.deepEqual(batched.posted, ["place.arrived", "place.left"]);
 });
 
+test("an arrival or a leaving just before midnight, settled after it, stays one visit and one move when a late position has the new day worked out again", async () => {
+  const midnight = Date.parse("2026-12-01T00:00:00.000Z");
+  const visits = async (location: ReturnType<typeof createLocation>) => (await location.visits("2026-11-30")).map((visit) => [visit.id, visit.from, visit.to]);
+  let now = midnight + 90_000;
+  const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store: memoryStore(), now: () => now });
+  await location.take([colota(midnight - 60_000, northOf(home, 10)), colota(midnight + 60_000, northOf(home, 12))]);
+  assert.deepEqual(await visits(location), [["home", "2026-11-30T23:59:00.000Z", null]]);
+  for (const late of [20_000, 30_000, 40_000]) await location.take(colota(midnight + late, northOf(home, 11)));
+  assert.deepEqual(await visits(location), [["home", "2026-11-30T23:59:00.000Z", null]], "arrived once");
+  assert.deepEqual([location.home.arrivals(), location.moves("arrived", "home")], [1, 1]);
+  now = midnight + 86_400_000 + 90_000;
+  await location.take([colota(midnight + 86_340_000, northOf(home, 900)), colota(midnight + 86_460_000, northOf(home, 950))]);
+  await location.take(colota(midnight + 86_430_000, northOf(home, 920)));
+  assert.deepEqual(await visits(location), [["home", "2026-11-30T23:59:00.000Z", "2026-12-01T23:59:00.000Z"]]);
+  assert.deepEqual([location.home.departures(), location.moves("left", "home")], [1, 1], "left once");
+  await location.take(colota(midnight + 86_410_000, northOf(home, 10)));
+  assert.deepEqual(await visits(location), [["home", "2026-11-30T23:59:00.000Z", null]], "back inside just after midnight, so he hasn't left yet");
+});
+
 test("an exact re-send, the same time already in that day's trail, is ignored, even after a restart", async () => {
   const store = memoryStore();
   const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store, now: () => start + 2 * 60_000 });
@@ -483,6 +515,53 @@ test("positions whose save failed are taken when the phone sends them again, and
   const view = await location.view();
   assert.deepEqual([view.today.points, view.days.map((day) => [day.day, day.points])], [1, [["2026-11-30", 1]]]);
   assert.deepEqual([...store.trail.values()].map((lines) => lines.length), [1, 1]);
+});
+
+test("a late position whose day can't be read back leaves the saved visits as they were, and the day is worked out again when the phone sends it again", async () => {
+  const good = memoryStore();
+  let broken = false;
+  const store = { ...good, read: async (day: string) => {
+    if (broken) throw Object.assign(new Error("read failed"), { code: "EIO" });
+    return good.read(day);
+  } };
+  const logs: string[] = [];
+  const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store, now: () => start + 10 * 60_000, log: (facts) => logs.push(facts.event) });
+  await location.take([colota(start, home), colota(start + 60_000, home), colota(start + 120_000, home)]);
+  const before = [good.saved.get("days"), good.saved.get("state")];
+  const shown = await location.view();
+  broken = true;
+  const batch = [colota(start + 30_000, home), colota(start + 5 * 60_000, northOf(home, 900)), colota(start + 7 * 60_000, northOf(home, 900))];
+  await assert.rejects(location.take(batch), /read failed/);
+  assert.equal(logs.at(-1), "not saved");
+  assert.deepEqual([good.saved.get("days"), good.saved.get("state")], before);
+  assert.deepEqual((await location.view()).today, shown.today);
+  broken = false;
+  assert.deepEqual(await location.take(batch), { kept: 0, ignored: 3, changes: 2 });
+  const { today } = await location.view();
+  assert.deepEqual([today.points, today.visits.map((visit) => [visit.id, visit.from, visit.to])], [6, [["home", "2026-11-30T08:00:00.000Z", "2026-11-30T08:05:00.000Z"]]]);
+  assert.deepEqual([location.home.arrivals(), location.home.departures()], [1, 1]);
+  assert.equal(good.trail.get("2026-11-30")?.length, 6, "nothing is written to the trail twice");
+});
+
+test("a day that still can't be read back never stops an on-time position being taken", async () => {
+  const good = memoryStore();
+  let broken = false;
+  const store = { ...good, read: async (day: string) => {
+    if (broken) throw Object.assign(new Error("read failed"), { code: "EIO" });
+    return good.read(day);
+  } };
+  let clock = start + 10 * 60_000;
+  const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store, now: () => clock });
+  await location.take([colota(start, home), colota(start + 60_000, home), colota(start + 120_000, home)]);
+  broken = true;
+  await assert.rejects(location.take([colota(start + 30_000, home)]), /read failed/);
+  clock = start + 20 * 60_000;
+  assert.equal((await location.take([colota(clock, home)]))?.kept, 1);
+  assert.equal((await location.view()).today.points, 4);
+  broken = false;
+  clock += 60_000;
+  await location.take([colota(clock, home)]);
+  assert.equal((await location.view()).today.points, 6, "the late one is counted once the day can be read");
 });
 
 test("a late position while the places file can't be read leaves the day's visits alone", async () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { createRttClient, type RttClient } from "../rtt/client.js";
+import { createRttClient, RttError, type RttClient } from "../rtt/client.js";
 import { londonLocalMs } from "../rtt/clock.js";
 import { createBudget } from "../rtt/limits.js";
 import { createRttStandIn } from "../rtt/stand-in.js";
@@ -369,6 +369,37 @@ test("a watched train whose route can't be read yet (too few reads left) still s
   assert.deepEqual(guessedRoute({ fromCode: "XAC", from: "Alpha Central", stopCode: "XAC", stop: "Alpha Central" }, null).map((one) => one.code), ["XAC"]);
 });
 
+test("when the train put up can't be read, the map with a watched train on it says why, and keeps the last it had of that train beside the watched one's newest dot", async () => {
+  const time = clock(at(8 * 60 + 30));
+  const explorer = createTrainExplorer(standInClient(time.now), { now: time.now });
+  explorer.show({ from: "XCP", at: "08:21", day, to: "XEB" });
+  let failing = true;
+  const flaky = { ...explorer, run: async (...asked: Parameters<typeof explorer.run>) => {
+    if (failing) throw new RttError("unreachable", "Realtime Trains couldn't be reached (no connection)");
+    return explorer.run(...asked);
+  } };
+  let fraction = 0.2;
+  const watched = () => [{ kind: "train-due", from: "Echo Bridge", fromCode: "XEB", at: "08:20", day, stop: "Echo Bridge", stopCode: "XEB", identity: "SD0820", date: day, now: { state: "running", dot: { kind: "between", stop: "XEB", next: "XGL", fraction, reported: false, at: new Date(time.now()).toISOString() } } } as unknown as WatcherView];
+  const why = "Couldn't get the train from Realtime Trains: Realtime Trains couldn't be reached (no connection)";
+  const map = createTrainMap(flaky, placesReader([async () => standInPlaces()]), { now: time.now, watched });
+  const missing = await map.page(false);
+  assert.deepEqual([missing.state, missing.why, missing.trains.map((one) => one.source)], ["ok", why, ["watch"]]);
+  failing = false;
+  time.pass(4);
+  const whole = await map.page(false);
+  assert.deepEqual([whole.why, whole.trains.map((one) => one.source)], [null, ["shown", "watch"]]);
+  failing = true;
+  fraction = 0.8;
+  time.pass(4);
+  const kept = await map.page(false);
+  assert.deepEqual([kept.state, kept.why], ["ok", why]);
+  assert.deepEqual(kept.trains[0], whole.trains[0], "as it last was, with the time of its dot");
+  assert.notDeepEqual(kept.trains[1].dot, whole.trains[1].dot, "the watched train still moves");
+  assert.equal((await map.summary(false)).why, why);
+  explorer.show({ from: "XAC", at: "08:33", day, to: null });
+  assert.deepEqual((await map.page(false)).trains.map((one) => one.source), ["watch"], "never another train in its place");
+});
+
 test("left up on the wall for an hour of 3-second polls, the diagram and the map cost few reads, through the same kept page and shared reserve as the explorer's own pages", async () => {
   const time = clock(at(7 * 60));
   const counted = counting(standInClient(time.now));
@@ -412,6 +443,20 @@ test("a train over midnight keeps its minutes on the night the clocks change", (
     return ((stops[1].arriveMs ?? 0) - (stops[0].departMs ?? 0)) / 60_000;
   };
   assert.deepEqual([minutes("2026-10-24"), minutes("2027-03-27"), minutes("2026-11-24")], [320, 200, 260]);
+});
+
+test("a train boarded after midnight that set off before it, or due before midnight and running late past it, is drawn on its own night", () => {
+  const stop = (name: string, arrive: string | null, depart: string | null, more: object = {}) => {
+    const times = (text: string | null) => (text === null ? null : { booked: text.split(" ")[0], expected: text.split(" ")[1] ?? null, actual: false, late: null });
+    return { name, code: null, arrive: times(arrive), depart: times(depart), cancelled: false, asked: null, ...more };
+  };
+  const drawn = (stops: object[]) => {
+    const { stops: laid, board } = trainParts({ day, stops, train: { headcode: null, late: null, cancelled: false } } as unknown as Parameters<typeof trainParts>[0]).rides[0];
+    return { board, times: laid.map((one) => [one.arriveMs, one.departMs].map((ms) => (ms === null ? null : (ms - at(0)) / 60_000))) };
+  };
+  assert.deepEqual(drawn([stop("A", null, "23:30"), stop("B", "23:58", "00:01"), stop("C", "00:04", "00:05", { asked: "from" }), stop("D", "00:20", null)]), { board: 2, times: [[null, -30], [-2, 1], [4, 5], [20, null]] });
+  assert.deepEqual(drawn([stop("A", null, "23:40 23:56"), stop("B", "23:54 00:09", "23:55 00:10", { asked: "from" }), stop("C", "00:10 00:25", null)]).times, [[null, 1436], [1449, 1450], [1465, null]]);
+  assert.deepEqual(drawn([stop("A", null, "23:30"), stop("B", "00:04", "00:05", { asked: "from", cancelled: true }), stop("C", "00:20", null)]).times, [[null, -30], [null, null], [20, null]], "a stop it skips still says which night it is");
 });
 
 test("the diagram and the map say when the train put up is a bus or cancelled, and a watched one that's cancelled", async () => {

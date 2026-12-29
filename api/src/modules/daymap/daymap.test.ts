@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TrailPoint } from "../location/location.js";
+import { projectsCaps } from "../projects/types.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
 import { clock, createDayMap, longestAway, shortName } from "./daymap.js";
 import { asked, talliedDesk } from "./desk.js";
@@ -74,7 +75,7 @@ test("a leg is a ride at 7 m/s or more (the phone's own speed first), a walk bel
   const still = Array.from({ length: 10 }, (_, i) => point(at(10, i), 0.001 + (i % 2) * 0.00001, 0.001));
   assert.deepEqual(legsOf(still, midnight), []);
   assert.deepEqual(legsOf(trailOfDay(), midnight, (minute) => minute < 440).map((leg) => [leg.kind, leg.from, leg.to]), [["ride", 439, 453]]);
-  assert.deepEqual(pointAt([{ m: 1, x: 1, y: 2, k: "walk" }, { m: 5, x: 3, y: 4, k: "walk" }], 3), { x: 3, y: 4 });
+  assert.deepEqual(pointAt([{ m: 1, x: 1, y: 2, k: "walk" }, { m: 5, x: 3, y: 4, k: "walk" }], 3), { x: 1, y: 2 });
   assert.equal(pointAt([], 3), null);
 });
 
@@ -206,6 +207,49 @@ test("the songs are asked of Spotify after the last one counted, at most a day b
   assert.equal(await off.pollMusic(), 0);
 });
 
+test("commits and songs that couldn't all be read are null in the summary, never none or too few", async () => {
+  const commit = (when: number) => ({ sha: String(when), at: new Date(when).toISOString(), message: "x" });
+  const month = { month: "2026-11", days: 1, commits: 1, more: false };
+  const project = (more: object) => ({ owner: "example", name: "one", source: { state: "ok", why: null }, at: new Date(at(19)).toISOString(), month, commits: [commit(at(12)), commit(at(-2))], ...more });
+  const nowhere = { trail: async () => [], visits: async () => [] };
+  const counted = async (projects: object[], choice: "today" | "yesterday" = "today") => {
+    const map = createDayMap({ location: nowhere, tally: createDayTally({ folder: null }), commits: () => ({ source: { state: "ok", why: null }, at: null, projects }) as never }, { now: () => at(19, 20) });
+    return (await map.summary(choice)).counts.commits;
+  };
+  const failed = { state: "failed", why: "GitHub didn't answer" };
+  const many = Array.from({ length: projectsCaps.commits }, (_, i) => commit(at(18) - i * 60_000));
+  assert.deepEqual([await counted([project({})]), await counted([project({})], "yesterday"), await counted([project({ commits: [] })])], [1, 1, 0]);
+  assert.equal(await counted([]), null, "nothing read yet");
+  assert.equal(await counted([project({}), project({ source: failed, at: null, month: null, commits: [] })]), null, "one never read");
+  assert.deepEqual([await counted([project({ source: failed })]), await counted([project({ source: failed })], "yesterday")], [null, 1], "not read since, but yesterday was over by then");
+  assert.deepEqual([await counted([project({ commits: many })]), await counted([project({ commits: many })], "yesterday")], [null, null], "the newest are kept, and there may be more behind them");
+  assert.equal(await counted([project({ commits: [...many.slice(1), commit(at(-2))] })]), projectsCaps.commits - 1);
+  let signedIn = false;
+  let clockNow = at(19);
+  const music = createDayMap({ location: nowhere, tally: createDayTally({ folder: null, now: () => clockNow }), recent: async () => (signedIn ? [at(11)] : Promise.reject(new Error("no"))) }, { now: () => clockNow, music: true });
+  const songs = async (choice: "today" | "yesterday" = "today") => (await music.summary(choice)).counts.songs;
+  await music.pollMusic();
+  assert.equal(await songs(), null);
+  signedIn = true;
+  await music.pollMusic();
+  assert.equal(await songs(), 1);
+  signedIn = false;
+  clockNow = at(20);
+  await music.pollMusic();
+  assert.deepEqual([await songs(), await songs("yesterday")], [null, 0]);
+});
+
+test("a place you walked to is put where you stopped, not part-way along where you went next, on a day that covers a lot of ground", async () => {
+  const walk = Array.from({ length: 6 }, (_, i) => point(at(9, i), 0.45 + i * 0.0002, 0.001));
+  const still = Array.from({ length: 5 }, (_, i) => point(at(9, 6 + i * 10), 0.451, 0.001));
+  const ride = Array.from({ length: 10 }, (_, i) => point(at(9, 50 + i), 0.43 - i * 0.04, 0.001));
+  const stay = [{ id: "library", name: "Example Library", from: new Date(at(9, 4)).toISOString(), to: new Date(at(9, 48)).toISOString() }];
+  const map = createDayMap({ location: { trail: async (day) => (day === "2026-11-30" ? [...walk, ...still, ...ride] : []), visits: async (day) => (day === "2026-11-30" ? stay : []) }, tally: createDayTally({ folder: null, now: () => at(19) }) }, { now: () => at(19) });
+  const { stops, drawing } = await map.read("today");
+  assert.deepEqual(drawing.filter((one) => one.m < 590).length, 1, "every step near the place is too small to draw");
+  assert.deepEqual([stops[0].x, stops[0].y], [drawing[0].x, drawing[0].y]);
+});
+
 test("today's map stops at now: a fix the phone dated later isn't drawn or counted", async () => {
   const tally = createDayTally({ folder: null, now: () => at(7, 20) });
   const map = createDayMap({ location: { trail: async () => trailOfDay(), visits: async () => [] }, tally }, { now: () => at(7, 20) });
@@ -230,6 +274,26 @@ test("the counts are a personal store: counted by day with the oldest, and forge
   assert.equal(await readFile(join(folder, tallyFile), "utf8"), "{}");
   assert.deepEqual(await tally.kept(), { days: 0, oldest: null });
   assert.deepEqual(tally.day("2026-11-30").jarvis.reduce((a, b) => a + b, 0), 0);
+});
+
+test("forgetting the counts says so when the file can't be written, and keeps them until it can", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "daymap-forget-"));
+  const file = join(folder, tallyFile);
+  const when = Date.parse("2026-11-30T10:15:00.000Z");
+  const logs: string[] = [];
+  const tally = createDayTally({ folder, now: () => when, log: (facts) => logs.push(String(facts.event)) });
+  await tally.add("jarvis", when);
+  await rm(file);
+  await mkdir(file);
+  const [row] = personalStores({ dayTally: tally, files: { dayTally: folder } });
+  await assert.rejects(Promise.resolve(row.forget?.(new Date(when))));
+  assert.deepEqual(logs, ["not saved"]);
+  assert.deepEqual([(await tally.kept()).days, tally.day("2026-11-30").jarvis[10]], [1, 1]);
+  await tally.add("jarvis", when);
+  assert.deepEqual(logs, ["not saved", "not saved"], "a count that can't be saved is still only logged");
+  await rm(file, { recursive: true });
+  assert.equal(await row.forget?.(new Date(when)), "forgot");
+  assert.equal(await readFile(file, "utf8"), "{}");
 });
 
 test("shortName takes out hidden tag letters and the other invisible characters", () => {

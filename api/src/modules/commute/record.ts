@@ -153,7 +153,8 @@ export function journeyOf(day: string, seen: WaySeen, settings: WaySettings): Co
     const caught = taken === null ? null : caughtLink(taken, connections, settings.walk);
     const caughtLate = caught === null ? null : lateOf(caught.arrives, caught.arrivesExpected);
     const reached = taken !== null && !taken.cancelled && taken.arrives !== null && taken.arrivesExpected !== null && shownAfter(taken.arrives, taken.arrives, taken.arrivesExpected) !== null;
-    const made = link === null || !reached ? null : caught !== null && caught.leaves === link.leaves;
+    const sooner = taken !== null && link !== null && caught !== null && (after(link.leaves, caught.leaves) ?? 0) < 0 && caughtLink(taken, [link], settings.walk) !== null;
+    const made = link === null || !reached ? null : caught !== null && (caught.leaves === link.leaves || sooner);
     ride = taken === null ? null : rideOf(taken, caught);
     change = { planned: link?.leaves ?? null, caught: caught?.leaves ?? null, made, late: caughtLate };
     lost = null;

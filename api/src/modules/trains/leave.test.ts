@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import { createOnBoard } from "./change-watch.js";
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickFirstIn, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
+import { createChosenStore, createLeaveNudge, createLeaveStore, readLeaveKept, departsAt, leaveNotification, leavePlan, pickFirstIn, pickUsual, teeTrains, trainsOfBoard, trainsOfJourneys, withLeave, withLeaveTap, type LeaveTrain } from "./leave.js";
 import { wallLeave } from "./leave-page.js";
 import { defaultLeaveLink, type LeaveSettings } from "./leave-settings.js";
 import type { Mode } from "../modes/modes.js";
@@ -104,6 +104,25 @@ test("On my way, through the change watch's tap, stops it before or after the bu
   after.nudge.stop("tap", on("07:00"));
   assert.equal(await after.nudge.tick(on("07:02")), "stopped");
   assert.deepEqual(after.sent.map((one) => one.title), ["Time to go"]);
+});
+
+test("On my way while the board is being read stops the buzz that look was about to send, and the last call too", async () => {
+  let answer: (trains: LeaveTrain[]) => void = () => undefined;
+  const board = () => new Promise<LeaveTrain[]>((resolve) => void (answer = resolve));
+  const early = nudgeWith({ board });
+  const look = early.nudge.tick(on("06:58"));
+  early.nudge.stop("tap", on("06:58"));
+  answer([train("07:14")]);
+  assert.equal(await look, "stopped");
+  assert.deepEqual(early.sent, []);
+  const later = nudgeWith({ board });
+  later.nudge.see([train("07:14")], on("06:57"));
+  assert.equal(await later.nudge.tick(on("06:58")), "sent");
+  const last = later.nudge.tick(on("07:02"));
+  later.nudge.stop("tap", on("07:02"));
+  answer([train("07:14")]);
+  assert.equal(await last, "stopped");
+  assert.deepEqual(later.sent.map((one) => one.title), ["Time to go"]);
 });
 
 test("who's home seeing the phone leave after the buzz stops the last call; a leave seen before the buzz doesn't count", async () => {
@@ -287,6 +306,25 @@ test("the leave nudge's file is written mode 600 and a missing or broken file re
     assert.deepEqual(await store.load(), { day: "2026-12-01", sent: true, lastSent: false, stoppedBy: null });
     await writeFile(join(dir, "leave-nudge.json"), "{not json");
     assert.equal(await store.load(), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("what the nudge has sent and the trains picked are each saved one at a time, the last one asked for wins, and a save that fails doesn't stop the next", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "leave-turns-"));
+  try {
+    const nudge = createLeaveStore(join(dir, "data", "leave-nudge.json"));
+    const picks = createChosenStore(join(dir, "data", "leave-chosen.json"));
+    const kept = (stoppedBy: "tap" | null) => ({ day: "2026-12-01", sent: true, lastSent: false, stoppedBy });
+    const picked = (train: string) => [{ day: "2026-12-01", train }];
+    await assert.rejects(nudge.save(kept(null)));
+    await assert.rejects(picks.save(picked("07:14")));
+    await mkdir(join(dir, "data"));
+    for (let round = 0; round < 10; round++) {
+      await Promise.all([nudge.save(kept("tap")), nudge.save(kept(null)), nudge.save(kept("tap")), picks.save(picked("07:14")), picks.save(picked("07:28")), picks.save(picked("07:44"))]);
+      assert.deepEqual([await nudge.load(), await picks.load()], [kept("tap"), picked("07:44")]);
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

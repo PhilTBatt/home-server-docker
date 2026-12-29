@@ -202,6 +202,25 @@ test("on the stand-in, home's map is worked out once and kept for the day: stati
   assert.ok(!/Alpha|Foxtrot|Hill|Quay|Bravo|55\.|1\.6/.test(words), "logs hold numbers and fixed words only");
 });
 
+test("a map made while the trams' timetable couldn't be read is worked out again once it can, not kept all day without them", async () => {
+  const time = clock(at(7 * 60));
+  const budget = createBudget(time.now);
+  const spots = async () => [{ id: "home", name: "Made-up", lat: standInHome[1], lon: standInHome[0], radius: 50 }];
+  let trams = false;
+  const reach = createReach({ ...standInClient(time.now, budget), standIn: false }, settings, { now: time.now, wait: time.wait, spots, places: async () => standInPlaces(), trams: async () => (trams ? standInTrams() : null) });
+  const without = await reach.read();
+  assert.deepEqual([without.state, without.map?.trams.on, without.map?.points.some((one) => one.kind === "tram")], ["ready", false, false]);
+  const left = budget.view().left.day;
+  time.move(30 * 60_000);
+  assert.equal((await reach.read()).map?.computedAt, without.map?.computedAt);
+  assert.equal(budget.view().left.day, left, "with no trams to add, Realtime Trains isn't asked again");
+  trams = true;
+  const whole = await reach.read();
+  assert.deepEqual([whole.map?.trams.on, whole.map?.points.some((one) => one.kind === "tram")], [true, true]);
+  time.move(10 * 60_000);
+  assert.equal((await reach.read()).map?.computedAt, whole.map?.computedAt, "and that one's kept for the day");
+});
+
 test("while it's being worked out the read says so with the reads so far, and readers share the one working-out", async () => {
   const time = clock(at(7 * 60));
   let release: () => void = () => undefined;

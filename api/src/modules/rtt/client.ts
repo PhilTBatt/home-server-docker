@@ -1,7 +1,7 @@
-import { londonClockOf, londonLocalText } from "./clock.js";
+import { clearOfRepeatedHour, londonClockOf, londonLocalText } from "./clock.js";
 import { createBudget, defaultRetryMs, retryMsOf, type Budget, type BudgetView, type Spare } from "./limits.js";
 import type { RttSettings } from "./settings.js";
-import type { RttAccess, RttLineUp, RttService, RttStop } from "./shapes-from-spec.js";
+import type { RttAccess, RttLineUp, RttLineUpService, RttService, RttStop } from "./shapes-from-spec.js";
 import { readAccess, readLineUp, readService, readStops, RttShapeError } from "./validate.js";
 
 export const rttBase = "https://data.rtt.io";
@@ -93,6 +93,10 @@ export function keptMsFor(service: RttService, now: number): number {
   const first = Math.min(...times);
   const last = Math.max(...times);
   return now >= first - liveBeforeMs && now <= last + liveAfterMs ? liveKeptMs : quietKeptMs;
+}
+
+function timesHere({ here }: RttLineUpService): number[] {
+  return [here.arrival, here.departure, here.pass].flatMap((times) => [times?.booked, times?.actual, times?.forecast, times?.estimate]).filter((one) => typeof one === "number");
 }
 
 function keep<Value>(store: Map<string, Kept<Value>>, key: string, at: number, ask: () => Promise<{ value: Value; keptMs: number }>): Promise<Value> {
@@ -226,11 +230,14 @@ export function createRttClient(settings: RttSettings, options: RttClientOptions
     standIn: settings.standIn,
     credit: settings.standIn ? rttStandInCredit : rttCredit,
     lineUp(code, fromMs, toMs) {
-      const query = { code, timeFrom: londonLocalText(fromMs), timeTo: londonLocalText(toMs) };
-      return keep(lineUps, `${code}|${query.timeFrom}|${query.timeTo}`, now(), async () => {
+      const from = clearOfRepeatedHour(fromMs, -3_600_000);
+      const to = clearOfRepeatedHour(toMs, 3_600_000);
+      const query = { code, timeFrom: londonLocalText(from), timeTo: londonLocalText(to) };
+      const answer = keep(lineUps, `${code}|${query.timeFrom}|${query.timeTo}`, now(), async () => {
         const got = await ask("lineup", "/gb-nr/location", query, mostBodyBytes, bearer, spare);
         return { value: shaped("lineup", () => readLineUp(got.body)), keptMs: lineUpKeptMs };
       });
+      return from === fromMs && to === toMs ? answer : answer.then((got) => ({ ...got, services: got.services.filter((one) => timesHere(one).some((at) => at >= fromMs && at <= toMs)) }));
     },
     service(identity, date) {
       return keep(services, `${identity}|${date}`, now(), async () => {

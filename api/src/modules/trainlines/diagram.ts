@@ -185,25 +185,29 @@ export function layDiagram(parts: DiagramParts, at: number): Pick<DiagramPage, "
   return { startMs, endMs, ticks: ticksFor(startMs, endMs), stations, lines, meets, hidden: Math.max(0, order.length - rows.length), endsOnly: parts.rides.filter((ride) => !ride.full).length };
 }
 
-function clockMs(day: string, text: string | null, after: number | null): number | null {
+function clockMs(text: string | null, near: number): number | null {
   if (text === null) return null;
   const minutes = minutesOfClock(text);
   if (minutes === null) return null;
-  let ms = londonLocalMs(day, minutes);
-  for (let days = 1; after !== null && ms < after - 6 * 3_600_000; days++) ms = londonLocalMs(dayAfter(day, days), minutes);
-  return ms;
+  const day = londonDayOf(near);
+  return [-1, 0, 1].map((days) => londonLocalMs(dayAfter(day, days), minutes)).reduce((best, ms) => (Math.abs(ms - near) < Math.abs(best - near) ? ms : best));
 }
 
 export function trainParts(view: RunView): DiagramParts {
-  let last: number | null = null;
-  const stops: RideStop[] = view.stops.map((stop) => {
-    const arriveMs = stop.cancelled ? null : clockMs(view.day, stop.arrive === null ? null : (stop.arrive.expected ?? stop.arrive.booked), last);
-    last = arriveMs ?? last;
-    const departMs = stop.cancelled ? null : clockMs(view.day, stop.depart === null ? null : (stop.depart.expected ?? stop.depart.booked), last);
-    last = departMs ?? last;
-    return { code: stop.code, name: stop.name, arriveMs, departMs };
-  });
   const board = Math.max(0, view.stops.findIndex((stop) => stop.asked === "from"));
+  const boarding = view.stops[board]?.depart?.booked ?? view.stops[board]?.arrive?.booked ?? "";
+  const boardMs = londonLocalMs(view.day, minutesOfClock(boarding) ?? 12 * 60);
+  const stops: RideStop[] = view.stops.map((stop) => ({ code: stop.code, name: stop.name, arriveMs: null, departMs: null }));
+  const place = (i: number, side: "arrive" | "depart", near: number): number => {
+    const times = view.stops[i][side];
+    const ms = view.stops[i].cancelled || times === null ? null : clockMs(times.expected ?? times.booked, near);
+    stops[i][side === "arrive" ? "arriveMs" : "departMs"] = ms;
+    return ms ?? near;
+  };
+  let near = boardMs;
+  for (let i = board; i < stops.length; i += 1) near = place(i, "depart", place(i, "arrive", near));
+  near = boardMs;
+  for (let i = board - 1; i >= 0; i -= 1) near = place(i, "arrive", place(i, "depart", near));
   const asked = view.stops.findIndex((stop) => stop.asked === "to");
   return { rides: [{ option: 0, headcode: view.train.headcode, stops, board, alight: asked > board ? asked : stops.length - 1, full: true, late: view.train.late, cancelled: view.train.cancelled }], meets: [], whole: true };
 }

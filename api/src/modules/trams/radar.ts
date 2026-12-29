@@ -1,5 +1,5 @@
 import { text } from "../trains/board.js";
-import { rowsOf, staleMs, statusOf, unknownDestinations, updatedOf, wholeWait, mostSlots } from "./board.js";
+import { goneAfterMs, rowsOf, staleMs, statusOf, unknownDestinations, updatedOf, wholeWait, mostSlots } from "./board.js";
 import type { Timetable } from "./gtfs.js";
 import { plainStop } from "./gtfs.js";
 import { metresBetween, type LonLat, type NetworkPattern, type TramNetwork } from "./network.js";
@@ -169,6 +169,7 @@ export function liveDots(body: unknown, network: TramNetwork, now: Date): { dots
         unplaced++;
         continue;
       }
+      if (updated + waitRead * 60_000 < at - goneAfterMs) continue;
       const status = statusOf(row[`Status${slot}`]);
       const wait = status === "arrived" || status === "departing" ? 0 : Math.max(0, (updated + waitRead * 60_000 - at) / 60_000);
       const key = destinationKey(destination);

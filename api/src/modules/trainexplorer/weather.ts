@@ -1,4 +1,4 @@
-import { credits, rainLikely } from "../forecast/forecast.js";
+import { credits, rainLikely, rainUnlikely } from "../forecast/forecast.js";
 import { skyWords } from "../forecast/sky.js";
 import type { ForecastHour, ForecastRead, Sky } from "../forecast/types.js";
 import { londonClockOf } from "../rtt/clock.js";
@@ -24,7 +24,8 @@ export function arrivalWeather(read: ForecastRead | null, arrivesMs: number | nu
   if (hour === null) return null;
   const likely = hour.rainChance !== null && hour.rainChance >= rainLikely;
   const wet = wetSkies.includes(hour.sky) || likely;
-  const words = wetSkies.includes(hour.sky) ? skyWords[hour.sky] : likely ? `rain likely (${hour.rainChance}%)` : hour.sky === "unknown" ? "dry" : `dry and ${skyWords[hour.sky]}`;
+  if (hour.sky === "unknown" && hour.rainChance === null) return null;
+  const words = wetSkies.includes(hour.sky) ? skyWords[hour.sky] : likely ? `rain likely (${hour.rainChance}%)` : hour.sky !== "unknown" ? `dry and ${skyWords[hour.sky]}` : hour.rainChance !== null && hour.rainChance >= rainUnlikely ? `${hour.rainChance}% chance of rain` : "dry";
   const temp = hour.temp === null ? null : Math.round(hour.temp) === 0 ? 0 : Math.round(hour.temp);
   const clock = londonClockOf(arrivesMs);
   const text = `${words.charAt(0).toUpperCase()}${words.slice(1)} when you get in at ${clock}${temp === null ? "" : `, ${temp}°C`}`;

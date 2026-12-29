@@ -67,6 +67,14 @@ test("a stop TfGM last updated over 10 minutes ago is stale, and its waits count
   assert.deepEqual(boardOf(rowsOf({ value: [] }), settings.out, now), { from: "Example Square", to: "Example Quay", trams: [], message: null, updated: null, stale: false });
 });
 
+test("a tram that was due to go over a minute ago isn't on the board, however old TfGM's update, and one at the stop still is", () => {
+  const eight = { value: [stopRow({ Dest0: "Example Quay", Wait0: "1", Dest1: "Example Quay", Wait1: "9", LastUpdated: "2026-12-01T08:22:20Z" })] };
+  const board = boardOf(rowsOf(eight), settings.out, now);
+  assert.deepEqual([board.stale, board.trams.map((tram) => [tram.leaves, tram.inMinutes])], [false, [["08:31", 1]]]);
+  const minute = { value: [stopRow({ Dest0: "Example Quay", Status0: "Departing", Wait0: "0", LastUpdated: "2026-12-01T08:29:20Z" })] };
+  assert.deepEqual(boardOf(rowsOf(minute), settings.out, now).trams.map((tram) => tram.inMinutes), [0]);
+});
+
 test("odd waits, odd rows and a reply that isn't a stop list are left out or refused in plain words", () => {
   const odd = { value: [stopRow({ Dest0: "Example Quay", Wait0: "-1", Dest1: "Example Quay", Wait1: "abc", Dest2: "Example Quay", Wait2: "999", Dest3: "Example Quay", Wait3: 2.5 }), "row", null, []] };
   assert.equal(boardOf(rowsOf(odd), settings.out, now).trams.length, 0);

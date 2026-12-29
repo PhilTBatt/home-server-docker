@@ -402,6 +402,19 @@ test("Jarvis's heads-up waits for the warning, says only the hub's own words, is
   assert.equal(watch.headsUp(at("2026-12-07T19:07:00Z")), null);
 });
 
+test("an evening heads-up said after midnight says today, since the journey is that day by then", async () => {
+  const late = { ...settings, evening: 23 * 60 };
+  const feedItems: DisruptionItem[] = [{ id: "f1", mode: "train", source: "feed", kind: "planned", summary: "Engineering works", stations: [], startsAt: null, endsAt: null, bus: false }];
+  const feed = createDisruptions(deps({ settings: late, feed: { read: async () => feedItems, asked: () => ({ hour: 0, day: 0 }) }, store: memoryStore().store }));
+  await feed.tick(at("2026-12-07T23:05:00Z"));
+  const first = (watch: typeof feed, time: string) => watch.headsUp(at(time))?.sentences[0];
+  assert.equal(first(feed, "2026-12-07T23:59:59Z"), "Heads up: there's planned engineering work on your journey tomorrow.");
+  assert.equal(first(feed, "2026-12-08T00:01:00Z"), "Heads up: there's planned engineering work on your journey today.");
+  const board = createDisruptions(deps({ settings: { ...late, source: "board" }, board: async () => boardWithMessage, store: memoryStore().store }));
+  await board.tick(at("2026-12-07T23:05:00Z"));
+  assert.equal(first(board, "2026-12-08T00:01:00Z"), "Heads up: the departure board has train disruption now, so check again before you go today.");
+});
+
 test("the wall's card shows only on a day it warned, never in guest mode, and carries the hub's words and a capped summary", async () => {
   const made = deps({ board: async () => ({ ...boardWithMessage, messages: [`Engineering works ${"x".repeat(300)}`] }), store: memoryStore().store });
   const watch = createDisruptions(made);
@@ -418,6 +431,46 @@ test("the wall's card shows only on a day it warned, never in guest mode, and ca
   assert.equal((await daytime()).disruption, undefined);
   const guest = withDisruptionCard(async () => ({ mode: "guest", morning: { phase: "speaking" } }), () => watch, () => at("2026-12-07T06:40:00Z"));
   assert.equal((await guest()).disruption, undefined);
+});
+
+test("a journey looked up while the departure board can't be read doesn't take the morning's card down", async () => {
+  let down = false;
+  const watch = createDisruptions(deps({ settings: { ...settings, source: "board" }, board: async () => (down ? Promise.reject(new Error("down")) : boardWithMessage), store: memoryStore().store }));
+  assert.equal(await watch.tick(at("2026-12-08T06:35:00Z")), "morning");
+  down = true;
+  assert.equal((await watch.forJourney({ ...viewOf({ day: "2026-12-08", changeAt: null }), at: "2026-12-08T07:30:00.000Z" })).state, "failed");
+  assert.equal(watch.card(at("2026-12-08T07:31:00Z"), false)?.kind, "Board message");
+});
+
+test("the morning's card never shows what the departure board said the evening before", async () => {
+  const board = createDisruptions(deps({ settings: { ...settings, source: "board" }, board: async () => boardWithMessage, store: memoryStore().store }));
+  assert.equal(await board.tick(at("2026-12-07T19:05:00Z")), "evening");
+  assert.equal(board.card(at("2026-12-08T06:20:00Z"), false), null);
+  assert.equal(await board.tick(at("2026-12-08T06:35:00Z")), "morning");
+  assert.equal(board.card(at("2026-12-08T06:40:00Z"), false)?.kind, "Board message");
+  const closed = timetableWith({ "2026-12-08": 0, "2026-12-15": 40, "2026-12-22": 40 });
+  const trams = createDisruptions(deps({ settings: { ...settings, source: "board" }, board: async () => ({ ...boardWithMessage, buses: 1 }), timetable: async () => closed, store: memoryStore().store }));
+  await trams.tick(at("2026-12-07T19:05:00Z"));
+  const card = trams.card(at("2026-12-08T06:20:00Z"), false);
+  assert.deepEqual([card?.title, card?.way, card?.more], ["Trams today", "", 0]);
+});
+
+test("with the board alone, a journey today is checked against the board as it is now, and one tomorrow is never called clear by tonight's", async () => {
+  let messages: string[] = [];
+  let reads = 0;
+  const watch = createDisruptions(deps({ settings: { ...settings, source: "board" }, board: async () => {
+    reads += 1;
+    return { ...boardWithMessage, messages };
+  }, store: memoryStore().store }));
+  const asked = async (time: string) => (await watch.forJourney({ ...viewOf({ day: "2026-12-08", changeAt: null }), at: time })).state;
+  await watch.tick(at("2026-12-07T19:05:00Z"));
+  assert.equal(await asked("2026-12-07T19:06:00.000Z"), "unchecked");
+  assert.equal(await asked("2026-12-08T06:00:00.000Z"), "clear");
+  messages = boardWithMessage.messages;
+  const before = reads;
+  assert.equal(await asked("2026-12-08T06:04:00.000Z"), "clear");
+  assert.equal(reads, before, "a check is kept five minutes");
+  assert.equal(await asked("2026-12-08T17:30:00.000Z"), "warn");
 });
 
 test("a looked-up journey gets a disruption line for its own stations", async () => {
@@ -528,6 +581,29 @@ test("a check is kept five minutes and a way round thirty, so asking again soon 
   const low = fakeSearch(viewOf(), 20);
   const held = await createDisruptions(deps({ settings, feed, search: low.search })).check("tomorrow", at("2026-12-07T19:05:00Z"));
   assert.deepEqual([held.way?.state, held.way?.text, low.asks.length], ["failed", lowReadsText, 0]);
+});
+
+test("a way round that has left is never given again: today's is searched afresh, and the wall and Jarvis leave it out", async () => {
+  const feedItems: DisruptionItem[] = [{ id: "f1", mode: "train", source: "feed", kind: "unplanned", summary: "Signal fault at Pretend Bridge", stations: ["TQB"], startsAt: null, endsAt: null, bus: false }];
+  const answer = viewOf();
+  const { search, asks } = fakeSearch(answer);
+  const made = deps({ settings: { ...settings, morning: 7 * 60 + 55 }, feed: { read: async () => feedItems, asked: () => ({ hour: 0, day: 0 }) }, search, store: memoryStore().store });
+  const watch = createDisruptions(made);
+  assert.equal(await watch.tick(at("2026-12-07T07:55:00Z")), "morning");
+  assert.match(watch.card(at("2026-12-07T08:04:30Z"), false)?.way ?? "", /the 08:04/);
+  assert.match(watch.headsUp(at("2026-12-07T08:04:30Z"))?.sentences.join(" ") ?? "", /the 08:04/);
+  assert.equal((await watch.check("today", at("2026-12-07T08:04:00Z"))).way?.departs, "08:04");
+  assert.equal(asks.length, 1);
+  assert.equal(watch.card(at("2026-12-07T08:05:00Z"), false)?.way, "");
+  assert.deepEqual(watch.headsUp(at("2026-12-07T08:05:00Z"))?.sentences, ["Heads up: there's disruption on your journey this morning.", "The details are on your phone."]);
+  answer.options[0] = { ...answer.options[0], departs: "08:34", arrives: "09:21" };
+  assert.equal((await watch.check("today", at("2026-12-07T08:05:00Z"))).way?.departs, "08:34", "even inside the five minutes a check is kept");
+  assert.equal(asks.length, 2);
+  assert.equal((await watch.check("today", at("2026-12-07T08:20:00Z"))).way?.departs, "08:34");
+  assert.equal(asks.length, 2, "one still to leave is kept");
+  const buses = createDisruptions({ ...made, feed: { read: async () => [{ ...feedItems[0], bus: true }], asked: () => ({ hour: 0, day: 0 }) }, store: memoryStore().store });
+  await buses.tick(at("2026-12-07T07:55:00Z"));
+  assert.equal(buses.card(at("2026-12-07T08:40:00Z"), false)?.way, "Rail replacement bus: the railway says buses replace some trains.");
 });
 
 test("the phone alert through ntfy.sh names the way round's times only, never the change station; the phone, wall and Jarvis keep the name", async () => {

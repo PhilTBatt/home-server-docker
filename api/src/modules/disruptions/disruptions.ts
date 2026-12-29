@@ -10,6 +10,7 @@ import { londonDayOf, londonLocalMs } from "../rtt/clock.js";
 import { pageReserve } from "../rtt/limits.js";
 import { leftOf } from "../trainexplorer/explorer.js";
 import { dayNames, londonNow } from "../trains/alerts.js";
+import { offset } from "../trains/journeys.js";
 import type { TramsView } from "../trams/board.js";
 import type { Timetable } from "../trams/gtfs.js";
 import { feedCredit, unverifiedFeedShapes, type Feed, FeedError } from "./feed.js";
@@ -67,6 +68,7 @@ export const heldModes = ["guest", "bedtime", "away"];
 export const sourceRank = ["feed", "board", "timetable", "tram-board"];
 export const checkKeptMs = 5 * 60_000;
 export const wayKeptMs = 30 * 60_000;
+export const busText = "Rail replacement bus: the railway says buses replace some trains.";
 export const lowReadsText = "No way round searched: the hub's share of Realtime Trains reads is low just now.";
 
 export function slotKey(day: string, slot: Slot): string {
@@ -113,16 +115,25 @@ export function wayText(option: JourneysView["options"][number] | undefined): { 
   return { text: `Way round: the ${option.departs}${via === null ? ", direct" : `, changing at ${via}`}, in at ${option.arrives}.`, via };
 }
 
+export function wayGone(way: WayRound | null, day: string, now: Date): boolean {
+  const today = londonNow(now);
+  return way !== null && way.departs !== null && day === today.day && (offset(today.minutes, way.departs) ?? 0) < 0;
+}
+
+function wayStill(view: DisruptionView, now: Date): WayRound | null {
+  if (view.way === null || !wayGone(view.way, view.day, now)) return view.way;
+  return view.way.text.includes(busText) ? { ...view.way, state: "bus", text: busText, departs: null, arrives: null, via: null } : null;
+}
+
 export function onlyNow(view: DisruptionView, slot: Slot): boolean {
   return slot === "evening" && view.items.every((item) => item.source === "board");
 }
 
-export function headsUpSentences(view: DisruptionView, slot: Slot): string[] {
+export function headsUpSentences(view: DisruptionView, slot: Slot, when = slot === "evening" ? "tomorrow" : "this morning"): string[] {
   const trains = view.items.filter((item) => item.mode === "train");
   const trams = view.items.filter((item) => item.mode === "tram");
-  const when = slot === "evening" ? "tomorrow" : "this morning";
   const kinds = [trains.some((item) => item.kind === "planned") ? "planned engineering work" : null, trains.some((item) => item.kind !== "planned") ? "disruption" : null, trams.length > 0 ? "a change to your trams" : null].filter((one) => one !== null);
-  const first = onlyNow(view, slot) ? "Heads up: the departure board has train disruption now, so check again before you go tomorrow." : `Heads up: there's ${kinds.join(" and ")} on your journey ${when}.`;
+  const first = onlyNow(view, slot) ? `Heads up: the departure board has train disruption now, so check again before you go ${when}.` : `Heads up: there's ${kinds.join(" and ")} on your journey ${when}.`;
   const way = view.way === null ? null : view.way.state === "found" || view.way.state === "bus" ? view.way.text : view.way.state === "none" ? "I couldn't find a way round by train." : null;
   return [first, ...(way === null ? [] : [way]), "The details are on your phone."];
 }
@@ -188,7 +199,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
   let unreadable = false;
   const failedAt = new Map<string, number>();
   const toldEarly = new Map<string, Set<string>>();
-  let pending: { key: string; sentences: string[]; at: number } | null = null;
+  let pending: { key: string; slot: Slot; view: DisruptionView; at: number } | null = null;
   const lastViews = new Map<string, DisruptionView>();
   const keptChecks = new Map<string, { at: number; view: Promise<DisruptionView> }>();
   const keptWays = new Map<string, { at: number; way: WayRound }>();
@@ -208,13 +219,12 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     const trains = items.filter((item) => item.mode === "train");
     if (trains.length === 0) return items.length === 0 ? null : { state: "trams", text: "The journey search covers trains only, so no way round was searched for the trams.", departs: null, arrives: null, via: null, avoided: [] };
     const bus = trains.some((item) => item.bus);
-    const busText = "Rail replacement bus: the railway says buses replace some trains.";
     const avoid = avoidable(trains, deps.stations);
     if (deps.search === undefined) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: avoid } : { state: "off", text: "No way round searched: the journey search (TRAIN_JOURNEYS) is off.", departs: null, arrives: null, via: null, avoided: avoid };
     if (avoid.length === 0) return bus ? { state: "bus", text: busText, departs: null, arrives: null, via: null, avoided: [] } : { state: "unsearched", text: "No way round searched: the disruption doesn't name a station you could go round.", departs: null, arrives: null, via: null, avoided: [] };
     const wayKey = `${day}|${[...avoid].sort().join(",")}`;
     const keptWay = keptWays.get(wayKey);
-    if (keptWay !== undefined && now.getTime() - keptWay.at < wayKeptMs) return keptWay.way;
+    if (keptWay !== undefined && now.getTime() - keptWay.at < wayKeptMs && !wayGone(keptWay.way, day, now)) return keptWay.way;
     const budget = deps.search.client.budget();
     if (budget.holdUntil !== null || leftOf(budget).hour <= (deps.search.client.reserve?.() ?? pageReserve)) return { state: "failed", text: bus ? `${lowReadsText} ${busText}` : lowReadsText, departs: null, arrives: null, via: null, avoided: avoid };
     const leave = day === londonDayOf(now.getTime()) ? Math.max(deps.leaveMinutes, londonNow(now).minutes) : deps.leaveMinutes;
@@ -241,7 +251,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     const held = keptChecks.get(key);
     if (held !== undefined && now.getTime() - held.at < checkKeptMs) {
       const view = await held.view;
-      return { ...view, warned: warnedFor(view.day) };
+      if (!wayGone(view.way, view.day, now)) return { ...view, warned: warnedFor(view.day) };
     }
     for (const [old, one] of keptChecks) if (now.getTime() - one.at >= checkKeptMs) keptChecks.delete(old);
     const view = freshCheck(when, now);
@@ -303,7 +313,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     log({ step: "check", when, items: unique.length, trainItems: unique.filter((item) => item.mode === "train").length, tramItems: unique.filter((item) => item.mode === "tram").length, board: sources.board, feed: sources.feed, timetable: sources.timetable, trams: sources.trams, ms: Math.round(performance.now() - started) }, "checked for disruption");
     const credit = [...(sources.board === "ok" || sources.feed === "ok" ? [feedCredit] : []), ...(sources.timetable === "ok" || sources.trams === "ok" ? [tramCredit] : [])];
     const view: DisruptionView = { at: now.toISOString(), day, when, office, items: unique, way, sources, warned: warnedFor(day), credit, unverified: usesFeed(deps.settings) ? unverifiedFeedShapes : [] };
-    lastViews.set(day, view);
+    if (sources.board === "ok" || sources.feed === "ok" || !lastViews.has(day)) lastViews.set(day, view);
     for (const old of lastViews.keys()) if (old < dayOf(now, "today")) lastViews.delete(old);
     return view;
   }
@@ -355,7 +365,7 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
         return null;
       }
     }
-    if (view.items.length > 0) pending = { key, sentences: headsUpSentences(view, due.slot), at: now.getTime() };
+    if (view.items.length > 0) pending = { key, slot: due.slot, view, at: now.getTime() };
     if (trainsUnread) {
       failedAt.set(key, now.getTime());
       toldEarly.clear();
@@ -377,7 +387,8 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
       if (pending === null || sent.said.includes(pending.key) || now.getTime() - pending.at > headsUpMs) return null;
       const mode = deps.mode?.() ?? null;
       if (mode !== null && heldModes.includes(mode)) return null;
-      return { key: pending.key, sentences: pending.sentences };
+      const { key, slot, view } = pending;
+      return { key, sentences: headsUpSentences({ ...view, way: wayStill(view, now) }, slot, slot === "evening" && londonDayOf(now.getTime()) === view.day ? "today" : undefined) };
     },
     async said(key) {
       if (pending === null || pending.key !== key) return false;
@@ -388,9 +399,11 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
     card(now, guest) {
       if (guest) return null;
       const view = lastViews.get(dayOf(now, "today"));
-      if (view === undefined || view.items.length === 0 || warnedFor(view.day).length === 0) return null;
-      const first = view.items[0];
-      return { title: view.items.every((item) => item.mode === "tram") ? "Trams today" : "Disruption today", kind: kindWords(first), summary: [...first.summary].slice(0, shownSummaryMost).join(""), way: view.way?.text ?? "", more: view.items.length - 1 };
+      const items = view?.items.filter((item) => view.when === "today" || item.source !== "board") ?? [];
+      if (view === undefined || items.length === 0 || warnedFor(view.day).length === 0) return null;
+      const first = items[0];
+      const way = items.length === view.items.length || items.some((item) => item.mode === "train") ? wayStill(view, now) : null;
+      return { title: items.every((item) => item.mode === "tram") ? "Trams today" : "Disruption today", kind: kindWords(first), summary: [...first.summary].slice(0, shownSummaryMost).join(""), way: way?.text ?? "", more: items.length - 1 };
     },
     async forJourney(view) {
       const codes = [...new Set([view.from.code, view.to.code, ...view.options.flatMap((option) => option.checks.map((one) => one.at.code))].filter(isCrs))].slice(0, 10);
@@ -404,8 +417,11 @@ export function createDisruptions(deps: DisruptionDeps): Disruptions {
           return { state: "failed", line: "Couldn't check for disruption just now.", count: 0, bus: false };
         }
       } else {
-        const known = lastViews.get(view.day);
-        if (known === undefined) return { state: "unchecked", line: "Only your own commute is checked for disruption, and it hasn't been checked for that day yet.", count: 0, bus: false };
+        const now = new Date(view.at);
+        const kept = lastViews.get(view.day);
+        const old = kept !== undefined && view.day === dayOf(now, "today") && (kept.when === "tomorrow" || now.getTime() - Date.parse(kept.at) >= checkKeptMs);
+        const known = old ? await check("today", now) : kept;
+        if (known === undefined || known.when === "tomorrow") return { state: "unchecked", line: "Only your own commute is checked for disruption, and it hasn't been checked for that day yet.", count: 0, bus: false };
         items = known.items.filter((item) => item.mode === "train" && item.stations.some((code) => codes.includes(code)));
         if (items.length === 0 && known.sources.board !== "ok") return { state: "failed", line: "Couldn't check for disruption just now.", count: 0, bus: false };
         const covered = [deps.stations.from, deps.stations.via];

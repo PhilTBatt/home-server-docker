@@ -34,6 +34,11 @@ export function londonLocalText(ms: number): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
+export function clearOfRepeatedHour(ms: number, step: number): number {
+  const repeated = [-3_600_000, 3_600_000].some((shift) => londonLocalText(ms + shift) === londonLocalText(ms));
+  return repeated ? clearOfRepeatedHour(ms + step, step) : ms;
+}
+
 export function dayAfter(day: string, count: number): string {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, date + count)).toISOString().slice(0, 10);
