@@ -93,11 +93,13 @@ export const queuedSay = "That's next. Say stop to cancel the one I'm making.";
 export const fullQueueSay = "I've one change waiting already. Say it again once this one's up.";
 export const cancelledSay = "Stopped that one. The page is as it was. What next?";
 export const upSay = "That's up.";
+export const stillNextSay = "I'm making your next change now.";
 export const upNextSay = "That's up, and I'm making your next change.";
 export const unusableSay = "I couldn't use that one. Say it another way.";
 export const keepOffer = "Say Hey Jarvis, keep this page, while it's up to keep it, and it goes in a folder; otherwise it waits in your drafts for a week.";
 export const doneSay = `That's the page. ${keepOffer}`;
 export const doneRunningSay = `I'll stop listening now. Your last change goes up in a minute. ${keepOffer}`;
+export const doneDroppedSay = `I'll stop listening now. The change I'm on goes up in a minute, but I've dropped the one that was waiting. ${keepOffer}`;
 export const nothingMadeSay = "I've stopped listening. Nothing was made.";
 export const quietSay = `I haven't heard anything for three minutes, so I've stopped listening. ${keepOffer}`;
 export const unlistenableSay = "I can't keep listening, so page-making mode is off.";
@@ -175,6 +177,10 @@ export function createPageMode(deps: PageModeDeps): PageMode {
     one.queued = null;
     if (ended.outcome !== "shown") {
       one.lines.push(versionFailedSay(ended.outcome));
+      if (next === null) return;
+      void begin(one, next).then((how) => {
+        if (session === one) one.lines.push(how === "started" ? stillNextSay : startWords(how));
+      });
       return;
     }
     if (next === null) {
@@ -225,9 +231,10 @@ export function createPageMode(deps: PageModeDeps): PageMode {
       }
       if (word !== null) {
         const running = one.running !== null;
+        const waiting = one.queued !== null;
         one.queued = null;
         end(word);
-        return { say: say(one, running ? doneRunningSay : one.made ? doneSay : nothingMadeSay), listen: false };
+        return { say: say(one, running ? (waiting ? doneDroppedSay : doneRunningSay) : one.made ? doneSay : nothingMadeSay), listen: false };
       }
       if (one.running !== null) {
         if (one.queued !== null) return { say: say(one, fullQueueSay), listen: true };

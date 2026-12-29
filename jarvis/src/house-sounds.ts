@@ -12,6 +12,7 @@ export const soundsCallMs = 2_000;
 export const soundsNudgeMs = 2_000;
 export const soundsStaleMs = 2 * 60_000;
 export const soundsWaiting = 5;
+export const soundTries = 5;
 
 export type EarsSounds = { last: number; sounds: { n: number; label: SoundLabel }[] };
 export type ReadSounds = (after: number, signal: AbortSignal) => Promise<EarsSounds | "off">;
@@ -23,6 +24,7 @@ export type HouseSoundNews = { events: AsyncIterable<HouseSoundEvent>; take(): S
 
 export const earsSoundsOffNote = "house sounds: ears isn't listening for them, so set EARS_SOUNDS=beeps (with EARS_WAKE=on) in ears/.env and start ears again";
 export const hubSoundsOffNote = "house sounds: the hub's are off, so set HOUSE_SOUNDS=on in api/.env and restart the hub";
+export const soundLostNote = "house sounds: the hub didn't take one after five tries, so it was left out; the next is still sent";
 export const guestSoundsNote = "a house sound was heard; it isn't said in guest mode";
 
 const saying: Record<SoundLabel, string> = {
@@ -83,6 +85,7 @@ export function relaySounds(deps: SoundsRelayDeps): SoundsRelay {
   };
   const run = async () => {
     let after: number | null = null;
+    let missed = 0;
     while (!signal.aborted) {
       let gap = deps.everyMs ?? soundsEveryMs;
       try {
@@ -93,17 +96,25 @@ export function relaySounds(deps: SoundsRelayDeps): SoundsRelay {
           gap = deps.offWaitMs ?? soundsOffWaitMs;
         } else {
           const from: number | null = after === null || read.last < after ? null : after;
-          const fresh = from === null ? [] : read.sounds.filter((one) => one.n > from);
-          after = read.last;
+          const fresh: EarsSounds["sounds"] = from === null ? [] : read.sounds.filter((one) => one.n > from);
+          if (from === null) after = read.last;
           let hubOff = false;
           for (const one of fresh) {
-            const answer = await deps.send(one.label, signal);
+            const answer: { kept: boolean } | "off" | null = await deps.send(one.label, signal).catch((error: unknown) => {
+              if (signal.aborted || ++missed >= soundTries) return null;
+              throw error;
+            });
+            if (signal.aborted) return;
             if (answer === "off") {
               hubOff = true;
               break;
             }
-            if (answer.kept) deps.kept?.(one.label);
+            after = one.n;
+            if (answer === null) note(soundLostNote);
+            missed = 0;
+            if (answer?.kept === true) deps.kept?.(one.label);
           }
+          after = read.last;
           note(hubOff ? hubSoundsOffNote : null);
           if (hubOff) gap = deps.offWaitMs ?? soundsOffWaitMs;
         }

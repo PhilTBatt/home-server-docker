@@ -95,7 +95,7 @@ const kept = [
 const little = new Set("a an the my your our his her their its this that these those any some no every each another".split(" "));
 const joining = new Set("from at of in on for with about and or to by via through into than as all both half".split(" "));
 const doing = new Set("add added archive archived be been break broke broken change changed check checked clear cleared delete deleted disable disabled do done draft drafted enable enabled find finish finished fix fixed flag flagged forward forwarded get go got had handle handled have hide hidden ignore ignored include included keep kept load loaded look looked lose lost made make miss missed move moved need notice noticed read receive received remove removed save saved say see seen send sent show shown sort sorted spot spotted start started stop stopped sync synced touch touched turn turned update updated use used want write written wrote".split(" "));
-const countsOnly = /\b(?:how many|unread)\b|\bnew (?:e-?mails?|mail|messages?)\b|\bwhat(?:'s| is) new\b/i;
+const countsOnly = /\bhow many (?:(?:new|unread|important|more|of my) )*(?:e-?mails?|mail|messages?)\b|\bhow many (?:(?:are there|do i have|have i got|came|have come) )?(?:in|on)\b|\bunread\b|\bnew (?:e-?mails?|mail|messages?)\b|\bwhat(?:'s| is) new(?= in\b|[\s?.!]*$)/i;
 
 const replying = "(?:reply|respond|write back|e-?mail back|write (?:a |an )?(?:reply|response|answer|e-?mail back)|write (?:a |an )?(?:reply|response|e-?mail) back|send (?:a |an )?(?:reply|response|answer)|draft (?:a |an )?(?:reply|response|answer)|do (?:a |an )?reply) to";
 const telling = "(saying|to say|and say|say|and tell (?:them|him|her|it)|telling (?:them|him|her)|to tell (?:them|him|her)|that says|asking|to ask|and ask)";

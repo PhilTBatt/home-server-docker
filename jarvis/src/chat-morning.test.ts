@@ -732,6 +732,8 @@ test("he says what he last changed, and \"undo that\" puts his volumes back", { 
   await chat.say("What did you just do?");
   assert.ok(chat.output().includes('Jarvis: Last, at 06:45, changed my volumes ("Quieter: 70.") (can be undone).\n'), chat.output());
   chat.finishAll();
+  await chat.say("Set your volume to 70");
+  chat.finishAll();
   await chat.say("Undo that");
   assert.ok(chat.output().includes("Jarvis: My volumes are back as they were.\n"), chat.output());
   assert.deepEqual(volumes.saved, noVolumes);

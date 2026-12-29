@@ -426,6 +426,19 @@ test("turning sound into text passes on the server's error, or its closing witho
   }
 });
 
+test("calling off stops a send the server has stopped reading, and closes the connection", { timeout: 10_000 }, async () => {
+  const server = await standIn(() => {});
+  const connection = await connectWyoming({ host: "127.0.0.1", port: server.port });
+  for (const socket of open.get(server.server) ?? []) socket.pause();
+  const control = new AbortController();
+  const asking = transcribe(connection, audio(0, 40_000_000), heardFormat, "en", control.signal);
+  await pause(300);
+  control.abort(new Error("Stopping"));
+  await assert.rejects(asking, { message: "Stopping" });
+  for (const socket of open.get(server.server) ?? []) socket.destroy();
+  await stopped(server.server);
+});
+
 test("calling off turning sound into text stops at once, with the caller's reason, and closes the connection", { timeout: 10_000 }, async () => {
   const server = await standIn(() => {});
   const connection = await connectWyoming({ host: "127.0.0.1", port: server.port });

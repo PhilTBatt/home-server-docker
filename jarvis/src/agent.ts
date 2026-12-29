@@ -97,6 +97,14 @@ export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | 
   };
 }
 
+export function readsOnlyHook(readsOnly: () => boolean): HookCallback {
+  return async (input) => {
+    if (input.hook_event_name !== "PreToolUse" || !readsOnly()) return {};
+    const tool = input.tool_name.startsWith(hubToolPrefix) ? input.tool_name.slice(hubToolPrefix.length) : input.tool_name;
+    return onlyReads(tool) ? {} : { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: onlyReadsNote } };
+  };
+}
+
 export function agentOptions(settings: AgentSettings, confirm: Confirm = async () => false, readsOnly?: () => boolean): Options {
   return {
     model: settings.model,
@@ -126,7 +134,11 @@ export function agentOptions(settings: AgentSettings, confirm: Confirm = async (
           },
           allowedTools: [...(settings.hub === undefined ? [] : [...hubReadTools, ...hubSwitchedReadTools(settings.hub), ...hubWallToolsFor(settings.hub), ...(settings.hub.places === true ? hubPlacesTools : []), ...(settings.hub.morning === true ? hubMorningTools : []), ...(settings.hub.actions === true ? hubNoYesTools : [])].map((tool) => `${hubToolPrefix}${tool}`)), ...(settings.web === undefined ? [] : [sdkLookUpTool]), ...(settings.pages === undefined ? [] : [sdkPageTool]), ...(settings.research === undefined ? [] : [sdkResearchTool]), ...(settings.words === undefined ? [] : [sdkPhraseTool])],
         }),
-    ...(settings.hub?.actions === true ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub, readsOnly)], timeout: actionHookSeconds, onFailure: "block" as const }] } } : {}),
+    ...(settings.hub?.actions === true
+      ? { hooks: { PreToolUse: [{ hooks: [actionHook(confirm, settings.hub, readsOnly)], timeout: actionHookSeconds, onFailure: "block" as const }] } }
+      : readsOnly === undefined
+        ? {}
+        : { hooks: { PreToolUse: [{ hooks: [readsOnlyHook(readsOnly)], timeout: actionHookSeconds, onFailure: "block" as const }] } }),
   };
 }
 

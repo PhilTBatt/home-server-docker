@@ -31,7 +31,7 @@ test("telling him how to say a word is caught, with the word as Whisper wrote it
 });
 
 test("putting right the word he just said, and letting go of one", () => {
-  for (const heard of ["It's pronounced chumley.", "That's pronounced chumley.", "No, it's pronounced chumley.", "No, that is actually pronounced like chumley.", "Jarvis, it\u2019s pronounced chumley.", "That's wrong. It's pronounced chumley.", "No. It's pronounced chumley."]) assert.deepEqual(saidWordIn(heard), { kind: "correct", said: "chumley" }, heard);
+  for (const heard of ["It's pronounced chumley.", "That's pronounced chumley.", "No, it's pronounced chumley.", "No, that is actually pronounced like chumley.", "Jarvis, it\u2019s pronounced chumley.", "That's wrong. It's pronounced chumley.", "No. It's pronounced chumley.", "You said it wrong, it's pronounced chumley.", "You said that wrong. It's pronounced chumley.", "You said it wrong it's pronounced chumley."]) assert.deepEqual(saidWordIn(heard), { kind: "correct", said: "chumley" }, heard);
   for (const heard of ["Forget how to say Cholmondeley.", "Jarvis, forget how you pronounce Cholmondeley", "Forget how I said Cholmondeley.", "Forget how to say Cholmondeley, thanks."]) assert.deepEqual(saidWordIn(heard), { kind: "forget", word: "Cholmondeley" }, heard);
 });
 

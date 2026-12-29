@@ -413,8 +413,8 @@ const money: readonly Rule[] = [
   [new RegExp(String.raw`${amount}(?:${cashThing}|(?=-(?:an?|per)-))`, "gu"), describing],
   [new RegExp(String.raw`([\u00a3$\u20ac])(${number})\s?[-\u2013\u2014]\s?(${number})\s?(k|K|m|M|bn)(?![\p{L}\p{N}]|[.,]\d)`, "gu"), ([, sign, from, to, size]) => `${numberSaid(String(from))} to ${moneySaid(String(sign), String(to), size)}`],
   [new RegExp(String.raw`([\u00a3$\u20ac])(${number})\s?[-\u2013\u2014]\s?(${number})(?![\p{L}\p{N}]|[.,]\d)`, "gu"), ([, sign, from, to]) => `${numberSaid(String(from))} to ${moneySaid(String(sign), String(to), undefined)}`],
-  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?:\s?(k|K|m|M|mn|bn|B|tn|million|billion|thousand|trillion))?(?![\p{L}\p{N}]|\.\d)`, "gu"), ([, before, sign, after, amount, size]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), size)}`],
-  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?!\.?\d)`, "gu"), ([, before, sign, after, amount]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), undefined)} `],
+  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])(?<!\S\s+-(?=\s))\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?:\s?(k|K|m|M|mn|bn|B|tn|million|billion|thousand|trillion))?(?![\p{L}\p{N}]|\.\d)`, "gu"), ([, before, sign, after, amount, size]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), size)}`],
+  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])(?<!\S\s+-(?=\s))\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?!\.?\d)`, "gu"), ([, before, sign, after, amount]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), undefined)} `],
   [new RegExp(String.raw`${alone}(${number}) ?(GBP|USD|EUR)${wordEnd}`, "gu"), ([, amount, name]) => moneySaid({ GBP: "\u00a3", USD: "$", EUR: "\u20ac" }[String(name)] ?? "\u00a3", String(amount), undefined)],
   [/(?<![\p{L}\p{N}])(240|360|480|720|1080|1440|2160|4320)([pi])(?![\p{L}\p{N}])/gu, ([, lines, kind]) => `${inPairs(String(lines))} ${String(kind).toUpperCase()}`],
   [new RegExp(String.raw`${alone}(${number})p${wordEnd}`, "gu"), ([, amount]) => `${numberSaid(String(amount))} p`],
@@ -453,7 +453,7 @@ function measured(sign: string | undefined, from: string | undefined, value: str
   return `${signSaid(sign)}${timeUnit.test(one) && !describing ? halves(value, one, many) : value === "1" ? `one ${one}` : `${numberSaid(value)} ${name}`}`;
 }
 
-const lead = String.raw`(?:(?<![\p{L}\p{N}_.,:/])([-+~])\s?)?${alone}`;
+const lead = String.raw`(?:(?<![\p{L}\p{N}_.,:/])([-+~])(?<!\S\s+-(?=\s))\s?)?${alone}`;
 const between = String.raw`(?:(${number})(?:\s?[-\u2013\u2014]\s?| to ))?`;
 const placed = String.raw`(?<!\b(?i:bus|flat|coach|seat|gate|class|platform|stand|bay|room|option|part|section|junction|route|step|figure|unit|level|row|zone|grade|year|type|number) )`;
 const afterDegrees = String.raw`(?= (?:turn|angle|bend|rotation|corner|elbow|heat|wash|bed|day|night|drop|rise|swing|difference)\b)`;

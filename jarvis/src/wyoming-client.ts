@@ -108,7 +108,16 @@ function connection(socket: ReturnType<typeof connect>, where: string, limits: W
       if (closed) return Promise.reject(problem ?? new Error(`The connection to the Wyoming server at ${where} is closed`));
       const message = encodeEvent(event);
       return new Promise((resolve, reject) => {
-        socket.write(message, (error) => (error ? reject(new Error(`Couldn't send to the Wyoming server at ${where}${code(error)}`)) : resolve()));
+        const stop = () => {
+          reject(calledOff(signal as AbortSignal));
+          this.close();
+        };
+        signal?.addEventListener("abort", stop, { once: true });
+        socket.write(message, (error) => {
+          signal?.removeEventListener("abort", stop);
+          if (error) reject(new Error(`Couldn't send to the Wyoming server at ${where}${code(error)}`));
+          else resolve();
+        });
       });
     },
     next(signal) {

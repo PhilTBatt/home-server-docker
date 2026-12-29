@@ -68,6 +68,7 @@ test("loops and speed are only caught with page sets, for the running show or a 
   for (const words of fasterWords) assert.deepEqual(pinWordIn(words, pages, true), { kind: "speed", change: "faster" }, words);
   for (const words of slowerWords) assert.deepEqual(pinWordIn(words, pages, true), { kind: "speed", change: "slower" }, words);
   assert.deepEqual(pinWordIn("Change pages every 30 seconds", pages, true), { kind: "speed", gapSeconds: 30 });
+  for (const words of ["Change every 30 seconds", "Change it every 30 seconds"]) assert.deepEqual(pinWordIn(words, pages, true), { kind: "speed", gapSeconds: 30 }, words);
   assert.deepEqual(pinWordIn("auto advance every two minutes", pages, true), { kind: "speed", gapSeconds: 120 });
   assert.deepEqual(pinWordIn("Every 45 seconds", pages, true), { kind: "speed", gapSeconds: 45 });
   assert.deepEqual(pinWordIn("Loop the network pages", pages, true), { kind: "loop", sets: ["network"], gapSeconds: null, shuffled: false });

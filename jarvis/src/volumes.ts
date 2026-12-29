@@ -55,13 +55,28 @@ export function applyWord(volumes: Volumes, word: Exclude<VolumeWord, { kind: "t
   if (word.kind === "quiet") return { volumes: word.on ? { ...volumes, quiet: true } : { ...lasting, quiet: false }, say: word.on ? `Quiet mode on: I'll keep my voice down, except the morning.` : "Quiet mode off." };
   if (word.kind === "set") {
     if (!Number.isInteger(word.level) || word.level < lowestLevel || word.level > 100) return { volumes, say: `Volumes go from ${lowestLevel} to 100.` };
-    return { volumes: { ...(word.what === "answers" ? lasting : volumes), [word.what]: word.level }, say: `${capital(kindNames[word.what])} at ${word.level}.` };
+    const next = { ...(word.what === "answers" ? lasting : volumes), [word.what]: word.level };
+    const held = levelFor(next, word.what, usual);
+    return { volumes: next, say: `${capital(kindNames[word.what])} at ${word.level}${held < word.level ? ` once quiet mode's off. It's ${held} for now` : ""}.` };
   }
   const quiet = word.by < 0 && volumes.quiet;
   const now = levelFor({ ...volumes, quiet }, "answers", usual);
   const level = Math.min(100, Math.max(lowestLevel, now + word.by));
   if (level === now) return { volumes, say: word.by < 0 ? "That's as quiet as I go, short of miming." : "That's as loud as I go, short of shouting." };
   return { volumes: quiet ? { ...volumes, low: level } : { ...lasting, answers: level, quiet: false }, say: `${word.by < 0 ? "Quieter" : "Louder"}: ${level}.` };
+}
+
+const volumeParts = ["answers", "morning", "alerts", "quiet", "low"] as const;
+
+export function sameVolumes(one: Volumes, other: Volumes): boolean {
+  return volumeParts.every((part) => one[part] === other[part]);
+}
+
+export function volumesBack(now: Volumes, before: Volumes, after: Volumes): Volumes | null {
+  const back = volumeParts.filter((part) => before[part] !== after[part] && now[part] === after[part]);
+  if (back.length === 0) return null;
+  const { low, ...next } = { ...now, ...Object.fromEntries(back.map((part) => [part, before[part]])) } as Volumes;
+  return low === undefined || !next.quiet ? next : { ...next, low };
 }
 
 export function tellVolumes(volumes: Volumes, usual: number): string {

@@ -1,3 +1,6 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { dayNamed, officeOffNote, officeSay, saidDay } from "./office-days.js";
@@ -106,8 +109,33 @@ class HubTrouble extends Error {}
 
 type Ask = (path: string, init: RequestInit, signal: AbortSignal, url: string) => Promise<{ status: number; fields: Record<string, unknown> }>;
 
-export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, now: () => Date = () => new Date()): DayOffAct {
+export type HomeDays = { load(): Promise<string[]>; save(days: readonly string[]): Promise<void> };
+export const homeDaysFile = fileURLToPath(new URL("../data/day-off-home-days.json", import.meta.url));
+
+export function fileHomeDays(path = homeDaysFile): HomeDays {
+  return {
+    async load() {
+      const value: unknown = await readFile(path, "utf8").then(JSON.parse, () => []);
+      return Array.isArray(value) ? value.filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)) : [];
+    },
+    async save(days) {
+      const next = `${path}.new`;
+      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+      await writeFile(next, `${JSON.stringify(days)}\n`, { mode: 0o600 });
+      await rename(next, path);
+    },
+  };
+}
+
+export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, now: () => Date = () => new Date(), kept?: HomeDays): DayOffAct {
   const madeHome = new Set<string>();
+  let loading: Promise<void> | null = null;
+  const loaded = () => (loading ??= (kept?.load() ?? Promise.resolve([])).then((days) => days.forEach((day) => madeHome.add(day)), () => {}));
+  const keep = async () => {
+    const yesterday = new Date(now().getTime() - 24 * 60 * 60_000).toISOString().slice(0, 10);
+    for (const day of madeHome) if (day < yesterday) madeHome.delete(day);
+    await kept?.save([...madeHome].sort()).catch(() => {});
+  };
   const post = (path: string, body: unknown, signal: AbortSignal) => ask(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
   const offNow = async (signal: AbortSignal): Promise<{ today: boolean; tomorrow: boolean } | null> => {
     const { status, fields } = await ask("/morning", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
@@ -126,6 +154,7 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
     return null;
   };
   return async (word, signal) => {
+    await loaded();
     try {
       if (word.alarm === true) {
         const day = word.when ?? "tomorrow";
@@ -165,11 +194,13 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
           const set = await post("/office-days/one-off", { ...his, office: false }, signal);
           if (set.status !== 200) return officeFailed(`the hub's office days said: ${errorOf(set.fields, set.status)}`);
           madeHome.add(date);
+          await keep();
           officeChanged = true;
         } else if (!word.off && date !== null && madeHome.has(date)) {
           const set = await post("/office-days/one-off", { ...his, office: true }, signal);
           if (set.status !== 200) return officeFailed(`the hub's office days said: ${errorOf(set.fields, set.status)}`);
           madeHome.delete(date);
+          await keep();
           officeChanged = true;
         }
       } else if (!(view.status === 404 && view.fields.error === "Office days are switched off")) return officeFailed(`the hub's office days said: ${errorOf(view.fields, view.status)}`);

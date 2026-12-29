@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { BuildWord } from "./build-list.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { thinkingNoFollowNote, backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat, openQuestionMs, openQuestionOverNote } from "./chat.js";
+import { thinkingNoFollowNote, backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat, openQuestionMs, openQuestionOverNote, volumeSinceSay } from "./chat.js";
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
@@ -934,6 +934,22 @@ test("his volumes go back from the phone, a hub that refuses leaves the change o
   mode.now = "guest";
   await chat.record(backRequest(changeId(listAdd), "00000000000000c3"));
   assert.equal(putBacks.steps.length, 1, "tried once, and not again for a guest");
+  await chat.end();
+});
+
+test("an older volume change put back from the phone leaves the later one as it is", { timeout: 5_000 }, async () => {
+  const one: Done = { at: "06:30", ms: morningAt, by: "code", what: "changed my volumes (alerts)", undo: { kind: "volumes", before: { ...noVolumes, alerts: 70 }, after: noVolumes } };
+  const two: Done = { at: "06:31", ms: morningAt + 60_000, by: "code", what: "changed my volumes (morning)", undo: { kind: "volumes", before: { ...noVolumes, morning: 20 }, after: { ...noVolumes, morning: 55 } } };
+  const volumes: Volumes[] = [];
+  const store = journalOf(one, two);
+  const chat = phoneChat({ journal: true, clock: true, journalStore: store, volumes });
+  await settled();
+  await chat.record(backRequest(changeId(two)));
+  assert.equal(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], volumeSinceSay, "the morning isn't what that change made it any more");
+  assert.deepEqual(volumes, []);
+  await chat.record(backRequest(changeId(one), "00000000000000c2"));
+  assert.deepEqual(volumes, [{ ...noVolumes, alerts: 70 }]);
+  assert.deepEqual(store.saved.at(-1), [two]);
   await chat.end();
 });
 

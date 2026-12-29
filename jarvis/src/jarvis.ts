@@ -77,7 +77,7 @@ import { emailModel } from "./email-asks.js";
 import { emailDesk, emailLook, watchEmail } from "./email-desk.js";
 import { emailMorning, onEmailWord } from "./email-words.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
-import { createDayOff } from "./day-off.js";
+import { createDayOff, fileHomeDays } from "./day-off.js";
 import { createLooking } from "./looking.js";
 import { createRoutineList } from "./routines.js";
 import { createStartWords, watchStarts } from "./routine-starts.js";
@@ -93,7 +93,7 @@ import { dayWiring } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { warmSaid } from "./said-properly.js";
-import { createSaidWords } from "./said-words.js";
+import { createSaidWords, saidWordsStore } from "./said-words.js";
 import { fileVolumes } from "./volumes.js";
 import { tellHubVolumes, volumesToHub, watchedVolumes, type VolumesTeller } from "./volumes-told.js";
 import { voiceDesk, watchVoiceDesk } from "./voice-desk.js";
@@ -459,7 +459,7 @@ try {
   lockdownWatch = config.hubToken !== null ? watchLockdown({ ask: hubLockdownAsk(config.hubToken), signal: closing.signal, mute: earsCall === null ? undefined : earsMuter(earsCall), note: noteLine }) : undefined;
   const hold = earsCall === null || config.voice === "off" ? undefined : startWakeHold(earsCall);
   wakeHold = hold;
-  const saidWords = await createSaidWords();
+  const saidWords = await createSaidWords(saidWordsStore(undefined, warn));
   if (config.voice !== "off") warmSaid(saidWords.all());
   const recordAside = async (line: object) => {
     const text = `${JSON.stringify(line)}\n`;
@@ -634,7 +634,7 @@ try {
     bench,
     design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
-    dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
+    dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken, undefined, undefined, undefined, fileHomeDays()) : undefined,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: routineList,
     starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList, { places: config.places === true }), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list(), places: config.places === true }) },

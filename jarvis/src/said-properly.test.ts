@@ -765,6 +765,16 @@ test("a time with a colon after it is still a time, and a range is one with minu
   ]);
 });
 
+test("a spaced dash after a name is a pause, never a minus", () => {
+  all([
+    ["Kitchen - 21\u00b0C.", "Kitchen, twenty-one degrees."],
+    ["Battery - 80%.", "Battery, eighty percent."],
+    ["Milk - \u00a31.20.", "Milk, one pound twenty."],
+    ["It's -5\u00b0C.", "It's minus five degrees."],
+    ["Outside is - 5\u00b0C.", "Outside is, five degrees."],
+  ]);
+});
+
 test("a second minus is never lost, in the cold or anywhere else", () => {
   all([
     ["Tonight 2 to -3\u00b0C.", "Tonight two to minus three degrees."],
@@ -937,5 +947,5 @@ test("the rules are run once as he starts, on a line with the marks that are slo
   assert.deepEqual(warmLines.map((line) => /[^\u0000-\u00ff]/.test(line)), [false, true], "plain marks and curly ones are each slow once");
   warmSaid([]);
   const start = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(start, /const saidWords = await createSaidWords\(\);\n {2}if \(config\.voice !== "off"\) warmSaid\(saidWords\.all\(\)\);/);
+  assert.match(start, /const saidWords = await createSaidWords\(saidWordsStore\(undefined, warn\)\);\n {2}if \(config\.voice !== "off"\) warmSaid\(saidWords\.all\(\)\);/);
 });

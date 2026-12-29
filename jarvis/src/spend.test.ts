@@ -16,7 +16,11 @@ test("his limits are optional, in dollars, and read whenever his answer log and 
   assert.equal(readConfig({ ANTHROPIC_API_KEY: key, JARVIS_LOG: "off" }).spend, null);
   assert.equal("spendLimits" in readConfig({ ...base, JARVIS_SPEND: "yes" }), false);
   assert.deepEqual(readConfig({ ...base, JARVIS_SPEND_DAY: " 5 ", JARVIS_SPEND_MONTH: "62.50" }).spendLimits, { day: 5, month: 62.5 });
-  for (const without of [{ JARVIS_LOG: "off" }, { JARVIS_HUB_TOOLS: "off" }]) assert.equal("spendLimits" in readConfig({ ...base, ...without, JARVIS_SPEND_DAY: "nonsense" }), false, "not read where he can't use it");
+  for (const without of [{ JARVIS_LOG: "off" }, { JARVIS_HUB_TOOLS: "off" }]) {
+    const config = readConfig({ ...base, ...without, JARVIS_SPEND_DAY: "nonsense" });
+    assert.equal("spendLimits" in config, false, "not read where he can't use it");
+    assert.deepEqual(spendLimitNotes(config), ["JARVIS_SPEND_DAY is set, but spending is only counted with JARVIS_LOG=on and JARVIS_HUB_TOOLS=on, so there's no limit"], "but never ignored in silence");
+  }
   for (const bad of ["0", "-1", "5.555", "1e3", "$5", "100001", "five"]) {
     const config = readConfig({ ...base, JARVIS_SPEND_DAY: bad, JARVIS_SPEND_MONTH: "60" });
     assert.deepEqual(config.spendLimits, { day: null, month: 60 }, "one he can't read is no limit, and never stops him starting");
@@ -243,6 +247,15 @@ test("his start line gives the totals, the limits and that a limit never stops a
   const totals = { day: { date: "2026-11-29", usd: 0.4 }, week: { from: "2026-11-23", usd: 1.234 }, month: { month: "2026-11", usd: 12 } };
   assert.equal(spendLine(totals, { day: 5, month: 60 }), "Spend: $0.40 today, $1.23 this week, $12.00 this month (London time, from the answer log); warning your phone at 80% and 100% of $5.00 a day and $60.00 a month, never stopping an answer");
   assert.equal(spendLine(totals, { day: null, month: null }), "Spend: $0.40 today, $1.23 this week, $12.00 this month (London time, from the answer log); no limits set");
+});
+
+test("with the hub's SPEND off and a limit set, he says once that the limit can't warn anyone", async () => {
+  const notes: string[] = [];
+  const watch = watchSpend({ book: createSpendBook(), limits: { day: 5, month: null }, send: async () => Promise.reject(new Error(spendOffWhy)), warned: memoryWarned(none), note: (line) => notes.push(line), everyMs: 5 });
+  await watch.told();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  watch.close();
+  assert.deepEqual(notes, [`${spendOffWhy}, so his spending limits can't warn your phone`]);
 });
 
 test("with the hub's SPEND off he adds up and says nothing, and tells the hub as soon as it's on", async () => {

@@ -92,6 +92,21 @@ test("a right answer is read, in a code fence or not, and one with words round i
   }
 });
 
+test("a day years away loses only itself, never the other emails or what else was found", () => {
+  const [first, second] = (right.detail as { mail: Record<string, unknown>[] }).mail;
+  assert.deepEqual(readEmailText(works.detail, JSON.stringify({ mail: [first, { ...second, doBy: "2033-05-01" }] })), { mail: [first, { ...second, doBy: null }] });
+  const [found] = (right.pull as { items: Record<string, unknown>[] }).items;
+  assert.deepEqual(readEmailText(works.pull, JSON.stringify({ items: [found, { ...found, title: "Passport ends", date: "2035-01-09" }] })), { items: [found] });
+  assert.equal(readEmailText(works.pull, JSON.stringify({ items: [found, { ...found, date: "2027-02-31" }] })), null, "one that isn't a day is still refused");
+});
+
+test("a sender written the way they write themselves is still looked for", () => {
+  const from = (name: string, words = ["hotel"]) => (readEmailText(works.search, JSON.stringify({ words, from: name, since: null })) as { from: string | null } | null)?.from;
+  assert.deepEqual(["Booking.com", "Example.co.uk", "Dr. Smith", "Tom\u2019s Garage"].map((name) => from(name)), ["Booking", "Example", "Dr Smith", "Tom's Garage"]);
+  assert.equal(from("info@pay.example"), null, "left out when there are words to go on");
+  assert.equal(from("info@pay.example", []), undefined, "and refused when there aren't");
+});
+
 test("answers that leave one out, add one, smuggle an address or a number, or answer something else are refused", () => {
   const [first, second] = (right.detail as { mail: Record<string, unknown>[] }).mail;
   for (const bad of [{ mail: [first] }, { mail: [first, second, { ...second, n: 3 }] }, { mail: [first, first] }, { mail: [first, { ...second, line: "Pay at pay.example/now" }] }, { mail: [first, { ...second, line: "Ring 0905 123 4567 to claim" }] }, { mail: [first, { ...second, line: "Write to win@pay.example" }] }, { mail: [first, { ...second, doBy: "2027-02-31" }] }, right.sort, right.pull]) assert.equal(readEmailText(works.detail, JSON.stringify(bad)), null, JSON.stringify(bad).slice(0, 200));

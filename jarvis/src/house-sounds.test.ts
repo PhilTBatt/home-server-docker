@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig } from "./config.js";
-import { earsSoundsOf, earsSoundsOffNote, houseSoundNews, houseSoundSay, hubSoundsOffNote, readHouseSoundsMode, relaySounds, soundLabels, soundsStaleMs, soundsWaiting, type EarsSounds, type SoundLabel } from "./house-sounds.js";
+import { earsSoundsOf, earsSoundsOffNote, houseSoundNews, houseSoundSay, hubSoundsOffNote, readHouseSoundsMode, relaySounds, soundLabels, soundLostNote, soundTries, soundsStaleMs, soundsWaiting, type EarsSounds, type SoundLabel } from "./house-sounds.js";
 import { speaksUnprompted } from "./modes.js";
 import { switchesOf } from "./switches.js";
 
@@ -35,7 +35,7 @@ test("ears's answer must be a number and labels from the fixed list, each number
   for (const body of [null, [], { last: -1, sounds: [] }, { last: 1 }, { last: 1, sounds: [{ n: 2, label: "beeping" }] }, { last: 1, sounds: [{ n: 1, label: "music" }] }, { last: 1, sounds: [{ n: 0, label: "beeping" }] }, { last: 1, sounds: ["beeping"] }]) assert.equal(earsSoundsOf(body), null, JSON.stringify(body));
 });
 
-function fakeRelay(answers: (EarsSounds | "off" | Error)[], hub: ({ kept: boolean } | "off")[] = []) {
+function fakeRelay(answers: (EarsSounds | "off" | Error)[], hub: ({ kept: boolean } | "off" | Error)[] = []) {
   const asked: number[] = [];
   const sent: SoundLabel[] = [];
   const kept: SoundLabel[] = [];
@@ -52,7 +52,9 @@ function fakeRelay(answers: (EarsSounds | "off" | Error)[], hub: ({ kept: boolea
     },
     send: async (label) => {
       sent.push(label);
-      return hub.shift() ?? { kept: true };
+      const answer = hub.shift() ?? { kept: true };
+      if (answer instanceof Error) throw answer;
+      return answer;
     },
     kept: (label) => kept.push(label),
     note: (line) => notes.push(line),
@@ -84,6 +86,18 @@ test("the relay skips what ears already had when it starts, then passes on each 
   assert.deepEqual(relay.kept, ["beeping"]);
   assert.deepEqual(relay.notes, []);
   relay.close();
+});
+
+test("a sound the hub didn't take is sent again, with those after it, and one it never takes is left out and said", async () => {
+  const heard: EarsSounds = { last: 2, sounds: [{ n: 1, label: "alarm" }, { n: 2, label: "doorbell" }] };
+  const once = fakeRelay([{ last: 0, sounds: [] }, heard, heard, { last: 2, sounds: [] }], [new Error("down")]);
+  await settle();
+  assert.deepEqual([once.sent, once.kept, once.asked.slice(0, 4), once.notes], [["alarm", "alarm", "doorbell"], ["alarm", "doorbell"], [0, 0, 0, 2], []]);
+  once.close();
+  const never = fakeRelay([{ last: 0, sounds: [] }, ...Array.from({ length: soundTries }, () => heard)], Array.from({ length: soundTries }, () => new Error("no")));
+  await settle();
+  assert.deepEqual([never.sent, never.kept, never.notes], [[...Array.from({ length: soundTries }, () => "alarm"), "doorbell"], ["doorbell"], [soundLostNote]]);
+  never.close();
 });
 
 test("a restarted ears, whose last number went down, starts afresh without replaying", async () => {

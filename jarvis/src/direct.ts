@@ -45,7 +45,7 @@ export type DirectAnswer = Answer & {
   stopReason: string | null;
 };
 
-type Usage = { input_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
+export type Usage = { input_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
 
 export type StreamEvent = {
   type?: string;
@@ -123,7 +123,7 @@ function appended(block: OtherBlock, field: string, more: string | undefined) {
   block[field] = `${typeof block[field] === "string" ? block[field] : ""}${more ?? ""}`;
 }
 
-function createBlockCollector() {
+export function createBlockCollector() {
   const open = new Map<number, BlockInProgress>();
   const done = new Map<number, AssistantBlock>();
   return {

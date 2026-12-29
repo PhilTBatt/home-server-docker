@@ -155,7 +155,7 @@ export function isHubSteps(steps: unknown): steps is HubStep[] {
 
 function isUndo(undo: unknown): undo is Undo {
   if (!isObject(undo)) return false;
-  if (undo.kind === "volumes") return isObject(undo.before);
+  if (undo.kind === "volumes") return isObject(undo.before) && (undo.after === undefined || isObject(undo.after));
   if (undo.kind === "said") return isWordUndo(undo.word, undo.before);
   if (undo.kind === "mode") return typeof undo.before === "string";
   if (undo.kind === "hub") return typeof undo.say === "string" && isHubSteps(undo.steps) && (undo.lastsMs === undefined || typeof undo.lastsMs === "number");

@@ -1,4 +1,4 @@
-import { answerTextOf, messagesUrl } from "./direct.js";
+import { answerTextOf, createBlockCollector, createEventReader, messagesUrl, type Usage } from "./direct.js";
 import { forgeFormat, forgeOpsGuide, mostForgeOps } from "./forge-format.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { designModel } from "./model-design.js";
@@ -128,7 +128,7 @@ export function forgeBody(model: string, request: ForgeRequest): string {
   const content: unknown[] = [];
   if (request.photo !== null) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: request.photo.jpeg } });
   content.push({ type: "text", text: forgeAsk(request) });
-  return JSON.stringify({ model, max_tokens: forgeTokens, system: forgeSystem(request.kind), messages: [{ role: "user", content }] });
+  return JSON.stringify({ model, max_tokens: forgeTokens, stream: true, system: forgeSystem(request.kind), messages: [{ role: "user", content }] });
 }
 
 function looksLikeDesign(value: unknown): boolean {
@@ -179,7 +179,27 @@ export function forgeLook(settings: ForgeLookSettings): ForgeLook {
       if (left <= 0) return ended(null, "too-slow");
       tries = round + 1;
       const limit = AbortSignal.timeout(left);
-      let parsed: unknown;
+      const collector = createBlockCollector();
+      let stop: string | null = null;
+      let finished = false;
+      let broke = false;
+      let started = false;
+      const counted = (used: Usage | undefined) => {
+        if (used === undefined) return;
+        billed = true;
+        totals.input = count(used.input_tokens ?? totals.input);
+        totals.cacheWrite = count(used.cache_creation_input_tokens ?? totals.cacheWrite);
+        totals.cacheRead = count(used.cache_read_input_tokens ?? totals.cacheRead);
+        totals.output = count(used.output_tokens ?? totals.output);
+      };
+      const read = createEventReader((event) => {
+        collector.take(event);
+        if (event.type === "message_start") counted(event.message?.usage);
+        if (event.type === "message_delta") counted(event.usage);
+        if (event.type === "message_delta") stop = event.delta?.stop_reason ?? stop;
+        if (event.type === "message_stop") finished = true;
+        if (event.type === "error") broke = true;
+      });
       try {
         const response = await fetch(settings.url ?? messagesUrl, { method: "POST", headers: { "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.any([signal, limit]) });
         if (!response.ok) {
@@ -187,21 +207,19 @@ export function forgeLook(settings: ForgeLookSettings): ForgeLook {
           if (round === 0 && (response.status === 429 || response.status >= 500)) continue;
           return ended(null, "claude-failed");
         }
-        parsed = await response.json();
+        started = true;
+        const decoder = new TextDecoder();
+        for await (const chunk of response.body ?? []) read(decoder.decode(chunk, { stream: true }));
+        read(decoder.decode());
       } catch {
         if (signal.aborted) return ended(null, "claude-failed");
-        if (limit.aborted) return ended(null, "too-slow");
-        if (round === 0) continue;
-        return ended(null, "claude-failed");
+        if (limit.aborted && !finished) return ended(null, "too-slow");
+        if (round === 0 && !started) continue;
+        if (!finished) return ended(null, "claude-failed");
       }
-      if (!isObject(parsed)) return ended(null, "claude-failed");
-      const used = isObject(parsed.usage) ? parsed.usage : {};
-      billed = true;
-      totals.input += count(used.input_tokens);
-      totals.cacheWrite += count(used.cache_creation_input_tokens);
-      totals.cacheRead += count(used.cache_read_input_tokens);
-      totals.output += count(used.output_tokens);
-      const text = parsed.stop_reason === "end_turn" ? answerTextOf(parsed.content) : null;
+      if (broke && round === 0 && !billed) continue;
+      if (broke || !finished) return ended(null, "claude-failed");
+      const text = stop === "end_turn" ? answerTextOf(collector.blocks()) : null;
       if (text === null) return ended(null, "bad-answer");
       const answer = readForgeAnswer(request.kind, text);
       return answer === null ? ended(null, "bad-answer") : ended(answer, null);

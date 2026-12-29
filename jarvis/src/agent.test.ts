@@ -144,7 +144,9 @@ test("without an environment given, the engine gets this process's own, plus the
 
 test("starting a session hands those options to the engine", () => {
   const { agent, settings } = setup();
-  assert.deepEqual(agent.options(), agentOptions(settings));
+  const { hooks, ...options } = agent.options() as Options;
+  assert.deepEqual(options, agentOptions(settings));
+  assert.equal(hooks?.PreToolUse?.length, 1, "the check that keeps a look-only question to looking is always there");
 });
 
 test("a question goes in as a user message", async () => {
@@ -1048,6 +1050,18 @@ test("the shared phrase tool runs in his own process beside the rest, and is all
   assert.deepEqual(options.mcpServers, { words });
   assert.deepEqual(options.allowedTools, ["mcp__words__use_phrase"]);
   assert.equal(agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0 }).mcpServers, undefined);
+});
+
+test("a question that may only read is held to it with the hub's actions off too, and nothing is asked", async () => {
+  let reading = true;
+  const options = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: {}, hub }, async () => assert.fail("asked"), () => reading);
+  const [matcher] = options.hooks?.PreToolUse ?? [];
+  assert.equal((matcher as { onFailure?: string }).onFailure, "block");
+  const hook = matcher?.hooks[0] as ReturnType<typeof actionHook>;
+  for (const tool of ["mcp__hub__open_wall_page", "mcp__phrase__use_phrase", "mcp__research__start_research"]) assert.equal(((await hook(preToolUse(tool), "toolu_1", hookOptions)) as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput?.permissionDecision, "deny", tool);
+  for (const tool of ["mcp__hub__get_status", "Read"]) assert.deepEqual(await hook(preToolUse(tool), "toolu_2", hookOptions), {}, tool);
+  reading = false;
+  assert.deepEqual(await hook(preToolUse("mcp__hub__open_wall_page"), "toolu_3", hookOptions), {});
 });
 
 test("with the hub's tools and the look-up tool, both servers are there, the hub's tools come first, and only the hub's actions bring the yes hook", () => {

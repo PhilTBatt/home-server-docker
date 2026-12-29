@@ -34,7 +34,7 @@ const counts: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, 
 const amount = `(\\d{1,4}|${Object.keys(counts)
   .sort((one, other) => other.length - one.length)
   .join("|")})`;
-const speedPattern = new RegExp(`^(?:(?:auto advance|auto-advance|advance|speed auto|change (?:the )?(?:pages?|slides?)|move on|next page|go to the next page|switch (?:pages?|slides?)) )?every ${amount} (second|sec|minute|min)s?$`);
+const speedPattern = new RegExp(`^(?:(?:auto advance|auto-advance|advance|speed auto|change(?: it| (?:the )?(?:pages?|slides?))?|move on|next page|go to the next page|switch (?:pages?|slides?)) )?every ${amount} (second|sec|minute|min)s?$`);
 const notNamed = ["this", "that", "it", "this page", "that page", "it page", "this one", "that one", "it one", "the page", "page"];
 
 function countOf(text: string): number {

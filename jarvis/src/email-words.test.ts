@@ -108,6 +108,12 @@ test("send it is never a way to send: the words are caught, the bare ones marked
   for (const said of ["Send that to my phone", "Send it to my phone", "Send the milk back"]) assert.equal(emailWordIn(said), null, said);
 });
 
+test("how many of something else is a question for his email, and how many emails is only a count", () => {
+  assert.deepEqual(emailWordIn("Check my email for how many nights we booked."), { kind: "question", question: "how many nights we booked" });
+  assert.deepEqual(emailWordIn("Check my email for what's new with the boiler."), { kind: "question", question: "what's new with the boiler" });
+  for (const said of ["How many emails have I got?", "How many new emails are in my inbox?", "How many have I got in my inbox?", "Check my email for how many messages there are"]) assert.equal(emailWordIn(said), null, said);
+});
+
 test("what only needs a count, the wall's page, someone unnamed and everything else stay as they were", () => {
   for (const said of ["Any new email?", "Check my other email", "How many unread emails have I got?", "Check my email for new messages", "Show me my email", "Put my email on the wall", "What's in my email?", "What's new in my email?", "Check my email for it", "What did they say in the email?", "What did you email me?", "When's my MOT?", "Is there anything important on today?", "Check my calendar for the dentist", "Did the backup email go out this morning?", "Email's a nightmare", "Reply in one line", "x".repeat(1200)]) assert.equal(emailWordIn(said), null, said);
   assert.equal(emailWordIn(`check my email for ${"a ".repeat(600)}`), null, "too long to be one of these");

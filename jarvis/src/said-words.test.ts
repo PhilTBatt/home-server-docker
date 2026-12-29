@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -116,6 +116,31 @@ test("his file is his alone, written whole, and one with anything odd in it isn'
   const good = { word: "Testham", said: "tessum" };
   assert.deepEqual(readSaidWords([good]), [good]);
   for (const odd of [null, {}, "x", [null], [[]], [{ word: "Testham" }], [{ ...good, extra: 1 }], [{ word: "Test1", said: "x" }], [{ word: " Testham", said: "tessum" }], [{ word: "Testham", said: "hey jarvis" }], [good, { word: "TESTHAM", said: "other" }], Array.from({ length: 101 }, (_, n) => ({ word: `test${String.fromCharCode(97 + Math.floor(n / 26))}${String.fromCharCode(97 + (n % 26))}`, said: "tess" }))]) assert.equal(readSaidWords(odd), null, JSON.stringify(odd).slice(0, 60));
+});
+
+test("one bad word in his file loses only that one, and the file as it was is kept before anything's written over it", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "said-words-")), "said-words.json");
+  const good = { word: "Testham", said: "tessum" };
+  const text = JSON.stringify([good, { word: "Test1", said: "x" }]);
+  await writeFile(file, text);
+  const notes: string[] = [];
+  const words = await createSaidWords(saidWordsStore(file, (line) => notes.push(line)));
+  assert.deepEqual(words.own(), [good]);
+  assert.match(notes.join(), /^1 of your said words couldn't be read/);
+  await words.add("Exampleby", "exam bee");
+  assert.equal(await readFile(`${file}.bad`, "utf8"), text);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).length, 2);
+});
+
+test("a file that couldn't be read at all is never written over", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "said-words-")), "said-words.json");
+  await mkdir(file);
+  const notes: string[] = [];
+  const words = await createSaidWords(saidWordsStore(file, (line) => notes.push(line)));
+  assert.deepEqual([words.own(), notes.length], [[], 1]);
+  assert.ok("refused" in (await words.add("Testham", "tessum")));
+  await rmdir(file);
+  assert.ok("refused" in (await words.add("Testham", "tessum")), "not until he's started again");
 });
 
 test("every word he starts with would pass his own rules, and none is there twice", () => {

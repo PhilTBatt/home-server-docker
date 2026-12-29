@@ -188,6 +188,19 @@ test("a hub that can't be reached is said once and shuts the bench until it answ
   end();
 });
 
+test("a bench still open after one failed ask is open again as soon as the hub answers, whether or not there's anything new", async () => {
+  for (const back of [{ status: 200, fields: { last: 7, lines: [] } }, { status: 204, fields: {} }] as BenchReply[]) {
+    const { bench, fake, until, end } = await rig();
+    const at = fake.polls.length;
+    fake.polls.at(-1)?.answer({ status: 500, fields: { error: "broken" } });
+    await until(() => fake.polls.length > at);
+    assert.equal(bench.open(), false);
+    fake.polls.at(-1)?.answer(back);
+    await until(() => bench.open());
+    end();
+  }
+});
+
 test("with the bench camera switched off, a hub that goes away for a minute is nothing to say; with it on, it's said once", async () => {
   for (const [first, said] of [[{ status: 404, fields: { error: "switched off", off: true } }, 0], [undefined, 1]] as const) {
     const { fake, events, until, end } = await rig(first === undefined ? {} : { open: false, first });

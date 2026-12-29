@@ -29,10 +29,11 @@ const notSounds = new RegExp(`^(?:that|this|it|these|those|differently|different
 const notAlike = /^(?:an?|the|my|your|his|her|he|she|they|you|i|it|we)\b/;
 const tailWords = /(?: (?:sir|mate|by the way|actually|i think|instead|from now on|in future|round here|jarvis))+$/;
 const saysHow = /^([\s\S]{0,400}?\b(?:pronounced?|say|said)\b[\s,:;"'\u201c\u2018]*(?:(?:more )?(?:like|as)\b[\s,:;"'\u201c\u2018]*)?)([\s\S]*)$/i;
+const saidWrong = /\byou said (?:it|that) (?:wrong|not right)\b[\s,.;:!\u2013\u2014-]*(?=(?:it|that)(?:'s|\u2019s| is| should| word| one)\b)/i;
 const thoughtEnd = /[,.;:!?\u2026\u2013\u2014("\u201d]|\s-+\s|\s(?:not|rather than|instead of|because|by the way|thanks|please)\b/i;
 
 function firstThought(heard: string): string {
-  const found = saysHow.exec(heard.slice(0, 1000));
+  const found = saysHow.exec(heard.slice(0, 1000).replace(saidWrong, ""));
   if (found === null) return heard;
   const [, start, rest] = found;
   const end = thoughtEnd.exec(rest);

@@ -21,7 +21,7 @@ import { closedMessage, type AgentSession, type AnswerListener } from "./agent.j
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { BuildWord } from "./build-list.js";
 import type { FavouriteWord } from "./favourite-words.js";
-import { nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
+import { earsUntoldSay, nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { createSnoozes } from "./snooze.js";
 import { createSaidWords } from "./said-words.js";
@@ -1139,6 +1139,42 @@ test("while the hub hasn't heard guest mode, its own mode never ends guest mode:
   await chat.mode({ mode: "guest", until: null, by: "typed" });
   await chat.mode({ mode: "normal", until: null, by: "phone" });
   assert.deepEqual(chat.opened, ["guest", "normal"], "once the hub knows, its mode is followed again");
+  await chat.end();
+});
+
+test("ears that didn't hear guest mode end are told again until they do, and he says so", { timeout: 5_000 }, async () => {
+  let down = false;
+  const told: boolean[] = [];
+  const chat = modeChat({ modes: true, retryMs: 20, extra: { earsGuests: async (on: boolean) => (down ? Promise.reject(new Error("ears didn't answer")) : void told.push(on)) } });
+  await chat.type("/guest");
+  assert.deepEqual(told, [false, true]);
+  down = true;
+  await chat.type("/guest off");
+  assert.equal(chat.spoken.at(-1), `${guestOffSay} ${earsUntoldSay}`);
+  down = false;
+  await wait(60);
+  assert.deepEqual(told, [false, true, false], "once is enough");
+  await chat.end();
+});
+
+test("a late telling that ears hear after guest mode has ended is put right", { timeout: 5_000 }, async () => {
+  const heard: boolean[] = [];
+  let down = false;
+  let late: (() => void) | null = null;
+  const chat = modeChat({ modes: true, retryMs: 20, extra: { earsGuests: async (on: boolean) => {
+    if (down) throw new Error("ears didn't answer");
+    if (on && late === null) await new Promise<void>((resolve) => (late = resolve));
+    heard.push(on);
+  } } });
+  down = true;
+  await chat.type("/guest");
+  down = false;
+  await wait(40);
+  assert.ok(late !== null);
+  await chat.type("/guest off");
+  (late as () => void)();
+  await wait(60);
+  assert.equal(heard.at(-1), false, "the last thing ears hear is that guest mode is off");
   await chat.end();
 });
 

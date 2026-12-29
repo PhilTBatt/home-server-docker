@@ -71,16 +71,40 @@ export function readSaidWords(value: unknown): SaidWord[] | null {
   return words;
 }
 
-export function saidWordsStore(path = saidWordsFile): SaidWordsStore {
+function goodWords(value: unknown): SaidWord[] | null {
+  if (!Array.isArray(value)) return null;
+  return (value as unknown[]).reduce<SaidWord[]>((kept, one) => readSaidWords([...kept, one]) ?? kept, []);
+}
+
+export function saidWordsStore(path = saidWordsFile, note: (line: string) => void = () => {}): SaidWordsStore {
+  let unread = false;
   return {
     async load() {
+      let text: string;
       try {
-        return readSaidWords(JSON.parse(await readFile(path, "utf8"))) ?? [];
-      } catch {
+        text = await readFile(path, "utf8");
+      } catch (error) {
+        unread = (error as NodeJS.ErrnoException).code !== "ENOENT";
+        if (unread) note("your own said words couldn't be read, so only the built-in ones are used, and none can be added until he's restarted");
         return [];
       }
+      let value: unknown = null;
+      try {
+        value = JSON.parse(text);
+      } catch {}
+      const words = goodWords(value);
+      if (words !== null && words.length === (value as unknown[]).length) return words;
+      try {
+        await writeFile(`${path}.bad`, text, { mode: 0o600 });
+        note(`${words === null ? "your said words file couldn't be read" : `${(value as unknown[]).length - words.length} of your said words couldn't be read`}, so the file as it was is kept as jarvis/data/said-words.json.bad`);
+      } catch {
+        unread = true;
+        note("some of your said words couldn't be read or copied, so none can be added until he's restarted");
+      }
+      return words ?? [];
     },
     async save(words) {
+      if (unread) throw new Error("The words saved before couldn't be read, so nothing is written over them");
       const next = `${path}.new`;
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await writeFile(next, `${JSON.stringify(words)}\n`, { mode: 0o600 });

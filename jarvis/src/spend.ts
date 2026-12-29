@@ -214,6 +214,7 @@ export function watchSpend(options: { book: SpendBook; limits: SpendLimits; send
       if (closing.signal.aborted) return false;
       const why = error instanceof Error && error.name !== "TimeoutError" ? error.message : "the hub didn't answer in time";
       if (failing === spendOffWhy && !(error instanceof Error && error.name === "Error")) return false;
+      if (why !== failing && why === spendOffWhy && (options.limits.day !== null || options.limits.month !== null)) options.note(`${why}, so his spending limits can't warn your phone`);
       if (why !== failing && why !== spendOffWhy) options.note(`couldn't tell the hub his spend${warn === null ? "" : " or send its warning"}: ${why}; trying again every ${Math.max(1, Math.round((options.everyMs ?? spendEveryMs) / 60_000))} minutes`);
       failing = why;
       return false;

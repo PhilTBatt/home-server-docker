@@ -1,7 +1,10 @@
 import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDayOff, alarmNothingSay, alarmOffSay, homeNothingSay, notGoingIn, whenUnsaid, workAnswerIn, workAskSay, dayOffDoes, dayOffFailedSay, dayOffNothingSay, dayOffOfficeBackFailedSay, dayOffOfficeFailedSay, dayOffSay, dayOffUndoWords, dayOffWordIn, dayOffWords, noDayOffSay } from "./day-off.js";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDayOff, fileHomeDays, alarmNothingSay, alarmOffSay, homeNothingSay, notGoingIn, whenUnsaid, workAnswerIn, workAskSay, dayOffDoes, dayOffFailedSay, dayOffNothingSay, dayOffOfficeBackFailedSay, dayOffOfficeFailedSay, dayOffSay, dayOffUndoWords, dayOffWordIn, dayOffWords, noDayOffSay } from "./day-off.js";
 
 type Call = { path: string; method: string; body: unknown };
 
@@ -70,6 +73,21 @@ test("a day off turns off that day's morning and makes an office day a home day;
   await other({ when: "tomorrow", off: true }, signal);
   await other({ when: "tomorrow", off: false }, signal);
   assert.equal(home.calls.some((call) => call.path === "/office-days/one-off"), false, "a day that was already a home day is left alone both ways");
+});
+
+test("a day off called off after a restart still puts back the office day he changed", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "day-off-")), "data", "home-days.json");
+  const start = (ask: Parameters<typeof createDayOff>[2], at = tuesday) => createDayOff("token-1", "http://hub", ask, () => at, fileHomeDays(file));
+  const hub = fakeHub({ officeTomorrow: true });
+  await start(hub.ask)({ when: "tomorrow", off: true }, signal);
+  assert.deepEqual([await readFile(file, "utf8"), (await stat(file)).mode & 0o777], ['["2026-12-09"]\n', 0o600]);
+  hub.calls.length = 0;
+  await start(hub.ask)({ when: "tomorrow", off: false }, signal);
+  assert.deepEqual(hub.calls.filter((call) => call.path === "/office-days/one-off").map((call) => call.body), [{ when: "tomorrow", said: true, office: true }]);
+  assert.equal(await readFile(file, "utf8"), "[]\n");
+  await start(hub.ask)({ when: "tomorrow", off: true }, signal);
+  await start(hub.ask, new Date("2026-12-20T09:00:00Z"))({ when: "today", off: true }, signal);
+  assert.equal(await readFile(file, "utf8"), "[]\n", "days gone by aren't kept");
 });
 
 test("calling off with no day says which one it finds, today first, or that none is set", async () => {

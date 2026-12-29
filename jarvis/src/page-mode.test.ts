@@ -7,7 +7,7 @@ import { readConfig } from "./config.js";
 import { switchesOf } from "./switches.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { ModeEvent, ModeHub } from "./modes.js";
-import { askTopicSay, cancelledSay, changeLead, changePrompt, createPageMode, doneSay, keepOffer, nothingMadeSay, notYoursNote, pageAsData, pageListenMs, pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeSilenceMs, pageModeStartIn, pageModeStartWords, queuedSay, fullQueueSay, quietSay, startedSay, upSay, versionFailedSay, type PageModeDeps } from "./page-mode.js";
+import { askTopicSay, cancelledSay, changeLead, changePrompt, createPageMode, doneDroppedSay, doneRunningSay, doneSay, keepOffer, nothingMadeSay, notYoursNote, pageAsData, pageListenMs, pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeSilenceMs, pageModeStartIn, pageModeStartWords, queuedSay, fullQueueSay, quietSay, startedSay, stillNextSay, upSay, versionFailedSay, type PageModeDeps } from "./page-mode.js";
 import { capWords, createPageMaker, noPageNumbers, pageLead, type PageHelper, type PageMakerDeps, type PageSend } from "./wall-page.js";
 import type { WakeEvent } from "./wake.js";
 import type { Talk } from "./talk.js";
@@ -164,6 +164,33 @@ test("while a version is being made, one change waits, a second is refused, and 
   await settled();
   assert.equal(r.mode.active(), true, "stop cancels the change, not the mode");
   assert.equal((await r.mode.heard("stop", true)).listen, false, "with nothing being made, stop ends it");
+});
+
+test("a change that was waiting is still made when the one before it fails", async () => {
+  let fail = true;
+  const r = rig({}, { perDay: 10, send: async (page) => (fail ? { status: 500, fields: { error: "no" } } : { status: 200, fields: { id: page.id } }) }, { hold: true });
+  await r.mode.start("the solar system");
+  assert.equal((await r.mode.heard("with moons", true)).say, queuedSay);
+  r.gates[0].open();
+  await settled();
+  fail = false;
+  assert.equal(r.prompts.length, 2);
+  assert.ok(r.prompts[1].includes("with moons"));
+  assert.equal(r.mode.silence().say, `${versionFailedSay("hub refused")} ${stillNextSay}`);
+  r.gates[1].open();
+  await settled();
+  assert.equal(r.mode.silence().say, upSay);
+});
+
+test("done with a change still waiting says it was dropped, and only then", async () => {
+  for (const [changes, say] of [[["with moons"], doneDroppedSay], [[], doneRunningSay]] as const) {
+    const r = rig({}, { perDay: 10 }, { hold: true });
+    await r.mode.start("the solar system");
+    for (const change of changes) await r.mode.heard(change, true);
+    assert.equal((await r.mode.heard("done", true)).say, say);
+    r.gates[0].open();
+    await settled();
+  }
 });
 
 test("the mode ends after three quiet minutes, keeps listening while a version is being made, and ends itself if nothing comes back from the room", async () => {

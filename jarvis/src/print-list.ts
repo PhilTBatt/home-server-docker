@@ -23,7 +23,7 @@ const adding = new RegExp(`^(?:add|put|stick|pop) (.+?) (?:to|on|onto) ${which}$
 const addingAsSaid = new RegExp(`\\b(?:add|put|stick|pop)\\s+(.+?)[\\s,]+(?:to|on|onto)\\s+(?:the|my|our)\\s+(?:${printListNames.join("|").replace(/ /g, "[\\s-]+")})\\s+list\\b`, "i");
 const reading = new RegExp(`^(?:(?:what's|what is|whats) (?:on|left on|next on)|read|read out|read me|tell me|give me|what have i got on) ${which}(?: so far| at the moment| today)?$`);
 const removing = new RegExp(`^(?:take|remove|delete|scratch) (.+?) (?:off|off of|from) ${which}$`);
-const ticking = new RegExp(`^(?:(?:tick|cross|strike) (.+?) (?:off|off of|from)|(?:tick|cross|strike) off (.+?) (?:on|from)|mark (.+?) (?:as )?(?:made|printed|done) on) ${which}$`);
+const ticking = new RegExp(`^(?:(?:tick|cross|strike) off (.+?) (?:on|from)|(?:tick|cross|strike) (.+?) (?:off|off of|from)|mark (.+?) (?:as )?(?:made|printed|done) on) ${which}$`);
 const pronouns = /^(?:it|that|this|them|those|these|something|one|that one|this one|everything|all of it)$/i;
 
 function flat(said: string): string {

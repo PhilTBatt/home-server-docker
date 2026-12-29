@@ -387,6 +387,8 @@ export function createBench(deps: BenchDeps): Bench {
     let after: number | null = null;
     let failing: string | null = null;
     let there = false;
+    let lost = false;
+    const seenAgain = async () => void (lost = (await look()) === null);
     const rest = (ms: number) => wait(ms, deps.signal).catch(() => {});
     const again = (line: string | null) => {
       if (line !== null && line !== failing) out.push({ kind: "bench note", line });
@@ -402,6 +404,7 @@ export function createBench(deps: BenchDeps): Bench {
       } catch (error) {
         if (deps.signal.aborted) return;
         if (quick.signal.aborted) continue;
+        lost = true;
         shutBench();
         said = null;
         if (there) again(benchUnreachableNote(reasonOf(error)));
@@ -414,16 +417,19 @@ export function createBench(deps: BenchDeps): Bench {
         shutBench();
         kept = [];
         after = null;
+        lost = false;
         await rest(reply.status === 404 || reply.status === 403 ? (deps.offMs ?? benchOffMs) : (deps.shutMs ?? benchShutMs));
         continue;
       }
       if (reply.status === 204) {
         again(null);
+        if (lost) await seenAgain();
         await rest(deps.shortestLoopMs ?? benchShortestLoopMs);
         continue;
       }
       const read = reply.status === 200 ? benchLinesOf(reply.fields) : null;
       if (read === null) {
+        lost = true;
         shutBench();
         again(benchUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status)));
         await rest(deps.retryMs ?? benchRetryMs);
@@ -432,20 +438,22 @@ export function createBench(deps: BenchDeps): Bench {
       again(null);
       if (after === null) {
         after = read.last;
-        await look();
+        await seenAgain();
         continue;
       }
       if (read.last < after) {
         after = 0;
         said = telling = heard = null;
-        await look();
+        await seenAgain();
         continue;
       }
       const since: number = after;
       const fresh = read.lines.filter((line) => line.n > since);
       after = Math.max(after, read.last, ...fresh.map((line) => line.n));
-      if (fresh.length > 0) await took(fresh);
-      else if (open) await look();
+      if (fresh.length > 0) {
+        lost = false;
+        await took(fresh);
+      } else if (open || lost) await seenAgain();
       const left = (deps.shortestLoopMs ?? benchShortestLoopMs) - (now() - started);
       if (left > 0) await rest(left);
     }

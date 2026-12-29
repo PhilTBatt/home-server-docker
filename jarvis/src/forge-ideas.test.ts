@@ -25,30 +25,57 @@ function body(incoming: IncomingMessage): Promise<string> {
   });
 }
 
-async function claude(replies: Array<() => { status: number; json?: unknown; hangMs?: number }>) {
+type Reply = { status: number; json?: unknown; hangMs?: number; events?: Record<string, unknown>[]; breaks?: true };
+
+async function claude(replies: Array<() => Reply>) {
   const seen: { headers: IncomingMessage["headers"]; body: Record<string, unknown> }[] = [];
   const server = createServer(async (incoming, outgoing) => {
     seen.push({ headers: incoming.headers, body: JSON.parse(await body(incoming)) as Record<string, unknown> });
-    const reply: { status: number; json?: unknown; hangMs?: number } = (replies.shift() ?? (() => ({ status: 500 })))();
+    const reply: Reply = (replies.shift() ?? (() => ({ status: 500 })))();
     if (reply.hangMs !== undefined) await new Promise((resolve) => setTimeout(resolve, reply.hangMs));
-    outgoing.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify(reply.json ?? {}));
+    if (reply.events === undefined) return void outgoing.writeHead(reply.status, { "content-type": "application/json" }).end(JSON.stringify(reply.json ?? {}));
+    outgoing.writeHead(reply.status, { "content-type": "text/event-stream" });
+    for (const event of reply.events) outgoing.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    if (reply.breaks === true) return void setTimeout(() => outgoing.destroy(), 50);
+    outgoing.end();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/messages`, seen, close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
-function said(text: string, more: Record<string, unknown> = {}) {
-  return { status: 200, json: { content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 9000, output_tokens: 4000 }, ...more } };
+function said(text: string, content: readonly Record<string, unknown>[] = [{ type: "text", text }]): Reply {
+  const blocks = content.flatMap((block, index) => [
+    { type: "content_block_start", index, content_block: { ...block, ...(block.type === "text" ? { text: "" } : {}) } },
+    ...(block.type === "text" ? [String(block.text).slice(0, 9), String(block.text).slice(9)].map((piece) => ({ type: "content_block_delta", index, delta: { type: "text_delta", text: piece } })) : []),
+    { type: "content_block_stop", index },
+  ]);
+  return { status: 200, events: [{ type: "message_start", message: { usage: { input_tokens: 9000, output_tokens: 1 } } }, ...blocks, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 4000 } }, { type: "message_stop" }] };
 }
 
 test("an answer that comes after the model's own thinking is still the answer, and thinking with nothing after it isn't one", async () => {
   const thought = { type: "thinking", thinking: "", signature: "x" };
   for (const [content, failed] of [[[thought, { type: "text", text: JSON.stringify(fourTakes) }], null], [[thought], "bad-answer"]] as const) {
-    const api = await claude([() => said("", { content })]);
+    const api = await claude([() => said("", content)]);
     const looked = await forgeLook({ apiKey: "example-key", url: api.url })(takes, new AbortController().signal);
     assert.equal(looked.failed, failed);
     await api.close();
   }
+});
+
+test("the answer is asked for a piece at a time, so a long one isn't given up on, and one cut off part-way is never paid for twice", async () => {
+  const whole = said(JSON.stringify(fourTakes));
+  const api = await claude([() => ({ ...whole, events: whole.events?.slice(0, 3), breaks: true }), () => whole]);
+  const looked = await forgeLook({ apiKey: "example-key", prices: pricesPerMTok[forgeModel], url: api.url })(takes, new AbortController().signal);
+  assert.equal(api.seen[0]?.body.stream, true);
+  assert.deepEqual([looked.failed, looked.numbers.tries, looked.numbers.inputTokens, api.seen.length], ["claude-failed", 1, 9000, 1]);
+  await api.close();
+});
+
+test("an answer that's all there is kept, even when the connection drops before it closes", async () => {
+  const api = await claude([() => ({ ...said(JSON.stringify(fourTakes)), breaks: true })]);
+  const looked = await forgeLook({ apiKey: "example-key", url: api.url })(takes, new AbortController().signal);
+  assert.deepEqual([looked.failed, looked.answer === null, api.seen.length], [null, false, 1]);
+  await api.close();
 });
 
 test("the hub's request is read strictly: its kind, its words, a design only where one belongs, and a photo only as a JPEG", () => {

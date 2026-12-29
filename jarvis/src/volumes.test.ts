@@ -3,7 +3,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { applyWord, fileVolumes, levelFor, noVolumes, quietLevel, readVolumes, tellVolumes, volumeWordIn, type Volumes } from "./volumes.js";
+import { applyWord, fileVolumes, levelFor, noVolumes, quietLevel, readVolumes, sameVolumes, tellVolumes, volumesBack, volumeWordIn, type Volumes } from "./volumes.js";
 
 test("his own volume words, apart from the music's", () => {
   for (const said of ["Hey Jarvis, quieter", "You're too loud.", "Turn yourself down"]) assert.deepEqual(volumeWordIn(said), { kind: "step", by: -10 }, said);
@@ -55,6 +55,24 @@ test("quieter in quiet mode lasts until quiet mode ends, and then his voice is b
     assert.equal(levelFor(said(night, "set your volume to 20"), "answers", 80), 20);
     assert.equal(levelFor(said(night, "quieter", "quieter"), "answers", 80), 10);
   }
+});
+
+test("putting back one volume change leaves the ones made since, and one changed again since is left alone", () => {
+  const first = { ...noVolumes, answers: 60 };
+  const second = { ...first, morning: 40 };
+  assert.deepEqual(volumesBack(second, noVolumes, first), { ...noVolumes, morning: 40 });
+  assert.deepEqual(volumesBack(second, first, second), first);
+  assert.equal(volumesBack({ ...second, answers: 70 }, noVolumes, first), null);
+  const night = { ...first, quiet: true, low: 15 };
+  assert.deepEqual(volumesBack(night, first, night), first, "quiet mode and how quiet go together");
+  assert.ok(sameVolumes(first, { ...first }) && !sameVolumes(first, night));
+});
+
+test("a volume set in quiet mode says what it is for now", () => {
+  const quiet = { ...noVolumes, quiet: true };
+  assert.deepEqual(applyWord(quiet, { kind: "set", what: "answers", level: 60 }, 80), { volumes: { ...quiet, answers: 60 }, say: "My voice at 60 once quiet mode's off. It's 25 for now." });
+  assert.equal(applyWord(quiet, { kind: "set", what: "answers", level: 20 }, 80).say, "My voice at 20.");
+  assert.equal(applyWord(quiet, { kind: "set", what: "morning", level: 60 }, 80).say, "The morning at 60.");
 });
 
 test("a saved file is read back, and anything odd in it is ignored", async () => {
