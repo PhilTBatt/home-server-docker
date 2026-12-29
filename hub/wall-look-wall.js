@@ -123,7 +123,9 @@ export function createWallLook(parts) {
   });
   if (!parts.touching) {
     box.addEventListener("click", (event) => {
-      if (covering && event.detail < 2 && tinyUp(show.now())) show.beside(-1);
+      if (!covering || !tinyUp(show.now())) return;
+      event.stopPropagation();
+      if (event.detail < 2) show.beside(-1);
     }, true);
   }
 
