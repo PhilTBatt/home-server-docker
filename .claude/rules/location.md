@@ -27,6 +27,7 @@ paths:
 - `forget()` in `daymap/tally.ts` throws when the file can't be written and puts the counts back, so the privacy page says it couldn't be forgotten; adding a count only logs.
 - `drawTrail` leaves out steps too small to see, so `pointAt` in `daymap/draw.ts` puts a stop at the last point drawn by the time he got there, never the next one, which can be part-way along his next trip.
 - `replay` in `location.ts` reads every trail day it needs before it changes a summary or a start, so a failed read loses nothing, and `owed` remembers the day so the next post, even an exact re-send, works it out again. A day that still can't be read never stops an on-time position being taken.
+- Your day's words (`look/day-bits.ts`): a stay with no end is only "still there" while the phone's been heard from in the last `quietAfter`, since a trail that stops and a phone that's lying still look the same: every new sentence about where he is now goes through `stillThere`. A train nobody saw him get (no journey, no ride) is "Your train in", never "This morning". Between two spells at work, more than `lunchMost` isn't time at work. `bitNow` picks the bit the page opens on, and so the words on its tile: the latest one still going, else the next to come, else the last. A day at home isn't something going on, so what's next comes before it.
 
 ## What's on the network, and the house map on the phone
 

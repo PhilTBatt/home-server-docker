@@ -14,6 +14,7 @@ import { gapWords, spanWords } from "../day-bits.js";
 import { minutesTill, sleepWords, wakesTomorrow } from "../day-night.js";
 import { beadsOf, neededWords, thingsOf } from "../day-things.js";
 import { piecesOf } from "../day-trail.js";
+import { leadOf } from "../../wallpages/leads.js";
 import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
 
 const day = "2026-05-12";
@@ -107,11 +108,44 @@ test("football he hasn't told the score of asks how it went, with how long he wa
 test("in the middle of the day it opens at the bit he's in, counts it so far, and what's coming says when to leave", async () => {
   const parts = full("14:10", { leaveBy: async () => new Map([[startKey(football), "18:40"]]) });
   const page = await read(parts, "14:10");
-  assert.equal(page.opens, "stopc");
+  assert.equal(page.opens, "stopb", "back from lunch, he's in the office");
   assert.deepEqual(plain(said(page, "The office")), ["The office", "5 h 38 so far", "You’re still there. Two things in your calendar.", [["Got there", "08:32"], ["In your calendar", "2"]]]);
   assert.equal(plain(said(page, "Lunch"))[2], "The only time you’ve left the office.");
   assert.deepEqual(plain(said(page, "Five-a-side")), ["Today at 19:00", "Five-a-side", "Leave by 18:40.", [["Ends", "20:00"], ["Coming", "9 of 10"]]]);
   assert.equal(plain(said(await read(full("14:10"), "14:10"), "Five-a-side"))[2], "In about five hours.");
+});
+
+test("it opens on what's going on, else on what's next, never on something finished while there's more to come, and its tile says the same", async () => {
+  const booked = calendarOf(event("Lunch with friends", "13:00", "14:00"), event("Film night", "19:30", "21:00"));
+  const opened = async (clock: string, more: DaymapParts = {}) => {
+    const page = await read({ calendar: async () => booked, ...more }, clock);
+    const body = page.tabs.find((tab) => tab.id === page.opens)?.body;
+    return plain(leadOf(body).says);
+  };
+  const lunch = ["Lunch with friends", "Today at 13:00"];
+  const film = ["Film night", "Today at 19:30"];
+  assert.deepEqual([await opened("12:00"), await opened("13:59"), await opened("14:00"), await opened("19:02"), await opened("19:30"), await opened("20:59"), await opened("21:30")], [lunch, ["Lunch with friends", "On now"], film, film, ["Film night", "On now"], ["Film night", "On now"], ["Film night", "19:30 to 21:00"]]);
+  const stayedIn = async () => wholeOf([["home", "Home", "00:00", null]], "19:02", []);
+  assert.deepEqual(await opened("19:02", { map: stayedIn }), film, "a day at home isn't something going on");
+  assert.deepEqual(await opened("19:02", { map: stayedIn, calendar: async () => calendarOf() }), ["At home", "Today so far"]);
+  const visiting = async () => wholeOf([["home", "Home", "00:00", "17:30"], ["arms", "Lakeside Arms", "18:00", null]], "19:02", []);
+  assert.deepEqual(await opened("19:02", { map: visiting }), ["1 h 2 so far", "Lakeside Arms"], "he's still there");
+});
+
+test("two things at once open on the one that started last, and on the other once that's over", async () => {
+  const parts: DaymapParts = { calendar: async () => calendarOf(event("Open day", "10:00", "17:00"), event("Tour", "12:00", "13:00"), event("Film night", "19:30", "21:00")) };
+  const opened = async (clock: string) => (await read(parts, clock)).opens;
+  assert.deepEqual([await opened("11:00"), await opened("12:30"), await opened("13:30"), await opened("17:30")], ["stopa", "stopb", "stopa", "stopc"]);
+});
+
+test("a late train he can still catch is what it opens on, and it isn't once it's long gone", async () => {
+  const leave: LeaveView = { state: "waiting", day, usual: "07:44", train: "07:44", expected: "08:24", platform: "1", usualCancelled: false, leaveAt: "07:32", lastCall: null, stoppedBy: null, board: "live" };
+  const parts: DaymapParts = { leave: () => leave, calendar: async () => calendarOf(football), football: isFootball };
+  const opened = async (clock: string) => {
+    const page = await read(parts, clock);
+    return page.tabs.find((tab) => tab.id === page.opens)?.name;
+  };
+  assert.deepEqual([await opened("07:20"), await opened("08:20"), await opened("08:53"), await opened("08:54")], ["Train in", "Train in", "Train in", "Five-a-side"]);
 });
 
 test("a train that was only his usual one is said to be, a late one says how late, and a cancelled one is named", async () => {
