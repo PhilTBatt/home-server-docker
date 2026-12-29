@@ -55,12 +55,14 @@ const said = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
 export function buildLook(folder: string, asked: (tool: string) => void = () => undefined, now: () => Date = () => new Date()): McpServer {
   const server = new McpServer({ name: "home-hub-look", version: "1.0.0" });
+  const stale = (at: Date) => {
+    const minutes = Math.floor((now().getTime() - at.getTime()) / 60_000);
+    return minutes > lookCaps.staleMinutes ? ` That's ${minutes} minutes ago, so it may have changed: the timer that refreshes it may not be running.` : "";
+  };
   const show = async (name: string, missing: string, fresh = false) => {
     const found = await readShown(folder, name);
     if (found === null) return said(missing);
-    const minutes = Math.floor((now().getTime() - found.at.getTime()) / 60_000);
-    const old = fresh && minutes > lookCaps.staleMinutes ? ` That's ${minutes} minutes ago, so it may have changed: the timer that refreshes it may not be running.` : "";
-    return said(`Written ${found.at.toISOString()}.${old} ${caution}\n\n${cleaned(found.text)}`);
+    return said(`Written ${found.at.toISOString()}.${fresh ? stale(found.at) : ""} ${caution}\n\n${cleaned(found.text)}`);
   };
   server.registerTool(
     "get_last_run",
@@ -87,7 +89,7 @@ export function buildLook(folder: string, asked: (tool: string) => void = () => 
       asked("get_failed_tests");
       if (name !== undefined) return show(`failed-${name}.txt`, `Nothing is kept under the name ${name}.`);
       const names = await failureNames(folder);
-      return said(names.length === 0 ? "No failed tests are kept from the last patch run." : `Failed in the last patch run: ${names.join(", ")}. Ask again with one of these names for its output.`);
+      return said(names.length === 0 ? "No failed tests are kept from the last patch run." : `Failed in the last patch run: ${names.join(", ")}.${names.length === lookCaps.failures ? ` Only the first ${lookCaps.failures} are kept, so there may be more.` : ""} Ask again with one of these names for its output.`);
     },
   );
   server.registerTool(
@@ -127,7 +129,8 @@ export function buildLook(folder: string, asked: (tool: string) => void = () => 
       if (service !== undefined) return show(`errors-${service}.txt`, `No error lines are kept for ${service}: it had none in the last hour, or it's one whose lines are never shown. get_health has the counts.`, true);
       const names = await namesIn(folder, errorsName);
       const looked = await readShown(folder, "health.txt");
-      return said(names.length === 0 ? "No error lines are kept from the containers whose lines can be shown." : `Containers with error lines in the hour before ${looked?.at.toISOString() ?? "it last looked"}: ${names.join(", ")}. Ask again with one of these for its lines.`);
+      if (looked === null) return said("The error lines haven't been gathered yet.");
+      return said(names.length === 0 ? `No error lines are kept from the containers whose lines can be shown, in the hour before ${looked.at.toISOString()}.${stale(looked.at)} get_health says if the containers couldn't be listed.` : `Containers with error lines in the hour before ${looked.at.toISOString()}: ${names.join(", ")}.${stale(looked.at)} Ask again with one of these for its lines.`);
     },
   );
   return server;

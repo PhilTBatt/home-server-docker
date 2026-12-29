@@ -35,6 +35,7 @@ test("words change the levels, within 10 to 100, and say what they did", () => {
   assert.deepEqual(applyWord({ ...noVolumes, answers: 100 }, { kind: "step", by: 10 }, 80), { volumes: { ...noVolumes, answers: 100 }, say: "That's as loud as I go, short of shouting." });
   assert.deepEqual(applyWord({ ...noVolumes, answers: 10 }, { kind: "step", by: -10 }, 80).say, "That's as quiet as I go, short of miming.");
   assert.deepEqual(applyWord({ ...noVolumes, quiet: true }, { kind: "step", by: 10 }, 80).volumes, { ...noVolumes, answers: 90 }, "a step louder ends quiet mode, from his usual level");
+  for (const [from, usual] of [[{ ...noVolumes, answers: 100, quiet: true, low: 15 }, 80], [{ ...noVolumes, quiet: true }, 100]] as [Volumes, number][]) assert.deepEqual(applyWord(from, { kind: "step", by: 10 }, usual), { volumes: { ...noVolumes, answers: 100 }, say: "Louder: 100." }, "a step louder ends quiet mode at the top of the range too");
   assert.deepEqual(applyWord({ ...noVolumes, quiet: true }, { kind: "step", by: -10 }, 80), { volumes: { ...noVolumes, quiet: true, low: 15 }, say: "Quieter: 15." }, "quieter in quiet mode is quieter still, and stays in it");
   assert.equal(applyWord({ ...noVolumes, answers: 10, quiet: true }, { kind: "step", by: -10 }, 80).say, "That's as quiet as I go, short of miming.");
   assert.deepEqual(applyWord(noVolumes, { kind: "set", what: "morning", level: 40 }, 80), { volumes: { ...noVolumes, morning: 40 }, say: "The morning at 40." });

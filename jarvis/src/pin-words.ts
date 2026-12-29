@@ -1,6 +1,7 @@
 import { errorOf, hubAsk, lastSentenceOf, pagePrivateSay, reasonOf, requestIn, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
+import { tookSay } from "./print-news.js";
 import { gapSaid, slideshowIn, stayWords } from "./show-words.js";
 import { untilIn, type ClockTime } from "./time-words.js";
 import { londonClock, nextAt } from "./modes.js";
@@ -92,13 +93,6 @@ const letGoFailed = "I couldn't reach the wall.";
 const showFailed = "I couldn't change the slideshow.";
 const setsOffNote = "slideshows need the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
 
-function minutesSaid(minutes: number): string {
-  if (minutes === 1) return "a minute";
-  if (minutes % 60 === 0) return minutes === 60 ? "an hour" : `${minutes / 60} hours`;
-  if (minutes > 60) return `${Math.floor(minutes / 60)} hours and ${minutes % 60} minutes`;
-  return `${minutes} minutes`;
-}
-
 function isWhole(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
@@ -113,7 +107,7 @@ async function pin(token: string, word: Extract<PinWord, { kind: "keep" | "for" 
   if (status === 200) {
     const kept = typeof fields.pin === "object" && fields.pin !== null ? (fields.pin as Record<string, unknown>) : {};
     if (word.kind === "leave") return { say: kept.leave === "nudge" ? "I'll keep the trains up till you leave." : "There's no leave nudge to follow today, so I'll keep the trains up for half an hour." };
-    if (word.kind === "for") return { say: word.until === undefined ? `Keeping it up for ${minutesSaid(word.minutes)}.` : `Keeping it up until ${word.until}.` };
+    if (word.kind === "for") return { say: word.until === undefined ? `Keeping it up for ${tookSay(word.minutes)}.` : `Keeping it up until ${word.until}.` };
     return { say: "Keeping it up till you say back." };
   }
   if (status === 409) return { say: nothingOpenSay };
@@ -144,7 +138,8 @@ async function speed(token: string, word: Extract<PinWord, { kind: "speed" }>, s
     const { status, fields } = await hubAsk("/wall/sets", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
     const show = typeof fields.show === "object" && fields.show !== null ? (fields.show as Record<string, unknown>) : null;
     if (status === 404) return { say: failed(showFailed, offInHubWhy), note: setsOffNote };
-    if (status !== 200 || show === null || !isWhole(show.gapSeconds)) return { say: noShowSay };
+    if (status !== 200) return { say: failed(showFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
+    if (show === null || !isWhole(show.gapSeconds)) return { say: noShowSay };
     gapSeconds = Math.min(everyLongestSeconds, Math.max(everyShortestSeconds, word.change === "faster" ? Math.round(show.gapSeconds / 2) : show.gapSeconds * 2));
   } else gapSeconds = word.gapSeconds;
   if (!Number.isInteger(gapSeconds) || gapSeconds < everyShortestSeconds || gapSeconds > everyLongestSeconds) return { say: everyBoundsSay };

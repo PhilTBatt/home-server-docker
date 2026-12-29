@@ -252,7 +252,7 @@ export function createResearcher(deps: ResearchDeps): Researcher {
       }
       if (asked >= (deps.perDay ?? researchPerDay)) return { content: capWords, isError: true };
       asked++;
-      void deps.counts?.save({ day, asked }).catch(() => {});
+      void deps.counts?.save({ day, asked }).catch(() => deps.note?.("research: today's count couldn't be saved, so a restart would forget it"));
       own.length = 0;
       waiting = null;
       startedAt = deps.now();

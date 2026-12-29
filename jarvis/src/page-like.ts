@@ -57,7 +57,8 @@ export function likePrompt(brief: string, web: boolean, block: string): string {
 }
 
 export function otherId(id: string): string {
-  return `${id.slice(0, 35).replace(/-+$/, "")}-new`;
+  const other = `${id.slice(0, 35).replace(/-+$/, "")}-new`;
+  return other === id ? `${id.slice(0, 33).replace(/-+$/, "")}-newer` : other;
 }
 
 function commas(value: number): string {

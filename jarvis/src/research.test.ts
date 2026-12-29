@@ -367,3 +367,12 @@ test("a count file that's there but can't be read (damaged, cut short, a bad num
   assert.equal((await next.run({ question: "Best TV" })).content, startedWords, "yesterday's count doesn't carry over");
   await next.settled();
 });
+
+test("a day's count that can't be saved is noted, and the research still starts", { timeout: 10_000 }, async () => {
+  const counts = { read: async () => null, save: async () => Promise.reject(new Error("disk full")) };
+  const { researcher, notes } = rig(answering(JSON.stringify(report())), { counts });
+  researcher.said(asking);
+  assert.equal((await researcher.run({ question: "Best 50-inch TV for a bedroom" })).content, startedWords);
+  await researcher.settled();
+  assert.equal(notes.filter((line) => line === "research: today's count couldn't be saved, so a restart would forget it").length, 1);
+});

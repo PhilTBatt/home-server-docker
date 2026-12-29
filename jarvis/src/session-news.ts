@@ -69,12 +69,11 @@ export function watchSessions(deps: SessionWatchDeps): SessionNews {
         else {
           if (failing !== null) yield { kind: "sessions note", line: sessionsBackNote };
           failing = null;
-          const fresh = after === null ? [] : read.changes.filter((change) => change.state === "waiting" || change.state === "stopped");
+          const latest = new Map((after === null ? [] : read.changes).map((change) => [change.name, change]));
+          const fresh = [...latest.values()].filter((change) => change.state !== "working");
           after = read.seq;
-          if (fresh.length > 0) {
-            waiting = [...waiting, ...fresh].slice(-sessionChangesKept);
-            yield { kind: "sessions" };
-          }
+          waiting = [...waiting.filter((one) => !latest.has(one.name)), ...fresh].slice(-sessionChangesKept);
+          if (fresh.length > 0) yield { kind: "sessions" };
         }
       }
       if (why !== null && why !== failing && !off) yield { kind: "sessions note", line: why };

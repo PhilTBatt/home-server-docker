@@ -71,3 +71,17 @@ test("what's been told is kept by its words, so a switch turned on later still g
   assert.deepEqual(readSeen({ seen: ["a", 3, "b"] }), ["a", "b"]);
   assert.deepEqual(readSeen("nonsense"), []);
 });
+
+test("a list of what's been told that's empty or cut short counts as nothing told, and is put right by the next telling", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "whats-new-"));
+  const file = join(dir, "whats-new.md");
+  const seenFile = join(dir, "seen.json");
+  await writeFile(file, text);
+  for (const damaged of ["", '{"seen":["2026-']) {
+    await writeFile(seenFile, damaged);
+    const loaded = await loadWhatsNew({ switches: { JARVIS_A: "on" }, file, seenFile });
+    assert.equal(loaded.unseen().length, 2);
+    await loaded.markSeen(loaded.unseen());
+    assert.equal((await loadWhatsNew({ switches: { JARVIS_A: "on" }, file, seenFile })).unseen().length, 0);
+  }
+});

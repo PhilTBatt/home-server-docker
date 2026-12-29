@@ -15,6 +15,7 @@ import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
 import { photoFailedSay, photoGoneSay, type Photos } from "./photo-question.js";
+import { walkWordIn } from "./build-walk.js";
 import { thinkFailedSay, thinkNotKeptSay, type ThinkAsk, type Thinking, type ThinkSorted } from "./think-aloud.js";
 import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { phoneStopSay } from "./interrupt.js";
@@ -103,7 +104,7 @@ function fakeDesk(options: { answers?: Array<"yes" | "no" | null>; failTelling?:
   const desk: PhoneDesk = {
     next: async () => Promise.reject(new Error("unused")),
     heard: (id, text) => told(["heard", id, text]),
-    reply: (id, text, voice) => told(["reply", id, text, voice]),
+    reply: (id, text, voice, _signal, opens) => told(["reply", id, text, voice, ...(opens === undefined ? [] : [opens])]),
     failed: (id, text) => told(["failed", id, text]),
     ask: async (id, question) => void calls.push(["ask", id, question]),
     answer: async (id) => {
@@ -1479,4 +1480,48 @@ test("Put it back from the phone, and a phone question in guest mode, put nothin
   await guest.record();
   assert.deepEqual(guestKept, []);
   await guest.end();
+});
+
+test("what was sorted while another question put a page on his phone never opens that page too", async () => {
+  const { thinking } = thinker();
+  let sorted: () => void = () => {};
+  const slow: Thinking = { ...thinking, sort: () => new Promise((resolve) => (sorted = () => resolve(sortedInto(null)))) };
+  const opens = { lesson: 3, step: 1 };
+  const chat = phoneChat({ thinking: slow, voice: false, heard: "Open lesson 3.", extra: { buildWalk: { wordIn: walkWordIn, known: () => false, asking: () => false, close: () => {}, act: async () => null, lesson: async () => ({ say: "Lesson 3.", opens }) } }, words: true, answers: ["yes"] });
+  await chat.record(thinkSort());
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "reply"), [["reply", recording.id, "Lesson 3.", false, opens]]);
+  sorted();
+  await settled();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "reply").at(-1), ["reply", "00000000000000f1", "From 6 minutes: 1 idea.", false]);
+  await chat.end();
+});
+
+test("closing the door asked for from the phone, which is always refused, is never noted as something he changed or sounded as a failure", async () => {
+  const told: ChangeView[][] = [];
+  const sounds: boolean[] = [];
+  const answers: boolean[] = [];
+  const chat = phoneChat({ journal: true, told, extra: { doneSounds: (ok) => void sounds.push(ok) }, answering: async (_question, listener) => {
+    listener.tool?.("mcp__hub__close_door", {});
+    answers.push((await listener.confirm?.("mcp__hub__close_door", {})) === true);
+    listener.toolDone?.("mcp__hub__close_door", false);
+    return "Only in the room.";
+  } });
+  await chat.record();
+  assert.deepEqual([answers, told.flat(), sounds], [[false], [], []]);
+  await chat.end();
+});
+
+test("a change he said no to isn't given to Claude as one it made when he corrects it", async () => {
+  const chat = phoneChat({ journal: true, answers: ["no"], answering: async (_question, listener) => {
+    listener.tool?.("mcp__hub__scan_library", {});
+    listener.tool?.("mcp__hub__set_reminder", { text: "Bins" });
+    await listener.confirm?.("mcp__hub__set_reminder", {});
+    return "Right.";
+  } });
+  await chat.record({ ...recording, typed: "Remind me about the bins" });
+  await chat.record({ ...recording, typed: "No, I meant the dishwasher" });
+  assert.equal(chat.asked.length, 2);
+  assert.doesNotMatch(chat.asked[1] ?? "", /set_reminder|corrects his last request/);
+  await chat.end();
 });

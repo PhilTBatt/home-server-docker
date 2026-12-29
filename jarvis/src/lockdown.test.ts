@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { actionsEnv, hubReadTools, hubServerFor } from "./hub-tools.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
 import { noNumbers, type Helped } from "./look-up.js";
-import { alreadyLockedSay, earsMuter, lockAskSay, lockDown, lockdownLine, lockdownOffNote, lockdownWordIn, lockedHelper, lockedLookUpWhy, lockedSay, lockFailedSay, lockYesIn, lockYesNeeded, onLockdownWord, undoSay, watchLockdown, withLockdownLine, type LockdownAsk } from "./lockdown.js";
+import { alreadyLockedSay, earsMuter, lockAskSay, lockDown, lockdownLine, lockdownOffNote, lockdownWordIn, lockedHelper, lockedLookUpWhy, lockedSay, lockedUnsavedSay, lockFailedSay, lockYesIn, lockYesNeeded, onLockdownWord, undoSay, watchLockdown, withLockdownLine, type LockdownAsk } from "./lockdown.js";
 
 const signal = new AbortController().signal;
 
@@ -157,4 +157,12 @@ test("whether he asks first is read fresh from GET /lockdown each time: yes only
   assert.equal(await lockYesNeeded(standIn(() => new Error("down")).ask)(signal), true);
   assert.equal(await lockYesNeeded(standIn(() => ({ status: 500, fields: {} })).ask)(signal), true);
   assert.equal(await lockYesNeeded(standIn(() => ({ status: 200, fields: { confirm: true } })).ask)(signal), true);
+});
+
+test("a lockdown the hub couldn't save is said as one a restart would undo, new or already on, and never as one only the phone can", async () => {
+  for (const changed of [true, false]) {
+    const reply = await lockDown(standIn(() => ({ status: 200, fields: { changed, saved: false, locked: true } })).ask, signal);
+    assert.deepEqual(reply, { say: lockedUnsavedSay, note: "the hub couldn't save it, so a restart of the API would undo it" });
+  }
+  assert.doesNotMatch(lockedUnsavedSay, /only/i);
 });

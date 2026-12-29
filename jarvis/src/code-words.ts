@@ -550,6 +550,8 @@ export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWor
   let pages: readonly WallPageWords[] | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let warned = false;
+  let asked = 0;
+  let kept = 0;
   const stopping = new AbortController();
   const next = (ms: number) => {
     if (stopping.signal.aborted) return;
@@ -557,9 +559,15 @@ export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWor
     timer.unref?.();
   };
   const fetchNow = async () => {
+    const mine = ++asked;
     const got = await load(stopping.signal).catch(() => null);
-    if (got !== null && got !== "off") {
+    const read = got !== null && got !== "off";
+    if (read && mine > kept) {
       pages = got;
+      kept = mine;
+    }
+    if (mine !== asked) return;
+    if (read) {
       warned = false;
       next(pageListEveryMs);
       return;

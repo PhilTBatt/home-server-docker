@@ -170,6 +170,23 @@ test("watching the phone says nothing while the hub has TALK off, even when it's
   assert.deepEqual(waits, [10_000, 10_000, 10_000, 10_000, 10_000, 10_000]);
 });
 
+test("once the phone's answered after being off, losing the hub is said again", { timeout: 5_000 }, async (t) => {
+  const off = { status: 404, request: null, fields: { error: "Talking to Jarvis from the phone is switched off" } };
+  for (const answered of [{ status: 204, request: null, fields: {} }, { status: 200, request, fields: {} }]) {
+    const { desk } = scripted([off, answered, new TypeError("fetch failed"), { status: 204, request: null, fields: {} }]);
+    const control = new AbortController();
+    t.after(() => control.abort());
+    const news = watchPhone({ desk, signal: control.signal, wait: async () => {} });
+    const notes: PhoneEvent[] = [];
+    for await (const event of news.events) {
+      if (event.kind === "phone") news.take();
+      else notes.push(event);
+      if (notes.length === 2) break;
+    }
+    assert.deepEqual(notes, [{ kind: "phone note", line: phoneUnreachableNote("fetch failed") }, { kind: "phone note", line: phoneBackNote }]);
+  }
+});
+
 test("a hub that answers 204 at once is asked again no more than once a second", { timeout: 5_000 }, async (t) => {
   const { desk } = scripted([{ status: 204, request: null, fields: {} }, { status: 204, request: null, fields: {} }, { status: 200, request, fields: {} }]);
   const waits: number[] = [];

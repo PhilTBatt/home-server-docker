@@ -65,7 +65,7 @@ const noPatchSay = "There's no patch to teach yet.";
 const phil: EarsVoice = { owner: true, who: null, score: 0.8 };
 const stranger: EarsVoice = { owner: false, who: "sam", score: 0.2 };
 
-type Options = { tour?: true; phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string; taps?: [string, string | undefined][] };
+type Options = { tour?: true; phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string; taps?: [string, string | undefined][]; extra?: Partial<ChatDeps> };
 
 function phraseChat(options: Options) {
   const did: string[] = [];
@@ -161,6 +161,7 @@ function phraseChat(options: Options) {
     ...(options.tool === false ? {} : { phraseTool: tool }),
     phoneWords: true,
     phone: { mode: async () => "normal", news: { events: phoneEvents.items, take: () => { const taken = waiting; waiting = null; return taken; } }, desk, hear: async () => "", voice: null, askPollMs: 0, wait: async () => {} },
+    ...options.extra,
   };
   const running = runChat(deps);
   let id = 0;
@@ -661,4 +662,28 @@ test("a line said at home is said at home again when Claude is the one who picks
   assert.equal(chat.asked.length, 1);
   await chat.end();
   assert.deepEqual(chat.atHome, ["On the shopping list: milk.", "On the shopping list: milk."]);
+});
+
+test("a last sentence that ends while a phrase runs is over, so what waits for quiet isn't held up", limit, async () => {
+  let first: (() => void) | null = null;
+  let made = 0;
+  const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: 1, longestSilenceMs: null, spoken: 1, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 1, requestedSentences: 1, problem: null, gaveUp: false, tooLong: false, stopped: false };
+  const speak = (): AnswerSpeech => {
+    const done = made++ === 0 ? new Promise<void>((resolve) => (first = resolve)) : over;
+    return { text: () => {}, gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => first?.(), finish: () => true, done: () => done, report: () => report };
+  };
+  const trains = async () => {
+    first?.();
+    await settled();
+    return { say: "The 18:12 is on time." };
+  };
+  const chat = phraseChat({ phrases: [], perAnswer: [[], ["train times"], []], extra: { speak, speechStop: "sentence", codeWords: { trains } as unknown as ChatDeps["codeWords"] } });
+  await chat.type("Tell me about otters");
+  await chat.type("When's my next one home?");
+  await settled();
+  assert.deepEqual(chat.outcomes.map((one) => one.isError), [false], chat.content().join(" | "));
+  await chat.fromPhone("Tell me about badgers");
+  await settled();
+  assert.equal(chat.asked.length, 3, "his phone's question is taken");
+  await chat.end();
 });

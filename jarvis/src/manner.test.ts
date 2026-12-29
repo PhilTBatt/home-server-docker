@@ -385,3 +385,21 @@ test("an answer from Claude that slips in sir is said to a guest without it, and
   assert.equal(/\bsir\b/i.test(guest.output()), false, guest.output());
   await guest.end();
 });
+
+test("sir comes off before a second sentence too", () => {
+  assert.equal(withoutSir("Marked as done, sir. The next one's at six, sir?"), "Marked as done. The next one's at six?");
+  assert.equal(sirFor({}, "I couldn't do that, sir. The hub didn't answer.", true, true, 0), "I couldn't do that. The hub didn't answer.");
+  assert.equal(withoutSir("Dear Tom, sir Isaac's here."), "Dear Tom, sir Isaac's here.");
+});
+
+test("sir then a space at the end of a piece waits for what follows, so the next line is never cut", () => {
+  for (const [pieces, out] of [
+    [["Fine, sir ", "\nNext line"], "Fine \nNext line"],
+    [["Fine, sir  ", " ", "\nNext line"], "Fine   \nNext line"],
+    [["Fine, sir ", "Isaac is here"], "Fine, sir Isaac is here"],
+    [["Fine, sir "], "Fine "],
+  ] as const) {
+    const strip = createSirStrip();
+    assert.equal(pieces.map((piece) => strip.push(piece)).join("") + strip.end(), out, JSON.stringify(pieces));
+  }
+});

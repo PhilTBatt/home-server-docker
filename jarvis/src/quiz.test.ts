@@ -127,6 +127,7 @@ test("his lines stay short and in his manner: the part first, then next and last
   assert.equal(quizAskSay({ ...run, part: null }, 0, false), `Five questions on the server. ${run.questions[0].ask}`);
   assert.equal(quizScoreSay(["right", "partly", "wrong", "skipped", "right"]), "That's the quiz: two of four right, one partly, sir.");
   assert.equal(quizScoreSay(["right", "right"]), "That's the quiz: two of two right, sir.");
+  assert.equal(quizScoreSay(["wrong", "partly", "wrong"]), "That's the quiz: none of three right, one partly, sir.");
   assert.equal(quizScoreSay(["skipped", "unmarked"]), "That's the quiz. Nothing was marked, so there's no score.");
   assert.equal(quizScoreSay([]), "Quiz stopped before any answers.");
   for (const line of [quizPhoneHint, quizScoreSay(["right"]), quizUnreachableSay(question), quizUnreadableSay(question)]) {

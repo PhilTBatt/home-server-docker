@@ -75,7 +75,7 @@ export function researchReader(today: () => string = () => londonDate(new Date()
   const numbers = { ...noResearchNumbers };
   const looked = runReader();
   const fetches = new Map<string, string>();
-  const opened: Opened[] = [];
+  const opened = new Map<string, Opened>();
   const denied = new Set<string>();
   let answer: string | null = null;
   let note: string | null = null;
@@ -131,7 +131,7 @@ export function researchReader(today: () => string = () => londonDate(new Date()
           if (block.type !== "tool_result" || typeof block.tool_use_id !== "string") continue;
           const url = fetches.get(block.tool_use_id);
           if (url === undefined || block.is_error === true || denied.has(block.tool_use_id) || notOpened(block.content)) continue;
-          if (!opened.some((one) => one.url === url)) opened.push({ url, read: today() });
+          opened.set(block.tool_use_id, { url, read: today() });
         }
         return "go";
       }
@@ -161,7 +161,8 @@ export function researchReader(today: () => string = () => londonDate(new Date()
     },
     finish(exit) {
       const seen = looked.finish(exit, "");
-      const kept = opened.filter((one) => ![...denied].some((id) => fetches.get(id) === one.url));
+      const came = [...opened].filter(([id]) => !denied.has(id)).map(([, one]) => one);
+      const kept = came.filter((one, at) => came.findIndex((other) => other.url === one.url) === at);
       const ended = { ...numbers, exit, searches: seen.numbers.searches, opened: seen.numbers.opened, refused: seen.numbers.refused };
       if (failed !== null) return { answer: null, note, failed, numbers: ended, opened: kept };
       if (!finished || answer === null) return { answer: null, note, failed: "no result", numbers: ended, opened: kept };

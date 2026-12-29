@@ -619,3 +619,19 @@ test("the hub is asked with his token on the routes it has, and asking the phone
   await new Promise((resolve) => server.close(resolve));
   assert.equal(await askForBench("test-token", signal, url), false);
 });
+
+test("asking which hole during a slow look doesn't let a second look start beside the first", async () => {
+  const { bench, fake, end } = await rig();
+  assert.deepEqual(await bench.act({ kind: "ask", ask: "step" }, room, signal), { say: benchLookingSay });
+  const pointing = bench.act({ kind: "ask", ask: "point" }, room, signal);
+  assert.deepEqual(await bench.act({ kind: "ask", ask: "board" }, room, signal), { say: benchStillSay }, "while the hole's being asked about");
+  fake.asks[1]?.answer({ status: 200, fields: { say: "That's c5." } });
+  assert.equal((await pointing)?.say, "That's c5.");
+  await pause(5);
+  assert.deepEqual(await bench.act({ kind: "ask", ask: "board" }, room, signal), { say: benchStillSay }, "and once it's answered");
+  assert.deepEqual(fake.asks.map((one) => one.ask), ["step", "point"]);
+  fake.asks[0]?.answer({ status: 200, fields: { say: "That matches the drawing." } });
+  await pause(5);
+  assert.deepEqual(await bench.act({ kind: "ask", ask: "board" }, room, signal), { say: benchLookingSay }, "the first look's over, so another may start");
+  end();
+});

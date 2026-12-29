@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
+import type { AnswerSpeech } from "./answer-speech.js";
 import type { ChatDeps } from "./chat.js";
 import { runChat } from "./chat.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { ReminderAnswer, ReminderEvent, DueReminder } from "./reminders.js";
 import { createSnoozes, notNowMinutes, snoozeMostWaiting, snoozeWindowMs, snoozeWordIn, whySnoozed, type Snoozes } from "./snooze.js";
+import type { SpeechReport } from "./speech-queue.js";
 import type { Talk, Sent } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
+import { noVolumes } from "./volumes.js";
 import type { WakeEvent } from "./wake.js";
 
 test("not now and again in some minutes are snooze words; anything else isn't", () => {
@@ -61,7 +64,7 @@ function earsDone(text: string): EarsAnswer {
   return { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet", text, textProblem: null } };
 }
 
-function snoozeChat(options: { snooze?: boolean } = {}) {
+function snoozeChat(options: { snooze?: boolean; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const trainEvents = channel<TrainEvent>();
@@ -101,6 +104,7 @@ function snoozeChat(options: { snooze?: boolean } = {}) {
     trains: { events: trainEvents.items, take: () => trainsWaiting.splice(0) },
     reminders: { news: { events: reminderEvents.items, take: () => remindersWaiting.splice(0) }, hub: { answer: async (id: string, answer: ReminderAnswer) => void answers.push([id, answer]) } },
     snooze: snoozes,
+    ...options.extra,
   } as unknown as ChatDeps;
   const running = runChat(deps);
   let id = 0;
@@ -189,4 +193,33 @@ test("typed, after five minutes, or in a chat without snoozes, the words go to C
   await off.say("not now");
   assert.deepEqual(off.asked, ["not now"]);
   await off.end();
+});
+
+test("two lines snoozed to the same time are said one after the other, both at the alerts volume, and only then is it turned back", async () => {
+  const levels: number[] = [];
+  const said: { text: string; after: boolean; over: () => void }[] = [];
+  const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: 1, longestSilenceMs: null, spoken: 1, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 1, requestedSentences: 1, problem: null, gaveUp: false, tooLong: false, stopped: false };
+  const speak = (after?: Promise<void>): AnswerSpeech => {
+    let over = () => {};
+    const done = new Promise<void>((resolve) => (over = resolve));
+    const one = { text: "", after: after !== undefined, over };
+    said.push(one);
+    return { text: (text: string) => void (one.text += text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => over(), finish: () => false, done: () => done, report: () => report };
+  };
+  const chat = snoozeChat({ extra: { speak, volumes: { usual: 40, store: { load: async () => ({ ...noVolumes, alerts: 90 }), save: async () => {} }, set: async (level) => void levels.push(level) } } });
+  const at = Date.parse("2026-12-05T18:00:00.000Z");
+  chat.snoozes?.later({ say: "First.", outside: true, why: "trains", ms: at }, 10, at);
+  chat.snoozes?.later({ say: "Second.", outside: true, why: "trains", ms: at }, 10, at);
+  await settled();
+  levels.length = 0;
+  chat.later(10);
+  await chat.wait(20);
+  assert.deepEqual(said.map((one) => [one.text, one.after]), [["Again, as you asked: First.", false], ["Again, as you asked: Second.", true]], "the second waits for the first");
+  said[0]?.over();
+  await settled();
+  assert.deepEqual(levels, [90, 90], "still loud for the second");
+  said[1]?.over();
+  await settled();
+  assert.deepEqual(levels, [90, 90, 40]);
+  await chat.end();
 });

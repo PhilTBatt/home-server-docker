@@ -183,14 +183,16 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
       clearAsked = null;
       if (options.token === null) return { say: failed(problem(word), hubToolsOffWhy), note: listsHubOffNote };
       const token = options.token;
+      const added: string[] = [];
+      const ids: string[] = [];
+      const undoable = (list: string): Pick<CodeWordReply, "did"> => (ids.length === 0 || ids.length !== added.length ? {} : { did: { what: `added ${joined(added)} to the ${list} list`, undo: { kind: "hub", steps: ids.map((id) => ({ method: "DELETE", path: `${path(list)}/items/${id}` })), say: `Took ${joined(added)} off the ${list} list again.` } } });
+      const partly = (failure: CodeWordReply, why: string): CodeWordReply => (added.length === 0 ? failure : { ...failure, say: failed(`Added ${joined(added)}${onThe(word.list)}, but I couldn't add the rest.`, why), ...undoable(word.list) });
       try {
         if (word.kind === "add") {
           if (word.list !== listDefault) {
             const there = await held(token, word, signal);
             if (!Array.isArray(there)) return there;
           }
-          const added: string[] = [];
-          const ids: string[] = [];
           const already: string[] = [];
           for (const item of word.items) {
             const { status, fields } = await ask(token, `${path(word.list)}/items`, { method: "POST", body: JSON.stringify({ text: item }) }, signal);
@@ -205,10 +207,10 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
               if (tooMany) return { say: "There are already as many lists as the hub keeps, so I haven't started another." };
               return { say: added.length === 0 ? `The ${word.list} list is full.` : `Added ${joined(added)}, but the ${word.list} list is full now.`, note: `added ${added.length} of ${word.items.length}` };
             }
-            else return refusal(word, status, fields);
+            else return partly(refusal(word, status, fields), hubErrorWhy);
           }
           const was = already.length === 0 ? "" : `${added.length === 0 ? "" : " "}${joined(already).replace(/^./, (letter) => letter.toUpperCase())} ${already.length === 1 ? "was" : "were"} already on it.`;
-          return { say: `${added.length === 0 ? "" : `Added ${joined(added)}${onThe(word.list)}.`}${was}`, note: `added ${added.length}, already there ${already.length}`, ...(ids.length === 0 || ids.length !== added.length ? {} : { did: { what: `added ${joined(added)} to the ${word.list} list`, undo: { kind: "hub", steps: ids.map((id) => ({ method: "DELETE", path: `${path(word.list)}/items/${id}` })), say: `Took ${joined(added)} off the ${word.list} list again.` } } as const }) };
+          return { say: `${added.length === 0 ? "" : `Added ${joined(added)}${onThe(word.list)}.`}${was}`, note: `added ${added.length}, already there ${already.length}`, ...undoable(word.list) };
         }
         const items = await held(token, word, signal);
         if (!Array.isArray(items)) return items;
@@ -228,7 +230,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
         const { status, fields } = await ask(token, `${path(word.list)}/items/${found.id}`, { method: "DELETE" }, signal);
         return status === 200 ? { say: `Took ${word.item} off.`, note: `took ${found.id} off, ${things(items.length - 1)} left`, did: { what: `took ${found.text} off the ${word.list} list`, undo: { kind: "hub", steps: [{ method: "POST", path: `${path(word.list)}/items`, body: { text: found.text } }], say: `${found.text.replace(/^./, (letter) => letter.toUpperCase())} is back on the ${word.list} list.` } } } : refusal(word, status, fields);
       } catch (error) {
-        return { say: failed(problem(word), hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
+        return partly({ say: failed(problem(word), hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` }, hubSilentWhy);
       }
     },
   };
