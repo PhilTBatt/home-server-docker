@@ -113,6 +113,19 @@ test("new words after forgotten ones are shown", () => {
   assert.equal(desk.view(3000 + wordsKeptMs).said, "Bins tonight.");
 });
 
+test("words forgotten are shown when they're really said again after different words, with no empty report between", () => {
+  const desk = createJarvisDesk();
+  const heard = (text: string) => ({ text, voice: null, slot: null });
+  desk.report({ ...quiet, heard: heard("lights on"), said: "Done." }, 1000);
+  const old = 2000 + wordsKeptMs;
+  desk.report({ ...quiet, heard: heard("lights on"), said: "Done." }, old);
+  assert.deepEqual([desk.view(old).heard, desk.view(old).said], [null, null]);
+  desk.report({ ...quiet, heard: heard("what's next"), said: "Bins tonight." }, old + 1000);
+  desk.report({ ...quiet, heard: heard("lights on"), said: "Done." }, old + 2000);
+  const again = desk.view(old + 2000);
+  assert.deepEqual([again.heard?.text, again.heard?.ageMs, again.said, again.saidAgeMs], ["lights on", 0, "Done.", 0]);
+});
+
 test("with no report for a while he counts as not running, and his state is dropped", () => {
   const desk = createJarvisDesk();
   desk.report({ activity: "speaking", muted: true, heard: { text: "hi", voice: null, slot: null }, said: "Hi.", lookUp: null }, 1000);

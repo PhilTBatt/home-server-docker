@@ -158,6 +158,29 @@ test("a kept page is let go, and the wall sent back, when the mode changes to be
   assert.equal(pins.view(2_000), null);
 });
 
+test("a page or a loop started at bedtime or for guests stays up in that mode, an unknown mode aside, and is let go the next time the mode starts", () => {
+  for (const at of ["bedtime", "guest"]) {
+    const mode = { now: at as string | null };
+    const kept = pinsWith({ mode });
+    kept.pins.pin({ page: "sky", how: "keep", minutes: null, by: "words" }, 0);
+    const looped = pinsWith({ sets: true, mode });
+    looped.show?.start(showAsk(), () => true, 0);
+    looped.pins.pace({ gapSeconds: null, loop: true, by: "words" }, 0);
+    const up = (now: number) => {
+      looped.pins.tick(now);
+      return [kept.pins.view(now)?.id ?? null, looped.show?.view(never, now)?.loop ?? null];
+    };
+    for (const [now, next] of [[1_000, at], [2_000, null], [3_000, at], [4_000, "normal"]] as const) {
+      mode.now = next;
+      assert.deepEqual(up(now), ["sky", true], `${at}, then ${next}`);
+    }
+    mode.now = at;
+    assert.deepEqual(up(5_000), [null, null], `${at} again`);
+    assert.equal(kept.pins.lastEnd(), at);
+    assert.deepEqual([kept.desk.view(5_000).page, looped.desk.view(5_000).page], [null, null], "back to the main page");
+  }
+});
+
 test("keep the trains up till I leave follows the leave nudge's train and lets go when he's left or the train's gone", () => {
   const leave = { now: { state: "waiting", expected: "08:12" } as LeaveNow };
   const { desk, pins } = pinsWith({ leave });

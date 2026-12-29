@@ -162,6 +162,7 @@ test("the desk itself refuses rather than cuts, and an answer needs the current 
   assert.ok("id" in added);
   desk.take(1);
   assert.equal(desk.ask(added.id, "x".repeat(mostQuestionChars + 1), 2), "too long");
+  assert.equal(desk.ask(added.id, `${"x".repeat(mostQuestionChars)}\u{1f996}`, 2), "too long", "an emoji over the end isn't dropped to make it fit");
   assert.equal(desk.view(added.id, 2)?.state, "taken");
   assert.equal(desk.ask("00000000000000ff", "x".repeat(mostQuestionChars + 1), 2), "unknown");
   assert.equal(desk.ask(added.id, "First?", 3), "done");

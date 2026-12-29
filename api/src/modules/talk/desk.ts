@@ -327,7 +327,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       });
     },
     ask(id, question, at, button = false) {
-      const tidied = tidyText(question, mostQuestionChars + 1);
+      const tidied = tidyText(question, question.length);
       const entry = found(id, at);
       if (entry === null) return "unknown";
       if (entry.state !== "taken" && entry.state !== "heard") return "wrong state";

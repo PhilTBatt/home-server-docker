@@ -9,11 +9,15 @@ export function keepLights(list: () => Promise<LightView[]>, clock: () => number
   let kept: { lights: LightView[]; at: number } | null = null;
   let asking: Promise<LightView[]> | null = null;
   const ask = () => {
-    asking ??= list().then((lights) => {
-      kept = { lights, at: clock() };
+    if (asking !== null) return asking;
+    const mine = list().then((lights) => {
+      if (asking === mine) kept = { lights, at: clock() };
       return lights;
-    }).finally(() => (asking = null));
-    return asking;
+    }).finally(() => {
+      if (asking === mine) asking = null;
+    });
+    asking = mine;
+    return mine;
   };
   return {
     now: ask,
@@ -23,6 +27,9 @@ export function keepLights(list: () => Promise<LightView[]>, clock: () => number
       if (age >= lightsFreshMs) void ask().catch(() => undefined);
       return kept.lights;
     },
-    forget: () => void (kept = null),
+    forget() {
+      kept = null;
+      asking = null;
+    },
   };
 }

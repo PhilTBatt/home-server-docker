@@ -146,11 +146,13 @@ export function createXbox(settings: XboxSettings, options: XboxOptions = {}): X
   let xuid: string | null = null;
   let pausedUntil: number | null = null;
   let historyAt: number | null = null;
+  let historyDue = false;
   let recent: XboxTitle[] = [];
   let lastPlayingId: string | null = null;
   let since: string | null = null;
   const unlockedKnown = new Map<string, number>();
   const byGame = new Map<string, XboxAchievement[]>();
+  const failedTitles = new Set<string>();
   let inFlight: Promise<XboxRead> | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let loaded: Promise<void> | null = null;
@@ -205,24 +207,27 @@ export function createXbox(settings: XboxSettings, options: XboxOptions = {}): X
       const playingId = presence.playing?.id ?? null;
       if (playingId === null) since = null;
       else if (playingId !== lastPlayingId || since === null) since = new Date(now()).toISOString();
-      const changed = playingId !== lastPlayingId;
+      if (playingId !== lastPlayingId) historyDue = true;
       lastPlayingId = playingId;
-      if (historyAt === null || now() - historyAt >= historyEveryMs || now() < historyAt || changed) {
+      if (historyAt === null || now() - historyAt >= historyEveryMs || now() < historyAt || historyDue) {
         try {
           recent = readTitles(await ask("/player/titleHistory"));
           historyAt = now();
+          historyDue = false;
         } catch (error) {
           if (good === null) throw error;
           round.failedParts++;
         }
       }
-      const watched = recent.slice(0, achievementTitlesWatched).filter((title) => title.achievements !== null && title.achievements.unlocked > 0 && unlockedKnown.get(title.id) !== title.achievements.unlocked);
+      const watched = recent.slice(0, achievementTitlesWatched).filter((title) => title.achievements !== null && title.achievements.unlocked > 0 && unlockedKnown.get(title.id) !== title.achievements.unlocked).sort((a, b) => Number(failedTitles.has(a.id)) - Number(failedTitles.has(b.id)));
       for (const title of watched.slice(0, achievementTitlesPerRound)) {
         try {
           byGame.set(title.id, readAchievements(await ask(`/achievements/player/${xuid}/${title.id}`), title));
           unlockedKnown.set(title.id, title.achievements?.unlocked ?? 0);
+          failedTitles.delete(title.id);
           round.games++;
         } catch {
+          failedTitles.add(title.id);
           round.failedParts++;
           break;
         }
@@ -230,6 +235,7 @@ export function createXbox(settings: XboxSettings, options: XboxOptions = {}): X
       const shownIds = new Set(recent.map((title) => title.id));
       for (const id of [...byGame.keys()]) if (!shownIds.has(id)) byGame.delete(id);
       for (const id of [...unlockedKnown.keys()]) if (!shownIds.has(id)) unlockedKnown.delete(id);
+      for (const id of [...failedTitles]) if (!shownIds.has(id)) failedTitles.delete(id);
       const playing: XboxPlaying | null = presence.playing === null ? null : { ...presence.playing, since };
       good = { platform: "xbox", source: { state: "ok", why: null }, at: new Date(now()).toISOString(), online: presence.online, playing, recent, achievements: newestAchievements([...byGame.values()].flat(), xboxCaps.achievementsShown), budget: { perHour: budget.perHour, usedLastHour: budget.used() } };
       current = good;

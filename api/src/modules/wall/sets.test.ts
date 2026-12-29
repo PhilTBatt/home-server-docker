@@ -243,14 +243,14 @@ test("the sets page and the sets list skip switched-off and unbuilt pages, and p
   assert.equal(guest.guest, true);
 });
 
-async function showApp(options: { on?: boolean; privatePages?: string[]; mode?: string | null; logs?: string[] } = {}) {
+async function showApp(options: { on?: boolean; privatePages?: string[]; mode?: string | null; logs?: string[]; waitMs?: number } = {}) {
   const clock = { at: 1_000_000 };
   const desk = createJarvisDesk();
   const app = Fastify(options.logs === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void options.logs?.push(line) } } });
   await app.register(cookie);
   const mode = { now: options.mode ?? null };
   const show = options.on === false ? undefined : createSlideShow(desk);
-  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: { ...openOnlyDetails, server: undefined }, show });
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: options.waitMs ?? 40, mode: () => mode.now, pageDetails: { ...openOnlyDetails, server: undefined }, show });
   return { app, clock, desk, mode };
 }
 
@@ -297,6 +297,24 @@ test("the hub lists the sets with the pages it can show, starts a show, and the 
   assert.equal((await app.inject({ method: "POST", url: "/wall/show", payload: { pages: ["stars"], by: "words" } })).statusCode, 400);
   const text = logs.join("\n");
   for (const id of ["network", "devices", "security", "explorer"]) assert.ok(!text.includes(`"${id}"`), id);
+});
+
+test("a screen that's waiting hears pause, stay, go on and a step that stays on the same page at once, and none of them counts as another page opened", { timeout: 20_000 }, async () => {
+  const { app, clock, desk } = await showApp({ waitMs: 15_000 });
+  await app.inject({ method: "POST", url: "/wall/show", payload: { pages: ["sky", "brain"], by: "words" } });
+  const opens = desk.view(clock.at).opens;
+  for (const [what, held, left] of [["pause", "paused", null], ["stay", "stay", null], ["go on", null, 15], ["back", null, 20]] as const) {
+    if (what === "pause") clock.at += 5_000;
+    const { seq } = desk.view(clock.at);
+    const started = performance.now();
+    const waiting = app.inject({ url: `/wall/jarvis?after=${seq}` });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await app.inject({ method: "POST", url: "/wall/show/control", payload: { do: what, by: "words" } });
+    const heard = (await waiting).json();
+    assert.deepEqual([heard.show.held, heard.show.leftSeconds, heard.show.page.id, heard.page.id], [held, left, "sky", "sky"], what);
+    assert.ok(performance.now() - started < 7_500, `${what} was heard long before the wait was up`);
+  }
+  assert.equal(desk.view(clock.at).opens, opens);
 });
 
 test("in guest mode the sets list leaves private pages out and a show skips them", async () => {

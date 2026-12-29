@@ -239,6 +239,24 @@ test("past the most runs kept, the oldest are trimmed from the file", async () =
   assert.equal(JSON.parse(kept.at(-1) ?? "{}").id, "newest");
 });
 
+test("runs past the most kept are trimmed from the file even when the API restarts every few runs", async () => {
+  const dir = await folder();
+  const file = join(dir, "runs.jsonl");
+  await writeFile(file, `${Array.from({ length: mostRuns }, (_, i) => JSON.stringify(stored({ id: `r${i}` }))).join("\n")}\n`);
+  const linesNow = async () => (await readFile(file, "utf8")).trim().split("\n");
+  const each = trimSlack / 2;
+  for (let restart = 0; restart < 3; restart += 1) {
+    const store = createDeckbuilder({ dir });
+    for (let i = 0; i < each; i += 1) await store.post({ ...sampleRun, id: `more${restart * each + i}` }, at);
+    assert.ok((await linesNow()).length <= mostRuns + trimSlack, `${(await linesNow()).length} lines after ${restart + 1} starts`);
+  }
+  const kept = await linesNow();
+  assert.deepEqual([JSON.parse(kept[0]).id, JSON.parse(kept.at(-1) ?? "{}").id], [`r${trimSlack + 1}`, `more${3 * each - 1}`], "the oldest went and nothing newer did");
+  const last = createDeckbuilder({ dir });
+  await last.forget();
+  assert.deepEqual(await last.post(sampleRun, at), { stored: true, runs: 1 });
+});
+
 test("the card table is read from its file each time, a tweak is saved whole with mode 600, and a bad table is never written over", async () => {
   const dir = await folder();
   const store = createDeckbuilder({ dir });

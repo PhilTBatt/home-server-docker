@@ -196,6 +196,60 @@ test("a timed round asks only who's playing; the recent games and all achievemen
   assert.deepEqual(await tick(10), []);
 });
 
+test("a game that isn't in the recent list yet keeps its achievements after he stops, until the recent games are read again", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let clock = at;
+  let playing: Record<string, unknown> = {};
+  const { fetcher } = standIn((url) => happy({ 10: achievementBody(10, [["A1", 1]]), 40: achievementBody(40, [["LAST", at / 1000 + 200]]) }, playing)(url));
+  const steam = createSteam(settings, { fetcher, now: () => clock });
+  const tick = async (minutes: number) => {
+    for (let i = 0; i < minutes / 2; i++) {
+      clock += 2 * 60_000;
+      t.mock.timers.tick(2 * 60_000);
+      for (let j = 0; j < 50; j++) await new Promise((done) => setImmediate(done));
+    }
+    return steam.read().achievements.map((game) => game.appid);
+  };
+  steam.start();
+  playing = { gameid: "40", gameextrainfo: "New Made-up Game" };
+  assert.deepEqual(await tick(4), [40, 10]);
+  playing = {};
+  assert.deepEqual(await tick(2), [40, 10]);
+  assert.equal(steam.read().now?.playing, null);
+  assert.deepEqual(await tick(20), [40, 10]);
+  assert.deepEqual(await tick(6), [10], "the next recent list says what's kept");
+  steam.stop();
+});
+
+test("when Steam doesn't answer for the game he's just stopped, it's asked again each round until it does", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let clock = at;
+  let playing: Record<string, unknown> = { gameid: "20" };
+  let down = false;
+  const { seen, fetcher } = standIn((url) => (down && url.pathname === steamPaths.achievements ? new Response("", { status: 503 }) : happy({ 10: achievementBody(10, [["A1", 1]]), 20: achievementBody(20, [["B1", 1]]) }, playing)(url)));
+  const steam = createSteam(settings, { fetcher, now: () => clock });
+  const tick = async (minutes: number) => {
+    for (let i = 0; i < minutes / 2; i++) {
+      clock += 2 * 60_000;
+      t.mock.timers.tick(2 * 60_000);
+      for (let j = 0; j < 50; j++) await new Promise((done) => setImmediate(done));
+    }
+    return seen.splice(0).flatMap((one) => one.url.searchParams.get("appid") ?? []);
+  };
+  await steam.refresh();
+  seen.splice(0);
+  steam.start();
+  await tick(2);
+  playing = {};
+  down = true;
+  assert.deepEqual(await tick(4), ["20", "20"]);
+  down = false;
+  assert.deepEqual(await tick(2), ["20"]);
+  assert.equal(steam.read().failedGames, 0);
+  assert.deepEqual(await tick(6), []);
+  steam.stop();
+});
+
 test("the parsers drop odd entries, cap names, and keep shortcuts and games with no stats apart", () => {
   assert.deepEqual(summaryOf(summary({ personastate: 6, gameid: "12345678901234567890", gameextrainfo: "A non-Steam \u0007shortcut" })), { presence: "play", public: true, gameId: "12345678901234567890", gameName: "A non-Steam shortcut" });
   assert.deepEqual(summaryOf(summary({ personastate: 99 })).presence, "other");

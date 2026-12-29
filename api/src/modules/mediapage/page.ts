@@ -363,6 +363,8 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
         answer = await readers.requestSeerr({ ...ask, url: settings.seerrUrl, key: settings.seerrKey, mediaId, kind });
       } catch (error) {
         return { ok: false, why: safeWhy(whyOf(error, "Seerr"), secrets) };
+      } finally {
+        kept = null;
       }
       return requestAnswer(answer, secrets);
     },

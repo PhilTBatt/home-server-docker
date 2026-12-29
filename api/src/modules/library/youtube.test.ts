@@ -61,6 +61,18 @@ test("a search asks for videos only with moderate safe search, and a refused key
   await assert.rejects(searchVideos({ key: "not a key", query: "x", fetcher }), /isn't a usable key/);
 });
 
+test("a search's titles come HTML-escaped from YouTube and are read as plain text before they're cut, and an upload's title is left as it is", async () => {
+  const snippet = { title: `Don&#39;t Stop &amp; Go &quot;Live&quot; ${"&#39;".repeat(100)}`, channelTitle: "Rock &amp;amp; Fern" };
+  const { fetcher } = fakeYoutube({
+    search: { items: [{ id: { videoId: "abcdefghijk" }, snippet }, { id: { videoId: "abcdefghijl" }, snippet: null }] },
+    channels: { items: [{ id: channel, snippet: { title: "One" }, contentDetails: { relatedPlaylists: { uploads } } }] },
+    playlistItems: { items: [{ snippet: { title: "Why &amp; is written that way", resourceId: { videoId: "abcdefghijk" } } }] },
+  });
+  const start = "Don't Stop & Go \"Live\" ";
+  assert.deepEqual((await searchVideos({ key, query: "x", fetcher })).map((one) => [one.title, one.channel]), [[`${start}${"'".repeat(100 - start.length)}`, "Rock &amp; Fern"]]);
+  assert.equal((await readChannels({ key, channels: [channel], fetcher }))[0].videos[0].title, "Why &amp; is written that way");
+});
+
 test("a video's picture comes from YouTube's picture address only, for a proper video id", async () => {
   const { asked, fetcher } = fakeYoutube({});
   const picture = await youtubePicture({ videoId: "abcdefghijk", fetcher });

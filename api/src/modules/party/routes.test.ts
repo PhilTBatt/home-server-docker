@@ -177,6 +177,32 @@ test("a vote to skip needs a party, Spotify and something playing; enough votes 
   assert.equal(page.skipped, 1);
 });
 
+test("votes that land while a skip is on its way to Spotify share it, so one song is skipped and not the ones after it", async () => {
+  const answers: (() => void)[] = [];
+  let asked = 0;
+  let refuse = false;
+  const { client } = fakeSpotify({ next: () => new Promise((done, fail) => {
+    asked++;
+    answers.push(() => (refuse ? fail(new SpotifyProblem(403, "It needs Spotify Premium")) : done({ done: true as const })));
+  }) });
+  const { app } = await appWith(client);
+  await app.inject({ method: "POST", url: "/party/start", payload: { guests: 4 } });
+  const vote = async (times: number) => {
+    const votes = Array.from({ length: times }, () => app.inject({ method: "POST", url: "/party/skip", payload: { by: "jarvis" } }));
+    for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+    for (const answer of answers.splice(0)) answer();
+    return (await Promise.all(votes)).map((reply) => [reply.statusCode, reply.json().skipped]);
+  };
+  assert.deepEqual(await vote(4), [[200, false], [200, true], [200, true], [200, true]]);
+  assert.equal(asked, 1);
+  assert.equal((await app.inject({ method: "GET", url: "/party" })).json().skipped, 1);
+  refuse = true;
+  assert.deepEqual(await vote(3), [[200, false], [403, undefined], [403, undefined]], "a skip Spotify refuses is never called done");
+  refuse = false;
+  assert.deepEqual(await vote(1), [[200, true]], "and the next vote tries it again");
+  assert.equal(asked, 3);
+});
+
 test("Spotify refusing a skip comes back as its own plain words and status", async () => {
   const { client } = fakeSpotify({ next: async () => Promise.reject(new SpotifyProblem(403, "It needs Spotify Premium")) });
   const { app } = await appWith(client);

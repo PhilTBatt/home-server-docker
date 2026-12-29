@@ -47,6 +47,7 @@ test("what was asked for is one plain line each with its day, cleaned on the way
   assert.equal(askedWords("  a  light\nfor the desk "), "a light for the desk");
   for (const bad of ["", " \u200b ", 5, null, "x".repeat(patchesCaps.askedWords + 1), "y".repeat(5000)]) assert.equal(askedWords(bad), null);
   assert.equal(askedWords("x".repeat(patchesCaps.askedWords))?.length, patchesCaps.askedWords);
+  for (const long of [`${"x".repeat(patchesCaps.askedWords)} and the rest of it`, `${"x".repeat(patchesCaps.askedWords - 1)}\u{1f996} and the rest of it`]) assert.equal(askedWords(long), null, "never cut short and taken");
 });
 
 test("asking keeps it in a file only he can read, once, up to the most, and the last can be taken back", async () => {

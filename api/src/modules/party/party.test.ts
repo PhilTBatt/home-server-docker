@@ -93,6 +93,25 @@ test("stopping ends the current game, and the history keeps the newest 1000 play
   assert.equal((await party.view(at(11))).plays, mostPlays);
 });
 
+test("a game left open by a restart, or whose end couldn't be saved, adds no minutes, while the one being played still counts", async () => {
+  const { party, file } = await fresh();
+  await party.start(2, at(0));
+  await party.play({ name: "Chess" }, "phone", at(0));
+  assert.deepEqual((await party.view(at(20))).mostPlayed, [{ name: "Chess", plays: 1, minutes: 20, last: at(0).toISOString() }]);
+  const again = createParty({ file });
+  assert.deepEqual((await again.view(at(600))).mostPlayed, [{ name: "Chess", plays: 1, minutes: 0, last: at(0).toISOString() }]);
+  await again.start(2, at(600));
+  await again.play({ name: "Mario Kart" }, "phone", at(600));
+  assert.deepEqual((await again.view(at(630))).mostPlayed.map((one) => [one.name, one.minutes]), [["Mario Kart", 30], ["Chess", 0]]);
+  let full = false;
+  const unsaved = createParty({ file: join(tmpdir(), "p146-unsaved", "party.json"), save: async () => { if (full) throw new Error("full"); } });
+  await unsaved.start(2, at(0));
+  await unsaved.play({ name: "Jenga" }, "phone", at(0));
+  full = true;
+  await unsaved.end(at(10));
+  assert.deepEqual((await unsaved.view(at(600))).mostPlayed.map((one) => [one.name, one.minutes]), [["Jenga", 0]]);
+});
+
 test("the console's game is tracked while a party's on: a new game starts a play, stopping closes it, and a game said on the phone isn't overridden", async () => {
   const { party } = await fresh();
   await party.watch({ platform: "xbox", id: "1", name: "Rocket League", since: null }, at(0));

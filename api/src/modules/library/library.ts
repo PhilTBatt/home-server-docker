@@ -69,7 +69,7 @@ export function subscribedState(read: SubscriptionsRead | null): SubscribedState
 }
 
 export function guestShelves(page: LibraryShelves): LibraryShelves {
-  const shelves = page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again").map((shelf) => ({ ...shelf, items: shelf.items.map((item) => ({ ...item, lastPlayed: null })) }));
+  const shelves = page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again").map((shelf) => ({ ...shelf, items: shelf.items.map((item) => ({ ...item, lastPlayed: null, played: false, progress: null, minutesLeft: null })) }));
   return { ...page, unwatched: null, shelves, sessions: [] };
 }
 

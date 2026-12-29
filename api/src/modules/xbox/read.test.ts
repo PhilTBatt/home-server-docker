@@ -42,7 +42,7 @@ function achievements(count: number) {
 }
 
 function standIn(start: { playing?: { id: string; name: string } | null; unlockedA?: number } = {}) {
-  const state = { playing: start.playing === undefined ? gameA : start.playing, unlockedA: start.unlockedA ?? 5, presenceState: "Online", fail: null as number | null };
+  const state = { playing: start.playing === undefined ? gameA : start.playing, unlockedA: start.unlockedA ?? 5, presenceState: "Online", fail: null as number | null, failPath: null as string | null };
   const asked: string[] = [];
   const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
     const full = new URL(String(url)).pathname;
@@ -50,6 +50,7 @@ function standIn(start: { playing?: { id: string; name: string } | null; unlocke
     const path = full.replace(/^\/api\/v2(?=\/)/, "");
     assert.equal((init?.headers as Record<string, string>)["x-authorization"], key);
     if (state.fail !== null) return new Response(`oops ${key}`, { status: state.fail });
+    if (path === state.failPath) return new Response("oops", { status: 502 });
     if (path === "/account") return Response.json(account);
     if (path === `/${xuid}/presence`) return Response.json(presence(state.playing, state.presenceState));
     if (path === "/player/titleHistory") return Response.json(history(state.unlockedA));
@@ -141,6 +142,49 @@ test("a round reads the account once, presence every time, history on its own cl
   }
   assert.deepEqual(Object.keys(logs[0]), ["calls", "usedLastHour", "recent", "achievements", "games", "failedParts", "playing", "ms", "state"]);
   assert.equal(logs[0].calls, 5);
+});
+
+test("a title history that fails as the game changes is asked for again the next round, not half an hour later", async () => {
+  const { state, asked, fetcher } = standIn();
+  let now = Date.parse("2026-11-29T18:05:00.000Z");
+  const xbox = createXbox({ on: true, key }, { fetcher, now: () => now, folder: null });
+  await xbox.refresh();
+  state.playing = null;
+  state.unlockedA = 6;
+  state.failPath = "/player/titleHistory";
+  now += 5 * 60_000;
+  assert.equal((await xbox.refresh()).recent[0].achievements?.unlocked, 5);
+  state.failPath = null;
+  asked.length = 0;
+  now += 5 * 60_000;
+  const read = await xbox.refresh();
+  assert.deepEqual(asked, [`GET /api/v2/${xuid}/presence`, "GET /api/v2/player/titleHistory", `GET /api/v2/achievements/player/${xuid}/${gameA.id}`]);
+  assert.equal(read.recent[0].achievements?.unlocked, 6);
+  asked.length = 0;
+  now += 5 * 60_000;
+  await xbox.refresh();
+  assert.deepEqual(asked, [`GET /api/v2/${xuid}/presence`]);
+});
+
+test("a game whose achievements can't be read goes behind the others, so theirs are read the next round, and it's still tried again", async () => {
+  const { state, asked, fetcher } = standIn();
+  let now = Date.parse("2026-11-29T18:05:00.000Z");
+  const xbox = createXbox({ on: true, key }, { fetcher, now: () => now, folder: null });
+  const askedA = `GET /api/v2/achievements/player/${xuid}/${gameA.id}`;
+  const askedB = `GET /api/v2/achievements/player/${xuid}/${gameB.id}`;
+  state.failPath = `/achievements/player/${xuid}/${gameA.id}`;
+  await xbox.refresh();
+  assert.deepEqual(asked.slice(3), [askedA]);
+  asked.length = 0;
+  now += 5 * 60_000;
+  const next = await xbox.refresh();
+  assert.deepEqual(asked.slice(1), [askedB, askedA]);
+  assert.deepEqual([...new Set(next.achievements.map((one) => one.gameId))], [gameB.id]);
+  state.failPath = null;
+  asked.length = 0;
+  now += 5 * 60_000;
+  assert.equal((await xbox.refresh()).achievements.length, 8);
+  assert.deepEqual(asked.slice(1), [askedA]);
 });
 
 test("a failed read keeps the last good one with why in fixed words, never the key or the reply", async () => {

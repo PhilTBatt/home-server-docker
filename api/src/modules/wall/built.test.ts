@@ -144,6 +144,24 @@ test("a page that can't be saved isn't kept, and the file's shape is checked str
   assert.deepEqual(logs, ["bad file"], "said once, not at every read");
 });
 
+test("a page that goes up while another is being saved stays up, and keeping again keeps the new one", async () => {
+  const saved: string[] = [];
+  let release = () => {};
+  const built = createBuiltPages({ file: join(await folder(), "built.json"), save: (_path, text) => (saved.push(text), new Promise<void>((resolve) => (release = resolve))) });
+  built.show({ title: "Tomorrow", cards: ["train", "weather"] });
+  const keeping = built.keep(new Date("2026-11-29T21:00:00Z"));
+  while (saved.length === 0) await new Promise((resolve) => setImmediate(resolve));
+  built.show({ title: "Weekend", cards: ["music", "deals"] });
+  release();
+  assert.equal(((await keeping) as { kept: { title: string } }).kept.title, "Tomorrow", "the page he asked to keep is the one that's kept");
+  assert.deepEqual(built.showing(), { title: "Weekend", cards: ["music", "deals"], keptId: null });
+  const again = built.keep(new Date("2026-11-29T21:01:00Z"));
+  while (saved.length === 1) await new Promise((resolve) => setImmediate(resolve));
+  release();
+  assert.deepEqual(await again, { kept: { id: "keptb", title: "Weekend", cards: ["music", "deals"], keptAt: "2026-11-29T21:01:00.000Z" }, count: 2, replaced: false });
+  assert.equal(built.showing()?.keptId, "keptb");
+});
+
 test("while the kept pages' file is bad or can't be read, keeping and forgetting are refused and the file is left as it was", async () => {
   const dir = await folder();
   const file = join(dir, "built.json");

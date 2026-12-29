@@ -101,6 +101,7 @@ export function createExplainer(options: { dir: string; facts: () => Promise<str
   const requests = join(options.dir, "requests");
   const makeId = options.makeId ?? (() => randomBytes(8).toString("hex"));
   let next = "";
+  let filing: Promise<unknown> = Promise.resolve();
   const chores = createChores({ dir: options.dir, jobs: (job) => job === explainJob, makeId: () => next, log: options.log });
 
   async function tidy(now: Date): Promise<void> {
@@ -126,8 +127,12 @@ export function createExplainer(options: { dir: string; facts: () => Promise<str
         options.log?.warn?.({ id }, "the facts for an explanation couldn't be written");
         return { refused: "Couldn't write the facts: is chores/requests there and mounted?", status: 500 };
       }
-      next = id;
-      const asked = await chores.request(explainJob, now);
+      const filed = filing.then(() => {
+        next = id;
+        return chores.request(explainJob, now);
+      });
+      filing = filed.catch(() => undefined);
+      const asked = await filed;
       if ("refused" in asked) {
         await unlink(factsFile).catch(() => {});
         return asked;

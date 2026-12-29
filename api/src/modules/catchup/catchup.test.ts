@@ -173,6 +173,24 @@ test("GitHub's answer is kept for 10 minutes for the same number of days, and as
   assert.equal(keepCommitsMs, 10 * 60 * 1000);
 });
 
+test("an answer from before midnight in London isn't used after it, when the days it covers have moved on", async () => {
+  const commits = [commit(2, "2026-07-10T10:00:00Z"), commit(1, "2026-07-09T10:00:00Z")];
+  const asked: string[] = [];
+  const fetcher = (async (url: string) => {
+    asked.push(url);
+    const since = /since=([^&]+)/.exec(url)?.[1] ?? "";
+    return Response.json(commits.filter((one) => one.commit.committer.date >= since));
+  }) as typeof fetch;
+  const catchUp = createCatchUp({ repos: ["alpha/one"], token: "", hub: hub(), fetcher });
+  const before = await catchUp.read(1, new Date("2026-07-10T22:58:00Z"));
+  assert.match(before.summary, /^1 commit in the last day/);
+  const after = await catchUp.read(1, new Date("2026-07-10T23:01:00Z"));
+  assert.deepEqual([after.since, after.repos], ["2026-07-10T23:00:00.000Z", [{ repo: "alpha/one", count: 0, more: false, latestAt: null, days: [] }]]);
+  assert.match(after.summary, /^No commits in the last day\./);
+  await catchUp.read(1, new Date("2026-07-10T23:05:00Z"));
+  assert.equal(asked.length, 2, "the new day's answer is kept as usual");
+});
+
 test("a repo that failed is asked again after a minute, on its own, while a repo that answered is kept for its 10 minutes", async () => {
   const stand = github({ "alpha/one": () => Response.json([]) });
   const catchUp = createCatchUp({ repos: ["alpha/one", "beta/two"], token: "", hub: hub(), fetcher: stand.fetcher });

@@ -81,8 +81,8 @@ export function readAsked(text: string): Asked[] {
 
 export function askedWords(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 1000) return null;
-  const words = tidyText(value, patchesCaps.askedWords + 1);
-  return words === "" || [...words].length > patchesCaps.askedWords ? null : words;
+  const words = tidyText(value, value.length);
+  return words === "" || words.length > patchesCaps.askedWords ? null : words;
 }
 
 async function tailOf(path: string, most: number): Promise<string> {

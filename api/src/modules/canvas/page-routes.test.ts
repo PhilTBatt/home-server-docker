@@ -235,6 +235,31 @@ test("a private page from Jarvis is refused in guest mode, as Claude Code's is",
   assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: jarvis, payload: page({ from: "jarvis", private: true }) })).statusCode, 200);
 });
 
+test("in guest mode a page that isn't private never takes the place of a private draft or a private kept page with its id", async () => {
+  const mode = { now: "normal" as Mode };
+  const { app, folder } = await built({ ...on, CANVAS_JARVIS_PAGES: "on" }, { mode });
+  const send = (url: string, headers: Record<string, string>, fields: Record<string, unknown>) => app.inject({ method: "POST", url, headers, payload: page(fields) });
+  const keep = (headers: Record<string, string>, payload: Record<string, unknown>) => app.inject({ method: "POST", url: "/canvas/pages/keep", headers, payload });
+  assert.equal((await send("/canvas", jarvis, { from: "jarvis", id: "his-draft", title: "Private", private: true })).statusCode, 200);
+  assert.equal((await send("/canvas", hub, { id: "kept-one", title: "Private", private: true })).statusCode, 200);
+  assert.equal((await keep(hub, { from: "claude-code", id: "kept-one" })).statusCode, 200);
+  mode.now = "guest";
+  for (const url of ["/canvas", "/canvas/replace"]) {
+    const sent = await send(url, jarvis, { from: "jarvis", id: "his-draft", title: "Over it" });
+    assert.deepEqual([sent.statusCode, sent.json()], [403, pagePrivateInGuest], url);
+  }
+  assert.equal(JSON.parse(await readFile(join(folder, "draft.jarvis.his-draft.json"), "utf8")).page.title, "Private");
+  assert.equal((await send("/canvas", hub, { id: "kept-one", title: "Over it" })).statusCode, 200);
+  for (const [headers, payload] of [[wall, {}], [hub, { from: "claude-code", id: "kept-one" }]] as const) {
+    const kept = await keep(headers, payload);
+    assert.deepEqual([kept.statusCode, kept.json()], [403, pagePrivateInGuest]);
+  }
+  assert.equal(JSON.parse(await readFile(join(folder, "kept.claude-code.kept-one.json"), "utf8")).page.title, "Private");
+  mode.now = "normal";
+  assert.equal((await send("/canvas/replace", jarvis, { from: "jarvis", id: "his-draft", title: "Changed" })).statusCode, 200);
+  assert.equal((await keep(hub, { from: "claude-code", id: "kept-one" })).json().replaced, true);
+});
+
 test("like: Jarvis's token reads a page's HTML as the look for a new one, the page on the wall now or the newest draft for this, or a kept page or draft by id or title, only while CANVAS_JARVIS_PAGES is on", async () => {
   const lines: string[] = [];
   const desk = createJarvisDesk();

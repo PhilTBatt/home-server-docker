@@ -346,6 +346,27 @@ test("a series shows once, as its newest episode, and films as they are, still u
   assert.ok(newestAsked >= 50, "enough are asked for that a season dropping at once still leaves 12 tiles");
 });
 
+test("a whole long series added at once doesn't push the other shows and films off: more is asked for once, and only when a full page folds to too few", async (t) => {
+  const added = (n: number) => new Date(Date.UTC(2026, 10, 28) - n * 60_000).toISOString();
+  const long = Array.from({ length: 240 }, (_, n) => ({ ...episode, Name: `Long ${n}`, Id: `4${String(n).padStart(31, "0")}`, DateCreated: added(n) }));
+  const films = Array.from({ length: 20 }, (_, n) => ({ ...film, Name: `Film ${n}`, DateCreated: added(300 + n) }));
+  const paged = (all: unknown[], broken = false): Handler => (request, response, url) => {
+    if (url.pathname !== "/Items") return jellyfin([], [])(request, response, url);
+    const from = Number(url.searchParams.get("StartIndex") ?? "0");
+    if (from > 0 && broken) return json(response, {}, 500);
+    return json(response, { Items: all.slice(from, from + Number(url.searchParams.get("Limit"))) });
+  };
+  const { asked, url } = await standIn(t, paged([...long, ...films]));
+  const starts = (list: Asked[]) => list.filter((one) => one.path === "/Items").map((one) => [one.query.get("StartIndex"), one.query.get("Limit")]);
+  assert.deepEqual((await readJellyfin({ url, key })).newest.map((one) => one.title), ["Long 0", ...Array.from({ length: 11 }, (_, n) => `Film ${n}`)]);
+  assert.deepEqual(starts(asked), [[null, String(newestAsked)], [String(newestAsked), "500"]]);
+  const enough = await standIn(t, paged([...films, ...long]));
+  assert.equal((await readJellyfin({ url: enough.url, key })).newest.length, newestMost);
+  assert.equal(starts(enough.asked).length, 1);
+  const broken = await standIn(t, paged([...long, ...films], true));
+  assert.deepEqual((await readJellyfin({ url: broken.url, key })).newest.map((one) => one.title), ["Long 0"], "the second ask failing still leaves what the first one gave");
+});
+
 const tagged = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 
 test("tidy takes out hidden tag letters and the other invisible characters from Jellyfin's titles and overviews", () => {

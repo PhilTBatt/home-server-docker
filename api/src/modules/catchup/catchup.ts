@@ -68,7 +68,7 @@ export function londonDaysStart(now: Date, days: number): Date {
   return start ?? target;
 }
 
-type Asked = { at: number | null; answer: Promise<RepoReport>; failed: boolean | null };
+type Asked = { at: number | null; day?: string; answer: Promise<RepoReport>; failed: boolean | null };
 
 export function byDay(commits: Commit[]): Day[] {
   const days: Day[] = [];
@@ -152,6 +152,7 @@ export function createCatchUp(options: CatchUpOptions): CatchUp {
   const askGithub = (repo: string, days: number, now: Date): Asked => {
     const entry: Asked = {
       at: now.getTime(),
+      day: londonTime(now).day,
       failed: null,
       answer: fetchCommits(repo, londonDaysStart(now, days), { token: options.token, fetcher: options.fetcher, ms: options.githubMs, now: now.getTime() }).then(
         (got) => {
@@ -171,7 +172,7 @@ export function createCatchUp(options: CatchUpOptions): CatchUp {
   const commitsFor = (repo: string, days: number, now: Date): Asked => {
     const key = `${days} ${repo}`;
     const cached = asked.get(key);
-    if (cached !== undefined && cached.at !== null && now.getTime() - cached.at < (cached.failed === true ? retryMs : keepMs)) return cached;
+    if (cached !== undefined && cached.at !== null && cached.day === londonTime(now).day && now.getTime() - cached.at < (cached.failed === true ? retryMs : keepMs)) return cached;
     if (now.getTime() < waitUntil) return { at: null, failed: true, answer: Promise.resolve({ repo, failed: `not asked: GitHub said to wait until ${formatLondonTime(new Date(waitUntil).toISOString())}` }) };
     const fresh = askGithub(repo, days, now);
     asked.set(key, fresh);

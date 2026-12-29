@@ -1,3 +1,4 @@
+import { withoutEntities } from "../email/entities.js";
 import { askJson, askPicture, isObject, SourceFailed } from "../mediapage/ask.js";
 import { tidy } from "../mediapage/jellyfin.js";
 import type { Ask, Picture } from "../mediapage/types.js";
@@ -88,10 +89,16 @@ export async function readChannels(o: YoutubeAsk & { channels: readonly string[]
   });
 }
 
+function withoutCodes(snippet: unknown): unknown {
+  if (!isObject(snippet)) return snippet;
+  const plain = (value: unknown) => (typeof value === "string" ? withoutEntities(value) : value);
+  return { ...snippet, title: plain(snippet.title), channelTitle: plain(snippet.channelTitle) };
+}
+
 export async function searchVideos(o: YoutubeAsk & { query: string }): Promise<Video[]> {
   const found = await askJson(`${youtubeApi}/search?${new URLSearchParams({ part: "snippet", type: "video", q: o.query, maxResults: String(searchMost), safeSearch: "moderate" }).toString()}`, { headers: headersOf(o) }, "YouTube", refusedFor(o), o);
   if (!isObject(found) || !Array.isArray(found.items)) throw new SourceFailed("YouTube's search wasn't what the hub expected");
-  return found.items.slice(0, searchMost).map((one) => (isObject(one) && isObject(one.id) ? videoOf(one.id.videoId, one.snippet) : null)).filter((video): video is Video => video !== null);
+  return found.items.slice(0, searchMost).map((one) => (isObject(one) && isObject(one.id) ? videoOf(one.id.videoId, withoutCodes(one.snippet)) : null)).filter((video): video is Video => video !== null);
 }
 
 export async function youtubePicture(o: Ask & { videoId: string }): Promise<Picture> {

@@ -237,6 +237,8 @@ export const partyRoutes: FastifyPluginAsync<{ party?: Party; spotify?: SpotifyC
     return send(reply, use());
   });
 
+  let skipping: Promise<void> | null = null;
+
   app.post("/skip", { bodyLimit: 1024 }, async (request, reply) => {
     const body = request.body;
     if (!keysAre(body, ["by"]) || (body.by !== undefined && body.by !== "phone" && body.by !== "jarvis")) return reply.code(400).send(skipShape);
@@ -251,8 +253,10 @@ export const partyRoutes: FastifyPluginAsync<{ party?: Party; spotify?: SpotifyC
       if (item === null || !playing.playing) return reply.code(409).send(nothingPlaying);
       const vote = party.vote(item.uri);
       if (vote.skip) {
-        await client.next(undefined);
-        party.skipped();
+        skipping ??= client.next(undefined).then(() => party.skipped()).finally(() => {
+          skipping = null;
+        });
+        await skipping;
       }
       app.log.info({ party: { step: "skip vote", by: body.by === "jarvis" ? "jarvis" : "phone", count: vote.count, needed: vote.needed, skipped: vote.skip ? 1 : 0 } }, "a vote to skip");
       return reply.header("cache-control", "no-store").send({ skipped: vote.skip, votes: { count: vote.skip ? 0 : vote.count, needed: vote.needed } });

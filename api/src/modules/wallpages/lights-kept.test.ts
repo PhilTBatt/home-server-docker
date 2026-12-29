@@ -38,3 +38,18 @@ test("lights that can't be read cost one answer, and are asked again", async () 
   await assert.rejects(kept.lately());
   assert.equal(reads, 2);
 });
+
+test("a read still going when the lights are forgotten isn't kept, and the next one asks afresh", async () => {
+  const answers: ((lights: LightView[]) => void)[] = [];
+  const kept = keepLights(() => new Promise((resolve) => void answers.push(resolve)), () => 0);
+  const before = kept.lately();
+  kept.forget();
+  answers[0]([lamp(40)]);
+  assert.equal((await before)[0].brightness, 40);
+  const after = kept.lately();
+  assert.equal(answers.length, 2);
+  answers[1]([lamp(70)]);
+  assert.equal((await after)[0].brightness, 70);
+  assert.equal((await kept.lately())[0].brightness, 70);
+  assert.equal(answers.length, 2, "what was read since is kept as ever");
+});
