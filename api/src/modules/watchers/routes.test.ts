@@ -106,10 +106,10 @@ test("without a clock given, the route uses the real one", async () => {
   assert.ok(Date.parse(reply.json().createdAt) >= before - 1000);
 });
 
-test("a watcher with then is a 400 unless WATCHERS_ACT is on, and with it on is added showing its then", async () => {
+test("a watcher with then is a 400 unless REMINDERS_LATER is on, and with it on is added showing its then", async () => {
   const off = buildApp(allOn, quiet());
   const refused = await off.inject({ method: "POST", url: "/watchers", payload: { kind: "download-finished", name: "Alpha", then: "put it on the wall" } });
-  assert.deepEqual([refused.statusCode, refused.json()], [400, { error: "Doing something when it happens (WATCHERS_ACT) is switched off" }]);
+  assert.deepEqual([refused.statusCode, refused.json()], [400, { error: "Doing something when it happens is switched off: it needs REMINDERS_LATER=on in api/.env" }]);
   const app = Fastify();
   app.register(watchers, { prefix: "/watchers", features: allOn, watchers: quiet(), now, act: true });
   const added = await app.inject({ method: "POST", url: "/watchers", payload: { kind: "download-finished", name: "Alpha", then: "put it on the wall" } });

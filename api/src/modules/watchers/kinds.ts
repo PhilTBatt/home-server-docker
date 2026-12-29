@@ -29,7 +29,7 @@ export const nameShortest = 2;
 export const nameLongest = 40;
 export const thenShortest = 3;
 export const thenLongest = 200;
-export const thenOff = "Doing something when it happens (WATCHERS_ACT) is switched off";
+export const thenOff = "Doing something when it happens is switched off: it needs REMINDERS_LATER=on in api/.env";
 export const percentLowest = 1;
 export const percentHighest = 99;
 export const hoursDefault = 24;

@@ -133,7 +133,7 @@ test("a then with any hidden character is refused: tag letters, direction isolat
 
 test("a then is refused unless acting is on, and then must be 3 to 200 characters of plain words, never a token", () => {
   assert.deepEqual(readAsked({ kind: "download-finished", name: "Alpha", then: "put it on the wall" }), { refused: thenOff });
-  assert.equal(thenOff, "Doing something when it happens (WATCHERS_ACT) is switched off");
+  assert.equal(thenOff, "Doing something when it happens is switched off: it needs REMINDERS_LATER=on in api/.env");
   assert.deepEqual(readAsked({ kind: "download-finished", name: "Alpha", then: "put it on the wall" }, true), { watch: { kind: "download-finished", name: "Alpha" }, hours: 24, then: "put it on the wall" });
   assert.deepEqual(readAsked({ kind: "disk-free-below", percent: 10, then: "tell me on the wall" }, true), { watch: { kind: "disk-free-below", percent: 10 }, hours: 24, then: "tell me on the wall" });
   assert.deepEqual(readAsked({ kind: "service-answering", service: "jellyfin", hours: 2, then: "play the next episode" }, true), { watch: { kind: "service-answering", service: "jellyfin" }, hours: 2, then: "play the next episode" });
@@ -142,10 +142,13 @@ test("a then is refused unless acting is on, and then must be 3 to 200 character
   assert.deepEqual(readAsked({ kind: "disk-free-below", percent: 10, name: "Alpha" }, true), { refused: "A disk-free-below watcher takes only kind, percent, hours and then" });
 });
 
-test("WATCHERS_ACT is off unless set, and needs REMINDERS_LATER", () => {
-  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), REMINDERS_LATER: "on", NTFY_TOPIC: "test-topic-0000" };
-  assert.equal(readConfig(base).watchersAct, undefined);
-  assert.equal(readConfig({ ...base, WATCHERS_ACT: "on" }).watchersAct, true);
-  assert.throws(() => readConfig({ ...base, REMINDERS_LATER: "off", WATCHERS_ACT: "on" }), /WATCHERS_ACT \(on needs REMINDERS_LATER=on too\)/);
-  assert.throws(() => readConfig({ ...base, WATCHERS_ACT: "yes" }), /WATCHERS_ACT/);
+test("a watcher acts exactly when doing things later is on, and a line left for WATCHERS_ACT changes nothing whatever it says", () => {
+  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), NTFY_TOPIC: "test-topic-0000" };
+  for (const left of [{}, { WATCHERS_ACT: "on" }, { WATCHERS_ACT: "off" }, { WATCHERS_ACT: "nonsense" }]) {
+    const said = JSON.stringify(left);
+    assert.equal(readConfig({ ...base, ...left }).watchersAct, undefined, said);
+    assert.equal(readConfig({ ...base, REMINDERS_LATER: "off", ...left }).watchersAct, undefined, said);
+    assert.equal(readConfig({ ...base, REMINDERS_LATER: "on", ...left }).watchersAct, true, said);
+    assert.throws(() => readConfig({ ...base, NTFY_TOPIC: "", REMINDERS_LATER: "on", ...left }), /REMINDERS_LATER \(on needs NTFY_TOPIC set too/, said);
+  }
 });

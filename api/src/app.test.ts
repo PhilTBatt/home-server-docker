@@ -1274,7 +1274,7 @@ test("with the settings list on, the wall's token reads every switch by category
   const flipping = { ...config, features: { ...config.features, chores: true, switches: true } };
   const told = async (flip: boolean) => read(await buildRealApp({ logger: false, config: { ...flipping, settings: { on: true as const, seen, flip } } }));
   assert.deepEqual([(await told(true)).phone, "phone" in (await told(false)), (await told(false)).flipping], [true, false, "on"], "with SETTINGS_FLIP on and switch flipping on, the wall says the phone can change them");
-  assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS_LATER", name: "things for Jarvis to do later", on: true }]);
+  assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS_LATER", name: "jobs for Jarvis, later or after an alert", on: true }]);
   assert.deepEqual(Object.keys(categories[0]), ["id", "name", "rows"]);
   assert.equal(reply.body.includes("plantedvalue"), false, "a setting's value never goes to the wall");
   assert.equal(categories.flatMap((category: { rows: { key: string; on: boolean }[] }) => category.rows).find((row: { key: string }) => row.key === "FORECAST_SOURCE").on, true);

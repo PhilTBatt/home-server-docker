@@ -23,7 +23,7 @@ export const settingCategories: readonly SettingCategory[] = [
 
 export const hubSettings: readonly SettingEntry[] = [
   { key: "MORNING", name: "the wake-up in the morning", category: "day", phone: "both" },
-  { key: "REMINDERS_LATER", name: "things for Jarvis to do later", category: "day", phone: "off-only" },
+  { key: "REMINDERS_LATER", name: "jobs for Jarvis, later or after an alert", category: "day", phone: "off-only" },
   { key: "GOOGLE_CALENDAR", name: "your calendar", category: "day", phone: "off-only" },
   { key: "GMAIL", name: "unread email counts", category: "day", phone: "off-only" },
   { key: "GOODNIGHT", name: "goodnight, with today and tomorrow", category: "day", phone: "both" },
@@ -117,7 +117,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "NETWORK_TAILSCALE", name: "Tailscale on the network page", category: "house", phone: "off-only" },
   { key: "DAILY_SUMMARY", name: "the 08:00 summary to your phone", category: "watching", phone: "both" },
   { key: "NOTIFY_BATCH", name: "batched phone alerts", category: "watching", phone: "off-only" },
-  { key: "WATCHERS_ACT", name: "tell me when, then do something", category: "watching", phone: "off-only" },
   { key: "BACKUP_EXPECTED", name: "missing backups get loud", category: "watching", phone: "desk" },
   { key: "BACKUP_DRILL", name: "a warning when the restore test fails", category: "watching", phone: "desk" },
   { key: "SECURITY_UPDATES", name: "updates waiting on the server", category: "watching", phone: "desk" },
