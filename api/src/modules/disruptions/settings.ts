@@ -35,33 +35,24 @@ export function usesBoard(settings: Pick<DisruptionSettings, "source">): boolean
   return settings.source !== "feed";
 }
 
-export function readDisruptions(env: Record<string, string | undefined>, context: { trains: boolean }): { settings: DisruptionSettings | null; missing: string[]; notAllowed: string[] } {
-  const missing: string[] = [];
+export function readDisruptions(env: Record<string, string | undefined>, context: { trains: boolean; topic: boolean }): { settings: DisruptionSettings | null; notAllowed: string[] } {
   const notAllowed: string[] = [];
+  if (!context.trains || !context.topic) return { settings: null, notAllowed };
   const value = (name: string) => (env[name] ?? "").trim();
-  const switchText = value("DISRUPTIONS");
-  if (switchText !== "" && switchText !== "on" && switchText !== "off") notAllowed.push("DISRUPTIONS (off or on)");
-  if (switchText !== "on") return { settings: null, missing, notAllowed };
-  if (!context.trains) notAllowed.push("DISRUPTIONS (on needs RAIL_DATA_KEY set too: it watches the stations in TRAINS_FROM, TRAINS_TO and TRAINS_CHANGE_AT)");
   const sourceText = value("DISRUPTIONS_SOURCE");
-  const source = sourceText === "" ? "board" : (disruptionSources as readonly string[]).includes(sourceText) ? (sourceText as DisruptionSource) : null;
-  if (source === null) notAllowed.push("DISRUPTIONS_SOURCE (board, feed or both: board reads the messages on the departure board the hub already reads, feed asks National Rail's Disruptions API, both does both so you can compare)");
+  const wanted = sourceText === "" ? "board" : (disruptionSources as readonly string[]).includes(sourceText) ? (sourceText as DisruptionSource) : null;
+  if (wanted === null) notAllowed.push("DISRUPTIONS_SOURCE (board, feed or both: board reads the messages on the departure board the hub already reads, feed asks National Rail's Disruptions API, both does both so you can compare)");
+  const urlText = value("DISRUPTIONS_URL");
+  const keyText = value("DISRUPTIONS_KEY");
+  const source = wanted !== null && urlText !== "" && keyText !== "" ? wanted : "board";
   let url = "";
   let key = "";
-  if (source !== null && source !== "board") {
-    const urlText = value("DISRUPTIONS_URL");
-    if (urlText === "") missing.push("DISRUPTIONS_URL");
-    else {
-      const safe = safeFeedUrl(urlText);
-      if (safe === null) notAllowed.push("DISRUPTIONS_URL (the Disruptions API's station incidents address from its Specification tab on the Rail Data Marketplace: https on raildata.org.uk, ending in /incidents, with no ?, # or { part)");
-      else url = safe;
-    }
-    key = value("DISRUPTIONS_KEY");
-    if (key === "") missing.push("DISRUPTIONS_KEY");
-    else if (!validFeedKey(key)) notAllowed.push("DISRUPTIONS_KEY (the Disruptions API product's consumer key from the Rail Data Marketplace: 8 to 200 printable characters with no spaces)");
-  } else {
-    if (value("DISRUPTIONS_URL") !== "") notAllowed.push("DISRUPTIONS_URL (only with DISRUPTIONS_SOURCE=feed or both)");
-    if (value("DISRUPTIONS_KEY") !== "") notAllowed.push("DISRUPTIONS_KEY (only with DISRUPTIONS_SOURCE=feed or both)");
+  if (source !== "board") {
+    const safe = safeFeedUrl(urlText);
+    if (safe === null) notAllowed.push("DISRUPTIONS_URL (the Disruptions API's station incidents address from its Specification tab on the Rail Data Marketplace: https on raildata.org.uk, ending in /incidents, with no ?, # or { part)");
+    else url = safe;
+    if (validFeedKey(keyText)) key = keyText;
+    else notAllowed.push("DISRUPTIONS_KEY (the Disruptions API product's consumer key from the Rail Data Marketplace: 8 to 200 printable characters with no spaces)");
   }
   const eveningText = value("DISRUPTIONS_EVENING");
   const evening = eveningText === "" ? defaultEvening : readClock(eveningText, earliestEvening, latestEvening);
@@ -69,6 +60,6 @@ export function readDisruptions(env: Record<string, string | undefined>, context
   const morningText = value("DISRUPTIONS_MORNING");
   const morning = morningText === "" ? defaultMorning : readClock(morningText, earliestMorning, latestMorning);
   if (morning === null) notAllowed.push("DISRUPTIONS_MORNING (when to check on an office morning, London time as HH:MM from 04:00 to 11:00, like 06:30)");
-  if (missing.length > 0 || notAllowed.length > 0 || source === null || evening === null || morning === null) return { settings: null, missing, notAllowed };
-  return { settings: { source, url, key, evening, morning }, missing, notAllowed };
+  if (notAllowed.length > 0 || evening === null || morning === null) return { settings: null, notAllowed };
+  return { settings: { source, url, key, evening, morning }, notAllowed };
 }

@@ -112,23 +112,23 @@ function deps(extra: Partial<DisruptionDeps> = {}): DisruptionDeps & { sent: Not
 
 const boardWithMessage = { from: "Testford", to: "Madeup Central", departures: [], buses: 0, messages: ["Engineering works are closing the line between Testford and Pretend Bridge\u200b, so trains may be cancelled."] };
 
-test("DISRUPTIONS is off unless on, needs the rail key, and the feed needs its own address and key", () => {
-  assert.equal(readDisruptions({}, { trains: true }).settings, null);
-  assert.deepEqual(readDisruptions({ DISRUPTIONS: "off" }, { trains: true }), { settings: null, missing: [], notAllowed: [] });
-  assert.match(readDisruptions({ DISRUPTIONS: "yes" }, { trains: true }).notAllowed.join(), /DISRUPTIONS \(off or on\)/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on" }, { trains: false }).notAllowed.join(), /needs RAIL_DATA_KEY set/);
-  assert.deepEqual(readDisruptions({ DISRUPTIONS: "on" }, { trains: true }).settings, { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 });
-  assert.deepEqual(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed" }, { trains: true }).missing, ["DISRUPTIONS_URL", "DISRUPTIONS_KEY"]);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: "https://example.com/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_URL/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: "https://api1.raildata.org.uk/x/stationMessages", DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).notAllowed.join(), /ending in \/incidents/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: `${feedUrl}?crsCode=TQA`, DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_URL/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: feedUrl, DISRUPTIONS_KEY: "short" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_KEY/);
-  assert.equal(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: feedUrl, DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).settings?.url, feedUrl);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).notAllowed.join(), /only with DISRUPTIONS_SOURCE/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "maybe" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_SOURCE/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_EVENING: "09:00" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_EVENING/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_MORNING: "12:00" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_MORNING/);
-  assert.equal(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_EVENING: "20:15", DISRUPTIONS_MORNING: "05:45" }, { trains: true }).settings?.evening, 20 * 60 + 15);
+test("disruptions are there with the rail key and the topic, never without both, and a half-set feed is the board", () => {
+  const ready = { trains: true, topic: true };
+  const board = { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 };
+  for (const left of [undefined, "off", "on", "yes"]) assert.deepEqual(readDisruptions({ DISRUPTIONS: left }, ready), { settings: board, notAllowed: [] });
+  for (const context of [{ trains: false, topic: true }, { trains: true, topic: false }, { trains: false, topic: false }]) assert.deepEqual(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "maybe", DISRUPTIONS_EVENING: "late" }, context), { settings: null, notAllowed: [] });
+  const feed = { DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: feedUrl, DISRUPTIONS_KEY: "made-up-key-123456" };
+  for (const source of ["feed", "both"]) for (const half of [{ DISRUPTIONS_URL: "" }, { DISRUPTIONS_KEY: "" }, { DISRUPTIONS_URL: "", DISRUPTIONS_KEY: "" }, { DISRUPTIONS_KEY: " " }]) assert.deepEqual(readDisruptions({ ...feed, DISRUPTIONS_SOURCE: source, ...half }, ready), { settings: board, notAllowed: [] });
+  for (const source of ["", "board"]) assert.deepEqual(readDisruptions({ ...feed, DISRUPTIONS_SOURCE: source }, ready), { settings: board, notAllowed: [] }, "an address and key left with the board are ignored");
+  assert.match(readDisruptions({ ...feed, DISRUPTIONS_URL: "https://example.com/incidents" }, ready).notAllowed.join(), /DISRUPTIONS_URL/);
+  assert.match(readDisruptions({ ...feed, DISRUPTIONS_URL: "https://api1.raildata.org.uk/x/stationMessages" }, ready).notAllowed.join(), /ending in \/incidents/);
+  assert.match(readDisruptions({ ...feed, DISRUPTIONS_URL: `${feedUrl}?crsCode=TQA` }, ready).notAllowed.join(), /DISRUPTIONS_URL/);
+  assert.match(readDisruptions({ ...feed, DISRUPTIONS_KEY: "short" }, ready).notAllowed.join(), /DISRUPTIONS_KEY/);
+  assert.equal(readDisruptions({ ...feed, DISRUPTIONS_SOURCE: "both" }, ready).settings?.url, feedUrl);
+  assert.match(readDisruptions({ DISRUPTIONS_SOURCE: "maybe" }, ready).notAllowed.join(), /DISRUPTIONS_SOURCE/);
+  assert.match(readDisruptions({ DISRUPTIONS_EVENING: "09:00" }, ready).notAllowed.join(), /DISRUPTIONS_EVENING/);
+  assert.match(readDisruptions({ DISRUPTIONS_MORNING: "12:00" }, ready).notAllowed.join(), /DISRUPTIONS_MORNING/);
+  assert.equal(readDisruptions({ DISRUPTIONS_EVENING: "20:15", DISRUPTIONS_MORNING: "05:45" }, ready).settings?.evening, 20 * 60 + 15);
 });
 
 test("the source's words are treated as untrusted: tags, entities and hidden characters go, and they're capped", () => {

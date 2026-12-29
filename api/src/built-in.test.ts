@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "./app.js";
-import { binsNeeds, builtInHub, builtInLine, featureNeeds, forecastNeeds, leaveNudgeNeeds, stationBoardNeeds, there } from "./built-in.js";
+import { binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, leaveNudgeNeeds, stationBoardNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -24,9 +24,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("61 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 61);
-  assert.equal(new Set(builtInHub).size, 61);
+test("62 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 62);
+  assert.equal(new Set(builtInHub).size, 62);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -85,7 +85,7 @@ test("no message, refusal or tool description tells him to turn on a switch that
 test("a part that's off says it's switched off, as Jarvis listens for, and names every setting it's really waiting for", async () => {
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const waits: [string, readonly string[]][] = [
-    ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds],
+    ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds], ["/disruptions", disruptionNeeds],
     ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]], ["/house-map", ["DEVICES=on"]],
   ];
   for (const [url, needs] of waits) {
@@ -121,6 +121,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the window over the city", (config) => config.wall.cityWindow === true, { ...coordinates, ...wall }],
     ["bin day", (config) => config.bins !== undefined, bins],
     ["any station's board", (config) => config.stationBoards !== undefined, rail],
+    ["train disruptions", (config) => config.disruptions !== undefined, { ...rail, NTFY_TOPIC: "test-topic" }],
     ["commute stats", (config) => config.commute?.on === true, { ...rail, ...alerts }],
     ["the leave buzz", (config) => config.leave?.nudge === true, { ...rail, ...alerts, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }],
     ["play time", (config) => config.playTime?.on === true, steam],
@@ -160,7 +161,6 @@ test("a switch that's still one says which setting it needs when what it needs i
   const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE)`), Object.keys(env)[0]);
   for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_MAP", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
-  wrong({ DISRUPTIONS: "on" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));
 });
 

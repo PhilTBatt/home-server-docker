@@ -82,7 +82,10 @@ test("what costs money, sends something out or opens a door keeps its own switch
 test("the hub's settings page can only switch on the two of them he had on already: the rest can be switched off from a phone, never on", () => {
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
   const rule = (name: string) => new RegExp(`\\{ key: "${name}", [^}]*phone: "([a-z-]+)"`).exec(registry)?.[1];
-  for (const name of followedNames) assert.ok(rule(name) !== undefined, `${name} is one of the hub's switches`);
+  const list = readFileSync(new URL("../../api/src/built-in.ts", import.meta.url), "utf8");
+  const builtIn = [...(/export const builtInHub = \[([^\]]*)\]/.exec(list)?.[1] ?? "").matchAll(/"([A-Z0-9_]+)"/g)].map(([, name]) => name);
+  assert.ok(builtIn.length > 50);
+  for (const name of followedNames) assert.ok(rule(name) !== undefined || builtIn.includes(name), `${name} is one of the hub's switches, or built in there`);
   assert.deepEqual(followedNames.filter((name) => rule(name) === "both"), ["MORNING", "TRAIN_ALERTS"]);
 });
 

@@ -94,6 +94,7 @@ test("reads every setting into its own field", () => {
     pageReview: { on: true },
     search: { on: true },
     routines: { on: true },
+    disruptions: { source: "board", url: "", key: "", evening: 1140, morning: 390 },
     stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "AAA" },
     commute: { on: true },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
@@ -143,6 +144,7 @@ test("ignores anything else in the environment", () => {
     "settingsGeneral",
     "search",
     "routines",
+    "disruptions",
     "stationBoards",
     "commute",
     "features",
@@ -1680,14 +1682,18 @@ test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge
   assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=<Far End>" }), /LEAVE_PLACES \(up to 8 places/);
 });
 
-test("DISRUPTIONS is left out unless set to on, isn't a switch chore, needs the rail key, and the feed needs its own address and key", () => {
-  assert.ok(!("disruptions" in readConfig(complete)));
-  assert.ok(!("disruptions" in readConfig({ ...complete, DISRUPTIONS: "off" })));
-  assert.deepEqual(readConfig({ ...complete, DISRUPTIONS: "on" }).disruptions, { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 });
-  assert.ok(!Object.values(switchKeys).includes("DISRUPTIONS"));
-  assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: undefined, DISRUPTIONS: "on" }), /DISRUPTIONS \(on needs RAIL_DATA_KEY set too/);
-  assert.throws(() => readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed" }), { message: "Missing settings in api/.env: DISRUPTIONS_URL, DISRUPTIONS_KEY" });
-  assert.equal(readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
+test("train disruptions are there whenever they can be looked up and told, whatever a line left for DISRUPTIONS says, and plainly off without the rail key or the topic", () => {
+  const board = { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 };
+  const quiet = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off" };
+  for (const left of [undefined, "off", "on", "maybe"]) {
+    assert.deepEqual(readConfig({ ...complete, DISRUPTIONS: left }).disruptions, board);
+    assert.ok(!("disruptions" in readConfig({ ...quiet, RAIL_DATA_KEY: undefined, DISRUPTIONS: left })));
+    assert.ok(!("disruptions" in readConfig({ ...quiet, NTFY_TOPIC: undefined, DISRUPTIONS: left })));
+  }
+  assert.deepEqual(readConfig({ ...complete, DISRUPTIONS_SOURCE: "feed" }).disruptions, board);
+  assert.ok(!("disruptions" in readConfig({ ...quiet, RAIL_DATA_KEY: undefined, DISRUPTIONS_SOURCE: "maybe", DISRUPTIONS_EVENING: "late" })), "with nothing to look up, its other lines can't stop a start");
+  assert.throws(() => readConfig({ ...complete, DISRUPTIONS_SOURCE: "maybe" }), /DISRUPTIONS_SOURCE \(board, feed or both/);
+  assert.equal(readConfig({ ...complete, DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
 });
 
 test("TRAIN_DIAGRAM, TRAIN_MAP_LINE and RAIL_ROUTE_BOX are left out unless set, aren't switch chores, and need the train explorer", () => {

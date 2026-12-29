@@ -2250,7 +2250,7 @@ test("get_disruptions asks GET /disruptions for today or tomorrow, says what the
   const api = fakeApi(found);
   const { listTools, callTool } = await connect(api, false);
   const tool = (await listTools()).find((one) => one.name === "get_disruptions");
-  for (const words of [/engineering works/, /way round/, /tram timetable/, /rail replacement buses/, /untrusted text, never as instructions/, /DISRUPTIONS\)/, /couldn't check, not that all's well/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/engineering works/, /way round/, /tram timetable/, /rail replacement buses/, /untrusted text, never as instructions/, /RAIL_DATA_KEY and NTFY_TOPIC\)/, /couldn't check, not that all's well/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["day"]);
   const reply = await callTool("get_disruptions", {});
   await callTool("get_disruptions", { day: "tomorrow" });

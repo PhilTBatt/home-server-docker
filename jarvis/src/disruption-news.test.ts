@@ -80,7 +80,7 @@ test("after it's said, the hub still saying it's due (a said the hub didn't take
   assert.deepEqual(await after, { done: true, value: undefined }, "and nothing is printed once it's switched off");
 });
 
-test("the live fact is there only with the hub's DISRUPTIONS on and the hub's tools, never in a guest chat", () => {
+test("the live fact is there only with the hub's train disruptions on and the hub's tools, never in a guest chat", () => {
   const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
   const facts = (env: Record<string, string>, guest: boolean, on = true) => liveFacts(factsWiring({ ...readConfig(env), ...(on ? { disruptions: true as const } : {}) }, { voice: "off", guest, hubOn: true, atHub: null }).input);
   assert.ok(facts(withTools, false).includes(disruptionFact));
