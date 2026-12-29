@@ -189,6 +189,7 @@ app_pins=$(awk -F '\t' '$2 == "docker-compose.yaml" && $4 ~ /^(seerr|homepage|ku
 check "README's table of the ready-made apps names a version for the digest each one is pinned to" "$(LC_ALL=C sort <<< "$app_pins")" "$(LC_ALL=C sort <<< "$app_rows")"
 check "Seerr isn't back on 3.4.1, which lets anybody on the network fill the disk with no sign-in (GHSA-849x-56wc-5rrv)" "" "$(git -C "$repo" grep -l -e 'f4768d''e5f616')"
 check "Homepage isn't back on 2.1.2, which lets anybody on the network send requests to the other apps with the keys it holds (GHSA-669x-4pg4-w24r)" "" "$(git -C "$repo" grep -l -e 'da9dca''9ec258')"
+check "Uptime Kuma isn't back on 2.5.3, from before its autumn 2026 security fixes (GHSA-v2p3-6f5h-6hhf)" "" "$(git -C "$repo" grep -l -e '3e24e9''6c89ef')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
