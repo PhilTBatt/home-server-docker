@@ -41,7 +41,7 @@ test("the hub takes exactly the ids the phone's map gives: every page, view, til
 test("a walk round the app counts each tab, tile, page, view, sheet and Try again as it's opened, once, and going back counts nothing", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/bins": offline } });
   const tap = (/** @type {string} */ selector) => page.click(page.page.querySelector(selector));
-  await tap('[data-tile="train"]');
+  await tap('#home-tiles [data-tile="train"]');
   await tap('#segments-travel [data-view="boards"]');
   await page.click("board-names");
   await page.back();
@@ -52,14 +52,15 @@ test("a walk round the app counts each tab, tile, page, view, sheet and Try agai
   await page.click("tab-button-more");
   await page.click("health-card");
   await page.back();
-  await tap('#page-more [data-page="deals"]');
+  await page.click("tab-button-room");
+  await tap('#page-room [data-page="deals"]');
   await page.click("tab-button-home");
   await page.click("mode-pill");
   await page.back();
   assert.deepEqual(sent(page), {}, "nothing goes straight away");
   await page.pass(sendEveryMs + 1_000, 10_000);
   assert.deepEqual(sent(page), {
-    "home": 2, "tile:train": 1, "travel": 1, "travel/now": 1, "travel/boards": 1, "sheet:pick-sheet": 1, "tile:bins": 1, "bins": 1, "again:bins-card": 1, "more": 1, "tile:health": 1, "health": 1, "deals": 1, "deals/hunt": 1, "sheet:mode-sheet": 1,
+    "home": 2, "tile:train": 1, "travel": 1, "travel/now": 1, "travel/boards": 1, "sheet:pick-sheet": 1, "tile:bins": 1, "bins": 1, "again:bins-card": 1, "more": 1, "tile:health": 1, "health": 1, "room": 1, "room/lights": 1, "deals": 1, "deals/hunt": 1, "sheet:mode-sheet": 1,
   });
   page.forget();
   await page.pass(5 * sendEveryMs, 30_000);
@@ -125,9 +126,9 @@ test("the app opened on a page by a link counts that page and its view once", as
   const page = await openPage({ features: { trains: true, stationBoards: true }, replies: pageReplies(), hash: "#travel" });
   await page.hide(true);
   assert.deepEqual(sent(page), { "travel": 1, "travel/now": 1 });
-  const off = await openPage({ features: {}, replies: pageReplies(), hash: "#travel" });
+  const off = await openPage({ features: {}, replies: pageReplies(), hash: "#weather" });
   await off.hide(true);
-  assert.deepEqual(sent(off), { home: 1 }, "a page that isn't on was never opened");
+  assert.deepEqual(sent(off), { day: 1 }, "a page that isn't on was never opened");
 });
 
 test("counts the hub couldn't take are kept for the next time, and ones it refused are dropped", async () => {
@@ -137,10 +138,10 @@ test("counts the hub couldn't take are kept for the next time, and ones it refus
     assert.equal(page.asked("/api/opens", "POST"), 1);
     page.forget();
     page.replies["/api/opens"] = {};
-    await page.click("tab-button-wall");
+    await page.click("tab-button-media");
     await page.pass(sendEveryMs + 1_000, 10_000);
     assert.equal(sent(page).home, again ? 1 : undefined);
-    assert.equal(sent(page).wall, 1);
+    assert.equal(sent(page).media, 1);
   }
 });
 
@@ -196,10 +197,10 @@ test("pressing Forget on What the hub knows about me drops what was opened befor
     page.forget();
     await page.click(page.byId("privacy").querySelectorAll(".privacy-forget")[which]);
     assert.equal(page.asks.filter((one) => one.method === "POST" && one.path.endsWith("/forget")).length, 1);
-    await page.click("tab-button-wall");
+    await page.click("tab-button-media");
     await page.hide(true);
     const counts = sent(page);
-    assert.equal(counts.wall, 1);
+    assert.equal(counts.media, 1);
     assert.equal(counts.travel, kept ? 1 : undefined);
   }
 });

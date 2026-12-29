@@ -11,6 +11,7 @@
     <title>Home Hub</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="board-card.css">
+    <link rel="stylesheet" href="app-look.css">
     <script type="module" src="first-reads.js"></script>
     <script type="module" src="app.js"></script>
   </head>
@@ -28,9 +29,39 @@
     <section id="dashboard" hidden>
       <p id="switches-late" class="status-line above-pages" aria-live="polite"></p>
       <p id="trial-line" class="above-pages" aria-live="polite"></p>
+      <nav id="places" class="places" aria-label="Places">
+        <div class="places-row" data-finger>
+          <button id="tab-button-home" class="place" type="button" data-tab="home" aria-current="page">Home</button>
+          <button id="tab-button-day" class="place" type="button" data-tab="day">Your day</button>
+          <button id="tab-button-travel" class="place" type="button" data-tab="travel">Travel</button>
+          <button id="tab-button-room" class="place" type="button" data-tab="room">House</button>
+          <button id="tab-button-media" class="place" type="button" data-tab="media">Watch and play</button>
+          <button id="tab-button-workshop" class="place" type="button" data-tab="workshop">Workshop</button>
+          <button id="tab-button-more" class="place" type="button" data-tab="more">Server</button>
+          <button id="tab-button-jarvis" class="place" type="button" data-tab="jarvis">Jarvis</button>
+          <button id="tab-button-settings" class="place" type="button" data-tab="settings">Settings</button>
+        </div>
+        <i class="edge edge-left" aria-hidden="true"></i>
+        <i class="edge edge-right" aria-hidden="true"></i>
+      </nav>
       <div id="page-home" class="tab">
-        <header class="home-top">
+        <header class="page-top" data-top="home">
           <h1>Home Hub</h1>
+        </header>
+        <section id="morning-card" class="card morning-card" aria-labelledby="morning-heading" hidden>
+          <h2 id="morning-heading" class="card-label">Good morning</h2>
+          <p id="morning-line" class="small" aria-live="polite"></p>
+          <p id="morning-tests" class="small" hidden></p>
+          <div class="projector-buttons">
+            <button id="morning-up" type="button">I'm up</button>
+            <button id="morning-snooze" type="button" hidden>Five more minutes</button>
+          </div>
+        </section>
+        <button id="for-you" class="for-you" type="button" aria-expanded="false" aria-controls="for-you-list" hidden><span id="for-you-count" class="for-you-count"></span><span id="for-you-said" class="for-you-said"></span></button>
+        <ul id="for-you-list" class="needs" hidden></ul>
+        <div id="home-now" class="home-now" hidden></div>
+        <div class="home-top">
+          <button id="open-find" class="find-bar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span>Find anything</span></button>
           <div class="quick">
             <div id="mode" class="mode" hidden>
               <button id="mode-pill" class="pick mode-pill" type="button">Mode</button>
@@ -38,8 +69,7 @@
             <button id="find-phone" class="round warm" type="button" aria-label="Find my phone" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg></button>
             <button id="open-note" class="round" type="button" aria-label="Note to brain" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
           </div>
-        </header>
-        <button id="open-find" class="find-bar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span>Find anything</span></button>
+        </div>
         <p id="home-status" class="status-line" aria-live="polite"></p>
         <p id="on-my-way-late" class="status-line" aria-live="polite"></p>
 
@@ -52,22 +82,14 @@
           </span>
         </button>
 
-        <section id="morning-card" class="card morning-card" aria-labelledby="morning-heading" hidden>
-          <h2 id="morning-heading" class="card-label">Good morning</h2>
-          <p id="morning-line" class="small" aria-live="polite"></p>
-          <p id="morning-tests" class="small" hidden></p>
-          <div class="projector-buttons">
-            <button id="morning-up" type="button">I'm up</button>
-            <button id="morning-snooze" type="button" hidden>Five more minutes</button>
-          </div>
-        </section>
-
         <div id="home-tiles" class="tiles"></div>
       </div>
 
       <div id="page-media" class="tab" hidden>
-        <h1>Media</h1>
-        <div id="segments-media" class="segments" role="group" aria-label="Media" hidden></div>
+        <header class="page-top" data-top="media">
+          <h1>Watch and play</h1>
+        </header>
+        <div id="segments-media" class="segments" role="group" aria-label="Watch and play" hidden></div>
         <div id="view-media-watch" class="stack view" hidden>
           <section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>
             <h2 id="lib-heading">Your library</h2>
@@ -134,10 +156,14 @@
             </ul>
           </section>
         </div>
+        <div class="pic-tiles" data-doors="media"></div>
       </div>
 
       <div id="page-wall" class="tab" hidden>
-        <h1>Wall</h1>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Wall</h1>
+        </header>
         <div id="segments-wall" class="segments" role="group" aria-label="Wall" hidden></div>
         <div id="view-wall-wand" class="stack view" hidden>
           <div id="wand-card" class="stack">
@@ -283,7 +309,9 @@
       </div>
 
       <div id="page-more" class="tab" hidden>
-        <h1>More</h1>
+        <header class="page-top" data-top="more">
+          <h1>Server</h1>
+        </header>
         <button id="health-card" class="card health-card" type="button" data-tile="health">
           <span class="health-top">
             <span id="health-ring" class="health-ring"></span>
@@ -291,21 +319,11 @@
           </span>
           <span id="health-services" class="health-services" hidden></span>
         </button>
-        <div id="your-things" class="doors-group" hidden>
-          <h2 class="quiet-label">Your things</h2>
-          <div class="section-tiles" data-doors="things"></div>
-        </div>
-        <div class="doors-group">
-          <h2 class="quiet-label">Server</h2>
-          <div class="rows" data-doors="server"></div>
-        </div>
-        <div class="rows" data-doors="settings"></div>
-
+        <div class="pic-tiles" data-doors="more"></div>
       </div>
 
       <div id="page-travel" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <header class="page-top" data-top="travel">
           <h1>Travel</h1>
         </header>
         <div id="segments-travel" class="segments" role="group" aria-label="Travel" hidden></div>
@@ -511,6 +529,7 @@
             <p id="commute-note" class="small"></p>
           </section>
         </div>
+        <div class="pic-tiles" data-doors="travel"></div>
       </div>
 
       <div id="page-lists" class="tab" hidden>
@@ -752,13 +771,18 @@
       </div>
 
       <div id="page-jarvis" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <header class="page-top" data-top="jarvis">
           <h1>Jarvis</h1>
           <button id="recent-open" class="round page-action" type="button" aria-label="Recent: what Jarvis heard, said and did" aria-haspopup="dialog" data-view="inbox" data-card="changes-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>
         </header>
         <div id="segments-jarvis" class="segments" role="group" aria-label="Jarvis" hidden></div>
         <div id="view-jarvis-inbox" class="stack view" hidden>
+          <section id="needs-card" class="stack" aria-labelledby="needs-heading" hidden>
+            <h2 id="needs-heading" class="unseen">For you</h2>
+            <ul id="needs-list" class="needs"></ul>
+            <h3 id="known-heading" class="quiet-label" hidden>Good to know</h3>
+            <ul id="known-list" class="needs is-quiet"></ul>
+          </section>
           <section id="changes-card" aria-labelledby="changes-heading" hidden>
             <details class="fold">
               <summary><span class="fold-words"><h2 id="changes-heading" class="fold-name">What Jarvis changed</h2><span id="changes-sub" class="fold-sub">And putting it back</span></span></summary>
@@ -890,13 +914,17 @@
             </div>
           </section>
         </div>
+        <div class="pic-tiles" data-doors="jarvis"></div>
       </div>
 
       <div id="page-day" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <header class="page-top" data-top="day">
           <h1>Your day</h1>
         </header>
+        <section id="day-diary" class="day-diary" aria-labelledby="day-diary-heading" hidden>
+          <h2 id="day-diary-heading" class="unseen">What's on today</h2>
+          <div id="day-diary-rows" class="diary-rows"></div>
+        </section>
         <div id="segments-day" class="segments" role="group" aria-label="Your day" hidden></div>
         <div id="view-day-map" class="stack view" hidden>
           <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
@@ -952,6 +980,7 @@
             <p id="wrapped-note" class="small"></p>
           </section>
         </div>
+        <div class="pic-tiles" data-doors="day"></div>
       </div>
 
       <div id="page-deals" class="tab" hidden>
@@ -1225,8 +1254,7 @@
       </div>
 
       <div id="page-workshop" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <header class="page-top" data-top="workshop">
           <h1>Workshop</h1>
           <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-view="log" data-card="worklog-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
@@ -1247,7 +1275,7 @@
               <span class="row-words"><span class="door-name">Start a project</span><span class="row-sub">Keep a thing's circuits, models, prints and notes together</span></span>
             </button>
           </div>
-          <div class="section-tiles" data-doors="workshop"></div>
+          <div class="pic-tiles" data-doors="workshop"></div>
         </div>
         <div id="view-workshop-print" class="stack view" hidden>
           <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
@@ -1790,11 +1818,10 @@
         </dialog>
       </div>
       <div id="page-room" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-          <h1>My room</h1>
+        <header class="page-top" data-top="room">
+          <h1>House</h1>
         </header>
-        <div id="segments-room" class="segments" role="group" aria-label="My room" hidden></div>
+        <div id="segments-room" class="segments" role="group" aria-label="House" hidden></div>
         <div id="view-room-lights" class="stack view" hidden>
           <section id="lights-card" class="card" aria-labelledby="lights-heading" hidden>
             <h2 id="lights-heading" class="card-label">Lights</h2>
@@ -1927,6 +1954,7 @@
             <p id="guide-load" class="small" aria-live="polite"></p>
           </section>
         </div>
+        <div class="pic-tiles" data-doors="room"></div>
       </div>
 
       <div id="page-gadgets" class="tab" hidden>
@@ -2128,7 +2156,7 @@
           </details>
           <div id="gadgets-boards" class="gp-boards" hidden>
             <h3 class="quiet-label">Sensor boards</h3>
-            <p class="small">Boards that only send readings. What they read is on <a href="#room/sensors">My room, under Sensors</a>.</p>
+            <p class="small">Boards that only send readings. What they read is on <a href="#room/sensors">House, under Sensors</a>.</p>
             <p id="sensors-none" class="small" hidden>No boards yet. <a href="#circuits">Lesson 21 in the circuit studio</a> builds the one for your room, and 15 to 17 the filament box, the door and the window, each with its build guide beside it. Those guides use Add a gadget, which comes up once <span class="gp-command">PICO_GADGETS</span> is on. Add a board here only if you'll copy its files on by hand.</p>
             <ul id="sensors-boards" class="rl-list"></ul>
             <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog">Add a board</button>
@@ -2366,9 +2394,8 @@
       </div>
 
       <div id="page-settings" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-          <h1>Switches and settings</h1>
+        <header class="page-top" data-top="settings">
+          <h1>Settings</h1>
         </header>
         <section id="switches-card" class="card">
           <h2>Main switches</h2>
@@ -2378,6 +2405,7 @@
           <p id="switches-link" hidden><a class="row door" href="switches.html"><span class="row-words"><span class="door-name">Switches</span><span class="row-sub">Every switch, in categories</span></span></a></p>
           <p id="settings-link" hidden><a class="row door" href="settings.html"><span class="row-words"><span class="door-name">Settings</span><span class="row-sub">Sound, your day and keys</span></span></a></p>
         </div>
+        <div class="pic-tiles" data-doors="settings"></div>
         <button id="logout" class="plain" type="button">Log out</button>
         <p id="logout-status" class="small" aria-live="polite"></p>
       </div>
@@ -2399,6 +2427,19 @@
           </div>
         </section>
       </div>
+
+      <dialog id="menu-sheet" class="sheet menu-sheet" aria-labelledby="menu-title">
+        <div class="sheet-top">
+          <h2 id="menu-title">Menu</h2>
+          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <div id="menu-places" class="pic-tiles menu-places"></div>
+        <div id="menu-inside" class="menu-inside" hidden>
+          <button id="menu-back" class="menu-back" type="button">All places</button>
+          <div id="menu-views" class="menu-views"></div>
+          <div id="menu-pages" class="pic-tiles"></div>
+        </div>
+      </dialog>
 
       <dialog id="making-sheet" class="sheet" aria-labelledby="making-sheet-title">
         <div class="sheet-top">
@@ -2534,6 +2575,7 @@
             <p id="think-note" class="think-note" aria-live="polite"></p>
             <p id="think-safe" class="small"></p>
           </div>
+          <svg class="face talk-face" width="96" height="96" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="face-one" cx="20" cy="20" r="15.5" pathLength="100" stroke-dasharray="62 100"></circle><circle class="face-two" cx="20" cy="20" r="11.5" pathLength="100" stroke-dasharray="34 100"></circle><circle class="face-core" cx="20" cy="20" r="5.5"></circle></svg>
           <p id="talk-status" class="small" aria-live="polite"></p>
           <p id="talk-heard" class="talk-heard" hidden></p>
           <p id="talk-answer" class="talk-answer" aria-live="polite" hidden></p>
@@ -2557,6 +2599,7 @@
               <button id="photo-in-ask" class="think-go" type="submit">Ask</button>
             </form>
           </div>
+          <button id="talk-hold" class="talk-hold" type="button" data-finger><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3Z"></path><path d="M6 11.5a6 6 0 0 0 12 0"></path><path d="M12 17.5V21"></path></svg><span>Hold to talk</span></button>
           <div class="talk-choices talk-buttons">
             <div id="think-buttons" class="talk-choices think-buttons" hidden></div>
             <button id="talk-think" type="button" hidden>Think out loud</button>
@@ -2583,11 +2626,10 @@
           <button id="playing-next" class="round" type="button" aria-label="Next track"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5v14l10-7Z"></path><rect x="16" y="5" width="3" height="14" rx="1"></rect></svg></button>
         </section>
         <nav class="tabs" aria-label="Sections">
-          <button id="tab-button-home" type="button" data-tab="home" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"></path></svg><span>Home</span></button>
-          <button id="tab-button-media" type="button" data-tab="media"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="m10 8 5 3-5 3Z"></path><path d="M8 21h8"></path></svg><span>Media</span></button>
-          <button id="talk" class="talk" type="button" data-finger aria-label="Hold to talk to Jarvis" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
-          <button id="tab-button-wall" type="button" data-tab="wall"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 11-11"></path><path d="M17 3v3M20.5 6.5 18.4 8.6M21 12h-3M14 2.5l1 2"></path></svg><span>Wall</span></button>
-          <button id="tab-button-more" type="button" data-tab="more"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg><span>More</span></button>
+          <button id="bar-home" type="button" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20.5 8.3v8.3L12 21l-8.5-4.4V8.3Z"></path><path d="m3.5 8.3 8.5 4.3 8.5-4.3"></path><path d="M12 12.6V21"></path></svg><span>Home</span></button>
+          <button id="bar-inbox" type="button" aria-label="Inbox, nothing needs you"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13 6.6 5h10.8L20 13v6H4Z"></path><path d="M4 13h4.6l1.4 2.6h4l1.4-2.6H20"></path></svg><span>Inbox</span><b id="bar-count" class="bar-count" hidden></b></button>
+          <button id="talk" class="talk" type="button" data-finger aria-label="Hold to talk to Jarvis" hidden><svg class="face" width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="face-one" cx="20" cy="20" r="15.5" pathLength="100" stroke-dasharray="62 100"></circle><circle class="face-two" cx="20" cy="20" r="11.5" pathLength="100" stroke-dasharray="34 100"></circle><circle class="face-core" cx="20" cy="20" r="5.5"></circle></svg><span>Jarvis</span></button>
+          <button id="bar-menu" type="button" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6h14"></path><path d="M5 12h14"></path><path d="M3 18h14"></path></svg><span>Menu</span></button>
         </nav>
       </div>
     </section>

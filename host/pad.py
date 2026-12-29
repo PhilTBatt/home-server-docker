@@ -1792,13 +1792,13 @@ def joining(wait, pace):
         if status == 200 and data is not None:
             name = clean(str(data.get("name", "")))
             print("This server's pad has already joined the hub%s, so nothing was changed and its buttons stay as you set them." % (" as " + name if name else ""), flush=True)
-            print("To join it afresh, remove it on your phone first (More, then Gadgets, then Remove), and run this again.", flush=True)
+            print("To join it afresh, remove it on your phone first (House, then Gadgets, then Remove), and run this again.", flush=True)
             hub.drop()
             return 0
         if wrong_door(status, data):
             print("This server's pad has already joined the hub, but the hub won't take its token over http://localhost, so nothing was changed. Joining again wouldn't help: it would only make a second pad.", file=sys.stderr)
             print("What to check: bash host/pad.sh status", file=sys.stderr)
-            print("To join it afresh all the same, remove it on your phone first (More, then Gadgets, then Remove), and run this again.", file=sys.stderr)
+            print("To join it afresh all the same, remove it on your phone first (House, then Gadgets, then Remove), and run this again.", file=sys.stderr)
             hub.drop()
             return 1
     status, data, _ = hub.ask("POST", "/gadgets/pair/ask", {"kind": "pad", "name": "Game pad"}, key, 5.0)
@@ -1819,7 +1819,7 @@ def joining(wait, pace):
         print("The hub wouldn't start a join%s" % (": " + why + "." if why else " (it answered %d)." % status), file=sys.stderr)
         return 1
     print("The code is %s." % code, flush=True)
-    print("On your phone open More, then Gadgets. Check it shows %s, and tap Allow. Waiting up to 2 minutes." % code, flush=True)
+    print("On your phone open House, then Gadgets. Check it shows %s, and tap Allow. Waiting up to 2 minutes." % code, flush=True)
     until = time.monotonic() + wait
     while time.monotonic() < until:
         time.sleep(pace)

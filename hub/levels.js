@@ -13,7 +13,7 @@ import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, t
 const slowBackMs = 600;
 
 /**
- * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void, leave: (page: string, file: string, instead: boolean) => void, tiles: (tiles: import("./sections.js").Tile[]) => void }} deps
+ * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void, leave: (page: string, file: string, instead: boolean) => void, brief?: (page: string) => string, lifted?: () => readonly string[], drawn?: (page: string) => void, tiles: (tiles: import("./sections.js").Tile[]) => void }} deps
  */
 export function createLevels(deps) {
   /** @type {Set<string>} */
@@ -38,6 +38,9 @@ export function createLevels(deps) {
   /** @type {Map<string, string>} */
   const tapped = new Map();
   let opened = false;
+  let plain = false;
+  /** @type {Map<number, Route>} */
+  const under = new Map();
 
   /**
    * @param {string} id
@@ -86,13 +89,20 @@ export function createLevels(deps) {
     history.go(-by);
   });
 
+  const belowNow = () => {
+    const told = /** @type {{ below?: unknown } | null} */ (history.state)?.below;
+    return typeof told === "string" ? told : undefined;
+  };
+
   /**
    * @param {Route} route
    * @param {number} at
    */
   const put = (route, at) => {
+    const below = at === level ? belowNow() : undefined;
     level = at;
-    next(() => history.replaceState({ level: at }, "", addressOf(route)));
+    under.set(at, route);
+    next(() => history.replaceState({ level: at, ...(below === undefined ? {} : { below }) }, "", addressOf(route)));
   };
 
   /**
@@ -101,7 +111,9 @@ export function createLevels(deps) {
    */
   const push = (route, over) => {
     level += 1;
-    const state = over ? { level, over } : { level };
+    under.set(level, route);
+    const below = under.get(level - 1);
+    const state = over ? { level, over } : { level, ...(below === undefined ? {} : { below: hashOf(below, deps.flags() ?? {}, gone) }) };
     next(() => history.pushState(state, "", addressOf(route)));
   };
 
@@ -119,16 +131,19 @@ export function createLevels(deps) {
     return closed;
   };
 
-  /** @param {import("./sections.js").Page} page */
-  const drawViews = (page) => {
+  /**
+   * @param {import("./sections.js").Page} page
+   * @param {string | null} [shown]
+   */
+  const drawViews = (page, shown = now.view) => {
     const on = deps.flags();
     for (const action of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#page-${page.id} .page-action`))) {
       const { view, card } = action.dataset;
-      action.hidden = (view !== undefined && view !== now.view) || (card !== undefined && (on === null || !cardOn(card, on, gone)));
+      action.hidden = (view !== undefined && view !== shown) || (card !== undefined && (on === null || !cardOn(card, on, gone)));
     }
     if (page.views.length < 2) return;
     const views = on === null ? [] : viewsOn(page, on, gone);
-    for (const view of page.views) byId(`view-${page.id}-${view.id}`).hidden = view.id !== now.view;
+    for (const view of page.views) byId(`view-${page.id}-${view.id}`).hidden = view.id !== shown;
     const box = byId(`segments-${page.id}`);
     box.hidden = views.length < 2;
     const drawn = [...box.children].map((one) => /** @type {HTMLElement} */ (one).dataset.view).join(" ");
@@ -144,7 +159,7 @@ export function createLevels(deps) {
     }
     for (const one of /** @type {HTMLElement[]} */ ([...box.children])) {
       one.textContent = labels.get(`${page.id}/${one.dataset.view}`) ?? views.find((view) => view.id === one.dataset.view)?.name ?? "";
-      one.setAttribute("aria-pressed", String(one.dataset.view === now.view));
+      one.setAttribute("aria-pressed", String(one.dataset.view === shown));
     }
   };
 
@@ -166,14 +181,15 @@ export function createLevels(deps) {
   const lineOf = (page) => {
     const on = deps.flags();
     const views = on === null || page.views.length < 2 ? [] : viewsOn(page, on, gone).map((view) => view.name);
-    return lines.get(page.id) ?? { text: views.length === 0 ? page.about : views.join(" \u00b7 "), look: false };
+    const said = lines.get(page.id);
+    return said !== undefined ? { ...said, live: true } : { text: views.length === 0 ? page.about : views.join(" \u00b7 "), look: false, live: false };
   };
 
   const drawTiles = () => {
     const on = deps.flags();
     const open = on === null ? [] : sectionsOn(on, gone);
-    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors).sort((a, b) => Number(b.file !== undefined) - Number(a.file !== undefined)), { open: (page) => down({ page, view: null }), line: lineOf });
-    deps.tiles(on === null ? [] : tilesOn(on, gone));
+    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors).sort((a, b) => Number(b.file !== undefined) - Number(a.file !== undefined)), { open: (page) => down({ page, view: null }), line: lineOf, brief: deps.brief ?? ((page) => page) });
+    deps.tiles(on === null ? [] : tilesOn(on, gone, deps.lifted?.()));
   };
 
   /**
@@ -206,12 +222,15 @@ export function createLevels(deps) {
   const show = (route, move) => {
     if (move !== "still") scrolled.set(now.page, window.scrollY);
     const was = now;
+    const still = plain;
+    plain = false;
     now = route;
     const swap = () => {
       draw();
       if (move !== "still") window.scrollTo(0, move === "up" ? (scrolled.get(route.page) ?? 0) : 0);
+      deps.drawn?.(route.page);
     };
-    if (!opened || move === "still" || move === "view" || was.page === route.page) swap();
+    if (!opened || still || move === "still" || move === "view" || was.page === route.page) swap();
     else if (move === "down") swapPage({ move, page: byId(`page-${route.page}`), tile: () => tileOf(was.page, route.page) }, swap);
     else swapPage({ move, page: byId(`page-${was.page}`), tile: () => tileOf(route.page, was.page) }, swap);
     if (opened && move === "view") slide(was);
@@ -234,8 +253,12 @@ export function createLevels(deps) {
     }
   };
 
-  /** @param {string} id */
-  const toTab = (id) => {
+  /**
+   * @param {string} id
+   * @param {boolean} [carried]
+   */
+  const toTab = (id, carried = false) => {
+    plain = carried;
     const route = settle({ page: id, view: null });
     const staying = takeStaying();
     closeOvers(0);
@@ -275,7 +298,7 @@ export function createLevels(deps) {
    */
   const down = (asked, tile) => {
     const route = settle(asked);
-    if (isTab(route.page)) return toTab(route.page);
+    if (isTab(route.page) && asked.view === null) return toTab(route.page);
     if (leaves(route, false)) return;
     if (tile === undefined) tapped.delete(route.page);
     else tapped.set(route.page, tile);
@@ -295,10 +318,12 @@ export function createLevels(deps) {
     putStaying(staying);
   };
 
-  const up = () => {
+  /** @param {boolean} [carried] */
+  const up = (carried = false) => {
+    plain = carried;
     returning = leaveOvers();
     if (level > 0) return next(() => history.back());
-    toTab(pageOf(now.page)?.tab ?? "home");
+    toTab(pageOf(now.page)?.tab ?? "home", carried);
     putStaying(returning.splice(0));
   };
 
@@ -354,6 +379,25 @@ export function createLevels(deps) {
     view: toView,
     up,
     refresh,
+    redraw: drawTiles,
+    /** @returns {Route} */
+    below() {
+      const page = pageOf(now.page);
+      const told = belowNow();
+      const known = level > 0 ? (under.get(level - 1) ?? (told === undefined ? undefined : routeFrom(told))) : undefined;
+      return known ?? { page: (page === null ? undefined : wayTo(page).at(-1)) ?? "home", view: null };
+    },
+    covered: () => overs.some((one) => !one.stays),
+    /**
+     * @param {Route} route
+     * @returns {number}
+     */
+    ready(route) {
+      const page = pageOf(route.page);
+      if (page === null) return 0;
+      drawViews(page, settle(route).view);
+      return scrolled.get(route.page) ?? 0;
+    },
     start() {
       const asked = settle(routeFrom(location.hash));
       const page = pageOf(asked.page);
@@ -422,6 +466,11 @@ export function createLevels(deps) {
       else gone.delete(card);
       refresh();
     },
+    /**
+     * @param {string} page
+     * @returns {{ text: string, look: boolean } | null}
+     */
+    said: (page) => lines.get(page) ?? null,
     /**
      * @param {string} page
      * @param {string | null} text

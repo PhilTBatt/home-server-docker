@@ -3,6 +3,11 @@ paths:
   - "api/src/modules/phone/**"
   - "api/src/modules/shared/**"
   - "hub/shared-card.js"
+  - "hub/app-*.js"
+  - "hub/app-look.css"
+  - "hub/place-map.js"
+  - "hub/train-line.js"
+  - "hub/pic-tile.js"
   - "hub/share.html"
   - "hub/share.js"
   - "hub/wall-shared.js"
@@ -70,3 +75,5 @@ paths:
 - Every request the phone's pages make to `/api/` ends by itself (`endAsks` in `hub/ask-ends.js`, called once before anything else, on `settings.html`, `switches.html`, `page-review.html`, `google.html` and `spotify.html` too): `readMostMs` for a read, `sendMostMs` for a save, nothing for a file (a `Blob`). One that may honestly take longer passes a `signal` of its own (`within` in `hub/kept.js`), never a longer shared limit. `loadCard` never reads a card again while its last read is still out, or the older one's failure would be dropped each time and never said. A card with nothing to show yet gets one Loading... line under it (`saysNothingYet` in `app.js`), never on Home.
 - The talk box is a step of the phone's history (`levels.beside`, through `talkShown` in `app.js`, the one way to show or hide it): it goes under any sheet that's open, stays up as he moves between pages, and back shuts it before it leaves the page. Never set `talkSheet.hidden` anywhere else, or its step is left behind and back needs two presses.
 - The music bar while it's paused (`pausedTooLong` in `hub/app.js`): it goes after `pausedBarMs`, counted from when this phone first saw that pause. A pause is known by how far into the song it is, kept in `localStorage` as `music-paused` with the time and nothing else: never put the song's name there.
+- **The app's look (record 0387).** `hub/app-look.css` is linked only from `index.html`, since `style.css` is shared by the other pages. `hub/place-map.js` has each place's colour, each page's picture and the line it says with nothing live (`place-map.test.js` fails for a page without one). `hub/app-leads.js` is the one reader of `GET /wall/look/places` and `/wall/look/home`, every 25 seconds with `WALL` on: `needs` is what counts for him, by the same list as the wall's `forHim`, and guests, a 423 or a change of mode empties all of it. `asked` is false until both have been read, and then Home drops its train, bins and deliveries tiles (`inLeads` in `hub/app-home.js`). A row in the inbox opens a page and does nothing else.
+- `hub/app-tops.js` draws a place's top (`saidFor` is pure): words from the phone's own reads first, so a time never disagrees with the card under it. The canvas pictures are `hub/app-thumbs.js`, loaded once the page is up, and drawn once each: only an open top moves, never with less motion asked for. `hub/app-swipe.js` takes a sideways drag that starts on nothing with its own drag (`touch-action`, a slider, the train, the bars), `hub/app-turn.js` moves the two pages, and `levels.js` still makes the step. `hub/app-places.js` draws the row and the Menu.

@@ -26,7 +26,7 @@ test("every card on the map is in the page, once, inside the page the map puts i
 test("every page on the map is in index.html with its name at the top, and a section has a back button where a tab has none", () => {
   const inApp = pages.filter((one) => one.file === undefined);
   assert.deepEqual(page.querySelectorAll("#dashboard > .tab").map((one) => one.id), inApp.map((one) => `page-${one.id}`));
-  assert.deepEqual(pages.filter((one) => isTab(one.id)).map((one) => one.id), tabIds);
+  assert.deepEqual(pages.filter((one) => isTab(one.id)).map((one) => one.id).sort(), [...tabIds].sort());
   for (const one of inApp) {
     const found = page.getElementById(`page-${one.id}`);
     if (one.id !== "home") assert.equal(found?.querySelector("h1")?.textContent, one.name, one.id);
@@ -37,7 +37,7 @@ test("every page on the map is in index.html with its name at the top, and a sec
 });
 
 test("a section is there only while one of its cards is on, and a tab always is", () => {
-  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["projects", "workshop", "circuits", "pc", "forge", "robots", "explainer", "gadgetstudio", "benchcam", "drive", "room", "gadgets", "health", "security", "settings", "uses"]);
+  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["wall", "projects", "circuits", "pc", "forge", "robots", "explainer", "gadgetstudio", "benchcam", "drive", "gadgets", "health", "security", "uses"]);
   for (const one of pages.filter((each) => !isTab(each.id) && each.file === undefined)) {
     const cards = [one, ...inside(one.id)].flatMap((each) => each.views.flatMap((view) => view.cards));
     assert.ok(sectionsOn(all).includes(one), one.id);

@@ -53,7 +53,7 @@ test("a board's line is what it last said in plain words, with when it was heard
   for (const [id, name, role] of [["", "x", "room"], ["room box", "x", "room"], ["r".repeat(25), "x", "room"], ["room", " ", "room"], ["room", "n".repeat(41), "room"], ["room", "x", "garage"]]) assert.equal(typeof boardAsk(id, name, role), "string", `${id}|${name}|${role}`);
 });
 
-test("the Sensors card is on My room only while the sensors are on, with each board's name, readings, when it was heard and a small trend", async () => {
+test("the Sensors card is on House only while the sensors are on, with each board's name, readings, when it was heard and a small trend", async () => {
   assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "sensors")?.cards, ["sensors-card"]);
   const off = await openPage({ features: { lights: true }, replies: pageReplies() });
   await off.open("room");

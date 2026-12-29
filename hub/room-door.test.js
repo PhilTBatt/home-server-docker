@@ -25,7 +25,7 @@ function sent(page) {
   return page.asks.filter((one) => one.method === "POST" && one.path.startsWith("/api/door")).map((one) => `${one.path} ${JSON.stringify(one.body)}`);
 }
 
-test("the Door card is on My room beside the lights, there only while the door is switched on", async () => {
+test("the Door card is on House beside the lights, there only while the door is switched on", async () => {
   assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "door")?.cards, ["door-card"]);
   const off = await openPage({ features: featuresOf("few"), replies: pageReplies() });
   await off.open("room");

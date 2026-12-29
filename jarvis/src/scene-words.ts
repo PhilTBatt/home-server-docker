@@ -61,7 +61,7 @@ export async function sceneAction(token: string | null, word: SceneWord, signal:
       const said = sceneSaid(fields);
       return said === null ? { say: failed(problem, hubOddWhy), note: "the hub's answer about the scene couldn't be read" } : { say: said };
     }
-    if (status === 404 && fields.error === "There's no scene called that") return { say: `I don't know a scene called ${word.name}.${nearestSay(await namesAt("/scenes", "scenes", { Authorization: `Bearer ${token}` }, signal, url), "I've got")}`, note: "scenes are made on the phone, on the My room page" };
+    if (status === 404 && fields.error === "There's no scene called that") return { say: `I don't know a scene called ${word.name}.${nearestSay(await namesAt("/scenes", "scenes", { Authorization: `Bearer ${token}` }, signal, url), "I've got")}`, note: "scenes are made on the phone, on the House page" };
     if (status === 404) return { say: failed(problem, offInHubWhy), note: scenesOffNote };
     if (status === 409) return { say: "Only the built-in scenes' lights can be set in guest mode." };
     if (status === 423) return { say: "Scenes wait while the hub's locked down. The lights still work." };

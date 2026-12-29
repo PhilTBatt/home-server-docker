@@ -99,7 +99,7 @@ export function showNunchuk(on, levels) {
       if (seen()) void ask();
       if (set !== "app") appHand?.unlight();
     },
-    at: () => (levels.tab() === "wall" ? "app-wall" : "app"),
+    at: () => (levels.wall() ? "app-wall" : "app"),
     async moves(moves) {
       coming ??= import(handFile).then((file) => file.createAppHand(levels), () => null);
       appHand = await coming;

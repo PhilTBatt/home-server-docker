@@ -5,19 +5,21 @@ import { test } from "node:test";
 import { pages, tabIds } from "./sections.js";
 
 const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+const look = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const least = 44;
 
 /**
  * @param {string} selector
+ * @param {string} [sheet]
  * @returns {string}
  */
-function ruleOf(selector) {
-  const start = style.indexOf(`\n${selector} {\n`);
+function ruleOf(selector, sheet = style) {
+  const start = sheet.indexOf(`\n${selector} {\n`);
   assert.notEqual(start, -1, `no rule for ${selector}`);
-  assert.equal(style.indexOf(`\n${selector} {\n`, start + 1), -1, `two rules for ${selector}`);
+  assert.equal(sheet.indexOf(`\n${selector} {\n`, start + 1), -1, `two rules for ${selector}`);
   const from = start + selector.length + 4;
-  return style.slice(from, style.indexOf("\n}", from));
+  return sheet.slice(from, sheet.indexOf("\n}", from));
 }
 
 /**
@@ -47,7 +49,7 @@ function pxOf(rule, name) {
  * @returns {number}
  */
 function barInside(screen) {
-  const side = /^0 (\d+)px /.exec(valueOf(ruleOf(".tabs"), "padding"));
+  const side = /^\d+px (\d+)px /.exec(valueOf(ruleOf(".tabs", look), "padding"));
   assert.ok(side, "the bar's side padding");
   return screen - 2 * Number(side[1]);
 }
@@ -83,34 +85,41 @@ test("the Open the room in 3D link's box is at least 44px tall and takes no more
   assert.equal(valueOf(rule, "margin"), `-${padding[1]}px 0`);
 });
 
-test("the bar is Home, Media, the talk button, Wall and More, in one row, and only the talk button comes and goes", () => {
+test("the bar is Home, Inbox, the talk button and Menu, in one row, and only the talk button comes and goes", () => {
   const nav = /<nav class="tabs"[^>]*>([^]*?)<\/nav>/.exec(html)?.[1] ?? "";
-  const buttons = [...nav.matchAll(/<button id="([a-z-]+)"((?: [a-z-]+(?:="[^"]*")?)*)>[^]*?<\/button>/g)].map((one) => ({ id: one[1], rest: one[2], words: one[0].replace(/<[^>]*>/g, "") }));
-  assert.deepEqual(buttons.map((one) => one.id), ["tab-button-home", "tab-button-media", "talk", "tab-button-wall", "tab-button-more"]);
-  assert.deepEqual(buttons.map((one) => one.words), ["Home", "Media", "", "Wall", "More"]);
+  const buttons = [...nav.matchAll(/<button id="([a-z-]+)"((?: [a-z-]+(?:="[^"]*")?)*)>([^]*?)<\/button>/g)].map((one) => ({ id: one[1], rest: one[2], words: one[3].replace(/<[^>]*>/g, "") }));
+  assert.deepEqual(buttons.map((one) => [one.id, one.words]), [["bar-home", "Home"], ["bar-inbox", "Inbox"], ["talk", "Jarvis"], ["bar-menu", "Menu"]]);
   assert.deepEqual(buttons.filter((one) => / hidden$/.test(one.rest)).map((one) => one.id), ["talk"]);
-  assert.deepEqual(buttons.filter((one) => one.id !== "talk").map((one) => /data-tab="([a-z]+)"/.exec(one.rest)?.[1]), tabIds);
 });
 
-test("every tab button is at least 44px each way at 360px wide, with the talk button and without it", () => {
-  const inside = barInside(360);
-  assert.equal(valueOf(ruleOf(".tabs"), "grid-template-columns"), "repeat(4, minmax(0, 1fr))");
-  const withTalk = /^repeat\(2, minmax\(0, 1fr\)\) (\d+)px repeat\(2, minmax\(0, 1fr\)\)$/.exec(valueOf(ruleOf(".tabs:has(.talk:not([hidden]))"), "grid-template-columns"));
-  assert.ok(withTalk);
-  assert.ok(Number(withTalk[1]) >= pxOf(ruleOf(".tabs .talk"), "width"));
+test("the row along the top has the nine places in the map's order, each at least 44px tall", () => {
+  const nav = /<nav id="places"[^>]*>([^]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  assert.deepEqual([...nav.matchAll(/data-tab="([a-z]+)"[^>]*>([^<]+)</g)].map((one) => [one[1], one[2]]), tabIds.map((id) => [id, pages.find((page) => page.id === id)?.name]));
+  assert.ok(pxOf(ruleOf(".place", look), "height") >= least);
+});
+
+test("every button on the bar is at least 44px each way at 320px wide, with the talk button and without it", () => {
+  const inside = barInside(320);
+  assert.equal(valueOf(ruleOf(".tabs", look), "grid-template-columns"), "repeat(3, minmax(0, 1fr))");
+  assert.equal(valueOf(ruleOf(".tabs:has(.talk:not([hidden]))", look), "grid-template-columns"), "repeat(4, minmax(0, 1fr))");
   assert.ok(inside / 4 >= least);
-  assert.ok((inside - Number(withTalk[1])) / 4 >= least);
-  assert.ok(pxOf(ruleOf(".tabs button"), "height") >= least);
-  assert.ok(pxOf(ruleOf(".tabs .talk"), "height") >= least);
+  assert.ok(pxOf(ruleOf(".tabs button", look), "height") >= least);
+  assert.ok(pxOf(ruleOf(".tabs .talk", look), "height") >= least);
+});
+
+test("everything new to press on the phone is at least 44px each way", () => {
+  for (const name of [".menu-more", ".now-play"]) assert.ok(pxOf(ruleOf(name, look), "width") >= least && pxOf(ruleOf(name, look), "height") >= least, name);
+  for (const name of [".menu-back", ".menu-chip", ".for-you", ".need-act", ".talk-hold"]) assert.ok(pxOf(ruleOf(name, look), "min-height") >= least, name);
+  assert.ok(pxOf(ruleOf(".top-train", look), "width") >= least && pxOf(ruleOf(".top-train", look), "height") >= least);
 });
 
 test("a page ends above the bar, and above what's playing while that shows", () => {
-  const bar = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tabs"), "height"));
+  const bar = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tabs", look), "height"));
   assert.ok(bar);
-  const usual = /^\d+px \d+px calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tab"), "padding"));
+  const usual = /^\d+px \d+px calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(".tab", look), "padding"));
   const playing = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf("#dashboard:has(.now-playing:not([hidden])) .tab"), "padding-bottom"));
   assert.ok(usual && playing);
-  assert.ok(Number(usual[1]) >= Number(bar[1]) + 20, "the talk button stands 20px above the bar");
+  assert.ok(Number(usual[1]) >= Number(bar[1]) + 20, "with a gap under the last thing");
   assert.ok(Number(playing[1]) >= Number(usual[1]) + 62);
 });
 
@@ -132,7 +141,7 @@ test("the shared parts are big enough to tap: a view's segment even with five at
   for (const name of [".pick", ".option", ".see-all", ".fold > summary", ".primary"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
   assert.equal(valueOf(ruleOf(".sheet-close"), "flex"), "0 0 44px");
   for (const tag of html.match(/<button class="sheet-close[^>]*>/g) ?? []) assert.match(tag, /class="sheet-close round" type="button" aria-label="Close"/);
-  assert.equal(html.match(/<dialog [^>]*class="sheet"/g)?.length, html.match(/class="sheet-close /g)?.length);
+  assert.equal(html.match(/<dialog [^>]*class="sheet[" ]/g)?.length, html.match(/class="sheet-close /g)?.length);
 });
 
 test("every dropdown on a form is at least 44px tall, whatever its padding and font make it, like the routine's Starts itself", () => {
@@ -142,7 +151,7 @@ test("every dropdown on a form is at least 44px tall, whatever its padding and f
 });
 
 test("no text on the phone's pages is under 12px, and your things' small buttons are at least 44px tall", () => {
-  for (const name of ["style.css", "board-card.css"]) {
+  for (const name of ["style.css", "board-card.css", "app-look.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?([\d.]+)(px|rem)\b/g)].map((one) => Number(one[1]) * (one[2] === "rem" ? 16 : 1));
     assert.ok(sizes.every((size) => size >= 12), `${name}: ${Math.min(...sizes)}px`);
@@ -233,7 +242,7 @@ test("whatever else is shown dimmer because it's over, gone, delivered or off st
 
 test("nothing on the page moves for someone who's asked their phone for less motion", () => {
   const moving = /(?:^|[;{\s])(?:animation|transition)(?:-[a-z]+)?\s*:/;
-  for (const name of ["style.css", "board-card.css"]) {
+  for (const name of ["style.css", "board-card.css", "app-look.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const still = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{\n[^]*?\n\}\n/g, "");
     assert.doesNotMatch(still, moving, name);

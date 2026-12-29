@@ -1,9 +1,11 @@
 // @ts-check
+import { picTile, sayOn } from "./pic-tile.js";
+import { firstBit, pictures, toneOf } from "./place-map.js";
 import { icon } from "./icons.js";
 
 /**
  * @typedef {import("./sections.js").Page} Page
- * @typedef {{ open: (page: string) => void, line: (page: Page) => { text: string, look: boolean } }} Deps
+ * @typedef {{ open: (page: string) => void, line: (page: Page) => { text: string, look: boolean, live: boolean }, brief: (page: string) => string }} Deps
  */
 
 /**
@@ -29,9 +31,10 @@ export function drawDoors(box, pages, deps) {
   wrap.hidden = pages.length === 0;
   const drawn = [...box.children].map((one) => /** @type {HTMLElement} */ (one).dataset.page).join(" ");
   if (drawn !== pages.map((page) => page.id).join(" ")) {
-    const tile = box.classList.contains("section-tiles");
+    const pictured = box.classList.contains("pic-tiles");
     box.replaceChildren(...pages.map((page) => {
-      const door = /** @type {HTMLButtonElement} */ (made("button", tile ? "section-tile" : "row door"));
+      if (pictured) return picTile({ page: page.id, name: page.name, art: pictures[page.id] ?? "folder", tone: toneOf(page.id), press: () => deps.open(page.id) });
+      const door = /** @type {HTMLButtonElement} */ (made("button", "row door"));
       door.type = "button";
       door.dataset.page = page.id;
       const picture = made("span", `door-icon tone-${page.tone}`);
@@ -46,8 +49,13 @@ export function drawDoors(box, pages, deps) {
   for (const one of box.children) {
     const page = pages.find((each) => each.id === /** @type {HTMLElement} */ (one).dataset.page);
     const line = /** @type {HTMLElement | null} */ (one.querySelector(".door-line"));
-    if (page === undefined || line === null) continue;
+    if (page === undefined) continue;
     const says = deps.line(page);
+    if (one.classList.contains("pic-tile")) {
+      sayOn(/** @type {HTMLElement} */ (one), says.live ? firstBit(says.text) : deps.brief(page.id), says.look);
+      continue;
+    }
+    if (line === null) continue;
     line.textContent = says.text;
     line.classList.toggle("look", says.look);
   }

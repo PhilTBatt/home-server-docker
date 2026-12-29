@@ -4,9 +4,7 @@ import { test } from "node:test";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { cardRules, isTab, pages } from "./sections.js";
-
-const tabs = ["home", "media", "wall", "more"];
+import { cardRules, isTab, pages, tabIds as tabs } from "./sections.js";
 
 /**
  * @param {Awaited<ReturnType<typeof openPage>>} page
@@ -21,7 +19,7 @@ function where(page) {
  * @returns {string[]}
  */
 function tiles(page) {
-  return [...new Set(page.page.querySelectorAll("[data-page]").map((/** @type {any} */ one) => one.dataset.page))];
+  return [...new Set(page.page.querySelectorAll("[data-doors] > :not(.is-away)").map((/** @type {any} */ one) => one.dataset.page))];
 }
 
 /**
@@ -33,15 +31,15 @@ async function openTalkBox(page) {
   assert.equal(page.byId("talk-sheet").hidden, false);
 }
 
-test("the bar is the same four tabs and the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
+test("the row is the same nine places and the bar has the talk button whatever is switched on, and a tab shows its page and marks its button", async () => {
   for (const how of /** @type {const} */ (["none", "few", "all"])) {
     const page = await openPage({ features: featuresOf(how), replies: pageReplies() });
-    assert.deepEqual(page.page.querySelectorAll(".tabs button[data-tab]").filter((/** @type {any} */ one) => !one.hidden).map((/** @type {any} */ one) => one.dataset.tab), tabs, how);
+    assert.deepEqual(page.page.querySelectorAll("#places button[data-tab]").filter((/** @type {any} */ one) => !one.hidden).map((/** @type {any} */ one) => one.dataset.tab), tabs, how);
     assert.equal(page.byId("talk").hidden, how === "none");
     for (const tab of tabs) {
       await page.click(`tab-button-${tab}`);
       assert.equal(where(page), tab);
-      assert.deepEqual(page.page.querySelectorAll('.tabs [aria-current="page"]').map((/** @type {any} */ one) => one.id), [`tab-button-${tab}`]);
+      assert.deepEqual(page.page.querySelectorAll('#places [aria-current="page"]').map((/** @type {any} */ one) => one.id), [`tab-button-${tab}`]);
       assert.equal(page.view.location.hash, tab === "home" ? "" : `#${tab}`);
       assert.equal(page.view.history.length, 1, "tabs take each other's place, so back leaves the app from any of them");
     }
@@ -60,14 +58,14 @@ test("a tile opens its section with Android's back going up to where it was, scr
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   for (const way of ["back", "header"]) {
     page.view.scrollTo(0, 640);
-    await page.click(page.page.querySelector('[data-page="travel"]'));
-    assert.equal(where(page), "travel");
-    assert.equal(page.view.location.hash, "#travel");
+    await page.click(page.page.querySelector('#home-tiles [data-page="lists"]'));
+    assert.equal(where(page), "lists");
+    assert.equal(page.view.location.hash, "#lists");
     assert.equal(page.view.scrolled, 0);
-    assert.equal(page.byId("tab-button-home").getAttribute("aria-current"), "page");
+    assert.equal(page.byId("tab-button-day").getAttribute("aria-current"), "page");
     if (way === "back") await page.back();
     else {
-      await page.click(page.page.querySelector("#page-travel .page-back"));
+      await page.click(page.page.querySelector("#page-lists .page-back"));
       await page.pass(5);
     }
     assert.equal(where(page), "home", way);
@@ -80,18 +78,18 @@ test("a section opened by a link has its own tab under it, so back goes up to th
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
   assert.equal(page.view.history.length, 2);
   await page.back();
-  assert.equal(where(page), "more");
+  assert.equal(where(page), "room");
   const again = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#deals" });
   again.view.history.replaceState({ level: 1 }, "", "#deals");
   await again.click(again.page.querySelector("#page-deals .page-back"));
   await again.pass(5);
-  assert.equal(where(again), "more");
+  assert.equal(where(again), "room");
 });
 
 test("choosing a tab from inside a section leaves nothing behind: back from there leaves the app", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   for (let turn = 0; turn < 3; turn++) {
-    await page.click(page.page.querySelector('[data-page="travel"]'));
+    await page.click(page.page.querySelector('#home-tiles [data-page="lists"]'));
     await page.click("tab-button-media");
     assert.equal(where(page), "media", "the tab shows at once");
     await page.pass(5);
@@ -105,27 +103,27 @@ test("choosing a tab from inside a section leaves nothing behind: back from ther
 
 test("a tap that comes before the browser has gone back isn't lost: the last tab or section tapped is where it ends", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  page.page.querySelector('[data-page="travel"]')?.click();
+  page.page.querySelector('#home-tiles [data-page="lists"]')?.click();
   page.byId("tab-button-media").click();
   page.byId("tab-button-home").click();
-  page.page.querySelector('[data-page="travel"]')?.click();
+  page.page.querySelector('#home-tiles [data-page="lists"]')?.click();
   await page.pass(5);
-  assert.equal(where(page), "travel");
-  assert.equal(page.view.location.hash, "#travel");
+  assert.equal(where(page), "lists");
+  assert.equal(page.view.location.hash, "#lists");
   await page.back();
   assert.equal(where(page), "home");
 });
 
 test("if the browser never goes back, the address is put right anyway", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.click(page.page.querySelector('[data-page="travel"]'));
+  await page.click(page.page.querySelector('#home-tiles [data-page="lists"]'));
   page.view.history.go = () => {};
   await page.click("tab-button-media");
-  assert.equal(page.view.location.hash, "#travel");
+  assert.equal(page.view.location.hash, "#lists");
   await page.pass(1_000);
   assert.equal(page.view.location.hash, "#media");
-  await page.click("tab-button-wall");
-  assert.equal(page.view.location.hash, "#wall");
+  await page.click("tab-button-travel");
+  assert.equal(page.view.location.hash, "#travel");
 });
 
 test("a link to somewhere else opens it while the app is open, as a notification does, and back returns", async () => {
@@ -161,7 +159,7 @@ test("the leave nudge's link says he's on his way once, whether the app was open
 
 test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
   const sections = pages.filter((one) => !isTab(one.id));
-  const always = ["benchcam", "circuits", "drive", "explainer", "forge", "gadgets", "gadgetstudio", "health", "pc", "projects", "robots", "room", "security", "settings", "uses", "workshop"];
+  const always = ["benchcam", "circuits", "drive", "explainer", "forge", "gadgets", "gadgetstudio", "health", "pc", "projects", "robots", "security", "uses", "wall"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(tiles(none).sort(), always);
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
@@ -200,7 +198,7 @@ test("opening the app asks for each thing once, and so does opening a page", asy
 
 test("each page asks only for its own cards when it opens and on the 30 second timer, and nothing while the phone's screen is off", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  const anywhere = ["/api/spotify/playing", "/api/talk/status", "/api/opens", "/api/mode", "/api/lockdown"];
+  const anywhere = ["/api/spotify/playing", "/api/talk/status", "/api/opens", "/api/mode", "/api/lockdown", "/api/wall/look/places", "/api/wall/look/home"];
   const quiet = (/** @type {string[]} */ own) => page.asks.map((one) => one.path.split("?")[0]).filter((path) => !anywhere.includes(path) && !own.includes(path));
   page.forget();
   await page.open("workshop/log");
@@ -287,13 +285,13 @@ test("a refresh leaves a device's half-typed name alone", async () => {
   assert.equal(page.byId("dva-name").value, "Telly in the");
 });
 
-test("with everything on, every card is on some page to see, but the morning's, which waits for a morning", async () => {
+test("with everything on, every card is on some page to see, but the morning's, which waits for a morning, and what needs him, which waits for something that does", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   const shown = new Set();
   await page.tour(() => {
     for (const card of Object.keys(cardRules)) if (page.shown(card)) shown.add(card);
   });
-  assert.deepEqual(Object.keys(cardRules).filter((card) => !shown.has(card)), ["morning-card"]);
+  assert.deepEqual(Object.keys(cardRules).filter((card) => !shown.has(card)), ["morning-card", "needs-card"]);
 });
 
 test("switching one thing off takes its card away and stops what only it asks for, and everything else stays", async () => {
@@ -360,18 +358,18 @@ test("back shuts the talk box before it leaves the page under it, and never leav
   assert.deepEqual(at(), ["", true, 0], "Close leaves nothing behind in the phone's history");
 
   await talk();
-  await page.open("travel");
-  await page.click(page.page.querySelector('#segments-travel [data-view="plan"]'));
+  await page.open("calendar");
+  await page.click(page.page.querySelector('#segments-calendar [data-view="email"]'));
   await page.pass(5);
-  assert.deepEqual(at(), ["#travel/plan", false, 2], "it stays up while he looks round");
+  assert.deepEqual(at(), ["#calendar/email", false, 2], "it stays up while he looks round");
   await page.back();
-  assert.deepEqual(at(), ["#travel/plan", true, 1]);
+  assert.deepEqual(at(), ["#calendar/email", true, 1]);
   await page.back();
   assert.deepEqual(at(), ["", true, 0]);
 
-  await page.open("travel");
+  await page.open("calendar");
   await talk();
-  await page.click(page.page.querySelector("#page-travel .page-back"));
+  await page.click(page.page.querySelector("#page-calendar .page-back"));
   for (let step = 0; step < 4; step++) await page.pass(5);
   assert.deepEqual(at(), ["", false, 1], "the page's own back goes up with the box still open");
   await page.open("media");
@@ -408,7 +406,7 @@ test("the Circuit studio's tile is in the Workshop and opens the studio straight
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.click("tab-button-more");
   assert.equal(page.page.querySelector('#page-more [data-page="circuits"]'), null);
-  await page.click(page.page.querySelector('#page-more [data-page="workshop"]'));
+  await page.click("tab-button-workshop");
   page.view.scrollTo(0, 320);
   await page.click(page.page.querySelector('#page-workshop [data-page="circuits"]'));
   assert.deepEqual(page.view.left, [{ to: "circuits.html?from=app", instead: false, back: "/#workshop" }]);
@@ -420,7 +418,7 @@ test("the Circuit studio's tile is in the Workshop and opens the studio straight
 });
 
 test("a page behind the Workshop or Security, opened by a link, has the page its tile is on under it, and that one's tab under that", async () => {
-  for (const [hash, at, under] of [["#parts", "parts", "workshop"], ["#privacy", "privacy", "security"]]) {
+  for (const [hash, at, under] of [["#privacy", "privacy", "security"]]) {
     const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash });
     assert.deepEqual([where(page), page.view.history.length], [at, 3], hash);
     await page.back();
@@ -428,9 +426,12 @@ test("a page behind the Workshop or Security, opened by a link, has the page its
     await page.back();
     assert.equal(where(page), "more", hash);
   }
+  const parts = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#parts" });
+  await parts.back();
+  assert.equal(where(parts), "workshop", "the Workshop is a place of its own");
   const uses = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#uses" });
   await uses.back();
-  assert.equal(where(uses), "more", "its row is on More, not on the page that shares its place's name");
+  assert.equal(where(uses), "settings");
 });
 
 test("an old link to the studio's page in the app opens the studio, with the app under it and never that link", async () => {

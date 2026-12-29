@@ -2592,7 +2592,7 @@ class Joining(Case):
             os.environ.clear()
             os.environ.update(kept[1])
         self.assertEqual((code, err.getvalue()), (0, ""))
-        self.assertEqual(out.getvalue().splitlines(), ["This server's pad has already joined the hub as Game pad, so nothing was changed and its buttons stay as you set them.", "To join it afresh, remove it on your phone first (More, then Gadgets, then Remove), and run this again."])
+        self.assertEqual(out.getvalue().splitlines(), ["This server's pad has already joined the hub as Game pad, so nothing was changed and its buttons stay as you set them.", "To join it afresh, remove it on your phone first (House, then Gadgets, then Remove), and run this again."])
         self.assertEqual((self.stand.pairing, self.stand.claims, os.stat(self.rig.token).st_mtime_ns), (None, 0, before), "the hub was asked for nothing new")
         self.rig.keep_token("old-pad-token-" + "o" * 29)
         code, out, err = self.join()
@@ -2618,7 +2618,7 @@ class Joining(Case):
                 os.environ.clear()
                 os.environ.update(kept[1])
             self.assertEqual((code, out.getvalue()), (1, ""), door)
-            self.assertEqual(err.getvalue().splitlines(), ["This server's pad has already joined the hub, but the hub won't take its token over http://localhost, so nothing was changed. Joining again wouldn't help: it would only make a second pad.", "What to check: bash host/pad.sh status", "To join it afresh all the same, remove it on your phone first (More, then Gadgets, then Remove), and run this again."])
+            self.assertEqual(err.getvalue().splitlines(), ["This server's pad has already joined the hub, but the hub won't take its token over http://localhost, so nothing was changed. Joining again wouldn't help: it would only make a second pad.", "What to check: bash host/pad.sh status", "To join it afresh all the same, remove it on your phone first (House, then Gadgets, then Remove), and run this again."])
             self.assertEqual((self.stand.pairing, self.stand.claims, os.stat(self.rig.token).st_mtime_ns), (None, 0, before), "the hub was asked for no second pad")
             for secret in (TOKEN, HUB_KEY):
                 self.assertNotIn(secret, out.getvalue() + err.getvalue())

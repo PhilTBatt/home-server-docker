@@ -2,7 +2,7 @@
 
 Two or three turning servos, a Pico and a distance sensor on a small servo, driven from drive mode. This page is how to build one with no printer, what the program does, and the numbers to change once it's built.
 
-The same build, a step at a time on the wall or your phone, is the walk-through called **The robot**. Tell Jarvis "walk me through the robot board", or on your phone open More, My room, Build, and pick it.
+The same build, a step at a time on the wall or your phone, is the walk-through called **The robot**. Tell Jarvis "walk me through the robot board", or on your phone open House, Build, and pick it.
 
 ## What you need
 **Not in your parts yet:** two FS90R turning servos with their wheels, a 4 x AA battery box with bare leads, cable ties, double-sided foam tape, a food tub or thick card about 15 to 20 cm long, a dome-headed bolt about 5 cm long with two nuts for its foot, and, for a plastic tub, a small drill and a bit of scrap wood. For three wheels, later: a third FS90R, and three omni wheels that fit it.
@@ -60,7 +60,7 @@ Do this first, with nothing wired.
 8. Red words come next: PROBLEM IN THONNY'S BACK-END, with EOF in them. That's normal. Close Thonny.
 9. Pull the Pico's lead out and plug it back in. Delete `gadget-setup.py`: your Wi-Fi password is in it.
 10. Leave it plugged in for two or three minutes while it fetches its own program.
-11. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that, on your phone open More, then Workshop, then **Drive mode**.
+11. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that, on your phone open Workshop, then **Drive mode**.
 
 **You should see:** Heard just now, beside the robot on the Gadgets page, and the drive page on your phone.
 

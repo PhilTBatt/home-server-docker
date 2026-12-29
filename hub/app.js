@@ -24,6 +24,11 @@ import { todayFirst, todayRows, todayWords } from "./today.js";
 import { backupLook, backupUnread, drawBackupIcon } from "./backup-card.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
+import { createHome, inLeads, lifted } from "./app-home.js";
+import { createLeads } from "./app-leads.js";
+import { briefOf, createPlaces } from "./app-places.js";
+import { createTops } from "./app-tops.js";
+import { createTurns } from "./app-turn.js";
 import { createHomeTiles } from "./home-tiles.js";
 import { healthFace, newRing, ringPicture, servicesWords, worstFirst } from "./ring.js";
 import { nfcCard } from "./nfc-card.js";
@@ -32,7 +37,7 @@ import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
 import { loadPrintList, redrawPrintList, showPrintListCard } from "./printlist-card.js";
-import { lightsBusy, loadLights, showLightsCard } from "./room-lights.js";
+import { lightsBusy, loadLights, setLights, showLightsCard } from "./room-lights.js";
 import { loadWake, showWakeCard } from "./room-wake.js";
 import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadDoor, showDoorCard } from "./room-door.js";
@@ -97,6 +102,7 @@ import { asideWords, clearLoad, sayLoad, sayWrong } from "./load-line.js";
 import { createHunt, huntKindName } from "./deals-hunt.js";
 import { createIdeas } from "./deals-ideas.js";
 import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, listingView, partTypeName, searchesTitle, sellerFacts, typesFound, unreadList } from "./deals-list.js";
+import { drawPictures } from "./app-picture.js";
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
 import { createFormKey, saveKeyHeader } from "./save-key.js";
@@ -106,7 +112,7 @@ import { keepAnswersInSight } from "./answer-in-sight.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText, withBuses } from "./train-rows.js";
 import { cardOn, cardRules, guestCardsOn, pageOf, tabIds, tiles } from "./sections.js";
-import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
+import { forgetTile, onTileRead, tileFailed, tileRead, tileSeen } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { askMostMs, backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
@@ -708,7 +714,7 @@ const playingTitle = byId("playing-title");
 const playingDevice = byId("playing-device");
 const playingPause = /** @type {HTMLButtonElement} */ (byId("playing-pause"));
 const playingNext = /** @type {HTMLButtonElement} */ (byId("playing-next"));
-const tabButtons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll(".tabs button[data-tab]")]);
+const tabButtons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll("#places button[data-tab]")]);
 const talkButton = /** @type {HTMLButtonElement} */ (byId("talk"));
 const talkSheet = byId("talk-sheet");
 const talkStatus = byId("talk-status");
@@ -793,9 +799,50 @@ const kept = createKept({
 });
 const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
-onTileRead(homeTiles.draw);
-const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: homeTiles.show });
+onTileRead(readHeard);
+/** @type {ReturnType<typeof createLeads>} */
+const leads = createLeads({
+  fetch: (path) => fetch(path, { cache: "no-store" }),
+  heard: () => {
+    levels.redraw();
+    readHeard();
+  },
+});
+const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: (shown) => {
+  homeTiles.show(shown);
+  places.drew();
+}, brief: (page) => briefOf(page, leads.now()).says, drawn: pageDrawn, lifted: () => (leads.now().asked ? [...lifted, ...inLeads] : lifted) });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
+const places = createPlaces({ flags: () => knownFeatures, gone: () => levels.allGone(), said: levels.said, go: goTo, open: sheets.open, now: () => levels.now() }, () => leads.now());
+const turns = createTurns({ area: dashboard, levels, row: places, drawn: pageDrawn });
+/** @type {import("./app-home.js").Playing | null} */
+let playingNow = null;
+const tops = createTops({ leads: () => leads.now(), view: () => levels.now().view, seen: tileSeen, playing: () => playingNow });
+const home = createHome({
+  leads: () => leads.now(),
+  seen: tileSeen,
+  on: (card) => knownFeatures !== null && cardOn(card, knownFeatures, levels.allGone()),
+  playing: () => playingNow,
+  go: goTo,
+  open: openTile,
+  play: (button) => void controlPlaying(playingNow?.on === true ? "pause" : "play", button),
+  light: async (id, on) => {
+    const wrong = await setLights(id, { on });
+    if (wrong !== "") sayHome(wrong);
+  },
+});
+
+/** @param {string} page */
+function pageDrawn(page) {
+  tops.ready(page);
+  drawPictures(byId(`page-${page}`));
+}
+
+function readHeard() {
+  homeTiles.draw();
+  home.draw();
+  tops.drew();
+}
 dropSecondTaps(document);
 keepAnswersInSight(["page-projects", "page-parts", "page-workshop"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
 const dayMapCard = createDayMapCard(sheets);
@@ -838,6 +885,10 @@ function showView(loggedIn) {
   readingFeatures.run += 1;
   if (!loggedIn) leaveTalk();
   if (!loggedIn) void kept.forget();
+  if (!loggedIn) {
+    leads.forget();
+    leadsAt = -leadsEveryMs;
+  }
   if (!loggedIn) levels.leaveOvers();
   if (!loggedIn) talkAway = null;
   if (!loggedIn) stopScan();
@@ -2022,6 +2073,8 @@ function readAllAgain() {
 
 function guestsChanged() {
   guestTurns += 1;
+  leads.forget();
+  leadsAt = -leadsEveryMs;
   if (modeSeen === "guest") {
     void kept.forget();
     sheets.closeRead();
@@ -2850,6 +2903,20 @@ const findBox = createFindBox({
   fetchReply,
 });
 
+const menuNeeds = ["make-card", "lockdown-card", "home-devices", "image-updates"];
+
+function openMenu() {
+  places.menu(byId("bar-menu"));
+  void loadCards(menuNeeds);
+}
+
+/** @param {import("./sections.js").Route} route */
+function goTo(route) {
+  if (levels.now().page !== route.page) return levels.down(route);
+  levels.leaveOvers();
+  if (route.view !== null) levels.view(route.view);
+}
+
 /**
  * @param {string} tile
  * @param {import("./sections.js").Route} route
@@ -2894,6 +2961,10 @@ function pageShown(route, move) {
   if (route.page !== "gadgets") stopGadgets();
   if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
   wandTab(route.page === "wall" && route.view === "wand");
+  turns.rest();
+  places.shown(!counting);
+  home.draw();
+  tops.shown(route.page);
   refreshHome();
 }
 
@@ -3098,7 +3169,7 @@ function showHome(features) {
   showInboxFrom();
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
-  showNunchuk(features.driveMode === true, { tabs: tabIds, tab: () => pageOf(levels.now().page)?.tab ?? "home", toTab: levels.tab, up: levels.up });
+  showNunchuk(features.driveMode === true, { tabs: tabIds, tab: () => pageOf(levels.now().page)?.tab ?? "home", toTab: levels.tab, up: levels.up, wall: () => levels.now().page === "wall", menu: openMenu });
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
   showParts(features.parts === true, sheets);
@@ -3142,11 +3213,13 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
-  home: [...tiles.flatMap((tile) => tile.cards), "nfc-card"],
+  home: [...tiles.flatMap((tile) => tile.cards), "nfc-card", "lights-card"],
+  day: ["calendar-card"],
+  room: ["home-devices"],
   media: ["downloads-card"],
   calendar: ["mail-card"],
   workshop: ["modellib-card"],
-  more: ["make-card", "doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
+  more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "image-updates"],
 };
 
 /** @typedef {{ every: number, load: (tapped: boolean) => unknown, busy?: () => boolean, host?: string }} CardLoad */
@@ -3186,6 +3259,7 @@ const cardLoads = {
   "changes-card": { every: 0, load: () => loadChanges() },
   "bins-card": { every: 0, load: () => loadBins(kept) },
   "countdowns-card": { every: 0, load: () => loadCountdowns() },
+  "needs-card": { every: Number.POSITIVE_INFINITY, load: async () => true },
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
   "shared-card": { every: 0, load: () => loadShared() },
   "cantdo-card": { every: 0, load: () => loadCantDo() },
@@ -3351,12 +3425,19 @@ async function loadCards(ids) {
   await Promise.all(ids.map((id) => loadCard(id)));
 }
 
+const leadsEveryMs = 25_000;
+let leadsAt = -leadsEveryMs;
+
 function refreshHome() {
   if (document.hidden || knownFeatures === null || dashboard.hidden) return;
   void loadCard("spotify-card");
+  if (knownFeatures.wall === true && Date.now() - leadsAt >= leadsEveryMs) {
+    leadsAt = Date.now();
+    void leads.read();
+  }
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
-  homeTiles.draw();
+  readHeard();
   void loadCards(["mode", ...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 
@@ -3747,6 +3828,7 @@ function hubLocked(locked) {
   else readAllAgain();
   emailLocked(locked);
   if (locked) {
+    leads.forget();
     recentSheet.hide();
     hushTalk("locked");
   } else unhushTalk("locked");
@@ -4344,6 +4426,8 @@ async function loadPlaying() {
   const got = await fetchReply("/api/spotify/playing", "Couldn't check Spotify");
   if ("text" in got || !isPlayingNow(got.reply)) {
     nowPlaying.hidden = true;
+    playingNow = null;
+    readHeard();
     spotifyNow.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
     return false;
   }
@@ -4356,6 +4440,8 @@ async function loadPlaying() {
   playingPause.setAttribute("aria-label", playing.playing ? "Pause" : "Play");
   playingTitle.textContent = words;
   playingDevice.textContent = playing.device === null ? "" : `On ${playing.device.name}`;
+  playingNow = item === null || nowPlaying.hidden ? null : { name: item.name, by: item.by.join(", "), on: playing.playing };
+  readHeard();
 }
 
 /**
@@ -4423,6 +4509,9 @@ async function findPhone() {
 }
 
 for (const button of tabButtons) button.addEventListener("click", () => levels.tab(button.dataset.tab ?? "home"));
+byId("bar-home").addEventListener("click", () => levels.tab("home"));
+byId("bar-inbox").addEventListener("click", () => goTo({ page: "jarvis", view: "inbox" }));
+byId("bar-menu").addEventListener("click", openMenu);
 for (const button of document.querySelectorAll(".page-back")) button.addEventListener("click", () => levels.up());
 
 async function loadTalkStatus() {
@@ -4780,7 +4869,9 @@ const hold = createHoldTalk({
   lookAgain: () => void loadTalkStatus(),
   open: openTalk,
   say: (words) => void (talkStatus.textContent = words),
-  recording: (on) => void talkButton.classList.toggle("recording", on),
+  recording: (on) => {
+    for (const button of [talkButton, byId("talk-hold")]) button.classList.toggle("recording", on);
+  },
   async extra(pointing) {
     /** @type {Record<string, string>} */
     const headers = pointing === null ? {} : { "talk-pointing": pointing };
@@ -5026,25 +5117,27 @@ function letTalkGo() {
   if (!think.letGo()) void hold.finish();
 }
 
-talkButton.addEventListener("pointerdown", (event) => {
-  event.preventDefault();
-  talkButton.setPointerCapture(event.pointerId);
-  holdTalk();
-});
-talkButton.addEventListener("pointerup", letTalkGo);
-talkButton.addEventListener("pointercancel", letTalkGo);
-talkButton.addEventListener("lostpointercapture", letTalkGo);
-talkButton.addEventListener("contextmenu", (event) => event.preventDefault());
-talkButton.addEventListener("keydown", (event) => {
-  if (event.key !== " " && event.key !== "Enter") return;
-  event.preventDefault();
-  if (!event.repeat) holdTalk();
-});
-talkButton.addEventListener("keyup", (event) => {
-  if (event.key !== " " && event.key !== "Enter") return;
-  event.preventDefault();
-  letTalkGo();
-});
+for (const button of [talkButton, /** @type {HTMLButtonElement} */ (byId("talk-hold"))]) {
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    holdTalk();
+  });
+  button.addEventListener("pointerup", letTalkGo);
+  button.addEventListener("pointercancel", letTalkGo);
+  button.addEventListener("lostpointercapture", letTalkGo);
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) holdTalk();
+  });
+  button.addEventListener("keyup", (event) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    letTalkGo();
+  });
+}
 const nfcTags = nfcCard({
   modeOf: (reply) => (isModeNow(reply) ? reply.mode : null),
   trainLine: (reply) => {

@@ -88,20 +88,22 @@ test("Jarvis's talk button and his yes are only ever for a finger", async () => 
   assert.deepEqual([it.lit(), pressed], [["one"], []]);
 });
 
-test("Z held and leaned goes round the tabs, holding C opens More, and C goes back up", async () => {
+test("Z held and leaned goes round the tabs, holding C opens the Menu and shuts it again, and C goes back up", async () => {
   const it = await opened();
   const at = () => it.page.view.location.hash;
   await it.does("next");
-  assert.match(at(), /^#media/);
+  assert.match(at(), /^#day/);
   await it.does("previous");
   await it.does("previous");
-  assert.match(at(), /^#more/);
+  assert.match(at(), /^#settings/);
   await it.does("next");
   await it.does("more");
-  assert.match(at(), /^#more/);
+  assert.equal(it.page.byId("menu-sheet").open, true);
+  await it.does("more");
+  assert.equal(it.page.byId("menu-sheet").open, false);
   await it.page.open("gadgets");
   await it.does("back");
-  assert.match(at(), /^#more/);
+  assert.match(at(), /^#room/);
 });
 
 test("it tells the hub which part of the app is in front, and lets go of the highlight when it's given something else to work", async () => {

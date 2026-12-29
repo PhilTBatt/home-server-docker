@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { openPage } from "./page-rig.js";
-import { pageOf, routeFrom } from "./sections.js";
+import { isTab, pageOf, routeFrom } from "./sections.js";
 import { settingsLinks } from "./settings-view.js";
 
 const read = (/** @type {string} */ path) => readFileSync(new URL(`../api/src/modules/${path}`, import.meta.url), "utf8");
@@ -34,7 +34,7 @@ test("a tap on a notification lands on its page with the app open or shut, and b
       await page.pass(5);
       assert.equal(page.shown(`page-${id}`), true, name);
       if (view !== undefined) assert.equal(page.byId(`view-${id}-${view}`).hidden, false, name);
-      if (hash === "" || id === "media") continue;
+      if (hash === "" || isTab(id)) continue;
       await page.click(page.page.querySelector(`#page-${id} .page-back`));
       await page.pass(5);
       assert.equal(page.shown(how === "shut" ? `page-${pageOf(id)?.tab}` : "page-home"), true, `${name}, ${how}`);

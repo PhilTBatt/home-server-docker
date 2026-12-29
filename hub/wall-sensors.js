@@ -124,7 +124,7 @@ function boxTile(part) {
  */
 export function sensorsView(page, now) {
   if (page.guest === true) return { headline: "Not shown to guests", sub: "What the sensors say is private while guests are here", tone: "quiet", big: null, tiles: [] };
-  if (page.boards === 0) return { headline: "No boards yet", sub: "Build one in the circuit studio, then add it on your phone under More, My room", tone: "quiet", big: null, tiles: [] };
+  if (page.boards === 0) return { headline: "No boards yet", sub: "Build one in the circuit studio, then add it on your phone under House", tone: "quiet", big: null, tiles: [] };
   const room = page.room;
   const big = room === null ? null : { temp: room.temp === null ? "\u2013" : `${room.temp.toFixed(1)}\u00b0`, humidity: room.humidity === null ? "" : `${Math.round(room.humidity)}% humidity`, label: room.quiet ? `${room.name} \u00b7 not heard from` : room.name, quiet: room.quiet };
   /** @type {Tile[]} */

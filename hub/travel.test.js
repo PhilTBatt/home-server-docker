@@ -54,7 +54,7 @@ test("Travel's views follow their switches: no control with only the trains on, 
   }
 });
 
-test("choosing a view shows its cards and no others, asks for them, and takes its place in the phone's history so back still goes up", async () => {
+test("choosing a view shows its cards and no others, asks for them, and takes its place in the phone's history so it leaves no step of Back", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.open("travel");
   assert.equal(page.asked("/api/commute"), 0);
@@ -65,21 +65,20 @@ test("choosing a view shows its cards and no others, asks for them, and takes it
   assert.equal(page.asked("/api/commute"), 1);
   assert.equal(page.view.location.hash, "#travel/stats");
   assert.equal(page.view.history.length, steps);
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
   const linked = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#travel/boards" });
   assert.equal(linked.shown("board-card"), true);
   assert.equal(linked.asked("/api/trains"), 0, "the next train isn't asked for while the boards show");
 });
 
-test("on a day at home the next train's card and its view go, and Travel goes with them when there's nothing else in it", async () => {
+test("on a day at home the next train's card and its view go, and so does every tile that opens it", async () => {
   const replies = { ...pageReplies(), "/api/office-days": { days: ["tue"], today: { day: "2026-12-14", weekday: "mon", office: false, oneOff: false }, tomorrow: { day: "2026-12-15", weekday: "tue", office: true, oneOff: false }, next: { day: "2026-12-15", weekday: "tue" } } };
   const page = await openPage({ features: { trains: true, commute: true }, replies });
   await page.open("travel");
   await page.settle();
   assert.deepEqual([page.shown("train-card"), page.shown("commute-card")], [false, true]);
   const alone = await openPage({ features: { trains: true }, replies });
-  assert.equal(alone.page.querySelector('[data-page="travel"]'), null);
+  assert.deepEqual(alone.page.querySelectorAll('.tab [data-page="travel"]').filter((/** @type {any} */ one) => !one.hidden).length, 0);
   await alone.pass(5);
   assert.equal(alone.shown("page-home"), true);
 });
@@ -251,8 +250,7 @@ test("a sheet closes on back, on its close button, on a tap above it and on a sw
   await page.pass(5);
   assert.equal(sheet.open, true, "a tap inside it, or a short drag, leaves it open");
   await page.back();
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  assert.deepEqual([sheet.open, page.view.history.at], [false, 0]);
 });
 
 test("forward never opens a closed sheet's empty step, a reload with one open lands on the page under it, and a lost login closes it", async () => {
@@ -264,9 +262,6 @@ test("forward never opens a closed sheet's empty step, a reload with one open la
   page.view.history.go(1);
   await page.pass(20, 2);
   assert.deepEqual([page.view.history.at, page.byId("pick-sheet").open, page.shown("board-card")], [at, false, true]);
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
-  await page.open("travel/boards");
   await page.click("board-names");
   page.replies["/api/talk/status"] = () => replied(401, {});
   await page.pass(31_000);

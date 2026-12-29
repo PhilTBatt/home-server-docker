@@ -18,7 +18,7 @@ const circuit = { kind: /** @type {const} */ ("circuit"), id: "0a1b2c3d", name: 
  * @param {string} place
  * @returns {string[]}
  */
-const doors = (page, place) => page.page.querySelectorAll(`[data-doors="${place}"] [data-page]`).filter(page.shown).map((/** @type {any} */ one) => one.querySelector(".door-name").textContent);
+const doors = (page, place) => page.page.querySelectorAll(`[data-doors="${place}"] > :not(.is-away)`).filter(page.shown).map((/** @type {any} */ one) => one.querySelector(".pic-name").textContent);
 
 /**
  * @param {unknown} last
@@ -42,16 +42,16 @@ test("the Workshop opens on Make: what was last worked on at the top, then the s
 test("a page marks itself as a studio with its place alone, and the Workshop draws every one that has a file before the rest", () => {
   const studios = pages.filter((one) => one.place === "workshop" && one.file !== undefined);
   assert.ok(studios.length >= 2);
-  assert.ok(studios.every((one) => one.tab === "more" && one.views.length === 0));
+  assert.ok(studios.every((one) => one.tab === "workshop" && one.views.length === 0));
   assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /id="view-workshop-make"[^]*data-doors="workshop"[^]*id="view-workshop-print"/);
 });
 
-test("the tile on More says it too, and goes back to the tabs' names when there's nothing, or the hub can't say", async () => {
-  const line = (/** @type {any} */ page) => page.page.querySelector('#page-more [data-page="workshop"] .door-line').textContent;
-  const views = "Make \u00b7 Print \u00b7 Models \u00b7 Filament \u00b7 Log";
+test("the Menu's tile says it too, and goes back to what the place is for when there's nothing, or the hub can't say", async () => {
+  const line = (/** @type {any} */ page) => page.page.querySelector('#menu-places [data-page="workshop"] .pic-line').textContent;
+  const views = "Make things";
   for (const [last, says] of /** @type {const} */ ([[{ guest: false, last: circuit }, "Carry on: Night light"], [{ guest: false, last: null }, views], [{ guest: true, last: null }, views], [offline, views], [() => replied(500, { error: "starting" }), views]])) {
     const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/projects/last": last } });
-    await page.click("tab-button-more");
+    await page.click("bar-menu");
     assert.equal(line(page), says);
   }
 });
@@ -67,9 +67,10 @@ test("with nothing made yet, or guests here, there's no line to carry on with an
   assert.match((await workshop(() => replied(423, { error: "locked down" }))).text("make-status"), /locked down/);
 });
 
-test("guests arriving takes the name off the page and off More's tile at once", async () => {
+test("guests arriving takes the name off the page and off the Menu's tile at once", async () => {
   const page = await workshop({ guest: false, last: circuit });
-  const line = () => page.page.querySelector('#page-more [data-page="workshop"] .door-line').textContent;
+  const line = () => page.page.querySelector('#menu-places [data-page="workshop"] .pic-line').textContent;
+  await page.click("bar-menu");
   assert.equal(line(), "Carry on: Night light");
   /** @type {(value: unknown) => void} */
   let answer = () => {};

@@ -131,7 +131,7 @@ test("a tags card that couldn't be read at first says nothing about it once it h
 
 test("a trial hub says it's one above every tab, and the real hub says nothing", async () => {
   const page = await openPage({ features: { trial: true }, replies: pageReplies() });
-  for (const tab of ["more", "wall", "media", "home"]) {
+  for (const tab of ["more", "travel", "media", "home"]) {
     await page.click(`tab-button-${tab}`);
     assert.deepEqual([page.shown("trial-line"), /^This is the trial hub on the new server\. Everything that acts is off here: .*Anything you change here is thrown away when the last copy is made\.$/.test(page.text("trial-line"))], [true, true], tab);
   }
@@ -141,7 +141,7 @@ test("a trial hub says it's one above every tab, and the real hub says nothing",
 
 test("when the hub can't say what's switched on, every tab says so, and the line goes once it can", async () => {
   const page = await openPage({ replies: { ...pageReplies(), "/api/system/features": () => replied(500, { error: "starting" }) }, hash: "#health" });
-  for (const tab of ["more", "wall", "media", "home"]) {
+  for (const tab of ["more", "travel", "media", "home"]) {
     await page.click(`tab-button-${tab}`);
     assert.deepEqual([page.text("switches-late"), page.shown("switches-late")], ["Couldn't load the switches: the API replied 500. Trying again.", true], tab);
   }
@@ -185,8 +185,7 @@ test("every press of Back does something, even after a link arrives with a sheet
   await page.back();
   await page.pass(50);
   assert.equal(page.shown("page-travel"), true);
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
 });
 
 test("a view that shares another's answer shows its loading bars and its Try again with it", async () => {
@@ -282,8 +281,7 @@ test("opening a page or a research report brings it into view, and Back or Close
       assert.deepEqual([box.hidden, page.view.scrollY, page.shown("page-jarvis"), page.byId("cpg-report").children.length, page.byId("cpg-frame").querySelectorAll("iframe").length], [true, 1500, true, 0, 0], `${id} ${shut}`);
     }
   }
-  await page.back();
-  assert.equal(page.shown("page-home"), true, "no steps of Back are left over");
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
 });
 
 test("a page from Claude opens at a size that can be read, from its left edge each time", async () => {
@@ -344,8 +342,8 @@ test("opening one page after another is one step of Back, and the last one's the
   await openClaudePage(page, "d");
   await page.click("cpg-close");
   assert.equal(page.view.scrollY, 1200, "back to the row it was opened from, with the box above it gone");
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  await page.pass(5);
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
 });
 
 test("a page that closes by itself, at its own time, doesn't move you or leave a step of Back behind", async () => {
@@ -355,8 +353,7 @@ test("a page that closes by itself, at its own time, doesn't move you or leave a
   page.view.scrollTo(0, 700);
   await page.pass(62_000, 1_000);
   assert.deepEqual([page.byId("cpg-open").hidden, page.view.scrollY], [true, 700]);
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
 });
 
 test("an open page goes when it's forgotten or no longer in the list, as with guests here, and stays through a refresh or being kept", async () => {
@@ -377,8 +374,7 @@ test("an open page goes when it's forgotten or no longer in the list, as with gu
   page.replies["/api/canvas/pages"] = { drafts: [], kept: [] };
   await page.pass(31_000, 10_000);
   assert.deepEqual([page.byId("cpg-open").hidden, page.byId("cpg-report").children.length], [true, 0], "guests don't get to read it");
-  await page.back();
-  assert.equal(page.shown("page-home"), true);
+  assert.equal(page.view.history.at, 0, "no steps of Back are left over");
 });
 
 test("an open page is told apart from one with the same name by who sent it, and from its own kept copy when one's forgotten", async () => {

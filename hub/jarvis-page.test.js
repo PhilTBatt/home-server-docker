@@ -17,7 +17,7 @@ test("Jarvis has a view for each thing that's on: his inbox with the shared thin
   assert.deepEqual(await of({ shared: true }), []);
   assert.deepEqual(await of({ nfc: true }), []);
   assert.deepEqual(await of({ phoneInbox: true, nfc: true }), ["Inbox 3", "Routines"]);
-  assert.deepEqual(await of(featuresOf("all")), ["Inbox 3", "Say", "Routines", "Claude"]);
+  assert.deepEqual(await of(featuresOf("all")), ["Say", "Inbox 3", "Routines", "Claude"]);
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#jarvis/routines" });
   assert.deepEqual([page.shown("routines-card"), page.shown("nfc-card"), page.shown("inbox-card")], [true, true, false]);
 });

@@ -172,6 +172,11 @@ class PageWindow extends PageTarget {
     return this.scrolled;
   }
 
+  /** @returns {Partial<CSSStyleDeclaration>} */
+  getComputedStyle() {
+    return {};
+  }
+
   /** @param {string} question */
   confirm(question) {
     this.confirmed.push(question);
@@ -328,7 +333,10 @@ export async function openPage(options = {}) {
     },
     open,
     async tour(/** @type {(where: string) => unknown} */ visit) {
+      const been = new Set();
       const look = async (/** @type {string} */ id) => {
+        if (been.has(id)) return;
+        been.add(id);
         await open(id);
         const box = page.getElementById(`segments-${id}`);
         const segments = box === null || !shown(box) ? [] : box.children.map((one) => one.dataset.view);
@@ -340,7 +348,7 @@ export async function openPage(options = {}) {
         await open(id);
         for (const door of new Set(page.querySelectorAll(`#page-${id} [data-page]`).filter(shown).map((one) => one.dataset.page ?? ""))) await look(door);
       };
-      for (const tab of page.querySelectorAll(".tabs [data-tab]").map((one) => one.dataset.tab ?? "")) await look(tab);
+      for (const tab of page.querySelectorAll("#places [data-tab]").map((one) => one.dataset.tab ?? "")) await look(tab);
     },
     async back() {
       view.history.back();

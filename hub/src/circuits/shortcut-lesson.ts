@@ -144,7 +144,7 @@ function guideOf(meter: string[]): BuildGuide {
       "If you fitted dial 1, turn it. Done when: the screen shows Lights and a number that follows the dial, with a bar under it.",
       "For the buzz motor, once it's wired: its last lines in the wiring and its checks are all done with the USB lead out. Then plug the pad back in, and on the Gadgets page tap What's fitted under it, tick Buzz motor and tap Save what's fitted. When it says Update ready, tap Update now. Done when: a key that works gives one short buzz.",
       "Where it will live: unplug the laptop and feed it from a USB charger, or from the battery box with three AA cells in it, each one's flat minus end against the spring. Done when: keys still work with the laptop shut.",
-      "A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Shortcut pad case and knob under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the keypad, the dial's shaft and the screen all show through the lid.",
+      "A case: on the phone, Workshop, Models, Design something with Claude, then pick Shortcut pad case and knob under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the keypad, the dial's shaft and the screen all show through the lid.",
     ],
     code: shortcutCode,
     trouble: [

@@ -29,7 +29,7 @@ function sent(page) {
   return page.asks.filter((one) => one.method !== "GET" && one.path.startsWith("/api/guides")).map((one) => `${one.method} ${one.path} ${JSON.stringify(one.body ?? null)}`);
 }
 
-test("the walk-through card is on My room with no switch: with none open it lists each one as a button", async () => {
+test("the walk-through card is on House with no switch: with none open it lists each one as a button", async () => {
   assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "build")?.cards, ["guide-card"]);
   const page = await roomWith();
   assert.deepEqual([page.shown("page-room"), page.shown("guide-card"), page.shown("guide-none"), page.shown("guide-open"), page.asked("/api/guides")], [true, true, true, false, 1]);

@@ -204,9 +204,9 @@ test("the list under the drawing has the buttons that do something, the ones he'
   assert.deepEqual(spareButtons({ ...pad, kind: "shortcuts", names: ["k1", "k2"], buttons: {}, changed: [], seen: [] }), []);
 });
 
-test("Gadgets is a page under More with your things, always there, with a picture that's been drawn; it's on no tile, and the card empties for guests", async () => {
+test("Gadgets is a page under House, always there, with a picture that's been drawn; it's on no tile, and the card empties for guests", async () => {
   const mine = pageOf("gadgets");
-  assert.deepEqual([mine?.tab, mine?.place, mine?.name, mine?.views.map((view) => view.cards)], ["more", "things", "Gadgets", [["gadgets-card"]]]);
+  assert.deepEqual([mine?.tab, mine?.place, mine?.name, mine?.views.map((view) => view.cards)], ["room", "room", "Gadgets", [["gadgets-card"]]]);
   assert.ok(iconNames.includes(mine?.icon ?? ""));
   assert.equal(pages.filter((one) => one.place === "home" || one.place === "tab").some((one) => one.views.some((view) => view.cards.includes("gadgets-card"))), false);
   assert.equal(cardRules["gadgets-card"]({}), true);

@@ -158,10 +158,10 @@ test("a second tap before the first move is over lands where the second one goes
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), motion: "on" });
   tileFrom(page, "train")?.click();
   page.byId("tab-button-media").click();
-  page.byId("tab-button-wall").click();
+  page.byId("tab-button-jarvis").click();
   await page.settle();
   await page.pass(400);
-  assert.equal(page.shown("page-wall"), true);
+  assert.equal(page.shown("page-jarvis"), true);
   assert.equal(page.page.querySelectorAll("#dashboard > .tab").filter((one) => page.shown(one)).length, 1);
   assert.deepEqual([moving(page), page.page.documentElement.dataset.move], [[], undefined]);
 });

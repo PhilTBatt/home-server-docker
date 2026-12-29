@@ -18,7 +18,7 @@ export const faultWords: Record<StopWhy, string> = {
 export function faultNote(why: StopWhy): Notification {
   return {
     title: "The door stopped with a fault",
-    message: `The door stopped because ${faultWords[why]}. It has been told to open and won't close again until you clear the fault on the My room page. Check the doorway and the dogs first.`,
+    message: `The door stopped because ${faultWords[why]}. It has been told to open and won't close again until you clear the fault on the House page. Check the doorway and the dogs first.`,
     tags: "door",
     priority: 5,
     urgent: true,

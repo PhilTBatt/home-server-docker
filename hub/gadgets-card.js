@@ -857,7 +857,7 @@ function showWith(how, value) {
   number.hidden = !counts;
   if (picks) {
     const list = takes === "page" ? choices.pages : takes === "scene" ? choices.scenes : (choices.playlists ?? []);
-    const none = takes === "page" ? "The wall has no pages to pick from right now" : takes === "scene" ? "There are no scenes to pick from: make one on My room" : playlistsSay || playlistsWaitSays;
+    const none = takes === "page" ? "The wall has no pages to pick from right now" : takes === "scene" ? "There are no scenes to pick from: make one on House" : playlistsSay || playlistsWaitSays;
     part(`gadgets-${how}-choice-label`).textContent = list.length === 0 ? none : takesLabels[takes];
     const known = typeof value === "string" && !list.some((one) => one.id === value) ? [{ id: value, name: takes === "page" ? pageWords(value, list) : takes === "scene" ? value : choices.playlists === null ? "the playlist it has now" : playlistWords(value, list) }] : [];
     choice.replaceChildren(...[...known, ...list].map((one) => {

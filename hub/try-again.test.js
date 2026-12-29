@@ -97,6 +97,7 @@ const without = {
   "jny-card": "it asks only what he types",
   "tsh-card": "it asks only when he taps",
   "room-twin-card": "it's a link",
+  "needs-card": "the app asks for what needs him every 25 seconds by itself, whatever page he's on",
   "wand-card": "it asks every second or two by itself",
   "nunchuk-card": "it asks every second or two by itself",
   "health-card": "it's drawn from Health's cards",

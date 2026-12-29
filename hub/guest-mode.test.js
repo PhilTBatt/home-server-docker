@@ -98,7 +98,8 @@ test("switching guest mode on from this phone hides every private card and tile 
   await page.click("mode-pill");
   await page.click(page.byId("mode-buttons").children[1]);
   assert.deepEqual(hushed(page), guestCards.filter((card) => card !== "canvas-card"), "the cards on every page, not only the one that's showing");
-  for (const one of ["inbox", "deliveries", "bins", "weather", "email"]) assert.equal(tile(page, one), "Loading...", one);
+  for (const one of ["inbox", "deliveries", "bins", "email"]) assert.equal(tile(page, one), "Loading...", one);
+  assert.equal(page.page.querySelector(".now-sky .pic-line")?.textContent, "Loading...");
   for (const path of ["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here", "/api/calendar", "/api/reminders"]) assert.equal(page.asked(path), 1, `${path} is asked for again straight away`);
   const guest = guestReplies();
   await gives["/api/inbox"](0, guest["/api/inbox"]);

@@ -1,6 +1,6 @@
 # Making another studio
 
-The circuit studio and the PC studio are two pages of one kind: a standalone Preact page opened from a tile in the Workshop (More, then Workshop), with its own prefix (`cs`, `pc`). A third one follows the same pattern.
+The circuit studio and the PC studio are two pages of one kind: a standalone Preact page opened from a tile in the Workshop, with its own prefix (`cs`, `pc`). A third one follows the same pattern.
 
 **Share, from `hub/src/studio/`** (no studio's imports in there, every class built from the `prefix` prop, `hub/studio-*.test.js`):
 - `back.ts`: `arrive(window)` in the entry before `render` (it also makes a double tap on the back arrow go back once, and finds the arrow by its label, "Back to the hub"); `useBack(open, close)` for every layer over the page; `goBack` on the back arrow.

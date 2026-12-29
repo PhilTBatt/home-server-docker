@@ -17,7 +17,7 @@ import { updatesLine } from "./updates-card.js";
  * @returns {Record<string, string>}
  */
 function doors(page, place) {
-  return Object.fromEntries(page.page.querySelectorAll(`[data-doors="${place}"] [data-page]`).filter(page.shown).map((/** @type {any} */ one) => [one.querySelector(".door-name").textContent, one.querySelector(".door-line").textContent]));
+  return Object.fromEntries(page.page.querySelectorAll(`[data-doors="${place}"] > :not(.is-away)`).map((/** @type {any} */ one) => [one.querySelector(".pic-name").textContent, one.querySelector(".pic-line").textContent]));
 }
 
 test("the ring's words come from what's been read: how many are fine, the worst one's name, and the backup, disk and alerts only once they're known", () => {
@@ -89,7 +89,7 @@ test("every page behind a tile or a row has an icon that's been drawn and a colo
   }
 });
 
-test("More is the ring with every service under it, problems first, then your things, the server's rows and the settings, with live lines", async () => {
+test("Server is the ring with every service under it, problems first, then a tile for each of its pages, with live lines", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.click("tab-button-more");
   assert.deepEqual([page.text("health-title"), page.text("health-line")], ["Needs a look: Jellyfin", "Backup 03:05 · 65% disk free · 1 alert"]);
@@ -97,32 +97,32 @@ test("More is the ring with every service under it, problems first, then your th
   const services = page.byId("health-services").children.map((/** @type {any} */ one) => [one.textContent, one.className]);
   assert.deepEqual(services.slice(0, 2), [["Jellyfin", "service service-warn"], ["Caddy", "service service-ok"]]);
   assert.equal(services.length, 18);
-  assert.deepEqual(Object.keys(doors(page, "things")), ["Deals", "Projects", "Workshop", "My room", "Gadgets"]);
-  const server = doors(page, "server");
-  assert.deepEqual(Object.keys(server), ["Health", "Around the house", "Security", "Updates"]);
-  assert.match(server["Around the house"], /^\d+ devices? here/);
-  assert.equal(server.Security, "Not locked down · 2 logins");
+  const server = doors(page, "more");
+  assert.deepEqual(Object.keys(server), ["Health", "Security", "Updates"]);
+  assert.equal(server.Security, "Not locked down");
   assert.equal(server.Updates, "2 containers waiting");
-  assert.deepEqual(Object.keys(doors(page, "settings")), ["Switches and settings", "What I use"]);
+  assert.deepEqual(Object.keys(doors(page, "settings")), ["What I use"]);
+  await page.click("tab-button-room");
+  assert.match(doors(page, "room")["Around the house"], /^\d+ devices? here/);
+  await page.click("tab-button-more");
   await page.click("health-card");
   assert.equal(page.shown("page-health"), true);
 });
 
-test("a row is there exactly when one of its cards is on: Health, Security and the settings always, and your things' heading goes with its last tile", async () => {
+test("a page's tile is there exactly when one of its cards is on: Health, Security and What I use always", async () => {
   const of = async (/** @type {Record<string, boolean>} */ features, replies = pageReplies()) => {
     const page = await openPage({ features, replies });
     await page.click("tab-button-more");
-    return { page, rows: Object.keys({ ...doors(page, "things"), ...doors(page, "server"), ...doors(page, "settings") }) };
+    return { page, rows: ["room", "workshop", "more", "settings"].flatMap((place) => Object.keys(doors(page, place))) };
   };
   const none = await of({});
-  assert.deepEqual(none.rows, ["Projects", "Workshop", "My room", "Gadgets", "Health", "Security", "Switches and settings", "What I use"]);
-  assert.equal(none.page.shown("your-things"), true);
+  assert.ok(["Gadgets", "Projects", "Health", "Security", "What I use"].every((name) => none.rows.includes(name)));
   for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
     const on = await of({ [flag]: true });
     assert.deepEqual(on.rows.filter((one) => !none.rows.includes(one)), [name], flag);
   }
   const { "/api/lockdown": _off, ...unlocked } = pageReplies();
-  assert.deepEqual((await of({}, unlocked)).rows, ["Projects", "Workshop", "My room", "Gadgets", "Health", "Switches and settings", "What I use"], "with the lockdown's routes off and nothing else on, Security goes");
+  assert.deepEqual((await of({}, unlocked)).rows, none.rows.filter((name) => name !== "Security"), "with the lockdown's routes off and nothing else on, Security goes");
   const knows = await of({ privacy: true }, unlocked);
   assert.ok(knows.rows.includes("Security"), "its one row is still reached through it");
   await knows.page.open("privacy");
@@ -131,32 +131,32 @@ test("a row is there exactly when one of its cards is on: Health, Security and t
   assert.equal(knows.page.shown("page-security"), true);
 });
 
-test("Around the house is named by the views that are on until the hub has counted the devices, and goes back to that when it can't", async () => {
+test("Around the house says what it's for until the hub has counted the devices, and goes back to that when it can't", async () => {
   const page = await openPage({ features: { devices: true, houseMap: true }, replies: { ...pageReplies(), "/api/devices": offline } });
-  await page.click("tab-button-more");
-  assert.equal(doors(page, "server")["Around the house"], "Devices · House map");
+  await page.click("tab-button-room");
+  assert.equal(doors(page, "room")["Around the house"], "Who's on");
   page.replies["/api/devices"] = pageReplies()["/api/devices"];
   await page.pass(31_000);
-  assert.match(doors(page, "server")["Around the house"], /here/);
+  assert.match(doors(page, "room")["Around the house"], /here/);
   for (const bad of [() => replied(500, { error: "starting" }), offline]) {
     page.replies["/api/devices"] = bad;
     await page.pass(61_000);
-    assert.equal(doors(page, "server")["Around the house"], "Devices \u00b7 House map");
+    assert.equal(doors(page, "room")["Around the house"], "Who's on");
     page.replies["/api/devices"] = pageReplies()["/api/devices"];
     await page.pass(61_000);
-    assert.match(doors(page, "server")["Around the house"], /here/);
+    assert.match(doors(page, "room")["Around the house"], /here/);
   }
 });
 
-test("locking down shows on More's row without waiting for the next refresh", async () => {
+test("locking down shows on Security's tile without waiting for the next refresh", async () => {
   const page = await openPage({ features: {}, replies: { ...pageReplies(), "POST /api/lockdown": { ...fixture("lockdown-card", "open"), locked: true, since: "2026-12-14T08:05:00.000Z", by: "phone" } } });
   await page.open("security");
   await page.click("lockdown-lock");
   if (page.shown("lockdown-lock-yes")) await page.click("lockdown-lock-yes");
   await page.back();
-  const row = page.page.querySelector('[data-page="security"] .door-line');
-  assert.match(row.textContent, /^Locked down/);
-  assert.equal(row.classList.contains("look"), true);
+  const row = page.page.querySelector('#page-more [data-page="security"]');
+  assert.match(row.textContent, /Locked down/);
+  assert.equal(row.classList.contains("is-bad"), true);
 });
 
 test("Health shows what needs a look with what to try, and folds the fine and the switched-off away with their counts", async () => {

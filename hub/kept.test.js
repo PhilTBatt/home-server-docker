@@ -178,7 +178,9 @@ test("with no signal the app opens on what it kept, each part marked with its ti
   assert.deepEqual(caches.kept(), three);
   const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches } });
   assert.equal(page.shown("dashboard"), true);
-  assert.deepEqual(tiles(page).map(([id]) => id), ["train", "weather", "bins"], "only what was kept, in Home's own order");
+  assert.deepEqual(tiles(page).map(([id]) => id), ["train", "bins"], "only what was kept, in Home's own order");
+  const sky = () => page.page.querySelector(".now-sky .pic-line")?.textContent ?? "";
+  assert.match(sky(), /As of 08:05$/);
   for (const [id, words] of tiles(page)) assert.match(words, /As of 08:05$/, id);
   assert.match(tiles(page)[0][1], /08:31/, "the kept train times");
   await page.open("travel");
@@ -189,15 +191,14 @@ test("with no signal the app opens on what it kept, each part marked with its ti
   await page.open("bins");
   assert.match(page.text("bins-status"), /^As of 08:05: couldn't reach the hub\. From the council's files/);
   assert.equal(page.byId("bins-list").children.length > 0, true);
-  await page.back();
-  await page.back();
-  await page.back();
+  await page.click("tab-button-home");
 
   Object.assign(page.replies, pageReplies(), { "/api/health": { ok: true }, "/api/system/features": some });
   page.view.dispatchEvent(pageEvent("online"));
   await page.pass(31_000);
   assert.ok(tiles(page).length > 3, "everything else comes back");
   for (const [id, words] of tiles(page)) assert.doesNotMatch(words, /As of/, id);
+  assert.doesNotMatch(sky(), /As of/);
   await page.open("travel");
   assert.equal(page.shown("train-kept"), false);
 });
@@ -237,11 +238,11 @@ test("an app that gave up on the hub tries again when he comes back to it, inste
   assert.deepEqual([out.asked("/api/health"), out.text("message")], [0, "Enter your token to log in."], "a hub that's answered isn't asked again for coming back to the page");
 });
 
-test("opened with no signal, the Wall tab says it can't reach the hub, never that the wand is switched off", async () => {
+test("opened with no signal, the Wall page says it can't reach the hub, never that the wand is switched off", async () => {
   const caches = fakeCaches();
   await online(caches);
   const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches } });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   assert.deepEqual([page.text("wand-joined"), page.shown("wand-off")], ["Wand \u00b7 can't reach the hub", false]);
 });
 
@@ -389,7 +390,8 @@ test("a hub that hangs instead of failing falls back to the copy after a few sec
   for (const [id, words] of tiles(page)) assert.match(words, /As of 08:05$/, id);
   const slow = await online(caches, { "/api/trains": hanging(), "/api/bins": hanging(), "/api/forecast/here": hanging() });
   await slow.pass(11_000);
-  assert.deepEqual(tiles(slow).filter(([id]) => ["train", "weather", "bins"].includes(id)).map(([, words]) => /As of 08:05$/.test(words)), [true, true, true]);
+  assert.deepEqual(tiles(slow).filter(([id]) => ["train", "bins"].includes(id)).map(([, words]) => /As of 08:05$/.test(words)), [true, true]);
+  assert.match(slow.page.querySelector(".now-sky .pic-line")?.textContent ?? "", /As of 08:05$/);
 });
 
 test("back from no signal, an app that opened on the copy reloads once, so it never runs an old version against the hub", async () => {

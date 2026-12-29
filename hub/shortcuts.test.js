@@ -124,8 +124,7 @@ test("Next train, Note and Find anything each open their thing, on Home behind i
     if (thing === "find") assert.equal(page.byId("find-words").value, "");
   }
   const train = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#travel/now" });
-  await train.back();
-  assert.equal(where(train), "home");
+  assert.deepEqual([where(train), train.view.history.length], ["travel", 1], "Travel's a place of its own");
   const noBrain = await openPage({ features: { ...featuresOf("all"), memoryInbox: false, memoryUpload: false }, replies: pageReplies(), hash: "#note" });
   assert.equal(noBrain.byId("note-dialog").open, false);
   assert.equal(where(noBrain), "home");
@@ -141,12 +140,10 @@ test("a shortcut's address is gone once it's done, so a reload, back or forward 
     assert.deepEqual(Object.keys(now).filter((key) => now[key]), [], `${hash} came back on a reload`);
   }
   const train = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#travel/now" });
-  assert.equal(addresses(train).length, 2);
+  assert.equal(addresses(train).length, 1);
   const again = await openPage({ features: featuresOf("all"), replies: pageReplies(), history: train.view.history.entries });
   assert.equal(where(again), "travel");
-  assert.equal(addresses(again).length, 2, "a reload stays on Travel without stacking it again");
-  await again.back();
-  assert.equal(where(again), "home");
+  assert.equal(addresses(again).length, 1, "a reload stays on Travel without stacking it again");
 });
 
 test("with the app already open, a shortcut opens its thing over whatever was showing, and its address goes", async () => {

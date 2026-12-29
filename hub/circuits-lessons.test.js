@@ -1455,7 +1455,7 @@ function onTheServer(line, settings) {
 
 /** @param {string} line */
 function caseIn(line) {
-  const name = /on the phone, More, Workshop, Models, Design something with Claude, then pick (.+) under Start from a board case \(needs MODEL_DESIGN on\)/.exec(line)?.[1];
+  const name = /on the phone, Workshop, Models, Design something with Claude, then pick (.+) under Start from a board case \(needs MODEL_DESIGN on\)/.exec(line)?.[1];
   const listed = JSON.parse(readFileSync(new URL("./circuits/boards/cases/index.json", import.meta.url), "utf8")).find((/** @type {any} */ one) => one.title === name);
   assert.ok(listed, line);
   return listed.file;

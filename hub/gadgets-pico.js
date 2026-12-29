@@ -844,7 +844,7 @@ export function updateBox(gadget, at) {
 export function readingsLine(on) {
   if (!on) return made("p", "small", readingsOffSays);
   const line = made("p", "small");
-  const link = made("a", "", "My room, under Sensors");
+  const link = made("a", "", "House, under Sensors");
   link.href = "#room/sensors";
   line.append("What it reads is on ", link, ".");
   return line;
@@ -859,7 +859,7 @@ export function lampLines(reply, gadget) {
   if (reply?.lights === undefined || !gadget.parts?.includes("light")) return [];
   if (!reply.lights) return [made("p", "small", lampOffSays)];
   const line = made("p", "small");
-  const link = made("a", "", "My room, under Lights");
+  const link = made("a", "", "House, under Lights");
   link.href = "#room/lights";
   line.append("Its lamp is one of the lights in ", link, ".");
   return [line];

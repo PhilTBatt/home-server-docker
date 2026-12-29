@@ -7,13 +7,14 @@ import { countdownsTile } from "./countdowns-card.js";
 import { deliveriesTile } from "./deliveries-card.js";
 import { weatherTile } from "./here-card.js";
 import { mailTile } from "./mail-card.js";
+import { lifted } from "./app-home.js";
 import { away, featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied, silent } from "./page-rig.js";
 import { inboxTile } from "./phone-inbox-card.js";
 import { sayTile } from "./phrases-card.js";
 import { remindersTile } from "./reminder-tags.js";
 import { servicesWords } from "./ring.js";
-import { cardRules, laidOut, pageOf, pages, tiles, tilesOn } from "./sections.js";
+import { cardRules, laidOut, pageOf, tiles, tilesOn } from "./sections.js";
 import { dayTile } from "./today.js";
 import { trainTile } from "./train-rows.js";
 
@@ -66,7 +67,7 @@ function saysOn(element) {
 test("every tile opens a view that holds the card it's drawn from, and the cards are on the page the tile opens", () => {
   for (const one of tiles) {
     const page = pageOf(one.page);
-    assert.equal(page?.place, "home", one.id);
+    assert.ok(["travel", "day", "jarvis"].includes(page?.tab ?? ""), one.id);
     const view = page?.views.find((each) => each.id === one.view);
     assert.ok(view?.cards.includes(one.cards[0]), `${one.id} opens ${one.page}/${one.view}, which doesn't hold ${one.cards[0]}`);
     for (const card of one.cards) assert.ok(page?.views.some((each) => each.cards.includes(card)), card);
@@ -75,19 +76,14 @@ test("every tile opens a view that holds the card it's drawn from, and the cards
   assert.equal(new Set(tiles.map((one) => one.name)).size, tiles.length);
 });
 
-test("whatever is on, every part of Home with a card on has a tile and only one that isn't a live one, and the tiles leave no hole", () => {
+test("whatever is on, every tile with its card on is there, and the tiles leave no hole", () => {
   const cards = [...new Set(tiles.map((one) => one.cards[0])), "board-card", "routines-card", "daymap-card"];
   const flags = Object.keys(featuresOf("all"));
   const flagOf = new Map(cards.map((card) => [card, /** @type {string} */ (flags.find((flag) => cardRules[card]({ [flag]: true })))]));
   for (let mask = 0; mask < 2 ** cards.length; mask++) {
     const on = Object.fromEntries(cards.filter((_, at) => mask & (1 << at)).map((card) => [flagOf.get(card), true]));
     const shown = tilesOn(on);
-    const home = pages.filter((page) => page.place === "home");
-    for (const page of home) {
-      const live = tiles.filter((one) => one.page === page.id && cardRules[one.cards[0]](on)).length;
-      const any = page.views.some((view) => view.cards.some((card) => cardRules[card](on)));
-      assert.equal(shown.filter((one) => one.page === page.id).length, live > 0 ? live : any ? 1 : 0, `${page.id} with ${Object.keys(on)}`);
-    }
+    assert.deepEqual(shown.map((one) => one.id).sort(), tiles.filter((one) => cardRules[one.cards[0]](on)).map((one) => one.id).sort(), `${Object.keys(on)}`);
     const rows = /** @type {boolean[][]} */ ([]);
     const free = (/** @type {number} */ row, /** @type {number} */ column) => !(rows[row]?.[column] ?? false);
     const take = (/** @type {number} */ row, /** @type {number} */ column) => void ((rows[row] ??= [false, false])[column] = true);
@@ -310,13 +306,13 @@ test("your day's tile: a dot for each thing where it fell in the day, how many, 
 test("Home has each tile exactly while its card's switch is on, opening its card's page at its view, and nothing on Home twice", async () => {
   const flags = new Map(tiles.map((one) => [one.id, Object.keys(featuresOf("all")).filter((flag) => cardRules[one.cards[0]]({ [flag]: true }))]));
   const everything = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  assert.deepEqual(onHome(everything).map((one) => one.dataset.tile), tiles.map((one) => one.id));
+  assert.deepEqual(onHome(everything).map((one) => one.dataset.tile), tiles.map((one) => one.id).filter((id) => !lifted.includes(id)));
   const names = onHome(everything).map((one) => one.querySelector(".tile-name").textContent);
   assert.equal(new Set(names).size, names.length);
   assert.deepEqual(everything.page.querySelectorAll("#page-home .card").map((one) => one.id), ["morning-card"], "no card's left on Home under its tile");
   const lines = onHome(everything).flatMap(saysOn).filter((one) => one !== "");
   assert.equal(new Set(lines).size, lines.length);
-  for (const one of tiles) {
+  for (const one of tiles.filter((each) => !lifted.includes(each.id))) {
     const off = await openPage({ features: { ...featuresOf("all"), ...Object.fromEntries((flags.get(one.id) ?? []).map((flag) => [flag, false])) }, replies: pageReplies() });
     assert.equal(tile(off, one.id), null, one.id);
     const page = await openPage({ features: Object.fromEntries((flags.get(one.id) ?? []).map((flag) => [flag, true])), replies: pageReplies() });
@@ -328,21 +324,13 @@ test("Home has each tile exactly while its card's switch is on, opening its card
   }
 });
 
-test("a part of Home with nothing live on it keeps a plain tile with its name, what's in it and its picture, which opens it", async () => {
-  const page = await openPage({ features: { stationBoards: true, dayMap: true, routines: true }, replies: pageReplies() });
-  assert.deepEqual(onHome(page).map((one) => [one.dataset.tile, one.querySelector(".tile-name").textContent.trim(), saysOn(one)[0]]), [["travel", "Travel", "The next train, boards and plans"], ["jarvis", "Jarvis", "What he's sent, and what to say"], ["day", "Your day", "Where you've been, and what happened"]]);
-  assert.equal(onHome(page).every((one) => one.querySelector("svg") !== null), true);
-  await page.click(tile(page, "travel"));
-  assert.equal(page.shown("board-card"), true);
-});
-
 test("Home asks for what its tiles and the top of the page need, and for nothing else, when it opens and as it's left open", async () => {
   const top = ["/api/system/doctor", "/api/system/alerts", "/api/system/backup", "/api/system/status"];
-  const background = ["/api/system/features", "/api/health", "/api/lockdown", "/api/spotify/playing", "/api/talk/status", "/api/talk/answers", "/api/projects", "/api/wall/pages", "/api/opens"];
+  const background = ["/api/system/features", "/api/health", "/api/lockdown", "/api/spotify/playing", "/api/talk/status", "/api/talk/answers", "/api/projects", "/api/wall/pages", "/api/wall/look/places", "/api/wall/look/home", "/api/opens"];
   const asked = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => [...new Set(page.asks.map((one) => one.path.split("?")[0]))].filter((path) => !background.includes(path)).sort();
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(asked(none), [...top].sort());
-  const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/email", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/phrases", "/api/events/today", "/api/playtime"];
+  const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/email", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/lights", "/api/phrases", "/api/events/today", "/api/playtime"];
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   assert.deepEqual(asked(all), [...top, ...wanted, "/api/nfc"].sort(), "the tags are listened for from the start");
   all.forget();
@@ -417,13 +405,14 @@ test("guest mode hides on Home what it hides on the cards: nothing from the inbo
   const guest = { ...replies, "/api/mode": { ...replies["/api/mode"], mode: "guest" }, "/api/inbox": { ...replies["/api/inbox"], items: [], guest: true }, "/api/bins": { at: away(0), guest: true, next: [], tomorrow: null, note: null, credit: "Bin days" }, "/api/deliveries": { ...replies["/api/deliveries"], guest: true, count: 0, todayCount: 0, deliveries: [] }, "/api/playtime": () => replied(404, { error: "guest mode" }), "/api/calendar": () => replied(404, { error: "guest mode" }) };
   const page = await openPage({ features: featuresOf("all"), replies: guest });
   assert.deepEqual([saysOn(tile(page, "inbox")), saysOn(tile(page, "bins")), saysOn(tile(page, "deliveries"))], [["Hidden while the hub's in guest mode."], ["Hidden in guest mode."], ["Hidden while guests are here."]]);
-  assert.equal(tile(page, "calendar"), null);
+  const diary = () => page.page.querySelector(".now-diary");
+  assert.equal(diary().hidden, true);
   assert.deepEqual(saysOn(tile(page, "today")).at(-1), "5 things so far");
   assert.equal(page.byId("mode-pill").classList.contains("look"), true);
   assert.equal(page.text("mode-pill"), "Guest");
   page.replies["/api/calendar"] = replies["/api/calendar"];
   await page.pass(121_000);
-  assert.ok(tile(page, "calendar") !== null, "and it's back once the hub answers again");
+  assert.equal(diary().hidden, false, "and it's back once the hub answers again");
 });
 
 test("the status tile has the ring, what needs a look and a dot for each service with the worst first, and opens Health", async () => {
@@ -548,5 +537,5 @@ test("the Good morning banner is on Home only while the morning's running", asyn
   await page.pass(31_000);
   assert.equal(page.shown("morning-card"), true);
   const order = page.byId("page-home").children.map((/** @type {any} */ one) => one.id).filter((/** @type {string} */ id) => id !== "");
-  assert.deepEqual(order, ["open-find", "home-status", "on-my-way-late", "ring", "morning-card", "home-tiles"]);
+  assert.deepEqual(order, ["morning-card", "for-you", "for-you-list", "home-now", "home-status", "on-my-way-late", "ring", "home-tiles"]);
 });

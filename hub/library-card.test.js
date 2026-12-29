@@ -88,7 +88,7 @@ test("search results, YouTube videos and searches are checked before they're dra
   for (const bad of ["", "   ", "x".repeat(101), "a\u202eb"]) assert.equal(queryOf(bad), null, bad);
 });
 
-test("the card lives in the Media tab, hidden until the library is on, with every element the card asks for and YouTube's links leaving the hub safely", () => {
+test("the card lives on the Watch and play page, hidden until the library is on, with every element the card asks for and YouTube's links leaving the hub safely", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const source = readFileSync(new URL("./library-card.js", import.meta.url), "utf8");
   const media = html.slice(html.indexOf('id="page-media"'), html.indexOf('id="page-wall"'));

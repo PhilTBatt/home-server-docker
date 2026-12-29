@@ -8,7 +8,7 @@ import { cardRules, guestCards, pageOf } from "./sections.js";
 
 const fromTheApi = { on: true, fading: null, wake: { from: "06:40", when: "tomorrow" }, wind: { from: "00:00", when: "tomorrow" }, waits: [], paused: null };
 
-test("the wake-up light's card is on My room under the lights, there with the lights, and hidden with guests here", () => {
+test("the wake-up light's card is on House under the lights, there with the lights, and hidden with guests here", () => {
   assert.deepEqual(pageOf("room")?.views[0].cards.slice(0, 2), ["lights-card", "wake-card"]);
   assert.deepEqual([cardRules["wake-card"]({ lights: true }), cardRules["wake-card"]({})], [true, false]);
   assert.ok(guestCards.includes("wake-card"));

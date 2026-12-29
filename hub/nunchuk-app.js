@@ -16,7 +16,7 @@ const tops = "header, .page-back, .sheet-close, .find-bar";
 const farthest = 0.7;
 const scrollBy = 0.5;
 
-/** @param {{ tabs: readonly string[], tab: () => string, toTab: (id: string) => void, up: () => void }} levels */
+/** @param {{ tabs: readonly string[], tab: () => string, toTab: (id: string) => void, up: () => void, wall: () => boolean, menu: () => void }} levels */
 export function createAppHand(levels) {
   /** @type {HTMLElement | null} */
   let lit = null;
@@ -119,9 +119,10 @@ export function createAppHand(levels) {
         else if (one === "next") beside(1);
         else if (one === "previous") beside(-1);
         else if (one === "more") {
-          top()?.close();
+          const open = top();
+          open?.close();
           unlight();
-          levels.toTab("more");
+          if (open?.id !== "menu-sheet") levels.menu();
         }
       }
     },

@@ -1,4 +1,5 @@
 // @ts-check
+import { tileRead } from "./tile-reads.js";
 import { within } from "./kept.js";
 import { clearActed, clearLoad, clockAt, sayActed, sayLoad } from "./load-line.js";
 
@@ -156,20 +157,24 @@ let reads = 0;
 /**
  * @param {string} target
  * @param {Record<string, unknown>} change
+ * @returns {Promise<string>}
  */
-async function setLights(target, change) {
+export async function setLights(target, change) {
   const status = part("lights-status");
   const signal = within(setMostMs);
+  let wrong = "";
   try {
     const response = await fetch("/api/lights/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, ...change }), signal });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) sayActed(status, `Couldn't set it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    if (!response.ok) wrong = `Couldn't set it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
     else sayActed(status, setLine(isObject(reply) ? reply : {}, last?.reply.lights));
   } catch {
-    sayActed(status, signal.aborted ? "The hub took too long to answer. Look at the light before you try again." : "Couldn't reach the API.");
+    wrong = signal.aborted ? "The hub took too long to answer. Look at the light before you try again." : "Couldn't reach the API.";
   }
+  if (wrong !== "") sayActed(status, wrong);
   if ((await loadLights()) === false && last !== null && !sliding) showLights(last.reply);
+  return wrong;
 }
 
 export const lightsBusy = () => sliding;
@@ -263,6 +268,7 @@ export async function loadLights() {
     clearLoad(part("lights-load"));
     clearActed(part("lights-status"));
     last = { reply, at: Date.now() };
+    tileRead("lights-card", reply);
     showLights(reply);
     return true;
   } catch {

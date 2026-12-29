@@ -59,7 +59,7 @@ test("a title's page in the library is a level of its own: back goes to the shel
 test("Wall has a view for what's on: the wand only with its switch, the trackpad, and the screens; with nothing on it's the switched-off card alone", async () => {
   const of = async (/** @type {Record<string, boolean>} */ features) => {
     const page = await openPage({ features, replies: pageReplies() });
-    await page.click("tab-button-wall");
+    await page.open("wall");
     return page;
   };
   const none = await of({});
@@ -76,7 +76,7 @@ test("Wall has a view for what's on: the wand only with its switch, the trackpad
 
 test("the wand reads the tilt and asks about the wall only while its own view is open", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   await page.pass(5_000, 500);
   assert.ok(page.asked("/api/wand/state") > 0);
   await page.open("wall/trackpad");
@@ -102,7 +102,7 @@ test("a code the hub doesn't know has the phone ask again whether pairing's open
 
 test("pairing a screen sends what it sent, and each way to cast folds away with only this phone's opening the wall", async () => {
   const page = await openPage({ features: { wall: true, pairWindow: true, cast: true }, replies: { ...pageReplies(), "POST /api/wall/pair/confirm": { ok: true }, "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 } } });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   assert.equal(page.shown("pair-open"), true);
   await page.click("pair-open-button");
   assert.equal(page.asked("/api/wall/pair/open", "POST"), 1);
@@ -116,12 +116,12 @@ test("pairing a screen sends what it sent, and each way to cast folds away with 
   assert.deepEqual(ways.map((/** @type {any} */ one) => one.querySelector("a")?.getAttribute("href") ?? null), ["/wall.html?cast=1", null, null]);
 });
 
-test("reviewing the wall's pages is a row on the Wall tab, only with its switch, and Touch the wall only with the wand and its own", async () => {
+test("reviewing the wall's pages is a row on the Wall page, only with its switch, and Touch the wall only with the wand and its own", async () => {
   const page = await openPage({ features: { pageReview: true, wand: true, wall: true, touch: true }, replies: pageReplies() });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   assert.deepEqual([page.shown("page-review-link"), page.shown("touch-wall")], [true, true]);
   const off = await openPage({ features: { wand: true, wall: true }, replies: { ...pageReplies(), "/api/wand/state": () => replied(404, {}) } });
-  await off.click("tab-button-wall");
+  await off.open("wall");
   assert.deepEqual([off.shown("page-review-link"), off.shown("touch-wall")], [false, false]);
 });
 
@@ -165,7 +165,7 @@ const pointed = { seq: 2, pointing: { kind: "card", key: "bins", title: "The bin
 
 async function wandPage(/** @type {Record<string, unknown>} */ replies = {}) {
   const page = await openPage({ features: { wand: true, wall: true }, replies: { ...pageReplies(), "/api/wand/state": pointed, "/api/wall/pages": { pages: [{ id: "moon", title: "The moon", private: false }] }, "/api/wall/favourites": { starred: [], folders: [], read: true }, "POST /api/wand/move": { ok: true }, "POST /api/wand/gesture": { ok: true }, ...replies }, around: { DeviceOrientationEvent: class {}, performance: { now: () => Date.now(), getEntriesByType: () => [] } } });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   await page.pass(1_000, 500);
   return page;
 }

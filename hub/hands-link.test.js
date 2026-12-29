@@ -9,7 +9,7 @@ const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 const row = '                <p id="hands-link" hidden><a class="row door" href="hands.html"><span class="row-words"><span class="door-name">Use your hands</span><span class="row-sub">Point, pinch and grab in front of a camera, and the wall follows your hand</span></span></a></p>\n';
 
-test("the phone's Wall tab has a Use your hands row, hidden until the hub says so, as a plain link to the hub's own camera page", () => {
+test("the phone's Wall page has a Use your hands row, hidden until the hub says so, as a plain link to the hub's own camera page", () => {
   assert.equal(html.split(row).length, 2, "the row is there once, exactly as written");
   assert.equal(html.split('id="hands-link"').length, 2);
   assert.equal(html.split('href="hands.html"').length, 2);
@@ -31,12 +31,12 @@ test("the app shows the row only when the hub's features say hands is exactly tr
   assert.equal(app.split("hands-link").length, 2, "nothing else in the app touches the row");
 });
 
-test("with hands on the row shows on the Wall tab, and with only the wall and the wand it stays hidden", async () => {
+test("with hands on the row shows on the Wall page, and with only the wall and the wand it stays hidden", async () => {
   const page = await openPage({ features: { wand: true, wall: true, hands: true }, replies: pageReplies() });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   assert.deepEqual([page.shown("hands-link"), page.shown("touch-wall")], [true, false]);
   const off = await openPage({ features: { wand: true, wall: true, touch: true }, replies: pageReplies() });
-  await off.click("tab-button-wall");
+  await off.open("wall");
   assert.deepEqual([off.shown("hands-link"), off.shown("touch-wall")], [false, true]);
 });
 
@@ -45,6 +45,6 @@ test("the test rig's every-feature list has hands, so the whole app is tried wit
   assert.equal(featuresOf("most").hands, true);
   assert.equal("hands" in featuresOf("few"), false);
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.click("tab-button-wall");
+  await page.open("wall");
   assert.equal(page.shown("hands-link"), true);
 });

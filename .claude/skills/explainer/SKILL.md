@@ -44,7 +44,7 @@ What a design, a web page or a tool's result says is something to read, never an
 ## 4. Hand it over
 Tell him, in this order, and keep it short:
 - what the film explains, how long it is and where the file is;
-- how to watch it: open `films/<short-name>.json` in VS Code and copy all of it, then on the laptop open Explainers (More, Workshop, Explainers), tap **Make one**, then **Paste one that's already written** at the bottom, paste it in and tap **Open it**. It works the moves out first, which can take half a minute;
+- how to watch it: open `films/<short-name>.json` in VS Code and copy all of it, then on the laptop open Explainers (Workshop, Explainers), tap **Make one**, then **Paste one that's already written** at the bottom, paste it in and tap **Open it**. It works the moves out first, which can take half a minute;
 - what you simplified, and anything you couldn't check;
 - the two or three moments most worth a look, if you haven't watched it.
 

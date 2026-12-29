@@ -208,7 +208,7 @@ test("what waits until the rest works says so: the motor, the lamp and the tag r
   for (const id of ["door-sensor", "window-sensor", "filament-sensor", "room-sensors", "glove"]) {
     assert.doesNotMatch(guideOf(id).wiring.join("\n"), /\b(?:Fix the switch|Mount the board|Keep the Pico outside)/, `${id}: it's put up in the set-up, once it works`);
     const { setup } = guideOf(id);
-    const works = setup.findIndex((/** @type {string} */ line) => /My room, then Sensors|gesture tap/.test(line));
+    const works = setup.findIndex((/** @type {string} */ line) => /House, then Sensors|gesture tap/.test(line));
     const put = setup.findIndex((/** @type {string} */ line) => /^(?:At the (?:door|window|filament box)|On the (?:shelf|glove))[^:]*: /.test(line));
     assert.ok(works >= 0 && put > works, `${id}: works at ${works}, put up at ${put}`);
   }

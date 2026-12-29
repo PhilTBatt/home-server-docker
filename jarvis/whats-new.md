@@ -401,3 +401,6 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: You can set up a Pico by plugging it into your phone. No laptop. The Gadgets page puts everything on it, MicroPython included.
 - 2026-12-29: Say show me what needs me, and the TV shows your inbox. Say show me my bedroom, and it shows your room with the lamps as they are now.
 - 2026-12-29: The TV has a new look. Your places are along the top, with four picture tiles and the page's own tabs along the bottom. The left and right bumpers change place, and Y opens your inbox.
+- 2026-12-29: The hub app has a new look. Nine places are along the top, and you swipe between them. At the bottom are Home, your inbox, me, and a Menu with every page in it.
+- 2026-12-29: The top of each place in the hub app is a picture with the one thing to know. Tap it to open it up. On Travel you can drag your train along the line and see when you'd be where.
+- 2026-12-29: The hub app's Home has one line of what needs you, and your lamp and what's playing are there to tap. I only listen while you hold my button.

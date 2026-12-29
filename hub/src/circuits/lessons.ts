@@ -866,10 +866,10 @@ function sensorSetup(gadget: BoardGadget, box: string, place: string): string[] 
     `On the laptop: open the hub's Gadgets page, tap Add a gadget, pick ${gadget.kind}${gadget.ticked === undefined ? "" : ` (${gadget.ticked} is ticked already)`} and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, and save it. Done when: gadget-setup.py is in the laptop's Downloads.`,
     ...setupFileSteps(pico2W.name),
     `On the phone: give it two or three minutes. The board fetches its own program from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the ${gadget.kind.toLowerCase()} says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.`,
-    `On the phone: open My room, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
+    `On the phone: open House, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself, and from now on a new version of its program comes over the Wi-Fi: the Gadgets page says Update ready and you tap it. Done when: readings keep arriving with the laptop shut.",
     place,
-    `A case: search the models page for "Pico 2 W case", or on the phone, More, Workshop, Models, Design something with Claude, then pick ${box} under Start from a board case (needs MODEL_DESIGN on) and tap Start. ${bareCase} Done when: the board sits in it, pins and wires too, with its USB socket reachable.`,
+    `A case: search the models page for "Pico 2 W case", or on the phone, Workshop, Models, Design something with Claude, then pick ${box} under Start from a board case (needs MODEL_DESIGN on) and tap Start. ${bareCase} Done when: the board sits in it, pins and wires too, with its USB socket reachable.`,
   ];
 }
 
@@ -881,7 +881,7 @@ const sensorTrouble = [
   "The hub has this board already, set up by hand with its own lines in secrets.py: the Gadgets page lists it as having no updates over Wi-Fi. Add it again there, not as a new one: it keeps its name and its past readings, and works as it is until its set-up file has run.",
 ];
 
-const sensorBus = "It says Heard just now, yet My room has no reading from it: a wire is off or SDA and SCL are swapped. Open Thonny, press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in the shell: it should list";
+const sensorBus = "It says Heard just now, yet House has no reading from it: a wire is off or SDA and SCL are swapped. Open Thonny, press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in the shell: it should list";
 const reedTrouble = "It says open with the magnet beside the switch: one of the two wires is off, or the magnet is too far away. A broken wire reads as open, never as shut.";
 
 const sensorNotCovered = [
@@ -949,7 +949,7 @@ const roomGuide = sensorGuide(
   { kind: "Room box", ticked: "Room sensors", shows: "a temperature, humidity, light and whether anything moved" },
   [`${sensorBus} 68 for the SHT40 and 35 for the BH1750.`],
   "Room board case",
-  "On the shelf: keep the SHT40 a hand's width from the Pico, which runs warm, and out of the sun, and turn the motion sensor's dome to face the room. Done when: after half an hour the temperature in My room, Sensors is within a degree or so of a thermometer beside it, and walking past shows as movement.",
+  "On the shelf: keep the SHT40 a hand's width from the Pico, which runs warm, and out of the sun, and turn the motion sensor's dome to face the room. Done when: after half an hour the temperature on House, Sensors is within a degree or so of a thermometer beside it, and walking past shows as movement.",
 );
 
 const filamentGuide = sensorGuide(
@@ -973,7 +973,7 @@ const filamentGuide = sensorGuide(
   { kind: "Filament box", shows: "a temperature and a humidity" },
   [`${sensorBus} 68 for an SHT40, or 119 for a BME280 (118 with ADDR on GND).`],
   "Filament box board case",
-  "At the filament box, its USB lead out: put the sensor inside, bring its four wires out through the lid's seal and shut the lid. Keep the Pico outside: it is warm, and warmth inside would make the humidity read low. Then plug it back in. Done when: My room, Sensors still shows the filament box, and over an hour or two its humidity drops well below the room's. If it doesn't, the beads want drying or the lid lets air in.",
+  "At the filament box, its USB lead out: put the sensor inside, bring its four wires out through the lid's seal and shut the lid. Keep the Pico outside: it is warm, and warmth inside would make the humidity read low. Then plug it back in. Done when: House, Sensors still shows the filament box, and over an hour or two its humidity drops well below the room's. If it doesn't, the beads want drying or the lid lets air in.",
 );
 
 function reedGuide(title: string, where: string, board: string, box: string): BuildGuide {
@@ -998,7 +998,7 @@ function reedGuide(title: string, where: string, board: string, box: string): Bu
     { kind: `${where === "door" ? "Door" : "Window"} board`, shows: "Shut, and Open the moment you move the magnet away" },
     [reedTrouble],
     box,
-    `At the ${where}, its USB lead out: fix the switch to the frame and the magnet to the ${where}, lined up and nearly touching when it's shut. Then plug the board back in. Done when: My room, Sensors says Shut with the ${where} shut, and Open once the magnet is a couple of centimetres from the switch.`,
+    `At the ${where}, its USB lead out: fix the switch to the frame and the magnet to the ${where}, lined up and nearly touching when it's shut. Then plug the board back in. Done when: House, Sensors says Shut with the ${where} shut, and Open once the magnet is a couple of centimetres from the switch.`,
   );
 }
 
@@ -1067,7 +1067,7 @@ const controllerGuide: BuildGuide = {
     "On the Pico: nothing to do. The screen says Starting, and it joins the Wi-Fi and finds the hub by itself. Its whole program came with the set-up file, so there's nothing to fetch. Done when: within a minute or two the Gadgets page says Heard just now under the controller. If its screen says something's wrong instead, do what it says.",
     "On the Pico: watch the screen. Done when: it shows On the wall and the page the wall is on, and the joystick moved right moves the highlight on the wall.",
     "Where it will live: with the battery box switched off, put three AA cells in it, each one's flat minus end against the spring. Plug its USB lead into the Pico and switch it on. Done when: the screen comes up with no laptop near.",
-    'A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Controller case under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the joystick and the four buttons can be reached and the USB lead still goes in.',
+    'A case: on the phone, Workshop, Models, Design something with Claude, then pick Controller case under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the joystick and the four buttons can be reached and the USB lead still goes in.',
   ],
   code: gadgetProgram,
   trouble: [
@@ -1191,7 +1191,7 @@ const doorwayGuide: BuildGuide = {
     "At the door, every plug out: put up the contact, the emitter and the receiver, as the last two wiring lines say. Done when: the door swings and shuts without coming between the pair, and the meter beeps across the contact only when it's shut.",
     "At the door, the board unplugged and the 12 V supply off: take the small beam pair off and wire the 12 V emitter and its transistor as in the wiring above, with the receiver's output going through the 10 kΩ to 3V3(OUT) and nowhere else. Done when: with both supplies on, the meter check on the receiver's output gives the right answer clear and broken.",
     "At the door, both supplies off again: take the 10 kΩ out and run the receiver's output through 1 kΩ to GP17. Done when: with both supplies on, the laptop's browser shows clear true with the doorway empty and false with a cushion in the beam, and shut true only with the door fully shut.",
-    `A case: search the models page for "Pico 2 W case", or on the phone, More, Workshop, Models, Design something with Claude, then pick Doorway board case under Start from a board case (needs MODEL_DESIGN on) and tap Start. ${bareCase} Done when: the board sits in it, pins and wires too, with its USB socket reachable and the beam's leads out through the slot.`,
+    `A case: search the models page for "Pico 2 W case", or on the phone, Workshop, Models, Design something with Claude, then pick Doorway board case under Start from a board case (needs MODEL_DESIGN on) and tap Start. ${bareCase} Done when: the board sits in it, pins and wires too, with its USB socket reachable and the beam's leads out through the slot.`,
     ...doorwayHandTest,
   ],
   code: boardPrograms.doorway ?? "",
@@ -1659,7 +1659,7 @@ const roomBoxGuide: BuildGuide = {
     "VEML7700 by its STEMMA QT lead: red to the plus rail, black to the minus rail, blue (SDA) to GP4 (pin 6) and yellow (SCL) to GP5 (pin 7). The two sensors share those two pins, and each pin has two free holes beside it, so both wires fit. Done when: pin 6 beeps to both sensors' SDA, pin 7 to both sensors' SCL, and pin 6 to pin 7 doesn't.",
     `Motion sensor: its plus pin to the plus rail, its minus pin to the minus rail, OUT to ${boxPin("Motion sensor OUT")}. Read the three names on yours before it goes in: the order differs between makers. If they aren't printed on it, its shop page has them. Done when: the meter beeps from pin 36 to its plus pin, from pin 38 to its minus pin and from pin 20 to OUT.`,
     "Keep the BME280 on its lead, a hand's width from the Pico and not above it. The Pico runs warm, which would make the temperature read high and the humidity low. The hub shows what the sensor reads, with nothing taken off, so where the sensor sits is the whole fix. Done when: it hangs clear, beside the Pico and not over it.",
-    "Stop here and do the checks and the set-up, as far as Where it will live. The box is whole without the rest: the lines below are the lamp's and the tag reader's, and the set-up says when. Done when: My room, Sensors shows the room box's readings.",
+    "Stop here and do the checks and the set-up, as far as Where it will live. The box is whole without the rest: the lines below are the lamp's and the tag reader's, and the set-up says when. Done when: House, Sensors shows the room box's readings.",
     "The lamp, with everything unplugged first: the Pico's USB lead out, and the lamp's own plug out of any charger. It is a 5 V USB light. Nothing here is mains, and nothing with a mains plug on it is part of this. Done when: both plugs are lying on the desk where you can see them.",
     "Cut the lamp's lead a hand's width from its USB plug and strip 6 mm from the two wires on both cut ends. The round white board with the 43 ohm resistor stays on the lamp, in line, as it is: it is what limits the LED's current. Done when: you have four bare ends, and the white board is still on the lamp's side of the cut.",
     "Find the lamp's plus wire. Put each of the plug end's two bare wires in a lever connector of its own, so they can't touch. Only then plug it into a USB charger, and with the meter on DC volts put a probe in each connector: when it reads plus 5 V, the red probe is on plus. That wire's colour is plus on the lamp's side too. Unplug the offcut and put it away. Done when: you've written down which wire is plus, and the offcut is out of the charger.",
@@ -1683,11 +1683,11 @@ const roomBoxGuide: BuildGuide = {
     "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box (Room sensors is ticked already) and tap Add it. Then make its set-up file and save it. Done when: gadget-setup.py is in the laptop's Downloads.",
     ...setupFileSteps("Pico"),
     "On the phone: give it two or three minutes. The box fetches its sensors' files from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the box says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.",
-    "On the phone: open My room, then Sensors. Breathe on the BME280, cover the light sensor and wave at the motion sensor. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved, and within a minute or so the humidity, the light and the movement have each changed.",
+    "On the phone: open House, then Sensors. Breathe on the BME280, cover the light sensor and wave at the motion sensor. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved, and within a minute or so the humidity, the light and the movement have each changed.",
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself. Done when: readings keep arriving with the laptop shut.",
-    "For the lamp: wire it as the lamp's lines say, do its check with every plug out, and plug the box back in. Then on the Gadgets page tap What's fitted under the box, tick Light and tap Save what's fitted. When it says Update ready, tap Update now: the box fetches the lamp's file by itself and restarts. Done when: My room, Lights shows Wooden lamp with a slider, the slider dims the real lamp, and Turn off puts it out.",
+    "For the lamp: wire it as the lamp's lines say, do its check with every plug out, and plug the box back in. Then on the Gadgets page tap What's fitted under the box, tick Light and tap Save what's fitted. When it says Update ready, tap Update now: the box fetches the lamp's file by itself and restarts. Done when: House, Lights shows Wooden lamp with a slider, the slider dims the real lamp, and Turn off puts it out.",
     `After the soldering iron arrives: with the USB lead out, wire the tag reader, then plug the box back in, and on the Gadgets page tap What's fitted, tick Tag reader and tap Save what's fitted. When it says Update ready, tap Update now: the box fetches the reader's two files by itself and restarts. Done when: you tap a tag or the fob and it shows on the Gadgets page, under Its tags, as Tag and two characters, ready to be given something to do.`,
-    'A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Room box case under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the board sits in it with its USB socket reachable and the BME280 in the pocket at its far end, on its lead, a wall away from the Pico.',
+    'A case: on the phone, Workshop, Models, Design something with Claude, then pick Room box case under Start from a board case (needs MODEL_DESIGN on) and tap Start. Done when: the board sits in it with its USB socket reachable and the BME280 in the pocket at its far end, on its lead, a wall away from the Pico.',
   ],
   code: gadgetProgram,
   trouble: [

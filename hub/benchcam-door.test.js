@@ -5,10 +5,10 @@ import test from "node:test";
 import { askedAgainMs, askedKey, askedLine, benchLine, createBenchDoor, isBusy, readBench } from "./benchcam-door.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { openPage } from "./page-rig.js";
-import { pageOf } from "./sections.js";
+import { briefs } from "./place-map.js";
 
 const quiet = { open: false, mode: null, camera: "off", trouble: null, step: null, waiting: false, saw: null, wrongSoFar: [], looks: { on: false, usedToday: 0, most: 60, thisBuild: 0 }, wanted: false };
-const usual = pageOf("benchcam")?.about;
+const usual = briefs.benchcam;
 
 /** @param {unknown} reply @param {number} [status] */
 const answer = (reply, status = 200) => async () => /** @type {any} */ ({ ok: status < 300, status, json: async () => reply });
@@ -26,7 +26,7 @@ function door(over = {}) {
 }
 
 /** @param {any} page */
-const lineOn = (page) => page.page.querySelector('#page-workshop [data-page="benchcam"] .door-line').textContent;
+const lineOn = (page) => page.page.querySelector('#page-workshop [data-page="benchcam"] .pic-line').textContent;
 
 test("nothing is asked while the bench camera is switched off, and its tile says what it always does", async () => {
   for (const features of [{}, { benchCamera: false }, { bench: true }]) {

@@ -299,7 +299,7 @@ test("from the hub app it works the app: each move goes back in the answer once,
   assert.deepEqual([it.all(), it.heard.every((one) => !one.go && one.drive === 0 && one.slide === 0)], [[], true]);
 });
 
-test("the app's Wall tab works the wall while one's open and the app when none is, a pin on music or the pointer still holds, and drive mode always wins", () => {
+test("the app's Wall page works the wall while one's open and the app when none is, a pin on music or the pointer still holds, and drive mode always wins", () => {
   const it = rig();
   const set = (at: HandSticks["at"], more: Partial<typeof it.state> = {}) => (Object.assign(it.state, more), it.send({ at }).set);
   assert.deepEqual([set("app-wall", { wall: true }), set("app-wall", { wall: false }), set("app"), set(undefined)], ["menus", "app", "app", "menus"]);

@@ -34,7 +34,7 @@ test("a project's own page is a level of its own: back, or All projects, goes to
     assert.deepEqual([page.shown("project-page"), page.shown("projects-list"), page.view.history.at], [false, true, at], way);
   }
   await page.back();
-  assert.equal(page.shown("page-more"), true);
+  assert.equal(page.shown("page-workshop"), true);
 });
 
 test("the card game's data shows five cards and See all, its elements are a dropdown, and choosing one asks the hub for it", async () => {
