@@ -33,6 +33,7 @@ const askHandEveryMs = 1000;
 const aheadDegrees = 20;
 const aheadOldMs = 1000;
 const tapEndMs = 350;
+const himStopMs = 1000;
 const closeSays = "Something's close in front, so it can't be tried here. Give it half a metre of room";
 
 /** @param {string} id @returns {any} */
@@ -170,7 +171,15 @@ const view = createView({
   },
   holds: holdOf,
   again: heldOn,
+  himStop: stopHim,
+  himChanged: () => show(),
 });
+
+/** @returns {Promise<boolean>} */
+async function stopHim() {
+  const post = (/** @type {string} */ path, /** @type {unknown} */ body, /** @type {number} */ ms) => ask(`/api/drive${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(ms) }).then((reply) => reply.ok, () => false);
+  return (await post("/himself/end", { why: "asked", say: "" }, himStopMs)) || post("/stop", {}, tellMostMs);
+}
 
 /**
  * @param {string} path
@@ -347,7 +356,8 @@ function show() {
   handBack.hidden = away || up || !holding();
   view.blind(up);
   if (up) showHand(look);
-  surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null;
+  if (guests) view.himself.away();
+  surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null || view.himself.on();
   opener.hidden = away;
   part("drv-film").hidden = away || up || (menuUp && !filming);
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
@@ -361,6 +371,8 @@ function showHand(look) {
   const words = saysFor({ look, trouble, ageMs: 0, hold: holdOf("nunchuk"), again: heldOn() });
   const set = handNow?.set ?? "robot";
   if (set !== "robot" && look.stopped === "let-go") Object.assign(words, { big: `It works ${setNames[set].toLowerCase()} now`, small: "Pick Follow the screen in the menu to drive with it" });
+  const him = view.himself.card();
+  if (him !== null) Object.assign(words, { big: him.title, small: him.big || him.say });
   const slow = screenMs !== null && screenMs > slowFromMs;
   const sight = look.view === null || !plugged() ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
   for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight], ["drv-hand-facts", factsOf(look)], ["drv-hand-set", handNow === null ? "" : `What it does now: ${setNames[set].toLowerCase()}`]]) if (part(id).textContent !== says) part(id).textContent = says;
@@ -389,7 +401,7 @@ function showReady(look) {
   part("drv-go").hidden = shut !== null || look === null;
   part("drv-links").hidden = shut !== null || look === null;
   part("drv-title").textContent = shut === null ? "Drive mode" : troubleWords[shut][0];
-  part("drv-lead").textContent = shut !== null ? troubleWords[shut][1] : look === null ? "Finding the hub" : trouble === "lost" ? "Can't reach the hub, still trying" : robot ? "Ready when you are" : "No robot yet. You can still start, or drive the pretend one";
+  part("drv-lead").textContent = shut !== null ? troubleWords[shut][1] : look === null ? "Finding the hub" : trouble === "lost" ? "Can't reach the hub, still trying" : view.himself.ended() !== null ? view.himself.ended() : robot ? "Ready when you are" : "No robot yet. You can still start, or drive the pretend one";
   const back = part("drv-back");
   back.textContent = shut === "login" ? "Log in" : "Workshop";
   back.setAttribute("href", shut === "login" ? "/#drive" : "/#workshop");

@@ -1,4 +1,6 @@
 // @ts-check
+import { wordsWhile } from "./drive-himself.js";
+import { createHimself } from "./drive-himself-panel.js";
 import { createMap } from "./drive-map.js";
 import { newsMs, raceWords, readRace, trackOf } from "./drive-race.js";
 import { bootWord, limits, readLook, stopWords, times } from "./drive-shared.js";
@@ -411,11 +413,11 @@ function say(element, words) {
 /**
  * @param {{
  *   host: HTMLElement, ask: Ask, clock?: Clock, changes?: boolean,
- *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void,
+ *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void, himStop?: () => Promise<boolean>, himChanged?: () => void,
  *   hold?: () => Hold | null, holds?: (kind: SticksKind) => Hold, again?: () => boolean, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
  * }} parts
  */
-export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, size }) {
+export function createView({ host, ask: askHub, clock = ownClock(), changes = false, heard, troubled, himStop, himChanged, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, size }) {
   const root = made("div", "drv");
   const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
   const over = made("div", "drv-over");
@@ -660,7 +662,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
 
   const paintWords = () => {
     const now = clock.now();
-    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver ? holds(look.driver.kind) : hold(), menus: changes, again: again() });
+    const said = wordsWhile(himself.on(), look, (is) => saysFor({ look: is, trouble, ageMs: liveMs(), hold: look?.driver ? holds(look.driver.kind) : hold(), menus: changes, again: again() }));
     const key = `${said.big}\n${said.small.replace(/\d+/, "")}`;
     if (key !== wordsKey) {
       wordsKey = key;
@@ -719,6 +721,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     if (trouble === is) return;
     trouble = is;
     troubleSince = clock.now();
+    himself.trouble(is);
     if (is !== null && is !== "lost") {
       eyes.watch([]);
       rough.clear();
@@ -734,6 +737,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     if (!running) return;
     look = now;
     heardAt = clock.now();
+    himself.drive(now.on);
     if (!now.on) {
       smoothMs = 0;
       raceNow = null;
@@ -746,9 +750,22 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     wake();
   };
 
+  const himself = createHimself({
+    root,
+    ask: askHub,
+    clock,
+    awake: () => running && !hidden(),
+    stop: himStop,
+    changed() {
+      wake();
+      himChanged?.();
+    },
+  });
+  const ask = himself.hears;
   const screen = bootWord();
   const eyes = createEyes({ ask, clock, trips, screen, heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
   const rest = () => {
+    himself.rest(hidden(), blind);
     if (!blind && !hidden()) return wake();
     eyes.away();
     drawnPicture = "";
@@ -790,6 +807,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
       running = false;
       document.removeEventListener("visibilitychange", rest);
       looks.stop();
+      himself.away();
       eyes.away();
       missedAt = Infinity;
       if (frame !== 0) clock.unframe(frame);
@@ -830,6 +848,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
     trouble: () => trouble,
     ageMs: liveMs,
     slow: () => slow,
+    himself,
     map: rough,
     eyes,
   };

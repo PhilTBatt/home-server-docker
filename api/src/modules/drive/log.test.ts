@@ -6,9 +6,9 @@ import { test } from "node:test";
 import { createLogStore, drivesPersonal, logMostBytes, mostLogs } from "./log-store.js";
 import { createRecorder, createSpread, createWallCheck, echoesMost, eventsMost, pauseAfterMs, rowsMost, slopeOf, type DriveLog, type EventKind } from "./log.js";
 import { createSession } from "./session.js";
-import type { Echo, Place, RobotStop } from "./shared.js";
+import { times, type Echo, type Place, type RobotStop } from "./shared.js";
 
-type Way = { go?: boolean; drive?: number; turn?: number; wheels?: number[]; stopped?: RobotStop | null; silent?: boolean; every?: number; hole?: boolean; sightMs?: number | null };
+type Way = { who?: "Nunchuk" | "Jarvis" | "nobody"; go?: boolean; drive?: number; turn?: number; wheels?: number[]; stopped?: RobotStop | null; silent?: boolean; every?: number; hole?: boolean; sightMs?: number | null };
 
 function rig(options: { wallMm?: number; real?: number } = {}) {
   let at = 5_000;
@@ -22,7 +22,7 @@ function rig(options: { wallMm?: number; real?: number } = {}) {
   let reports = 0;
   let sticks = 0;
   let ping = 0;
-  const run = (ms: number, { go = true, drive = 0.5, turn = 0, wheels = go ? [0.5, 0.5] : [0, 0], stopped = null, silent = false, every = 50, hole = false, sightMs = null }: Way = {}) => {
+  const run = (ms: number, { who = "Nunchuk", go = true, drive = 0.5, turn = 0, wheels = go ? [0.5, 0.5] : [0, 0], stopped = null, silent = false, every = 50, hole = false, sightMs = null }: Way = {}) => {
     for (let gone = 0; gone < ms; gone += 50) {
       at += 50;
       const speed = ((wheels[0] ?? 0) + (wheels[1] ?? 0)) * 200;
@@ -31,7 +31,7 @@ function rig(options: { wallMm?: number; real?: number } = {}) {
       place.x += step * Math.sin((place.turn * Math.PI) / 180);
       place.y += step * Math.cos((place.turn * Math.PI) / 180);
       went += step * (options.real ?? 1);
-      session.sticks("nunchuk-1", "Nunchuk", { v: 1, boot: "9f3a1c2e", n: (sticks += 1), kind: "nunchuk", go, drive, slide: 0, spin: 0, buttons: 0 });
+      if (who !== "nobody") session.sticks(who === "Jarvis" ? "jarvis" : "nunchuk-1", who, { v: 1, boot: "9f3a1c2e", n: (sticks += 1), kind: who === "Jarvis" ? "controller" : "nunchuk", go, drive, slide: 0, spin: 0, buttons: 0 });
       ping += 1;
       const a = [-45, -30, -15, 0, 15, 30, 45][ping % 7] ?? 0;
       const sweep: Echo[] = options.wallMm === undefined ? [] : [{ a, mm: a === 0 && !hole ? Math.round(options.wallMm - went) : null }];
@@ -98,6 +98,59 @@ test("a long rest doesn't count as driving, and is noted", () => {
   assert.deepEqual(kinds(logs[0]).filter((one) => one === "pause"), ["pause"]);
   assert.ok(Number(body.events.find((one) => one.kind === "pause")?.value) > 58_500);
   assert.equal(head.guessed.topMmS, 200);
+});
+
+test("a go of Jarvis's is one drive with rests in it, however his hand goes quiet between moves, and none of it is time Phil was holding", () => {
+  for (const [still, lateMs] of [["Jarvis", 0], ["nobody", times.sticksOldMs]] as const) {
+    const { session, run, start, logs, kinds } = rig();
+    start();
+    run(100, { who: "Jarvis", go: false });
+    for (let move = 0; move < 4; move += 1) {
+      run(1000, { who: "Jarvis" });
+      run(6000, { who: still, go: false });
+    }
+    session.stop();
+    assert.equal(logs.length, 1, still);
+    const { head, body } = logs[0] as DriveLog;
+    assert.ok(Math.abs(head.measured.movingMs - 4 * (1000 + lateMs)) <= 200, String(head.measured.movingMs));
+    assert.deepEqual([head.measured.himselfMs, head.measured.heldMs], [head.measured.movingMs, 0]);
+    assert.ok(head.lengthMs <= 4 * (1000 + times.handOverMs + pauseAfterMs) + 300, String(head.lengthMs));
+    assert.deepEqual([body.events[0], kinds(logs[0]).filter((one) => one === "driver").length, kinds(logs[0]).filter((one) => one === "go").length, kinds(logs[0]).filter((one) => one === "pause").length], [{ t: 0, kind: "driver", value: "Jarvis" }, 1, 4, 3]);
+  }
+});
+
+test("two short moves of Jarvis's are kept once they come to a second, and one on its own isn't", () => {
+  for (const [moves, kept] of [[1, 0], [2, 1]] as const) {
+    const { session, run, start, logs } = rig();
+    start();
+    run(100, { who: "Jarvis", go: false });
+    for (let move = 0; move < moves; move += 1) {
+      run(700, { who: "Jarvis" });
+      run(6000, { who: "Jarvis", go: false });
+    }
+    session.stop();
+    assert.equal(logs.length, kept, String(moves));
+  }
+});
+
+test("a drive Phil and Jarvis share says how much was Jarvis's and who had it when, and one of Phil's alone says nothing about him", () => {
+  const { session, run, start, logs } = rig();
+  start();
+  run(3000);
+  run(1000, { go: false });
+  run(100, { who: "Jarvis", go: false });
+  run(1500, { who: "Jarvis" });
+  run(1000, { who: "Jarvis", go: false });
+  run(2000);
+  session.stop();
+  start();
+  run(2000);
+  session.stop();
+  const [both, his] = logs.map((one) => one.head.measured);
+  assert.ok(both?.himselfMs !== undefined && Math.abs(both.himselfMs - 1500) <= 100, String(both?.himselfMs));
+  assert.ok(Math.abs(both.heldMs - 5000) <= 100 && Math.abs(both.movingMs - 6500) <= 200, JSON.stringify(both));
+  assert.deepEqual(logs[0]?.body.events.filter((one) => one.kind === "driver").map((one) => one.value), ["Nunchuk", "Jarvis", "Nunchuk"]);
+  assert.equal(his !== undefined && "himselfMs" in his, false);
 });
 
 test("driving straight at a wall says how far it really goes for each metre it counts, and a turn, a wall that isn't there or a short run says nothing", () => {
@@ -347,6 +400,30 @@ test("the store keeps the newest, reads them back after a restart, leaves out a 
   assert.deepEqual([(await personal.count(new Date())).items, personal.shown?.()], [mostLogs - 1, true]);
   await personal.forget?.(new Date());
   assert.deepEqual([await again.list(), (await readdir(folder)).length, personal.shown?.()], [[], 0, false]);
+});
+
+test("the store: a drive Jarvis drove in keeps how much was his, one he didn't is written as it always was, and an odd one is left out", async (t) => {
+  const { session, run, start, logs } = rig();
+  start();
+  run(2000);
+  session.stop();
+  start();
+  run(100, { who: "Jarvis", go: false });
+  run(2000, { who: "Jarvis" });
+  session.stop();
+  const folder = await mkdtemp(join(tmpdir(), "drive-logs-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const [plain, his] = logs as [DriveLog, DriveLog];
+  const store = createLogStore({ folder });
+  await store.add(plain);
+  await store.add(his);
+  const bad: number[] = [];
+  await writeFile(join(folder, "0000beef.json"), `${JSON.stringify({ ...his.head, id: "0000beef", measured: { ...his.head.measured, himselfMs: "all" } })}\n${JSON.stringify(his.body)}\n`);
+  await writeFile(join(folder, "0000feed.json"), `${JSON.stringify({ ...his.head, id: "0000feed", measured: { ...his.head.measured, herselfMs: 1 } })}\n${JSON.stringify(his.body)}\n`);
+  const again = createLogStore({ folder, note: (count) => void bad.push(count) });
+  assert.deepEqual([await again.list(), await again.get(his.head.id), bad], [[his.head, plain.head], his, [2]]);
+  const always = ["back", "batteryLeast", "echoesHeard", "gapMs", "heldMs", "lateMs", "lost", "movingMs", "nearStops", "nearestMm", "picturesASecond", "reportsASecond", "sight", "starting", "stopping"];
+  assert.deepEqual([Object.keys(plain.head.measured).sort(), Object.keys(his.head.measured).filter((name) => !always.includes(name)), plain.head.v, his.head.v], [always, ["himselfMs"], 1, 1]);
 });
 
 test("the store: the pretend robot's drives never push out the real one's, a clock put back never loses the newest, and one too big is refused", async (t) => {

@@ -132,6 +132,41 @@
   color: #fff;
 }
 
+.dc-looks {
+  margin: 0 0 10px;
+  padding: 18px 10px 20px;
+  border-radius: 20px;
+  background: #fff;
+  color: #7a0b1c;
+}
+
+.dc-looks p {
+  margin: 0;
+}
+
+.dc-looks-says {
+  font-family: var(--heading);
+  font-size: clamp(3.4rem, 19.5vw, 9rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dc-looks .dc-looks-does {
+  margin-top: 12px;
+  font-size: clamp(1.5rem, 6.6vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.dc-jarvis .dc-word,
+.dc-live.dc-jarvis .dc-word {
+  font-size: 2.6rem;
+}
+
+.dc-jarvis .dc-on .small {
+  display: none;
+}
+
 .dc-live .dc-stop {
   border-color: #fff;
   background: #fff;
@@ -193,6 +228,34 @@
   }
 
   .dc-live .dc-picture {
+    display: none;
+  }
+
+  .dc-jarvis .dc-main {
+    max-width: none;
+  }
+
+  .dc-looks {
+    margin: 0;
+    padding: 10px 10px 14px;
+  }
+
+  .dc-looks-says {
+    font-size: clamp(3.4rem, 11vw, 9rem);
+    white-space: nowrap;
+  }
+
+  .dc-looks .dc-looks-does {
+    margin-top: 6px;
+    font-size: 1.9rem;
+  }
+
+  .dc-jarvis .dc-word,
+  .dc-live.dc-jarvis .dc-word {
+    font-size: 1.6rem;
+  }
+
+  .dc-jarvis .dc-who {
     display: none;
   }
 

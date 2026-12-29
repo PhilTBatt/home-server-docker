@@ -197,7 +197,7 @@ body.starting #stage > * {
   visibility: hidden;
 }
 
-body:not(.lk-behind) #stage.lk-on > :not(#look):not(.pointer):not(.bubble):not(.trail):not(.fit-chip):not(.wd-drop):not(.wd-land):not(.wd-listen):not(.hd-layer):not(.wg-glow):not(.wr-note):not(.ct):not(.kp-pin):not(.pg):not(.ps-show) {
+body:not(.lk-behind) #stage.lk-on > :not(#look):not(.pointer):not(.bubble):not(.trail):not(.fit-chip):not(.wd-drop):not(.wd-land):not(.wd-listen):not(.hd-layer):not(.wg-glow):not(.wr-note):not(.ct):not(.kp-pin):not(.pg):not(.ps-show):not(.rs-sign) {
   display: none !important;
 }
 

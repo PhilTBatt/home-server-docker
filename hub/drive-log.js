@@ -1,5 +1,5 @@
 // @ts-check
-import { clockWords, eventWords, farWords, fitted, guessedFacts, heardAt, indexAt, leadWords, lengthWords, measuredFacts, nowWords, sizeWords, whenWords } from "./drive-log-words.js";
+import { clockWords, eventWords, farWords, fitted, guessedFacts, heardAt, hisAt, hisMs, hisWords, indexAt, leadWords, lengthWords, measuredFacts, nowWords, sizeWords, whenWords } from "./drive-log-words.js";
 
 /** @typedef {import("./drive-log-words.js").Head} Head */
 /** @typedef {import("./drive-log-words.js").Body} Body */
@@ -109,7 +109,7 @@ function drawList() {
       const one = made("button", undefined, "log-pick");
       one.type = "button";
       one.dataset.id = head.id;
-      one.append(made("span", whenWords(head.started), "log-pick-when"), made("span", `${head.pretend ? "Pretend" : head.robot} · ${lengthWords(head.lengthMs)} · about ${farWords(head.guessed.distanceMm)}${films[head.id] === undefined ? "" : " · video"}`, "log-soft"));
+      one.append(made("span", whenWords(head.started), "log-pick-when"), made("span", `${head.pretend ? "Pretend" : head.robot} · ${lengthWords(head.lengthMs)} · about ${farWords(head.guessed.distanceMm)}${hisMs(head) === 0 ? "" : ` · ${hisWords(head)}`}${films[head.id] === undefined ? "" : " · video"}`, "log-soft"));
       one.addEventListener("click", () => void show(head.id));
       return one;
     }),
@@ -169,7 +169,7 @@ async function show(id) {
     const row = made("li");
     const jump = made("button", undefined, "log-jump");
     jump.type = "button";
-    jump.append(made("span", clockWords(one.t), "log-time"), made("span", eventWords(one)));
+    jump.append(made("span", clockWords(one.t), "log-time"), made("span", eventWords(one, hisAt(head, body.events, one.t))));
     jump.addEventListener("click", () => seek(one.t));
     row.append(jump);
     return row;
@@ -183,6 +183,7 @@ async function show(id) {
 function drawNumbers() {
   if (open === null) return;
   const other = heads.find((one) => one.id === part("log-with").value) ?? null;
+  const his = [open.head, other].some((head) => head !== null && hisMs(head) > 0);
   /** @param {string} title @param {string} about @param {(head: Head) => Fact[]} facts */
   const table = (title, about, facts) => {
     const box = made("section");
@@ -203,7 +204,7 @@ function drawNumbers() {
   };
   part("log-numbers").classList.toggle("log-two", other !== null);
   part("log-numbers").replaceChildren(
-    table("Measured", "Timed by the hub, or heard by the distance sensor.", measuredFacts),
+    table("Measured", "Timed by the hub, or heard by the distance sensor.", (head) => measuredFacts(head, his)),
     table("Worked out", "Counted from what its wheels were told to do. It has nothing on its wheels to check, so a wheel that slips still counts.", guessedFacts),
   );
 }
@@ -322,7 +323,7 @@ function draw() {
   slider.value = String(Math.round(at));
   slider.setAttribute("aria-valuetext", clockWords(at));
   const index = indexAt(body.rows, at);
-  part("log-now").textContent = nowWords(body.rows[index]);
+  part("log-now").textContent = nowWords(body.rows[index], hisAt(head, body.events, body.rows[index]?.[0] ?? 0));
   for (const mark of marks) mark.setAttribute("d", `M${((at / Math.max(1, head.lengthMs)) * chartWide).toFixed(1)} 0V${chartHigh}`);
   drawMap(index);
   drawFilm();

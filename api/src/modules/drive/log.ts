@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { selfId } from "./himself-shared.js";
 import type { OffWhy, Tallies } from "./session.js";
 import type { Look, Stopped, Wheels } from "./shared.js";
 
@@ -22,6 +23,7 @@ export type Spread = { usual: number; worst: number; count: number };
 export type Measured = {
   heldMs: number;
   movingMs: number;
+  himselfMs?: number;
   reportsASecond: number | null;
   back: Spread | null;
   gapMs: number;
@@ -143,6 +145,7 @@ type Open = {
   topMmS: number | null;
   speed: number | null;
   driver: string | null;
+  himselfMs: number;
   parked: boolean;
   look: Look;
   tallies: Tallies;
@@ -200,6 +203,7 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
     topMmS: null,
     speed: null,
     driver: look.driver?.id ?? null,
+    himselfMs: 0,
     parked: false,
     look,
     tallies,
@@ -240,6 +244,7 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
         why,
         measured: {
           ...measured,
+          ...(one.himselfMs > 0 ? { himselfMs: one.himselfMs } : {}),
           reportsASecond: perSecond(one.reports, one.t),
           back: one.back.read(),
           picturesASecond: perSecond(one.pictures, one.seenMs),
@@ -333,11 +338,13 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
       }
 
       const { measured } = one;
+      const himself = look.driver?.id === selfId;
       if (held) {
-        measured.heldMs += passed;
+        if (!himself) measured.heldMs += passed;
         measured.gapMs = Math.max(measured.gapMs, robot.ageMs);
       }
       if (moving) measured.movingMs += passed;
+      if (moving && himself) one.himselfMs += passed;
       if (look.battery !== null) measured.batteryLeast = Math.min(measured.batteryLeast ?? Infinity, look.battery);
       const fresh = tallies.reports > one.tallies.reports;
       one.reports += Math.max(0, tallies.reports - one.tallies.reports);

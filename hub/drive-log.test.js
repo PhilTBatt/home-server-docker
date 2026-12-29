@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fakeCanvas } from "./drive-rig.js";
-import { eventWords, farWords, fitted, guessedFacts, heardAt, indexAt, leadWords, lengthWords, measuredFacts, notKnown, nowWords, spreadWords } from "./drive-log-words.js";
+import { eventWords, farWords, fitted, guessedFacts, heardAt, hisAt, hisWords, indexAt, leadWords, lengthWords, measuredFacts, notKnown, nowWords, spreadWords } from "./drive-log-words.js";
 import { PageElement, pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -82,6 +82,34 @@ test("another drive opens with a tap, and two are compared side by side, a prete
   assert.deepEqual([guessed[0].length, guessed[1]], [3, ["Distance", "About 1.2 m", "About 5.0 m"]]);
   await page.click(page.picks()[2]);
   assert.deepEqual([page.text("log-lead"), others(), page.tables()[1].rows[0].length], ["Robot, two wheels, starting at top speed 60%. It ended because drive mode was turned off.", [""], 2]);
+});
+
+test("a drive Jarvis drove says so on the list and in it, one he drove some of says that, and any other says nothing about him", async () => {
+  const his = { measured: { ...headOf(ids.new).measured, heldMs: 0, himselfMs: 2500 } };
+  const some = { measured: { ...headOf(ids.old).measured, himselfMs: 1000 }, started: "2026-12-13T08:00:00.000Z" };
+  const events = [{ t: 0, kind: "driver", value: "Jarvis" }, { t: 0, kind: "go", value: null }, { t: 1500, kind: "stop", value: "let-go" }, { t: 1900, kind: "pause", value: 6000 }, { t: 2000, kind: "driver", value: "Nunchuk" }, { t: 2000, kind: "go", value: null }, { t: 3000, kind: "stop", value: "let-go" }];
+  const rows = [[0, 0, 0, 0, 80, 0.4, 0, 0, null, 40, null], [1500, 0, 100, 0, 0, 0, 0, 0, "let-go", 40, null], [2000, 0, 200, 0, 200, 1, 0, 0, null, 40, null], [3000, 0, 300, 0, 0, 0, 0, 0, "let-go", 40, null]];
+  const page = await openLogs({ logs: [headOf(ids.new, his), headOf(ids.old, some), drives[2]], one: { ...body, rows, events } });
+  assert.deepEqual(page.picks().map((one) => / · (Jarvis drove[a-z ]*)$/.exec(one.textContent)?.[1]), ["Jarvis drove", "Jarvis drove some of it", undefined]);
+  assert.match(page.text("log-lead"), /top speed 60%\. Jarvis drove\. It ended because/);
+  const row = (/** @type {string} */ name) => page.tables()[0].rows.find(([one]) => one === name)?.slice(1);
+  assert.deepEqual([row("Time Jarvis was driving"), row("Time you were holding to drive")], [["3 s"], ["0 s"]]);
+  assert.deepEqual(page.page.querySelectorAll(".log-jump").map((one) => one.children[1].textContent), ["Jarvis took the controls", "Set off", "Stopped", "Stood still for 6 s", "Nunchuk took the controls", "Set off", "Let go"]);
+  const at = async (/** @type {number} */ t) => (await page.set("log-when", String(t), "input"), page.text("log-now"));
+  assert.deepEqual([await at(0), await at(1500), await at(2000), await at(3000)], ["0:00 · Jarvis driving · About 8 cm a second · robot 40 ms", "0:01 · Standing still · robot 40 ms", "0:02 · About 20 cm a second · robot 40 ms", "0:03 · Not held · robot 40 ms"]);
+  await page.click(page.picks()[2]);
+  assert.deepEqual([row("Time Jarvis was driving"), /Jarvis/.test(page.text("log-lead")), page.page.querySelectorAll(".log-jump")[2].children[1].textContent], [undefined, false, "Let go"]);
+});
+
+test("one of Jarvis's drives beside one from before he could drive says nought for the old one, whichever is open", async () => {
+  const page = await openLogs({ logs: [headOf(ids.new, { measured: { ...headOf(ids.new).measured, himselfMs: 1500 } }), drives[1]] });
+  const row = () => page.tables()[0].rows.find(([one]) => one === "Time Jarvis was driving");
+  await page.set("log-with", ids.old, "change");
+  assert.deepEqual(row(), ["Time Jarvis was driving", "2 s", "0 s"]);
+  await page.click(page.picks()[1]);
+  assert.equal(row(), undefined);
+  await page.set("log-with", ids.new, "change");
+  assert.deepEqual(row(), ["Time Jarvis was driving", "0 s", "2 s"]);
 });
 
 test("a replay moves on its own, pauses, goes faster, stops at the end and starts again", async () => {
@@ -269,6 +297,8 @@ test("the numbers in words: what isn't known says so, and never as nought", () =
   assert.equal(leadWords({ ...blank, why: "something new" }), "Pretend robot, two wheels, starting at top speed 60%. It ended because it was stopped.");
   assert.deepEqual([eventWords({ t: 0, kind: "view", value: null }), eventWords({ t: 0, kind: "pause", value: 65_000 }), eventWords({ t: 0, kind: "late", value: 300 }), eventWords({ t: 0, kind: "odd", value: 1 })], ["No camera", "Stood still for 1 min 5 s", "The picture fell 300 ms behind", "Something else"]);
   assert.equal(nowWords(undefined), "");
+  const named = [{ t: 0, kind: "driver", value: "Jarvis" }];
+  assert.deepEqual([hisWords(blank), hisAt(blank, named, 5)], ["", false], "a controller that's only called Jarvis isn't him");
 });
 
 test("the map: a moment finds its row, an echo lands where it was heard, and the whole route fits inside", () => {

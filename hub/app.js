@@ -63,6 +63,7 @@ import { createFindBox } from "./find-box.js";
 import { loadInbox as loadPhoneInbox, showInbox, whenWords } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
 import { showNunchuk } from "./nunchuk-card.js";
+import { showRobotSign } from "./robot-sign.js";
 import { showTrackpad } from "./trackpad.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
@@ -234,6 +235,7 @@ import { dropWifi } from "./wifi-kept.js";
  * @property {boolean} [settingsGeneral]
  * @property {boolean} [trackpad]
  * @property {boolean} [driveMode]
+ * @property {boolean} [jarvisDrives]
  * @property {boolean} [trainExplorer]
  * @property {boolean} [trainJourneys]
  * @property {boolean} [trainDiagram]
@@ -3173,6 +3175,7 @@ function showHome(features) {
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
   showNunchuk(features.driveMode === true, { tabs: tabIds, tab: () => pageOf(levels.now().page)?.tab ?? "home", toTab: levels.tab, up: levels.up, wall: () => levels.now().page === "wall", menu: openMenu });
+  showRobotSign(features.jarvisDrives === true, () => goTo({ page: "drive", view: null }));
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
   showParts(features.parts === true, sheets);

@@ -79,6 +79,8 @@ A drive starts when you first set off, and its clock stops while the robot stand
 
 **Checked against a wall** says how wrong. When it drives a metre or more straight at a bare wall, at least twice in one drive, the hub compares how much nearer the sensor says it got with how far it counted. "Really goes 87 cm for each metre it counts" means the distances and speeds are about 15% too high. If the runs don't agree it says nothing. Things in front of the wall make the echoes jump, and then it says nothing. To test a change, drive at the same wall four or five times before and after.
 
+**Jarvis's drives** are saved the same way and say "Jarvis drove", or "Jarvis drove some of it" if you shared it, with how long he was driving. His standing still to think shows as "Stood still for 6 s". A drive ends when drive mode does, so two goes in a row are one drive. He's slower than you by design, so compare his with his. If you ever went back to a version from before this, it would leave his drives off the list until you updated again; it wouldn't delete them.
+
 It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how its battery is doing: the robot has nothing that says.
 
 ## What's kept, and what isn't
