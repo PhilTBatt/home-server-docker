@@ -4,6 +4,7 @@ import { createHimself } from "./drive-himself-panel.js";
 import { createMap } from "./drive-map.js";
 import { newsMs, raceWords, readRace, trackOf } from "./drive-race.js";
 import { bootWord, limits, readLook, stopWords, times } from "./drive-shared.js";
+import { notBuiltWords, wiringOf } from "./drive-wiring-now.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Eye} Eye */
@@ -15,6 +16,8 @@ import { bootWord, limits, readLook, stopWords, times } from "./drive-shared.js"
 /** @typedef {{ id: string, lanes: number, gapMs: number }} Watched */
 /** @typedef {{ big: string, small: string, firm: boolean }} Words */
 /** @typedef {{ x: number, y: number, w: number, h: number }} Box */
+/** @typedef {import("./drive-wiring-now.js").WiredLook} WiredLook */
+/** @typedef {{ drawWiring: (box: HTMLElement, look: WiredLook) => void, forgetWiring: (box: HTMLElement) => void }} WiringFile */
 /**
  * @typedef {{
  *   now: () => number, frame: (run: () => void) => number, unframe: (id: number) => void,
@@ -37,6 +40,10 @@ export const answerMs = 2000;
 export const cropMost = 1.34;
 export const cropAll = 1.65;
 export const tallFrom = 1.1;
+export const wiredShare = 0.6;
+export const underShare = 0.55;
+export const underFrom = 600;
+export const wiringFile = "./dist/drive-wiring.js";
 const recentTrips = 40;
 
 /** @type {Record<Trouble, readonly [string, string]>} */
@@ -98,9 +105,20 @@ export function nextAfter(newest, asking) {
   return after;
 }
 
-/** @param {number} w @param {number} h @returns {Box} */
-export function areaOf(w, h) {
-  return h > w * tallFrom ? { x: 0, y: 0, w, h: Math.round(Math.min(w, h * 0.5)) } : { x: 0, y: 0, w, h };
+/** @param {number} w @param {number} h */
+const isUpright = (w, h) => h > w * tallFrom;
+
+/** @param {{ w: number, h: number, him: "driving" | "ended" | null, touch: boolean }} now @returns {"beside" | "under" | null} */
+export function wiresPlace({ w, h, him, touch }) {
+  if (him === null || (him === "ended" && isUpright(w, h))) return "beside";
+  return !touch && !isUpright(w, h) && h >= underFrom ? "under" : null;
+}
+
+/** @param {number} w @param {number} h @param {boolean} [wired] @param {boolean} [under] @returns {Box} */
+export function areaOf(w, h, wired = false, under = false) {
+  if (wired && under) return { x: 0, y: 0, w: Math.round(w * wiredShare), h: Math.round(h * underShare) };
+  if (wired) return isUpright(w, h) ? { x: 0, y: 0, w, h: Math.round(Math.min(w * 0.75, h * 0.4)) } : { x: 0, y: 0, w: Math.round(w * wiredShare), h };
+  return isUpright(w, h) ? { x: 0, y: 0, w, h: Math.round(Math.min(w, h * 0.5)) } : { x: 0, y: 0, w, h };
 }
 
 /**
@@ -415,10 +433,10 @@ function say(element, words) {
  * @param {{
  *   host: HTMLElement, ask: Ask, clock?: Clock, changes?: boolean,
  *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void, himStop?: () => Promise<boolean>, himChanged?: () => void,
- *   hold?: () => Hold | null, holds?: (kind: SticksKind) => Hold, again?: () => boolean, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
+ *   hold?: () => Hold | null, holds?: (kind: SticksKind) => Hold, again?: () => boolean, hidden?: () => boolean, wiring?: () => Promise<WiringFile>, size?: () => { w: number, h: number, sharp: number },
  * }} parts
  */
-export function createView({ host, ask: askHub, clock = ownClock(), changes = false, heard, troubled, himStop, himChanged, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, size }) {
+export function createView({ host, ask: askHub, clock = ownClock(), changes = false, heard, troubled, himStop, himChanged, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, wiring = () => import(wiringFile), size }) {
   const root = made("div", "drv");
   const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
   const over = made("div", "drv-over");
@@ -431,6 +449,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   const top = made("span", "drv-top");
   const race = made("span", "drv-race");
   const map = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-map"));
+  const wires = made("div", "drv-wiring");
   const words = made("div", "drv-words");
   const big = made("p", "drv-big");
   const small = made("p", "drv-small");
@@ -441,11 +460,12 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   next.append(nextPicture, nextName);
   facts.append(who, race, delay, top);
   words.append(big, small);
-  over.append(next, facts, map);
+  over.append(wires, next, facts, map);
   root.append(picture, over, words);
   next.hidden = true;
   delay.hidden = true;
   race.hidden = true;
+  wires.hidden = true;
 
   const rough = createMap();
   const trips = createTrips();
@@ -482,6 +502,14 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   let wordsAt = -Infinity;
   /** @type {{ w: number, h: number, sharp: number }} */
   let box = { w: 0, h: 0, sharp: 1 };
+  let wired = false;
+  let laidWired = false;
+  let under = false;
+  let laidUnder = false;
+  let factsHigh = 0;
+  let wiresKey = "";
+  /** @type {WiringFile | "asking" | "missing" | null} */
+  let drawer = null;
   /** @type {import("./drive-map.js").MapColours | null} */
   let colours = null;
 
@@ -493,15 +521,24 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
 
   const laid = () => {
     const now = measured();
-    if (now.w === box.w && now.h === box.h && now.sharp === box.sharp) return;
+    const high = wired ? facts.offsetHeight || 0 : 0;
+    if (high !== factsHigh) {
+      factsHigh = high;
+      root.style.setProperty("--drv-facts", `${high}px`);
+    }
+    if (now.w === box.w && now.h === box.h && now.sharp === box.sharp && wired === laidWired && under === laidUnder) return;
     box = now;
-    const area = areaOf(box.w, box.h);
-    const tall = area.h < box.h;
+    laidWired = wired;
+    laidUnder = under;
+    const area = areaOf(box.w, box.h, wired, under);
+    const tall = isUpright(box.w, box.h);
+    root.classList.toggle("drv-wired-under", under);
     root.classList.toggle("drv-tall", tall);
     root.style.setProperty("--drv-u", `${Math.min(box.w / 1280, box.h / 720)}px`);
     root.style.setProperty("--drv-w", `${box.w / 100}px`);
     root.style.setProperty("--drv-h", `${box.h / 100}px`);
     root.style.setProperty("--drv-area", `${area.h}px`);
+    root.style.setProperty("--drv-area-w", `${area.w}px`);
     const sharp = Math.min(box.sharp, 1280 / Math.max(1, box.w));
     Object.assign(picture, { width: Math.max(1, Math.round(area.w * sharp)), height: Math.max(1, Math.round(area.h * sharp)) });
     picture.style.width = `${area.w}px`;
@@ -630,6 +667,89 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     rough.paint(k, across, clock.now(), colours, trackOf(raceNow, lapMs()));
   };
 
+  /** @returns {WiredLook | null} */
+  const wiredLook = () => {
+    /** @type {WiredLook | null} */
+    const now = look;
+    if (!running || blind || hidden() || now === null || !now.on || now.wiring !== true) return null;
+    return trouble === "lost" ? { ...now, robot: null } : now;
+  };
+
+  const placeNow = () => {
+    const { w, h } = measured();
+    return wiresPlace({ w, h, him: himself.on() ? "driving" : himself.ended() === null ? null : "ended", touch: root.closest(".drv-touch") !== null });
+  };
+
+  const askWiring = async () => {
+    drawer = "asking";
+    try {
+      drawer = await wiring();
+    } catch {
+      drawer = "missing";
+    }
+    wake();
+  };
+
+  const wiringFailed = () => {
+    if (drawer !== null && typeof drawer === "object") {
+      try {
+        drawer.forgetWiring(wires);
+      } catch {
+        wires.replaceChildren();
+      }
+    }
+    drawer = "missing";
+  };
+
+  const forgetWires = () => {
+    wired = false;
+    under = false;
+    wiresKey = "";
+    if (drawer !== null && typeof drawer === "object") {
+      try {
+        drawer.forgetWiring(wires);
+      } catch {
+        drawer = null;
+      }
+    } else if (drawer === "missing") drawer = null;
+    wires.replaceChildren();
+    wires.hidden = true;
+    root.classList.remove("drv-wired");
+    laid();
+  };
+
+  const paintWires = () => {
+    const now = wiredLook();
+    const place = now === null ? null : placeNow();
+    if (now === null || place === null) {
+      if (wired) forgetWires();
+      return;
+    }
+    if (!wired || under !== (place === "under")) {
+      wired = true;
+      under = place === "under";
+      wires.hidden = false;
+      root.classList.add("drv-wired");
+      laid();
+    }
+    if (root.closest(".drv-menu-up") !== null) return;
+    if (drawer === null) void askWiring();
+    if (drawer !== null && typeof drawer === "object") {
+      try {
+        const key = JSON.stringify(wiringOf(now));
+        if (key === wiresKey) return;
+        drawer.drawWiring(wires, now);
+        wiresKey = key;
+      } catch {
+        wiringFailed();
+      }
+    }
+    if (drawer === "missing" && wiresKey !== notBuiltWords) {
+      wiresKey = notBuiltWords;
+      wires.replaceChildren(made("p", "drv-wire-none", notBuiltWords));
+    }
+  };
+
   const paintFacts = () => {
     const now = clock.now();
     const live = liveMs();
@@ -679,6 +799,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   const paint = () => {
     frame = 0;
     if (!running) return;
+    paintWires();
     paintPictures();
     paintMap();
     paintFacts();
@@ -728,6 +849,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
       rough.clear();
       look = null;
       raceNow = null;
+      paintWires();
     }
     troubled?.(is);
     wake();
@@ -769,6 +891,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     himself.rest(hidden(), blind);
     if (!blind && !hidden()) return wake();
     eyes.away();
+    paintWires();
     drawnPicture = "";
     drawnNext = "";
     paintShot(picture, null, { x: 0, y: 0, w: picture.width, h: picture.height });
@@ -810,6 +933,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
       looks.stop();
       himself.away();
       eyes.away();
+      paintWires();
       missedAt = Infinity;
       if (frame !== 0) clock.unframe(frame);
       frame = 0;

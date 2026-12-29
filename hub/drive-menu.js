@@ -7,7 +7,8 @@ import { pinNames, pinsFor } from "./nunchuk-guide.js";
 /** @typedef {import("./drive-shared.js").Setup} Setup */
 /** @typedef {{ key: string, words: string, on?: boolean, more?: boolean, off?: boolean, hold?: boolean }} Row */
 /** @typedef {{ label: string, rows: Row[] }} Group */
-/** @typedef {{ title: string, groups: Group[] }} Menu */
+/** @typedef {import("./drive-check.js").Findings} Findings */
+/** @typedef {{ title: string, groups: Group[], told?: Findings }} Menu */
 /** @typedef {{ go: boolean, drive: number }} Pushed */
 
 export const trimStep = 5;
@@ -40,10 +41,21 @@ export function wheelOf(place) {
  * @param {boolean | null} [tilt]
  * @param {import("./drive-race.js").Race | null} [race]
  * @param {import("./nunchuk-guide.js").HandNow | null} [nunchuk]
+ * @param {Findings} [told]
  * @returns {Menu}
  */
-export function menuOf(look, place, tilt = null, race = null, nunchuk = null) {
+export function menuOf(look, place, tilt = null, race = null, nunchuk = null, told = { head: "", parts: [] }) {
   if (place === "race") return raceMenu(race, look.want === "pretend");
+  if (place === "wires") {
+    return {
+      title: "Check the wires",
+      groups: [
+        { label: "", rows: [{ key: "main", words: "Back" }] },
+        { label: "Lift the wheels off the ground first. Keep holding: it turns each wheel for about half a second. Let go to stop", rows: [{ key: "check", words: "Hold to check", hold: true }] },
+      ],
+      told,
+    };
+  }
   if (place === "nunchuk" && nunchuk !== null) {
     return {
       title: "Nunchuk",
@@ -83,7 +95,7 @@ export function menuOf(look, place, tilt = null, race = null, nunchuk = null) {
       { label: "", rows: [{ key: "drive", words: "Back to driving" }] },
       ...(look.cameras.length === 0 ? [] : [{ label: "View", rows: look.cameras.map((eye) => ({ key: `view:${eye.id}`, words: eye.name, on: eye.id === look.view })) }]),
       { label: `Top speed, now ${setup.top}%`, rows: [{ key: "slower", words: "Slower", off: setup.top <= limits.topLeast }, { key: "faster", words: "Faster", off: setup.top >= limits.topMost }] },
-      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }, { key: "wander", words: "Let it drive itself" }, { key: "race", words: "Race yourself", more: true, ...(race?.racing === true ? { on: true } : {}) }] },
+      { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }, { key: "wander", words: "Let it drive itself" }, { key: "race", words: "Race yourself", more: true, ...(race?.racing === true ? { on: true } : {}) }, { key: "wiring", words: "Show the wiring", on: /** @type {Look & { wiring?: boolean }} */ (look).wiring === true }, { key: "wires", words: "Check the wires", more: true }] },
       ...(nunchuk === null ? [] : [{ label: "Nunchuk", rows: [{ key: "nunchuk", words: nunchuk.steer === "tilt" ? "Steers by tilting" : "Steers by its stick", more: true }] }]),
       { label: "This device", rows: [...(tilt === null ? [] : [{ key: "tilt", words: "Steer by tilting it", on: tilt }]), { key: "camera", words: "Use it as a camera" }, { key: "try", words: "Try a controller" }] },
       { label: "", rows: [{ key: "leave", words: "Leave drive mode" }] },
@@ -167,6 +179,29 @@ export function createMenu({ box, pick, hold }) {
   let at = "";
   /** @type {HTMLButtonElement[]} */
   let buttons = [];
+  const told = document.createElement("div");
+  told.className = "drv-told";
+  told.setAttribute("role", "status");
+  let toldShown = "";
+
+  /** @param {Findings} found */
+  const tell = (found) => {
+    const key = JSON.stringify(found);
+    if (key === toldShown) return;
+    toldShown = key;
+    const line = (/** @type {string} */ kind, /** @type {string} */ name, /** @type {string} */ words) => {
+      const one = document.createElement(kind);
+      one.className = name;
+      one.textContent = words;
+      return one;
+    };
+    told.replaceChildren(...(found.head === "" ? [] : [line("p", "drv-told-head", found.head)]), ...found.parts.map((part) => {
+      const one = document.createElement("div");
+      one.className = `drv-told-part drv-told-${part.is}`;
+      one.append(line("h3", "drv-told-title", part.title), ...part.says.map((words) => line("p", "drv-told-says", words)));
+      return one;
+    }));
+  };
 
   const light = () => {
     if (!buttons.some((one) => one.dataset.key === at)) at = buttons[0]?.dataset.key ?? "";
@@ -190,7 +225,8 @@ export function createMenu({ box, pick, hold }) {
     /** @param {Menu} menu @param {string} [first] */
     show(menu, first) {
       if (first !== undefined) at = first;
-      const key = JSON.stringify(menu);
+      if (menu.told !== undefined) tell(menu.told);
+      const key = JSON.stringify([menu.title, menu.groups]);
       if (key !== shown) {
         shown = key;
         buttons = [];
@@ -227,7 +263,7 @@ export function createMenu({ box, pick, hold }) {
           }
           part.append(rows);
           return part;
-        }));
+        }), ...(menu.told === undefined ? [] : [told]));
       }
       if (box.hidden) box.hidden = false;
       light();

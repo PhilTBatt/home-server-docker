@@ -38,6 +38,13 @@ test("the 3DS says the hub's own words for why it's stopped, and has its buttons
   assert.ok(read("sticks.c").includes('\\"kind\\":\\"handheld\\"'));
 });
 
+test("the 3DS knows every part of the pages' look but the two the hub leaves out for it", () => {
+  const names = (text, from) => new RegExp(`${from}"(at,[a-z,]+)"`).exec(text)?.[1]?.split(",");
+  const pages = names(readFileSync(new URL("../../../hub/drive-shared.js", import.meta.url), "utf8"), "const names = ");
+  assert.deepEqual(names(read("look.c"), "json_only\\(&j, 0, "), pages?.filter((name) => name !== "live" && name !== "wiring"));
+  assert.equal(pages?.includes("live") && pages.includes("wiring"), true);
+});
+
 test("the Gadgets page sends the key to the folder the app looks in", () => {
   const folder = /#define FOLDER "sdmc:\/([^"]+)"/.exec(read("../source/main.c"))?.[1];
   assert.equal(folder, "3ds/home-hub-drive");

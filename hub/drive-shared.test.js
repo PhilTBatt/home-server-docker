@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { bend, buttons, calm, mix, spotOf, sticksOf, stopWords, times, wheelNames } from "./drive-shared.js";
+import { lookOf } from "./drive-rig.js";
+import { bend, buttons, calm, mix, readLook, spotOf, sticksOf, stopWords, times, wheelNames } from "./drive-shared.js";
 
 const examples = JSON.parse(readFileSync(new URL("./drive-examples.json", import.meta.url), "utf8"));
 const python = readFileSync(new URL("./circuits/boards/drive_mix.py", import.meta.url), "utf8");
@@ -46,4 +47,11 @@ test("no two buttons share a bit, and every stop has words", () => {
   const bits = Object.values(buttons);
   assert.equal(bits.reduce((all, bit) => all | bit, 0), bits.reduce((sum, bit) => sum + bit, 0));
   for (const words of Object.values(stopWords)) assert.ok(words.length > 3);
+});
+
+test("a look is read with what the motors are told or without it, and not with a list missing, a word for a yes, or either part left out", () => {
+  const live = { told: [1727, 1273], felt: [true, null] };
+  for (const good of [lookOf(), lookOf({ live, wiring: true })]) assert.deepEqual(readLook(good), good);
+  for (const bad of [{ live: {} }, { live: "on" }, { live: 1 }, { live: { told: [0, 0] } }, { live: { told: [0, 0], felt: [true] } }, { live: undefined }, { wiring: 1 }, { wiring: null }]) assert.equal(readLook({ ...lookOf(), ...bad }), null, JSON.stringify(bad));
+  for (const gone of ["live", "wiring"]) assert.equal(readLook(Object.fromEntries(Object.entries(lookOf()).filter(([name]) => name !== gone))), null, gone);
 });

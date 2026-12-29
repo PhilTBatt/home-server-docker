@@ -27,6 +27,26 @@ They fade back when nothing's changed for a few seconds.
 
 **The map** has the robot in the middle, pointing up, with rings at 25 and 50 cm. The edge is 1.2 metres away. The bright curves are what its sensor's hearing now: each is as wide as the sensor's beam, because it can't tell where in the beam the thing is. The dots are everything it's heard since it started, and the dashed line is the way it's come. It works out where it is from its own wheels, so the longer you drive, the more the map drifts. It's a sketch.
 
+## See the wiring, live
+With **Show the wiring** on in the menu, the robot's own wiring is drawn beside the picture, on the phone and on the TV. The picture moves over to make room, so nothing's in front of it. The two long rows on the side nothing's plugged into are left off the drawing.
+
+| A wire that's | Means |
+|---|---|
+| Solid | Measured at the Pico. Long gleams running along it mean the Pico felt that motor's pin going up and down |
+| Dotted | The Pico says it's sending something, and nothing has checked. It can only feel its own pin, so the rest of each orange wire, to the motor, is always dotted |
+| Dim red, brown or black | It joins on to the pack's wires, which are measured. Nothing measures this one |
+| Grey | Not known |
+| Red | The Pico is sending something and the pin isn't moving. The words say which motor, and the key says "Pin not moving" while it lasts |
+
+- **Under each motor** is which way and how fast it's being told to turn, to the nearest 5%. It's what it's told: nothing on the robot sees the wheel turn.
+- **The motor pack's red and black wires** are lit only when its voltage is measured, which needs the battery wire and its two resistors. Until they're fitted, they're left out of the drawing, and it says "Motor pack not measured". Each motor's own red and brown stay dim, because one reading at the pack can't tell whether they're joined. Under 2 volts it says "Motor pack off or flat". Nothing measures how much flows, so nothing moves in those wires.
+- **"The robot isn't saying what its wires are doing"** means its program is older than this.
+- **All grey** means the robot can't be heard.
+- **While Jarvis's card is up,** the wiring moves under the picture on the TV or a laptop. A phone hasn't the room, so it goes away and comes back when he's done.
+- On a phone, a red warning takes the key's place when there's no room for both. On a short phone held upright it takes the motors' names too.
+
+The holes are where the drawing puts them, not where yours are: the pins and what joins what are right, but any hole in the same row does. It can't see a loose wire or a short, only what the Pico says and feels.
+
 ## The Nunchuk on your phone, the picture on a bigger screen
 Open the drive page on both: the phone with the Nunchuk plugged into it, and a laptop on the TV or the TV itself. Nothing's cast. The hub sends the picture straight to the big screen.
 
@@ -64,7 +84,7 @@ The time and your best are at the top. A faster lap becomes the ghost.
 - Top speed matters, so your best says what it was at. Drive slows down on a bad signal, and the clock doesn't stop for that, for the menu or for anything in the way.
 
 ## The menu
-The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but four things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Steer by tilting it, Use it as a camera and Try a controller.
+The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but five things, which are for the screen in front of you: spinning a wheel and checking the wires (the hub can't tell the screen when it's been let go), Steer by tilting it, Use it as a camera and Try a controller.
 
 - **View**: which camera.
 - **Slower** and **Faster**: the most it'll do, 20% at a time.
@@ -75,7 +95,30 @@ The Menu button, M on a keyboard, or the menu button on any controller. Nothing 
 - **Steer by tilting it**, on a phone or tablet: keep a thumb on the left stick and tilt it. Tap it again for the sticks. It's only for the one you're holding, and an iPhone asks you first.
 - **Use it as a camera**, and **Try a controller**.
 - **Race yourself**: above.
+- **Show the wiring** draws the robot's real wiring on this screen and the TV. Pick it again to put it away.
+- **Check the wires**: below.
 - **Leave drive mode** turns it off everywhere.
+
+### Check the wires
+Lift the wheels off the ground, then hold **Hold to check**. It watches with everything still for about half a second, then turns each wheel by itself at the same slow speed as **Hold to spin it**. Let go and it stops. It also stops for everything that ends a held wheel, and something close in front stops it starting. Letting go and pressing again counts as letting go. It ends too if anybody else starts driving, or another screen opens the menu, and it won't start while Jarvis is driving. What it saw stays on the page until you leave the menu or hold it again.
+
+| It says | It goes by |
+|---|---|
+| The signal's there, or that pin isn't moving | The Pico looking at its own pin while it's told to turn that wheel. It can't see the far end of the wire |
+| The pack looks off, flat or not joined | 2 V or less with nothing turning |
+| It looks like a loose ground or pack wire | The pack's volts differing by 0.3 V or more with nothing turning |
+| That looks low | Under 4.4 V with nothing turning |
+| No battery reading: its wire isn't fitted, or it's come loose | At least three reports with everything still and no volts in any |
+| The robot isn't saying what its wires or battery are doing | Its program is from before this check: no signals and no volts in any report. Update it from the Gadgets page |
+| It dipped while the wheel was told to turn | The lowest reading, 0.2 V or more under the pack at rest. 1.5 V or more looks like tired batteries or a loose pack wire |
+| No dip, and to check its red, brown and orange wires if it didn't turn | Under 0.2 V while that wheel was told to turn |
+| If it didn't turn, it looks like one of those wires isn't joined | The same, when another wheel dipped 0.3 V or more in the same check |
+| It could have dipped | The report from just before it was told to turn was missed |
+
+- **These are guesses.** The numbers have never been tried on a real robot, so it says "looks like" and shows what it read. Strong batteries may hardly dip, so if you saw the wheel turn, believe that. Nothing here can see it turn.
+- **Without the battery wire** it can only check the signals, and says nothing about power. Nor does it for a wheel whose signal is missing or comes and goes, or if the robot never said it was still first.
+- **It goes by the robot's own reports**, about five in half a second. With fewer than three for a wheel it waits, up to a second and a half, and then says it's too few. If you let go early it says how far it got.
+- With the pretend robot it runs, but there are no wires to judge.
 
 On the TV through the wall you can see the drive but not pick from the menu, because the wall's own login may only look. Pick on a phone or laptop with the page open. Slower, faster, next view and leave still work from the controller's own buttons.
 

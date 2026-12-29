@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createLogStore, drivesPersonal, logMostBytes, mostLogs } from "./log-store.js";
-import { createRecorder, createSpread, createWallCheck, echoesMost, eventsMost, pauseAfterMs, rowsMost, slopeOf, type DriveLog, type EventKind } from "./log.js";
+import { createRecorder, createSpread, createWallCheck, echoesMost, eventsMost, packOffVolts, pauseAfterMs, rowsMost, slopeOf, type DriveLog, type EventKind } from "./log.js";
 import { createSession } from "./session.js";
 import { times, type Echo, type Place, type RobotStop } from "./shared.js";
 
@@ -22,6 +22,7 @@ function rig(options: { wallMm?: number; real?: number } = {}) {
   let reports = 0;
   let sticks = 0;
   let ping = 0;
+  let battery: number | null = null;
   const run = (ms: number, { who = "Nunchuk", go = true, drive = 0.5, turn = 0, wheels = go ? [0.5, 0.5] : [0, 0], stopped = null, silent = false, every = 50, hole = false, sightMs = null }: Way = {}) => {
     for (let gone = 0; gone < ms; gone += 50) {
       at += 50;
@@ -36,7 +37,7 @@ function rig(options: { wallMm?: number; real?: number } = {}) {
       const a = [-45, -30, -15, 0, 15, 30, 45][ping % 7] ?? 0;
       const sweep: Echo[] = options.wallMm === undefined ? [] : [{ a, mm: a === 0 && !hole ? Math.round(options.wallMm - went) : null }];
       if (!silent && at % every === 0) {
-        session.robot("robot-1", "Robot", { v: 1, boot, n: (reports += 1), got: 0, pretend: false, wheels, stopped, sweep, at: { ...place }, battery: null });
+        session.robot("robot-1", "Robot", { v: 1, boot, n: (reports += 1), got: 0, pretend: false, wheels, stopped, sweep, at: { ...place }, battery });
         session.robotTold("robot-1");
       }
       session.tick();
@@ -54,7 +55,8 @@ function rig(options: { wallMm?: number; real?: number } = {}) {
   };
   const kinds = (log: DriveLog | undefined): EventKind[] => (log?.body.events ?? []).map((one) => one.kind);
   const nudge = (mm: number) => void (went += mm);
-  return { session, run, start, restart, nudge, logs, kinds };
+  const volts = (next: number | null) => void (battery = next);
+  return { session, run, start, restart, nudge, volts, logs, kinds };
 }
 
 test("a drive is kept when drive mode goes off: how long, how far by its own count, how fast, and why it ended", () => {
@@ -73,6 +75,24 @@ test("a drive is kept when drive mode goes off: how long, how far by its own cou
   assert.equal(head.measured.reportsASecond, 20);
   assert.ok(body.rows.length >= 40 && body.rows.length <= 50, String(body.rows.length));
   assert.equal(body.rows.at(-1)?.[8], "let-go");
+});
+
+test("the lowest battery is the lowest it was with the pack on: a pack that's off or come loose reads about nothing, and isn't a low battery", () => {
+  const least = (...readings: (number | null)[]) => {
+    const { session, run, start, volts, logs } = rig();
+    start();
+    for (const one of readings) {
+      volts(one);
+      run(1000);
+    }
+    session.stop();
+    return logs[0]?.head.measured.batteryLeast;
+  };
+  assert.equal(least(5.6, 4.9, 5.4), 4.9);
+  assert.equal(least(5.6, 0, 0.3, 5.2), 5.2);
+  assert.equal(least(5.6, packOffVolts), packOffVolts, "a pack that's nearly dead still counts");
+  assert.equal(least(0, 0.1), null, "never on, so there's nothing to say");
+  assert.equal(least(null, null), null);
 });
 
 test("a tap that hardly moved it isn't a drive, and nor is drive mode on with nobody driving", () => {

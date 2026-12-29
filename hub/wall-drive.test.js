@@ -136,3 +136,12 @@ test("a screen that knows guests are here never puts it up, even if a page of th
 test("the wall loads the drive screen's styles", () => {
   assert.match(readFileSync(new URL("./wall.html", import.meta.url), "utf8"), /<link rel="stylesheet" href="drive\.css">/);
 });
+
+test("the robot's wiring shows on the wall while the phone has it on", async () => {
+  const wall = await wallWith({}, { wiring: true });
+  await openDrive(wall);
+  const panel = () => layers(wall)[0].querySelector(".drv-wiring");
+  assert.equal(panel()?.hidden, false);
+  await wall.drive({ wiring: false });
+  assert.notEqual(panel()?.hidden, false);
+});

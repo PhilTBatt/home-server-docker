@@ -125,7 +125,7 @@ function GlowDefs() {
   );
 }
 
-function BoardLayer({ board, holes }: { board: Board; holes: string }) {
+export function BoardLayer({ board, holes }: { board: Board; holes: string }) {
   const columns = columnsOf(board);
   const plastic = boardBox(board);
   const right = plastic.x + plastic.width;

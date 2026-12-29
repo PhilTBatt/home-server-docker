@@ -13,6 +13,7 @@ export const mayDrive = {
   "PUT /drive/setup": ["login"],
   "POST /drive/view": ["login", "controller", "handheld"],
   "POST /drive/menu": ["login", "controller", "handheld"],
+  "POST /drive/wiring": ["login", "controller"],
   "POST /drive/sticks": ["login", "nunchuk", "controller", "handheld"],
   "POST /drive/hand": ["login", "nunchuk"],
   "GET /drive/hand": ["login"],

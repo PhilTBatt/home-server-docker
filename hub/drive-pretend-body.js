@@ -4,7 +4,7 @@ import { keptOut, onRug } from "./drive-pretend-room.js";
 
 /** @typedef {import("./drive-shared.js").Wheels} Wheels */
 /** @typedef {import("./drive-pretend-room.js").Place} Place */
-/** @typedef {{ wheels: Wheels, shares: readonly number[], trim: readonly number[], flip: readonly boolean[] }} Told */
+/** @typedef {{ wheels: Wheels, shares: readonly number[], trim: readonly number[], flip: readonly boolean[], cut?: number | null }} Told */
 
 export const flatOut = 345;
 export const arm = 76;
@@ -118,7 +118,7 @@ export function createBody({ random = Math.random, place = { x: 0, y: 0, turn: 0
       }
       const floor = onRug(at.x, at.y) ? onCarpet : onWood;
       const still = !speeds.some((one) => Math.abs(one) > 0.01);
-      const wants = shares.map((share, i) => motor(told.flip[i] === true ? -share : share, told.trim[i] ?? 0, stopPoints[i] ?? 0));
+      const wants = shares.map((share, i) => told.cut === i ? 0 : motor(told.flip[i] === true ? -share : share, told.trim[i] ?? 0, stopPoints[i] ?? 0));
       const stuck = still && !wants.some((one) => Math.abs(one) > floor.stick);
       slips = slips.map((was) => was + (-was * ms) / wanderMs + floor.wander * Math.sqrt((2 * ms) / wanderMs) * (random() + random() + random() - 1.5) * 2);
       speeds = speeds.map((was, i) => {

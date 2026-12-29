@@ -12,6 +12,7 @@ export const leastMovingMs = 1000;
 export const slowFromMs = 250;
 export const speedOverMs = 500;
 export const aheadDegrees = 20;
+export const packOffVolts = 2;
 export const wallRun = { leastMm: 600, leastEchoes: 5, turnMost: 3, least: 0.3, most: 1.7, offMostMm: 25, apartMost: 0.08, leastRuns: 2 } as const;
 
 export type LogWhy = OffWhy | "robot changed" | "robot restarted";
@@ -345,7 +346,7 @@ export function createRecorder(options: { now: () => number; date?: () => Date; 
       }
       if (moving) measured.movingMs += passed;
       if (moving && himself) one.himselfMs += passed;
-      if (look.battery !== null) measured.batteryLeast = Math.min(measured.batteryLeast ?? Infinity, look.battery);
+      if (look.battery !== null && look.battery >= packOffVolts) measured.batteryLeast = Math.min(measured.batteryLeast ?? Infinity, look.battery);
       const fresh = tallies.reports > one.tallies.reports;
       one.reports += Math.max(0, tallies.reports - one.tallies.reports);
       if (fresh && robot.backMs !== null) one.back.add(robot.backMs);

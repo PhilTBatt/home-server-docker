@@ -4,7 +4,7 @@ import os
 import time
 
 import machine
-from machine import PWM, Pin
+from machine import ADC, PWM, Pin
 
 import drive_mix
 
@@ -35,6 +35,27 @@ HALF = 0x800000
 FURTHEST = 100000
 STEP_MM = math.pi * WHEEL_MM * TURNS / 60 * TICK_MS / 1000 / 1000
 ROOT3 = math.sqrt(3)
+PACK = 28
+UNREAD = 65536
+PACK_VOLTS = 3.3 / 65535 * (10 + 5.1) / 5.1
+PACK_MOST = 63500
+LOOSE = 19859
+FIT_MS = 1000
+SETTLE_US = 50
+EDGES = 0x400140F0
+OURS = 0xCCC
+LEVELS = 0xD0000004
+PULSES = 0x40050000
+PULSE_US = 20000
+HIGH_FROM = 50
+HIGH_SHY = 200
+LOW_FROM = 2600
+LOW_TO = 19500
+LOOKS = 3
+LOOK_MS = 50
+BUSY_MS = 200
+WATCH = 6
+LONG = 30000
 NONE = (0, 0, 0)
 IDLE = (False, False, "two", NONE, NONE, FACES["two"], NONE)
 KEYS = {"v", "n", "on", "go", "drive", "slide", "spin", "top", "wheels", "trim", "flip"}
@@ -84,9 +105,26 @@ class Wheels:
         self.link = link
         self.mine = mine
         self.fit()
+        self.gauge = None
+        self.lows = [UNREAD, UNREAD]
+        self.slot = 0
+        self.testing = False
+        self.fitted = None
+        self.tested = 0
+        self.low = None
+        self.pads = False
+        self.rose = [LONG, LONG, LONG]
+        self.fell = [LONG, LONG, LONG]
+        self.sending = [False, False, False]
+        self.steady = [0, 0, 0]
+        self.plain = False
+        self.reported = 0
+        self.grumbled = False
+        self.sense()
         self.boot = binascii.hexlify(os.urandom(4)).decode()
         self.n = 0
         self.got = 0
+        self.took = 0
         self.kind = "two"
         self.ways = FACES["two"]
         self.plan = IDLE
@@ -114,6 +152,19 @@ class Wheels:
         pins = Pin(LEFT, Pin.OUT, value=0), Pin(RIGHT, Pin.OUT, value=0), Pin(BACK, Pin.OUT, value=0)
         self.motors = [PWM(pin, freq=50, duty_ns=0) for pin in pins]
 
+    def sense(self):
+        try:
+            self.pads = "RP2040" in os.uname().machine
+            if self.mine.get("kind") == "robot":
+                self.gauge = ADC(PACK)
+        except Exception as problem:
+            self.grumble(problem)
+
+    def grumble(self, problem):
+        if not self.grumbled:
+            self.grumbled = True
+            print("couldn't look at the wires, driving without:", problem)
+
     def beat(self):
         self.timer.init(period=TICK_MS, callback=self.tick, hard=True)
 
@@ -139,9 +190,30 @@ class Wheels:
         self.quiet = 0 if not idle else self.quiet + 1 if self.quiet < REST else REST
         awake = self.quiet < REST
         self.put(awake)
+        try:
+            self.peek()
+        except Exception:
+            self.gauge = None
+            self.pads = False
         if self.sweep is not None:
             self.sweep.on = awake
             self.sweep.tick()
+
+    def peek(self):
+        if self.gauge is not None and not self.testing:
+            raw = self.gauge.read_u16()
+            if raw < self.lows[self.slot]:
+                self.lows[self.slot] = raw
+        if not self.pads:
+            return
+        seen = machine.mem16[EDGES] & OURS
+        machine.mem32[EDGES] = seen
+        for i in range(3):
+            self.rose[i] = 0 if seen >> (4 * i + 3) & 1 else self.rose[i] + 1 if self.rose[i] < LONG else LONG
+            self.fell[i] = 0 if seen >> (4 * i + 2) & 1 else self.fell[i] + 1 if self.fell[i] < LONG else LONG
+            on = self.sent[i] != 0
+            self.steady[i] = 0 if on != self.sending[i] else self.steady[i] + 1 if self.steady[i] < LONG else LONG
+            self.sending[i] = on
 
     def hold(self):
         pass
@@ -202,9 +274,137 @@ class Wheels:
             return "near"
         return None
 
+    def pulled(self, way):
+        Pin(PACK, Pin.IN, way)
+        time.sleep_us(SETTLE_US)
+        return self.gauge.read_u16()
+
+    def joined(self):
+        self.testing = True
+        try:
+            return self.pulled(Pin.PULL_UP) - self.pulled(Pin.PULL_DOWN) < LOOSE
+        finally:
+            ADC(PACK)
+            time.sleep_us(SETTLE_US)
+            self.testing = False
+
+    def pack(self):
+        if self.gauge is None:
+            return None
+        was = self.slot
+        self.slot = 1 - was
+        raw = self.lows[was]
+        self.lows[was] = UNREAD
+        now = time.ticks_ms()
+        if self.fitted is None or time.ticks_diff(now, self.tested) >= FIT_MS:
+            before = self.fitted
+            self.tested = now
+            self.fitted = None
+            self.fitted = self.joined()
+            if not before:
+                raw = self.lows[self.slot] = UNREAD
+        if not self.fitted:
+            self.low = None
+        elif raw != UNREAD:
+            self.low = raw
+        return None if self.low is None or self.low > PACK_MOST else round(self.low * PACK_VOLTS, 1)
+
+    def battery(self):
+        try:
+            return self.pack()
+        except Exception as problem:
+            self.testing = False
+            self.low = None
+            self.grumble(problem)
+            return None
+
+    def levels(self, base, first, last):
+        count = base + 8
+        top = machine.mem32[base + 16] + 1
+        first = first * top // PULSE_US
+        last = last * top // PULSE_US
+        always = -1
+        ever = 0
+        alike = 0
+        while time.ticks_diff(self.until, time.ticks_ms()) > 0:
+            at = machine.mem32[count]
+            if not first <= at < last:
+                wait = (first - at) % top * PULSE_US // top
+                if wait >= time.ticks_diff(self.until, time.ticks_ms()) * 1000:
+                    break
+                time.sleep_us(wait)
+            began = time.ticks_us()
+            before = machine.mem32[count]
+            bits = machine.mem32[LEVELS]
+            after = machine.mem32[count]
+            if first <= before <= after <= last and time.ticks_diff(time.ticks_us(), began) < PULSE_US // 2:
+                always &= bits
+                ever |= bits
+                alike += 1
+                if alike == LOOKS:
+                    return always, ever
+        return 0, -1
+
+    def looked(self, told, unsure, window):
+        felt = {}
+        for part in (0, 1):
+            pins = [i for i in unsure if i >> 1 == part]
+            if not pins:
+                continue
+            base = PULSES + 20 * part
+            pulses = [i for i in pins if told[i]]
+            if pulses:
+                on_always, on_ever = self.levels(base, HIGH_FROM, min(min(told[i], self.sent[i]) for i in pulses) - HIGH_SHY)
+                off_always, off_ever = self.levels(base, LOW_FROM, LOW_TO)
+            silent = machine.mem32[base + 12]
+            now = machine.mem32[LEVELS]
+            for i in pins:
+                if self.steady[i] < window:
+                    continue
+                if not told[i]:
+                    if silent >> 16 * (i & 1) & 0xFFFF == 0 and not now >> i & 1:
+                        felt[i] = False
+                elif not on_ever >> i & 1 or off_always >> i & 1:
+                    felt[i] = False
+                elif on_always >> i & 1 and not off_ever >> i & 1:
+                    felt[i] = True
+        return felt
+
+    def felt_now(self, told, window):
+        if not self.pads:
+            return [None] * len(told)
+        felt = {}
+        unsure = []
+        for i in range(len(told)):
+            if self.rose[i] < window and self.fell[i] < window:
+                felt[i] = True
+            elif self.steady[i] >= window:
+                unsure.append(i)
+        self.until = time.ticks_add(time.ticks_ms(), LOOK_MS)
+        if self.took <= BUSY_MS or not self.plan[1]:
+            felt.update(self.looked(told, unsure, window))
+        return [felt.get(i) for i in range(len(told))]
+
+    def live(self):
+        beats = self.beats
+        window = min(LONG, max(WATCH, (beats - self.reported) & WRAP))
+        self.reported = beats
+        told = self.sent[:COUNT[self.kind]]
+        return {"told": told, "felt": self.felt_now(told, window)}
+
+    def seeing(self):
+        if self.plain:
+            return {}
+        try:
+            live = self.live()
+        except Exception as problem:
+            self.grumble(problem)
+            return {}
+        return {} if live is None else {"live": live}
+
     def report(self):
         self.n += 1
-        return {
+        said = {
             "v": 1,
             "boot": self.boot,
             "n": self.n,
@@ -218,8 +418,10 @@ class Wheels:
                 "y": round(drive_mix.clamp(self.y, -FURTHEST, FURTHEST)),
                 "turn": round(math.degrees(self.turn), 1) % 360,
             },
-            "battery": None,
+            "battery": self.battery(),
         }
+        said.update(self.seeing())
+        return said
 
     def halt(self):
         self.heard = False
@@ -258,9 +460,13 @@ class Wheels:
         self.add()
         if time.ticks_diff(now, self.due) < 0:
             return
+        said = self.report()
         began = time.ticks_ms()
-        status, order = self.link.ask("POST", "/drive/robot", self.report())
-        self.obey(status, order, time.ticks_diff(time.ticks_ms(), began))
+        status, order = self.link.ask("POST", "/drive/robot", said)
+        if status == 400 and "live" in said:
+            self.plain = True
+        self.took = time.ticks_diff(time.ticks_ms(), began)
+        self.obey(status, order, self.took)
 
 
 def start(link, mine):

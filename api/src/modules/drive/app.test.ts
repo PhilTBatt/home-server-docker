@@ -16,7 +16,7 @@ import { fakeEvolver, walker } from "../robots/test-kit.js";
 import { createRobotStore } from "../robots/store.js";
 import { createRunStore } from "../robots/runs.js";
 import type { RaceSeen } from "./race.js";
-import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, logStuck, mostRates, nameTaken, noCamera, notDriving, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
+import { camerasFull, driveModeGuest, driveModeLocked, driveModeOff, forGuests, logStuck, mostRates, nameTaken, noCamera, notDriving, notHubPage, notJpeg, notJson, notKept, ownCamera, tooBig, tooOften, wrongShape } from "./routes.js";
 import { buttons, limits, times, usualSetup, type Look, type Order, type SticksReply } from "./shared.js";
 import { mayDrive, notYourKey } from "./who.js";
 
@@ -76,7 +76,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
   return { app, dir, driveFile, lockdown, ask, hand, robot, camera, look, start, padSticks, press, onWall, studio, guests };
 }
 
-const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/film": { on: true }, "POST /drive/race": { do: "start" }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
+const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/wiring": { on: true }, "POST /drive/film": { on: true }, "POST /drive/race": { do: "start" }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
 const everyRoute = async (ask: (who: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<Ask>, who: (route: string) => string) =>
   Object.fromEntries(
     await Promise.all(
@@ -252,13 +252,55 @@ test("guests arriving turn it off: whoever's waiting is told, a screen's look na
   assert.equal((await look()).on, false, "at once, without waiting for the next look round");
   assert.deepEqual([(await watching).body, (await report(order.n)).on, (await push(true, 1)).view], [driveModeGuest, false, null]);
   const seen = await live;
-  assert.deepEqual([seen.on, seen.robot, seen.driver, seen.cameras, seen.view, seen.wheels, seen.at, seen.battery, seen.echoes], [false, null, null, [], null, [], null, null, []]);
+  assert.deepEqual([seen.on, seen.robot, seen.driver, seen.cameras, seen.view, seen.wheels, seen.at, seen.battery, seen.echoes, seen.live, seen.wiring], [false, null, null, [], null, [], null, null, [], null, false]);
+  assert.deepEqual(Object.keys(seen).sort(), Object.keys(await look()).sort());
   assert.deepEqual([(await push(false)).near, (await look("jarvis")).robot, (await look("controller")).cameras], [null, null, []]);
   const answers = await everyRoute(ask, (route) => ({ "POST /drive/sticks": "nunchuk", "POST /drive/robot": "robot" })[route] ?? "login");
-  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
+  for (const route of ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/wiring", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film"]) assert.deepEqual(answers[route], [409, driveModeGuest], route);
   assert.deepEqual(answers["POST /drive/stop"], [200, { on: false }]);
   await guests(false);
   assert.equal((await look()).on, false, "it doesn't come back by itself");
+});
+
+test("the wiring is turned on by his own page or his controller, reaches every screen that's waiting, and needs drive mode on", async (t) => {
+  const { ask, start, look, robot } = await hubWith(t);
+  const show = (who: string, body: unknown = { on: true }) => ask(who, "POST", "/drive/wiring", body);
+  assert.deepEqual([(await show("login")).code, (await show("login")).body], [409, notDriving]);
+  await start();
+  for (const body of [{}, { on: 1 }, { on: true, more: 1 }]) assert.deepEqual([(await show("login", body)).code, (await show("login", body)).body], [400, wrongShape]);
+  for (const who of ["handheld", "nunchuk", "wall", "jarvis", "hub", "robot", "camera"]) assert.deepEqual((await show(who)).body, notYourKey, who);
+  const waiting = ask("wall", "GET", `/drive/live?after=${(await look()).n}`);
+  await nap(20);
+  assert.equal(((await show("login")).body as Look).wiring, true);
+  assert.equal(((await waiting).body as Look).wiring, true);
+  assert.equal(((await show("controller", { on: false })).body as Look).wiring, false);
+  await show("controller");
+  const live = { told: [1727, 1273], felt: [true, false] };
+  await robot()(0, { battery: 5.2, live });
+  const seen = await look("wall");
+  assert.deepEqual([seen.battery, seen.live, seen.wiring], [5.2, live, true]);
+  await ask("login", "POST", "/drive/stop", {});
+  assert.deepEqual([(await look()).live, (await look()).wiring], [null, false]);
+});
+
+test("a look made for guests has neither the battery nor what the motors are told, and doesn't say the wiring's up", async (t) => {
+  const { ask, start, look, robot } = await hubWith(t);
+  await start();
+  await robot()(0, { battery: 5.2, live: { told: [1727, 1273], felt: [true, false] } });
+  await ask("login", "POST", "/drive/wiring", { on: true });
+  const { battery, live, wiring } = forGuests(await look());
+  assert.deepEqual([battery, live, wiring], [null, null, false]);
+});
+
+test("the 3DS refuses a look with a word it doesn't know, so every look it's sent leaves the new two out", async (t) => {
+  const { ask, start, look } = await hubWith(t);
+  const known = "at,battery,cameras,driver,echoes,menu,n,on,robot,setup,stopped,v,view,want,wheels";
+  const keys = (said: unknown) => Object.keys(said as object).sort().join(",");
+  assert.equal(keys((await start("handheld")).body), known);
+  assert.equal(keys((await ask("handheld", "POST", "/drive/menu", { open: true })).body), known);
+  assert.equal(keys((await ask("handheld", "GET", "/drive")).body), known);
+  assert.equal(keys((await ask("handheld", "GET", "/drive/live?after=-1")).body), known);
+  assert.equal(keys(await look()), "at,battery,cameras,driver,echoes,live,menu,n,on,robot,setup,stopped,v,view,want,wheels,wiring");
 });
 
 test("a lockdown turns it off and shuts all of it but stop, whoever asks", async (t) => {

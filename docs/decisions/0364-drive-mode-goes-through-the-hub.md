@@ -43,6 +43,8 @@ All of it goes through one module, `api/src/modules/drive/`, behind `DRIVE_MODE`
 | The hub's or Jarvis's | Turn it on and off, and read the look | See a picture, or drive |
 | A login | Everything, as it can everywhere else | |
 
+Added 29 December 2026: a controller's key can also turn the drawing of the robot's wiring on and off on the screens. That moves nothing and shows it nothing new but the battery and the motors' signals.
+
 ## Confidence and the case against
 High on the shape and on the stopping. The case against is the camera. Before this, no camera's picture could reach a screen in another room; now one can, and a lost 3DS inside the house's network with drive mode's switch on could see through a camera that had been left ready. What holds it is that a camera has to be left ready by hand and says so in big letters while it sends, that everything's in memory for five seconds, and that one switch turns the lot off. If that ever feels like too much, the handheld's right to pictures is one word in one table.
 

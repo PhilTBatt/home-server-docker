@@ -42,6 +42,12 @@ class Trolley(part_wheels.Wheels):
         self.stepped = 0
         self.stepper = machine.Timer(-1)
 
+    def sense(self):
+        pass
+
+    def live(self):
+        return None
+
     def beat(self):
         super().beat()
         self.stepper.init(freq=RATE, callback=self.turnover, hard=True)

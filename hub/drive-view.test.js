@@ -5,7 +5,8 @@ import { afterEach, test } from "node:test";
 import { fakeCanvas, fakeClock, fakeHub, lookOf, pictured, replied, settle } from "./drive-rig.js";
 import { newsMs } from "./drive-race.js";
 import { sticksKinds, stopWords, times } from "./drive-shared.js";
-import { giveUpMs, againWords, ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
+import { giveUpMs, againWords, ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords, wiresPlace } from "./drive-view.js";
+import { notBuiltWords } from "./drive-wiring-now.js";
 import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
@@ -265,8 +266,8 @@ afterEach(() => {
   for (const run of after.splice(0)) run();
 });
 
-/** @param {{ changes?: boolean, w?: number, h?: number, hidden?: () => boolean }} [more] */
-function viewed({ changes = false, w = 1280, h = 720, hidden = () => false } = {}) {
+/** @param {{ changes?: boolean, w?: number, h?: number, hidden?: () => boolean, wiring?: () => Promise<any> }} [more] */
+function viewed({ changes = false, w = 1280, h = 720, hidden = () => false, wiring } = {}) {
   const page = new PageDocument("<!doctype html><html><body><main id=\"host\"></main></body></html>", /** @type {any} */ (new PageTarget()));
   /** @type {Map<string, ReturnType<typeof fakeCanvas>>} */
   const canvases = new Map();
@@ -283,7 +284,7 @@ function viewed({ changes = false, w = 1280, h = 720, hidden = () => false } = {
   const hub = fakeHub();
   /** @type {any[]} */
   const troubles = [];
-  const view = createView({ host: /** @type {any} */ (page.getElementById("host")), ask: hub.ask, clock: time.clock, changes, hidden, size: () => ({ w, h, sharp: 1 }), troubled: (is) => troubles.push(is) });
+  const view = createView({ host: /** @type {any} */ (page.getElementById("host")), ask: hub.ask, clock: time.clock, changes, hidden, size: () => ({ w, h, sharp: 1 }), troubled: (is) => troubles.push(is), wiring });
   after.push(() => view.stop());
   view.start();
   const one = (/** @type {string} */ name) => /** @type {any} */ (page.querySelector(`.${name}`));
@@ -525,4 +526,193 @@ test("a screen asks for the race when the hub's number for it changes and not ot
   hub.open("/race").at(-1)?.answer(replied(raceOf({ n: 9 })));
   await pass(200);
   assert.deepEqual([chip().hidden, view.race()], [true, null], "and an answer that comes after it's off is dropped");
+});
+
+/** @param {any} [more] @returns {any} */
+const wiredLook = (more = {}) => ({ ...lookOf({ stopped: null, wheels: [0.4, 0.4] }), wiring: true, live: { told: [1700, 1300], felt: [true, true] }, ...more });
+
+function fakeWiring() {
+  /** @type {any[]} */
+  const calls = [];
+  const made = { calls, loads: 0, bad: false, file: {
+    drawWiring(/** @type {any} */ box, /** @type {any} */ look) {
+      if (made.bad) throw new Error("bad drawing");
+      calls.push(["draw", look]);
+      box.textContent = "wires";
+    },
+    forgetWiring(/** @type {any} */ box) {
+      calls.push(["forget"]);
+      box.textContent = "";
+    },
+  } };
+  return Object.assign(made, { wiring: async () => {
+    made.loads++;
+    return made.file;
+  } });
+}
+
+test("the wiring's file is only asked for when it's first wanted, and it's drawn again only when something on it changes", async () => {
+  const wires = fakeWiring();
+  const { view, one, has, time } = viewed({ wiring: wires.wiring });
+  view.take(wiredLook({ n: 2, wiring: false }));
+  await time.pass(500);
+  assert.deepEqual([wires.loads, one("drv-wiring").hidden, has("drv-wired")], [0, true, false]);
+  const { wiring: _wiring, live: _live, ...older } = wiredLook({ n: 3 });
+  view.take(older);
+  await time.pass(500);
+  assert.equal(wires.loads, 0, "a hub that says nothing about wiring is one that doesn't want it");
+  view.take(wiredLook({ n: 4 }));
+  await time.pass(500);
+  assert.deepEqual([wires.loads, one("drv-wiring").hidden, one("drv-wiring").textContent, has("drv-wired")], [1, false, "wires", true]);
+  view.take(wiredLook({ n: 5, wheels: [0.401, 0.4], echoes: [] }));
+  await time.pass(2000);
+  assert.equal(wires.calls.length, 1);
+  view.take(wiredLook({ n: 6, battery: 5.6 }));
+  await time.pass(100);
+  assert.deepEqual([wires.loads, wires.calls.length, wires.calls[1][1].battery], [1, 2, 5.6]);
+});
+
+test("the picture gives the wiring its own part of the screen, and has it all back after", async () => {
+  assert.deepEqual([areaOf(915, 412, true), areaOf(412, 915, true), areaOf(1280, 720, true)], [{ x: 0, y: 0, w: 549, h: 412 }, { x: 0, y: 0, w: 412, h: 309 }, { x: 0, y: 0, w: 768, h: 720 }]);
+  const wires = fakeWiring();
+  const { view, one, time } = viewed({ wiring: wires.wiring });
+  view.take(wiredLook({ n: 2 }));
+  await time.pass(200);
+  assert.equal(one("drv-picture").width, 768);
+  view.take(wiredLook({ n: 3, wiring: false }));
+  await time.pass(200);
+  assert.equal(one("drv-picture").width, 1280);
+});
+
+test("the wiring's forgotten when it's turned off, drive mode ends, the page hides, the phone turns into buttons, guests come or the hub's locked", async () => {
+  /** @type {[string, (now: ReturnType<typeof viewed>, hide: () => void) => void][]} */
+  const ways = [
+    ["turned off", ({ view }) => view.take(wiredLook({ n: 9, wiring: false }))],
+    ["drive mode ends", ({ view }) => view.take(wiredLook({ n: 9, on: false, stopped: "off" }))],
+    ["hidden", (_now, hide) => hide()],
+    ["buttons", ({ view }) => view.blind(true)],
+    ["stopped", ({ view }) => view.stop()],
+    ["guests", ({ live }) => live().answer(new Response("{}", { status: 409 }))],
+    ["locked", ({ live }) => live().answer(new Response("{}", { status: 423 }))],
+  ];
+  for (const [how, away] of ways) {
+    let hidden = false;
+    const wires = fakeWiring();
+    const now = viewed({ wiring: wires.wiring, hidden: () => hidden });
+    now.view.take(wiredLook({ n: 2 }));
+    await now.time.pass(100);
+    assert.equal(now.one("drv-wiring").textContent, "wires", how);
+    away(now, () => {
+      hidden = true;
+      /** @type {any} */ (document).dispatchEvent(pageEvent("visibilitychange"));
+    });
+    await now.time.pass(100);
+    assert.deepEqual([wires.calls.at(-1), wires.calls.length, now.one("drv-wiring")?.hidden ?? true, now.one("drv-wiring")?.textContent ?? "", now.one("drv")?.classList.contains("drv-wired") ?? false], [["forget"], 2, true, "", false], how);
+    now.view.stop();
+  }
+});
+
+test("nothing's drawn on a hidden page, and it's all there again when it's back", async () => {
+  let hidden = true;
+  const wires = fakeWiring();
+  const { view, time } = viewed({ wiring: wires.wiring, hidden: () => hidden });
+  view.take(wiredLook({ n: 2 }));
+  await time.pass(500);
+  assert.deepEqual([wires.loads, wires.calls.length], [0, 0]);
+  hidden = false;
+  /** @type {any} */ (document).dispatchEvent(pageEvent("visibilitychange"));
+  await time.pass(100);
+  assert.deepEqual([wires.loads, wires.calls.length], [1, 1]);
+});
+
+test("a wiring file that isn't there, or breaks, says so and the view goes on", async () => {
+  const missing = viewed({ wiring: async () => { throw new Error("404"); } });
+  missing.view.take(wiredLook({ n: 2 }));
+  await missing.time.pass(300);
+  assert.equal(missing.one("drv-wiring").textContent, notBuiltWords);
+  await missing.picture("robot", 11);
+  await missing.time.pass(100);
+  assert.deepEqual(missing.drawn("drv-picture"), ["picture 11"]);
+  missing.view.stop();
+  const wires = fakeWiring();
+  const broken = viewed({ wiring: wires.wiring });
+  wires.bad = true;
+  broken.view.take(wiredLook({ n: 2 }));
+  await broken.time.pass(300);
+  assert.equal(broken.one("drv-wiring").textContent, notBuiltWords);
+  wires.bad = false;
+  broken.view.take(wiredLook({ n: 3, wiring: false }));
+  await broken.time.pass(100);
+  broken.view.take(wiredLook({ n: 4 }));
+  await broken.time.pass(100);
+  assert.deepEqual([wires.loads, broken.one("drv-wiring").textContent], [2, "wires"], "turning it on again tries again");
+});
+
+test("a file that lands after the wiring was turned off draws nothing", async () => {
+  const wires = fakeWiring();
+  let land = () => {};
+  const { view, one, time } = viewed({ wiring: () => new Promise((done) => (land = () => done(wires.file))) });
+  view.take(wiredLook({ n: 2 }));
+  await time.pass(100);
+  view.take(wiredLook({ n: 3, wiring: false }));
+  await time.pass(100);
+  land();
+  await time.pass(100);
+  assert.deepEqual([wires.calls, one("drv-wiring").hidden], [[], true]);
+});
+
+test("a hub that's gone quiet can't leave the wires lit", async () => {
+  const wires = fakeWiring();
+  const { view, live, time } = viewed({ wiring: wires.wiring });
+  view.take(wiredLook({ n: 2 }));
+  await time.pass(100);
+  live().fail();
+  for (let tries = 0; tries < 8; tries++) {
+    await time.pass(500);
+    live()?.fail();
+  }
+  assert.equal(view.trouble(), "lost");
+  assert.equal(wires.calls.at(-1)[1].robot, null);
+});
+
+test("the wiring isn't drawn again under the phone's menu, and catches up when it shuts", async () => {
+  const wires = fakeWiring();
+  const { view, one, time } = viewed({ changes: true, wiring: wires.wiring });
+  view.take(wiredLook({ n: 2 }));
+  await time.pass(200);
+  one("drv").closest("main").classList.add("drv-menu-up");
+  view.take(wiredLook({ n: 3, battery: 5.6 }));
+  await time.pass(300);
+  assert.equal(wires.calls.length, 1);
+  one("drv").closest("main").classList.remove("drv-menu-up");
+  await time.pass(300);
+  assert.deepEqual([wires.calls.length, wires.calls[1][1].battery], [2, 5.6]);
+});
+
+test("with Jarvis's card up the wiring goes under the picture on a big screen, and steps aside where there's no room", () => {
+  const place = (/** @type {number} */ w, /** @type {number} */ h, /** @type {"driving" | "ended" | null} */ him, touch = false) => wiresPlace({ w, h, him, touch });
+  assert.deepEqual([place(1280, 720, null), place(1280, 720, "driving"), place(1280, 720, "ended"), place(1280, 720, "driving", true)], ["beside", "under", "under", null]);
+  assert.deepEqual([place(915, 412, null, true), place(915, 412, "driving", true), place(915, 412, "ended", true), place(915, 412, "driving")], ["beside", null, null, null]);
+  assert.deepEqual([place(412, 915, null, true), place(412, 915, "driving", true), place(412, 915, "ended", true)], ["beside", null, "beside"], "upright, the card he leaves behind is over the picture");
+  assert.deepEqual(areaOf(1280, 720, true, true), { x: 0, y: 0, w: 768, h: 396 });
+});
+
+test("Jarvis starting to drive moves the wiring on the wall and puts it away on a phone, and it's back after", async () => {
+  for (const [w, h, touch, during, high] of /** @type {const} */ ([[1280, 720, false, [false, true, "wires"], 396], [915, 412, true, [true, false, ""], 412]])) {
+    const wires = fakeWiring();
+    const { view, hub, live, one, has, time } = viewed({ w, h, wiring: wires.wiring });
+    if (touch) one("drv").closest("main").classList.add("drv-touch");
+    view.take(wiredLook({ n: 2 }));
+    await time.pass(200);
+    const now = () => [one("drv-wiring").hidden, has("drv-wired-under"), one("drv-wiring").textContent];
+    assert.deepEqual(now(), [false, false, "wires"]);
+    const his = replied(wiredLook({ n: 3 }));
+    his.headers.set("x-jarvis", "1");
+    live().answer(his);
+    await time.pass(200);
+    assert.deepEqual([now(), one("drv-picture").style.height], [during, `${high}px`]);
+    hub.open("/himself/live")[0].answer(replied({}));
+    await time.pass(200);
+    assert.deepEqual([now(), one("drv-picture").style.height], [[false, false, "wires"], `${h}px`]);
+  }
 });

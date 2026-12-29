@@ -20,7 +20,7 @@ function rig(options: { store?: ReturnType<typeof createRaceStore>; want?: Wante
   const race = createRace({ now: () => at, store });
   const tick = (more: Partial<Look> = {}, fresh = 1) => {
     reports += fresh;
-    race.tick({ v: 1, n: 1, on: true, want, robot: { id: "r", name: "R", pretend: want === "pretend", there: true, ageMs: 0, backMs: null }, driver: null, stopped: null, setup: { ...usualSetup, top }, menu: false, view: null, cameras: [], wheels: [], at: { ...place }, battery: null, echoes: [], ...more }, { boot, reports });
+    race.tick({ v: 1, n: 1, on: true, want, robot: { id: "r", name: "R", pretend: want === "pretend", there: true, ageMs: 0, backMs: null }, driver: null, stopped: null, setup: { ...usualSetup, top }, menu: false, view: null, cameras: [], wheels: [], at: { ...place }, battery: null, live: null, wiring: false, echoes: [], ...more }, { boot, reports });
   };
   const to = (x: number, y: number, speed = 300, more?: Partial<Look>) => {
     const far = Math.hypot(x - place.x, y - place.y);

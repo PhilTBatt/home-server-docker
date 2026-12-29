@@ -113,7 +113,7 @@ test("it asks the way a robot does: at once with what it last obeyed, about ten 
   await it.run(1000);
   const robots = it.to("/robot");
   assert.deepEqual(robots.slice(0, 3).map((one) => [one.body.n, one.body.got, one.body.pretend, one.body.boot]), [[1, 0, true, "51d00c7a"], [2, 1, true, "51d00c7a"], [3, 1, true, "51d00c7a"]]);
-  assert.deepEqual(Object.keys(robots[0]?.body).sort(), Object.keys(examples.report[0].body).sort());
+  assert.deepEqual(Object.keys(robots[0]?.body).sort(), Object.keys(examples.report.find((/** @type {any} */ one) => one.name.startsWith("its battery")).body).sort());
   assert.ok(robots.length >= 9 && robots.length <= 13, `${robots.length} in the first second`);
   state.on = false;
   await it.run(500);
