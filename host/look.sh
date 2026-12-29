@@ -280,33 +280,34 @@ repo_state() {
 }
 
 log_lines() {
-  timeout --kill-after=5 "$docker_seconds" docker compose --ansi never logs --no-color --no-log-prefix --since 1h "$1" 2> /dev/null | LC_ALL=C awk '
-    { n++; l = tolower($0) }
-    l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/ { e++; more = 8; kept[++k] = $0; delete kept[k - 40]; next }
-    /^[ \t]/ && more > 0 { more--; kept[++k] = $0; delete kept[k - 40]; next }
+  { timeout --kill-after=5 "$docker_seconds" docker logs --since 1h -- "$1" 2>&1 || printf '\036%s\n' failed; } | LC_ALL=C awk '
+    /\036failed$/ { if (last ~ /^Error response from daemon: /) { n--; e--; k-- } exit }
+    { n++; last = $0; l = tolower($0) }
+    l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/ { e++; more = 8; kept[++k] = $0; delete kept[k - 41]; next }
+    /^[ \t]/ && more > 0 { more--; kept[++k] = $0; delete kept[k - 41]; next }
     { more = 0 }
     END { printf "%d %d\n", e, n; for (i = (k > 40 ? k - 39 : 1); i <= k; i++) print kept[i] }'
 }
 
 health_state() {
-  local service state health code errors lines count=0 ps got kept=" " file
+  local service state health code name errors lines count=0 ps got kept=" " file
   say "Up: $(uptime -p 2> /dev/null | sed 's/^up //'). Load: $(cut -d' ' -f1-3 /proc/loadavg), on $(nproc) processors."
   awk '/^MemTotal:/ { all = $2 } /^MemAvailable:/ { free = $2 } /^SwapTotal:/ { swap = $2 } /^SwapFree:/ { left = $2 } END { printf "Memory: %d MB free of %d. Swap used: %d MB of %d.\n", free / 1024, all / 1024, (swap - left) / 1024, swap / 1024 }' /proc/meminfo
   df -Pm "$root" | awk 'NR == 2 { printf "Disk: %d MB free of %d (%s used).\n", $4, $2, $5 }'
-  if ! ps=$(timeout --kill-after=5 "$docker_seconds" docker compose --ansi never ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2> /dev/null); then
+  if ! ps=$(timeout --kill-after=5 "$docker_seconds" docker compose --ansi never ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}|{{.Name}}' 2> /dev/null); then
     say "Containers: docker compose couldn't list them."
     rm -f "$shown"/errors-*.txt
     return 0
   fi
   say "Containers (state, health, last exit code, lines that look like errors in the last hour, all lines in the last hour):"
-  while IFS='|' read -r service state health code; do
+  while IFS='|' read -r service state health code name; do
     [[ "$service" =~ ^[a-z0-9][a-z0-9_.-]{0,40}$ ]] || continue
     [[ "$state" =~ ^(created|running|paused|restarting|removing|exited|dead)$ ]] || state=unknown
     [[ "$health" =~ ^(healthy|unhealthy|starting)$ ]] || health="no check"
     [[ "$code" =~ ^[0-9]{1,3}$ ]] || code=unknown
     count=$((count + 1))
     [ "$count" -le 60 ] || break
-    got=$(log_lines "$service" | tr -d '\000')
+    got=$(log_lines "$name" | tr -d '\000')
     read -r errors lines <<< "${got%%$'\n'*}"
     if [[ "$errors_of" == *" $service "* ]] && [ "${errors:-0}" -gt 0 ]; then
       publish "errors-$service" <<< "${got#*$'\n'}" && kept+="errors-$service.txt "
