@@ -60,6 +60,7 @@ import { dealPage, dealWallPage } from "./modules/deals/page.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import type { ChangeFeed } from "./modules/trains/changes.js";
 import type { OnBoard } from "./modules/trains/change-watch.js";
+import { homeRide } from "./modules/trains/home-ride-routes.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
 import { wallLeave, withLeavePage } from "./modules/trains/leave-page.js";
@@ -699,7 +700,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", locked: () => lockdownStore?.locked() === true, features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
   const shareTaps = options.config.trainShare !== undefined && options.config.trainExplorer !== undefined ? createShareTaps() : undefined;
-  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard: options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? withShareTap(options.onBoard, shareTaps, options.leave) : undefined });
+  const onBoard = options.config.features.trainAlerts && (options.config.trainWatch?.change === true || options.config.leave?.nudge === true) ? withShareTap(options.onBoard, shareTaps, options.leave) : undefined;
+  app.register(onBoardRoute, { prefix: "/trains/on-board", onBoard });
   const leaveNudge = options.config.features.trainAlerts && options.config.leave?.nudge === true ? options.leave : undefined;
   app.register(leaveRoute, { prefix: "/trains/leave", nudge: leaveNudge, ...(tramsRead === undefined || !options.config.features.trains ? {} : { tram: async (train: string | null) => tramOfTrain(await doctor.trains?.(), train) }) });
   app.register(tramsRoute, { prefix: "/trams", trams: tramsRead, radar: tramRadar, compare: options.config.tramRadar?.from === "live", ...(tramTimetable === undefined ? {} : { stops: () => tramTimetable.stops() }) });
@@ -1193,6 +1195,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(trainExplorerRoutes, { prefix: "/train-explorer", explorer: trainExplorer, guest: () => guestNow(), openWall: openTrainPage });
   const journeySearch = trainExplorer === undefined || explorerSettings?.journeys !== true ? undefined : (options.journeySearch ?? createJourneySearch(trainExplorer.client, { changeMinutes: options.config.trains.journey?.walk, log: (facts) => app.log.info({ trainJourneys: facts }, "the journey search") }));
   const myTrain = features.trains ? createMyTrain({ out: { settings: options.config.trains, walk: options.config.leave?.nudge === true ? options.config.leave.walk : 0, spare: options.config.leave?.nudge === true ? options.config.leave.spare : 0 }, home: options.config.trainWatch?.home?.trains ?? null, morningEnds: options.config.trainAlerts.end, his: (now) => hisTrain(leaveNudge, now), explorer: trainExplorer, search: journeySearch, log: (facts) => app.log.info({ myTrain: facts }, "his next train") }) : undefined;
+  app.register(homeRide, { prefix: "/trains/home", train: options.config.trainWatch?.home == null ? undefined : myTrain, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, onBoard });
   const disruptionWatch = options.config.disruptions === undefined ? undefined : (options.disruptions ?? disruptionsFor(options.config, { board: features.trains ? doctor.trains : undefined, trams: tramSettings === undefined ? undefined : tramsRead, timetable: tramTimetable !== undefined, search: journeySearch, office: officeDays, mode: wallMode, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification), log: (facts, line) => app.log.info({ disruptions: facts }, line) }));
   if (disruptionWatch !== undefined && options.disruptions === undefined) startDisruptions(disruptionWatch, (stop) => app.addHook("onClose", async () => stop()));
   app.register(disruptionRoutes, { prefix: "/disruptions", disruptions: disruptionWatch });
@@ -1831,11 +1834,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       guest: () => guestNow(),
       locked: () => lockdownStore?.locked() === true,
       talk: features.talk,
-      office: (now) => goesIn(officeDays === undefined ? undefined : (day) => officeDays.officeToday(day), now),
+      office: (now) => myTrain?.going(now) != null || goesIn(officeDays === undefined ? undefined : (day) => officeDays.officeToday(day), now),
       isIn: homeSeen?.home,
       going: (now) => {
         const his = hisTrain(leaveNudge, now);
-        return his?.going === true ? his.train : null;
+        return myTrain?.going(now) ?? (his?.going === true ? his.train : null);
       },
       train: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
       changeWalk: options.config.trains.journey?.walk,

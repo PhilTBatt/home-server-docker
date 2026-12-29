@@ -180,3 +180,18 @@ test("a journey that couldn't be saved is tried again each minute, noted once, a
   assert.deepEqual([notes, asked], [["not saved", "recorded"], 1]);
   assert.equal(readCommuteFile(await readFile(file, "utf8"))?.length, 1);
 });
+
+test("a tap taken back is taken out of the day's count, and everything already kept stays", async () => {
+  const taken: string[] = [];
+  const onBoard = { tap: () => {}, peek: () => null, clear: () => {}, untap: () => void taken.push("watch") };
+  const commute = createCommute([morning], { file: join(await folder(), "commute.json") });
+  commute.see("morning", board(["07:14", "On time"]), london("07:00"));
+  const tapped = withCommuteTap(onBoard, commute);
+  tapped.tap(london("07:10"), "07:14");
+  assert.equal((await commute.view(london("07:11"))).today[0].tapped, true);
+  tapped.untap?.(london("07:12"));
+  assert.deepEqual([(await commute.view(london("07:13"))).today[0].tapped, taken], [false, ["watch"]]);
+  await commute.tick(london("09:31"));
+  tapped.untap?.(london("09:35"));
+  assert.equal((await commute.view(london("09:40"))).kept.journeys, 1);
+});

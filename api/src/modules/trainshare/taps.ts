@@ -8,7 +8,7 @@ import type { HomeTrains } from "../trains/watch-settings.js";
 export const shareTapKeptMs = 3 * 60 * 60_000;
 
 export type ShareTap = { at: number; leaves: string | null };
-export type ShareTaps = { note(at: Date, leaves: string | null): void; last(now: number): ShareTap | null };
+export type ShareTaps = { note(at: Date, leaves: string | null): void; forget(): void; last(now: number): ShareTap | null };
 export type BoardWay = { from: number; until: number; station: string };
 
 export function createShareTaps(): ShareTaps {
@@ -16,6 +16,9 @@ export function createShareTaps(): ShareTaps {
   return {
     note(at, leaves) {
       kept = { at: at.getTime(), leaves: leaves !== null && minutesOfClock(leaves) !== null ? leaves : null };
+    },
+    forget() {
+      kept = null;
     },
     last(now) {
       if (kept === null) return null;
@@ -34,6 +37,10 @@ export function withShareTap(onBoard: OnBoard | undefined, taps: ShareTaps | und
       const named = leaves ?? (view !== undefined && (view.state === "waiting" || view.state === "sent") ? view.train : null);
       taps.note(at, named ?? null);
       onBoard.tap(at, leaves);
+    },
+    untap(at) {
+      taps.forget();
+      onBoard.untap?.(at);
     },
   };
 }

@@ -175,3 +175,14 @@ test("GET /train-share/link is a 404 naming its switch while off, takes nothing 
   assert.equal((await on.inject({ url: "/train-share/link?from=Nowhere%20Much&at=12:03" })).statusCode, 404);
   assert.equal(readShareQuery({}, Date.now()), null);
 });
+
+test("a tap taken back leaves no train to share, and takes the watch's tap back with it", () => {
+  const at = new Date("2026-11-30T17:05:00Z");
+  const back: Date[] = [];
+  const taps = createShareTaps();
+  const onBoard = withShareTap({ tap: () => {}, peek: () => null, clear: () => {}, untap: (when) => void back.push(when) }, taps);
+  onBoard?.tap(at, "17:14");
+  assert.equal(taps.last(at.getTime())?.leaves, "17:14");
+  onBoard?.untap?.(at);
+  assert.deepEqual([taps.last(at.getTime()), back], [null, [at]]);
+});

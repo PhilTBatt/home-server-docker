@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createLoginSessions } from "../auth/sessions.js";
+import { londonDay } from "../google/calendar.js";
 import type { CalendarEvent, CalendarRead } from "../google/calendar.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
@@ -212,5 +213,29 @@ test("the app's own login reads it, the hub's token doesn't, and guests and a lo
   assert.equal((await read()).json().hidden, "guest");
   assert.equal((await app.inject({ method: "POST", url: "/lockdown", cookies, payload: { by: "phone" } })).statusCode, 200);
   assert.equal((await read()).json().hidden, "lockdown");
+  await app.close();
+});
+
+test("a train home he picked is his ride, past midnight on a day he isn't in too, and a lockdown takes no pick", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-27T23:45:00Z") });
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ generatedAt: "now", crs: "BBB", locationName: "City", filterLocationName: "Elmfield", trainServices: [{ std: "23:50", etd: "On time", platform: "3", isCancelled: false, destination: [{ locationName: "Elmfield", crs: "AAA" }] }] }), { headers: { "content-type": "application/json" } }));
+  const dir = mkdtempSync(join(tmpdir(), "widget-"));
+  const config = readConfig({ ...env, TRAINS: "on", RAIL_DATA_KEY: "k", NTFY_TOPIC: "test-topic", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "fri", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", TRAINS_HOME: "on", TRAINS_HOME_WINDOW: "17:00-18:30", TRAINS_HOME_REMINDER: "16:45", OFFICE_DAYS: "fri" });
+  const lockdown = createLockdown({ file: lockdownPath(dir) });
+  const office = { officeToday: (now: Date) => londonDay(now) === "2026-11-27" } as unknown as Parameters<typeof buildApp>[0]["office"];
+  const app = await buildApp({ logger: false, config, lockdown, office, loginSessions: createLoginSessions({ file: join(dir, "sessions.json") }) });
+  const login = await app.inject({ method: "POST", url: "/auth/login", headers: { "x-forwarded-proto": "https" }, payload: { token: env.API_TOKEN } });
+  const cookies = Object.fromEntries(login.cookies.filter((one) => one.value !== "").map((one) => [one.name, one.value]));
+  const pick = (leaves: string | null) => app.inject({ method: "POST", url: "/trains/home", cookies, payload: { leaves } });
+  const read = async () => (await app.inject({ url: "/widget", cookies })).json();
+  assert.equal((await read()).ride, null);
+  assert.deepEqual([(await pick("23:50")).json().on, (await read()).ride !== null], ["23:50", true]);
+  t.mock.timers.setTime(Date.parse("2026-11-28T00:05:00Z"));
+  const past = await read();
+  assert.deepEqual([past.train?.leaves, past.train?.onIt, past.ride !== null], ["23:50", true, true]);
+  assert.equal((await pick(null)).statusCode, 200);
+  assert.deepEqual([(await read()).train, (await read()).ride], [null, null]);
+  await app.inject({ method: "POST", url: "/lockdown", cookies, payload: { by: "phone" } });
+  assert.equal((await pick("23:50")).statusCode, 423);
   await app.close();
 });

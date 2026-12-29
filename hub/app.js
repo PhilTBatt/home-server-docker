@@ -74,6 +74,7 @@ import { loadBoardNames, showBoardCard } from "./board-card.js";
 import { deliveriesEveryMs, loadDeliveries, showDeliveries } from "./deliveries-card.js";
 import { showTrainExplorer } from "./train-explorer-card.js";
 import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js";
+import { createHomeTrain } from "./home-train.js";
 import { showTrainShare } from "./train-share-card.js";
 import { loadLeavePlan, showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
@@ -675,6 +676,7 @@ const trainState = byId("train-state");
 const trainChange = byId("train-change");
 const trainLater = byId("train-later");
 const trainLaterList = byId("train-later-list");
+const homeTrain = createHomeTrain({ box: byId("train-home"), say: byId("train-home-say"), list: byId("train-home-list"), note: byId("train-home-note") });
 const trainTram = byId("train-tram");
 const trainKept = byId("train-kept");
 const leaveText = byId("leave-line");
@@ -2076,6 +2078,7 @@ function guestsChanged() {
   leads.forget();
   leadsAt = -leadsEveryMs;
   if (modeSeen === "guest") {
+    homeTrain.forget();
     void kept.forget();
     sheets.closeRead();
     /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
@@ -3438,6 +3441,7 @@ function refreshHome() {
   if (knownFeatures.talk === true) loadTalkStatus();
   const { page, view } = levels.now();
   readHeard();
+  if (page === "travel" && view === "now" && knownFeatures.trains === true) void homeTrain.load();
   void loadCards(["mode", ...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 

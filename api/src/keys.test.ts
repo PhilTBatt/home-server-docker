@@ -208,8 +208,8 @@ const whoMayUse = {
     GET /train-lines/diagram /train-lines/map
     POST /train-lines/show
     GET /train-share/link
-    GET /trains /trains/changes /trains/leave
-    POST /trains/on-board
+    GET /trains /trains/changes /trains/home /trains/leave
+    POST /trains/home /trains/on-board
     GET /trams /trams/radar /trams/radar/compare /trams/stops
     GET /updates
     GET /wake-light

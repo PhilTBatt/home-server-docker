@@ -37,7 +37,8 @@ export type MyTrain = {
 };
 export type AskedTrain = { state: "none" | "ok" | "failed"; leg: MyLeg | null; row: MyRow | null; day: string | null; today?: string; destination: string | null; standIn: boolean; credit: string | null };
 export type MyTrainAsk = { live?: boolean; last?: boolean };
-export type MyTrainReader = { read(now: Date, ask?: MyTrainAsk): Promise<MyTrain>; asked(now: Date): Promise<AskedTrain>; way(now: Date): MyWay };
+export type HomeRide = { trains: MyRow[]; on: string | null };
+export type MyTrainReader = { home(now: Date): Promise<HomeRide>; take(now: Date, leaves: string | null): Promise<boolean>; going(now: Date): string | null; read(now: Date, ask?: MyTrainAsk): Promise<MyTrain>; asked(now: Date): Promise<AskedTrain>; way(now: Date): MyWay };
 export type MyWaySettings = { settings: TrainSettings; walk: number; spare: number };
 export type BoardReply = unknown;
 export type MyTrainOptions = {
@@ -65,6 +66,9 @@ export const lastAgainMs = 30 * 60_000;
 export const mostBefore = 4;
 export const tightSpare = 2;
 export const nightEnds = 3 * 60;
+export const goneMinutes = 20;
+export const mostGone = 2;
+export const mostHome = 5;
 
 export function hisTrain(nudge: Pick<LeaveNudge, "view"> | undefined, now: Date): { train: string; going: boolean } | null {
   const view = nudge?.view(now);
@@ -183,6 +187,7 @@ export async function askMyBoard(settings: TrainSettings, now: Date): Promise<Bo
 
 type Boarded = { page: TrainPageMore; at: number };
 type Held = { day: string; way: MyWay; row: TrainRowMore; until: number };
+type Taken = { day: string; leaves: string };
 type Moved = { day: string; from: string; to: string };
 
 export function createMyTrain(options: MyTrainOptions): MyTrainReader {
@@ -199,6 +204,10 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
   const lasts = new Map<MyWay, { day: string; at: number; time: string | null }>();
   let held: Held | null = null;
   let moved: Moved | null = null;
+  let taken: Taken | null = null;
+  const seenHome = new Map<string, TrainRowMore>();
+  let seenOn = "";
+  const dayOf = (now: Date) => londonDayOf(now.getTime() - nightEnds * 60_000);
   let queue: Promise<unknown> = Promise.resolve();
 
   const wayAt = (now: Date): MyWay => {
@@ -229,6 +238,8 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     if (board.last === null || (board.failed && at - board.last.at >= boardHeldMs)) return null;
     return board.last;
   };
+
+  const homeTaken = (now: Date) => (taken !== null && taken.day === dayOf(now) ? { train: taken.leaves, going: true } : null);
 
   const canAsk = () => options.explorer !== undefined && options.explorer.client.budget().left.day > dayReadsLeft;
 
@@ -300,10 +311,11 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
 
   const readNow = async (now: Date, ask: MyTrainAsk): Promise<MyTrain> => {
     clock = now.getTime();
-    const way = held !== null && held.until > clock && held.day === londonNow(now).day ? held.way : wayAt(now);
+    const way = held !== null && held.until > clock && held.day === dayOf(now) ? held.way : wayAt(now);
     const settings = settingsOf(way);
     const timing = way === "out" ? { walk: options.out.walk, spare: options.out.spare } : { walk: 0, spare: 0 };
-    const { minutes, day } = londonNow(now);
+    const { minutes } = londonNow(now);
+    const day = dayOf(now);
     const until = (time: string) => minutesUntil(now, time);
     const board = await boardOf(way, now);
     const checked = boards[way].last === null ? null : sinceWords(new Date((boards[way].last as Boarded).at).toISOString(), now);
@@ -312,7 +324,11 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     const page = board.page;
     const rows = page.rows.map((row) => myRow(row, way, timing, page.via !== null));
     const last = ask.last === true ? await lastOf(way, settings, now) : (lasts.get(way)?.day === londonDayOf(clock - 3 * 3_600_000) ? (lasts.get(way)?.time ?? null) : null);
-    const his = way === "out" ? (options.his?.(now) ?? null) : null;
+    if (seenOn !== day) seenHome.clear();
+    seenOn = day;
+    if (way === "home") for (const row of page.rows) seenHome[row.cancelled ? "delete" : "set"](row.leaves, row);
+    const his = way === "out" ? (options.his?.(now) ?? null) : homeTaken(now);
+    if (held !== null && held.way === "home" && held.until <= clock) taken = null;
     if (held !== null && (held.day !== day || held.way !== way || held.until <= clock || rows.some((row) => row.cancelled && row.leaves === held?.row.leaves && row.bus === held?.row.bus))) held = null;
     let index = pickRow(rows, minutes, timing.walk, his?.train ?? null, until);
     const following = followedOn(rows, his?.going === true ? his.train : null, day, until);
@@ -358,8 +374,42 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     return next;
   };
 
+  const homeRows = (now: Date, on: string | null = null): MyRow[] => {
+    const until = (time: string) => minutesUntil(now, time);
+    const page = boards.home.last?.page;
+    const mine = (row: TrainRowMore) => myRow(row, "home", { walk: 0, spare: 0 }, page?.via != null);
+    return [...seenHome.values()].map(mine).filter((row) => row.leaves === on || (minutesLeft(row, until) >= -goneMinutes && (minutesLeft(row, until) < 0 || page?.rows.some((one) => one.leaves === row.leaves) === true))).sort((a, b) => (until(a.leaves) ?? 0) - (until(b.leaves) ?? 0));
+  };
+
   return {
     way: wayAt,
+    going: (now) => homeTaken(now)?.train ?? null,
+    home: (now) => inTurn(async () => {
+      const my = await readNow(now, { live: false });
+      if (my.way !== "home" || my.state === "failed") return { trains: [], on: null };
+      const going = homeTaken(now)?.train ?? null;
+      const on = my.train !== null && going !== null && (my.train.leaves === going || my.train.insteadOf === going) ? my.train.leaves : null;
+      const rows = homeRows(now, on);
+      const ahead = rows.filter((row) => minutesLeft(row, (time) => minutesUntil(now, time)) >= 0);
+      const gone = rows.filter((row) => !ahead.includes(row));
+      return { trains: [...gone.filter((row, place) => row.leaves === on || place >= gone.length - mostGone), ...ahead].slice(0, mostHome), on };
+    }),
+    take: (now, leaves) => inTurn(async () => {
+      if (leaves === null) {
+        if (taken !== null) held = null;
+        taken = null;
+        return true;
+      }
+      if ((await readNow(now, { live: false })).way !== "home") return false;
+      const mine = homeRows(now).find((one) => one.leaves === leaves);
+      const row = seenHome.get(leaves);
+      if (mine === undefined || row === undefined) return false;
+      const left = mine.getsIn === null ? 60 : Math.max(1, minutesUntil(now, mine.getsIn) ?? 60);
+      taken = { day: dayOf(now), leaves };
+      moved = null;
+      held = { day: taken.day, way: "home", row, until: now.getTime() + left * 60_000 };
+      return true;
+    }),
     read: (now, ask = {}) => inTurn(() => readNow(now, ask)),
     asked: (now) => inTurn(async () => {
       clock = now.getTime();

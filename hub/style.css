@@ -1551,6 +1551,16 @@ details details {
   font-size: 0.85rem;
 }
 
+.train-home .rows {
+  margin: 8px 0;
+}
+
+.train-home .row button {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+}
+
 .leave-line {
   margin-top: 0.4rem;
 }

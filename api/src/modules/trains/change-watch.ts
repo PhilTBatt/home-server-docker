@@ -5,7 +5,7 @@ import { pickUsual } from "./leave.js";
 
 export type Tap = { at: number; minutes: number; leaves: string | null };
 
-export type OnBoard = { tap(at: Date, leaves?: string | null): void; peek(now: Date): Tap | null; clear(tap: Tap): void };
+export type OnBoard = { tap(at: Date, leaves?: string | null): void; peek(now: Date): Tap | null; clear(tap: Tap): void; untap?(at: Date): void };
 
 export type Boarded = { first: string; key: string; connection: string | null; platform: string | null; late?: number | null };
 
@@ -25,6 +25,9 @@ export function createOnBoard(): OnBoard {
     },
     clear(tap) {
       if (kept === tap) kept = null;
+    },
+    untap() {
+      kept = null;
     },
   };
 }

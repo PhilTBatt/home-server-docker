@@ -12,6 +12,7 @@ export type RideReader = (day: string, way: CommuteWay, leaves: string) => Promi
 export type Commute = {
   see(way: CommuteWay, sighting: Sighting, at: Date): void;
   tap(at: Date, leaves: string | null): void;
+  untap?(at: Date): void;
   tick(now: Date): Promise<number>;
   view(now: Date, month?: string): Promise<CommuteView>;
   load(): Promise<void>;
@@ -230,6 +231,14 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
         seen.set(settings.way, kept);
       }).catch(() => undefined);
     },
+    untap(at) {
+      rolling = rolling.then(async () => {
+        const time = await dayOf(at);
+        const settings = ways.find((one) => time.minutes >= one.from && time.minutes <= one.until);
+        const kept = settings === undefined ? undefined : seen.get(settings.way);
+        if (kept !== undefined) kept.tap = null;
+      }).catch(() => undefined);
+    },
     async tick(now) {
       let recorded = 0;
       const work = rolling.then(async () => {
@@ -295,6 +304,10 @@ export function withCommuteTap(onBoard: OnBoard, commute: Commute | undefined): 
     tap(at, leaves) {
       onBoard.tap(at, leaves);
       commute.tap(at, leaves ?? null);
+    },
+    untap(at) {
+      onBoard.untap?.(at);
+      commute.untap?.(at);
     },
   };
 }

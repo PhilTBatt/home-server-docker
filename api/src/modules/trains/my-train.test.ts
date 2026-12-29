@@ -415,3 +415,83 @@ test("when the next one is cancelled too it moves on again, and a train put back
   rows = [off("18:51"), off("19:06"), departure("19:21")];
   assert.deepEqual(await see("18:52"), ["19:21", "18:51"]);
 });
+
+const homeward = (more: Partial<MyTrainOptions> = {}, rows: () => ReturnType<typeof departure>[] = () => evening) => reader({ home: trains("XBB", "XAA"), ...more }, (settings) => board(settings.from === "XBB" ? rows() : [departure("08:02"), departure("08:17")])).my;
+
+test("the train home he says he's on is his before it goes, once it's left the board and till he's there, and then it isn't", async () => {
+  let rows = evening;
+  const my = homeward({}, () => rows);
+  assert.deepEqual((await my.home(at("18:45"))).trains.map((row) => row.leaves), ["18:51", "19:06", "19:36"], "a cancelled one can't be got on");
+  assert.equal(my.going(at("18:45")), null);
+  assert.equal(await my.take(at("18:45"), "19:06"), true);
+  assert.deepEqual([my.going(at("18:46")), (await my.home(at("18:46"))).on], ["19:06", "19:06"]);
+  const waiting = await my.read(at("18:47"));
+  assert.deepEqual([waiting.way, waiting.train?.leaves, waiting.train?.onIt], ["home", "19:06", false]);
+  rows = [departure("19:36")];
+  const riding = await my.read(at("19:10"));
+  assert.deepEqual([riding.train?.leaves, riding.train?.onIt], ["19:06", true]);
+  const there = at("20:30");
+  assert.deepEqual([(await my.read(there)).train?.leaves, (await my.home(there)).on], [undefined, null]);
+  assert.equal(my.going(new Date(at("08:00").getTime() + 86_400_000)), null, "yesterday's train home is nobody's today");
+});
+
+test("one that's just left can still be picked, not one long gone, and he can change his mind", async () => {
+  let rows = evening;
+  const my = homeward({}, () => rows);
+  await my.home(at("18:45"));
+  rows = [departure("19:06"), departure("19:36")];
+  assert.deepEqual((await my.home(at("18:55"))).trains.map((row) => row.leaves), ["18:51", "19:06", "19:36"]);
+  assert.equal(await my.take(at("18:55"), "18:51"), true);
+  assert.deepEqual([(await my.read(at("18:56"))).train?.leaves, (await my.read(at("18:56"))).train?.onIt], ["18:51", true]);
+  assert.equal(await my.take(at("18:57"), "19:06"), true);
+  assert.equal((await my.read(at("18:57"))).train?.leaves, "19:06");
+  assert.equal(await my.take(at("18:58"), null), true);
+  assert.deepEqual([my.going(at("18:58")), (await my.home(at("18:58"))).on], [null, null]);
+  assert.equal(await my.take(at("19:12"), "18:51"), false);
+  assert.equal(await my.take(at("19:12"), "12:00"), false);
+});
+
+test("a train home that's cancelled after he picked it moves him to the next, and one past midnight stays his", async () => {
+  let rows = evening;
+  const my = homeward({}, () => rows);
+  await my.take(at("18:45"), "18:51");
+  rows = [departure("18:51", "Cancelled", null, true), departure("19:06")];
+  assert.deepEqual([(await my.home(at("18:49"))).on, (await my.read(at("18:49"))).train?.insteadOf], ["19:06", "18:51"]);
+  const late = homeward({}, () => rows);
+  rows = [departure("23:50")];
+  assert.equal(await late.take(at("23:45"), "23:50"), true);
+  rows = [];
+  const past = new Date(at("23:45").getTime() + 20 * 60_000);
+  assert.deepEqual([(await late.read(past)).train?.leaves, late.going(past)], ["23:50", "23:50"]);
+});
+
+test("in the morning there's no train home to pick", async () => {
+  const my = homeward();
+  assert.deepEqual(await my.home(at("07:45")), { trains: [], on: null });
+  assert.equal(await my.take(at("07:45"), "08:02"), false);
+});
+
+test("his own train stays in the list till he's there, so it can be taken back, and then the pick is over", async () => {
+  let rows = evening;
+  const my = homeward({}, () => rows);
+  await my.take(at("18:45"), "18:51");
+  await my.home(at("19:05"));
+  rows = [departure("19:36"), departure("19:51")];
+  const riding = await my.home(at("19:40"));
+  assert.deepEqual([riding.on, riding.trains[0].leaves], ["18:51", "18:51"]);
+  assert.equal(await my.take(at("19:41"), null), true);
+  assert.deepEqual([(await my.home(at("19:41"))).trains.some((row) => row.leaves === "18:51"), my.going(at("19:41"))], [false, null]);
+  await my.take(at("19:42"), "19:51");
+  await my.read(at("21:30"));
+  assert.equal(my.going(at("21:30")), null);
+});
+
+test("a train cancelled while only the wall was looking is never offered as one that's just left", async () => {
+  let rows = evening;
+  const my = homeward({}, () => rows);
+  await my.home(at("18:45"));
+  rows = [departure("18:51", "Cancelled", null, true), departure("19:06")];
+  await my.read(at("18:49"));
+  rows = [departure("19:06")];
+  assert.deepEqual((await my.home(at("18:55"))).trains.map((row) => row.leaves), ["19:06"]);
+});
