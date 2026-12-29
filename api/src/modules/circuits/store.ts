@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { nameOrder } from "../../name-order.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { readName } from "../parts/drawer.js";
 import { applyOps, readCircuit, type Circuit, type Op } from "./model.js";
@@ -82,7 +83,7 @@ export function summaryOf(saved: Saved): Summary {
 }
 
 export function circuitsView(state: CircuitsState): CircuitsView {
-  const circuits = [...state.circuits].sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id)).map(summaryOf);
+  const circuits = [...state.circuits].sort((a, b) => nameOrder(a.name, b.name) || a.id.localeCompare(b.id)).map(summaryOf);
   return { circuits, open: state.open, lessons: [...state.lessons], most: mostCircuits };
 }
 

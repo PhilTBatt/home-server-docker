@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { nameOrder } from "../../name-order.js";
 import { sentLately } from "../../sent-again.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { loadTaps, mostTaps, tapsFileName, tapsText, type Tap } from "./taps.js";
@@ -150,7 +151,7 @@ export function shownPart(part: Part): ShownPart {
 }
 
 export function partsView(parts: readonly Part[]): PartsView {
-  const shown = [...parts].sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id)).map(shownPart);
+  const shown = [...parts].sort((a, b) => nameOrder(a.name, b.name) || a.id.localeCompare(b.id)).map(shownPart);
   return { parts: shown, kinds: shown.length, missing: shown.filter((part) => part.missing).length, most: mostParts };
 }
 
