@@ -205,6 +205,22 @@ test("standing still it asks far less often, and an ended print's last picture i
   assert.equal(cameraShot({ kind: "last", id: "../x", clock: "16:10" }, false, again), null);
 });
 
+test("a picture is only ever shown for the print it belongs to: while the next one's on its way the last print's isn't put up as it", () => {
+  const { asked, time } = camera();
+  const one = /** @type {const} */ ({ kind: "last", id: "aaaaaaaaaaaa", clock: "16:10" });
+  const two = /** @type {const} */ ({ kind: "last", id: "bbbbbbbbbbbb", clock: "18:10" });
+  cameraShot(one, false, again);
+  asked[0].onload();
+  assert.equal(cameraShot(one, false, again), asked[0]);
+  assert.equal(cameraShot(two, false, again), null);
+  asked[1].onerror?.();
+  time.now += 600_000;
+  assert.equal(cameraShot(two, false, again), null);
+  assert.equal(asked.length, 3, "one that didn't come is asked for again");
+  asked[2].onload();
+  assert.equal(cameraShot(two, false, again), asked[2]);
+});
+
 test("the timelapse plays a picture at a time with a few ahead, starts over, and is one still picture when the wall is still", () => {
   const { asked, time } = camera();
   const lapse = { id: "0123456789ab", frames: [1, 2, 3, 4, 5, 6, 7, 8], fps: 10 };

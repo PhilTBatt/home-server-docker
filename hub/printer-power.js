@@ -158,7 +158,7 @@ export function showPower(reply, old = false) {
 }
 
 /**
- * @param {{ send: (path: string, body: unknown, good: string, bad: string, control: HTMLButtonElement | null) => Promise<boolean>, ask: (from: HTMLElement, ask: { title: string, words: string, button: string }, yes: () => Promise<void>) => void, close: () => void }} deps
+ * @param {{ send: (path: string, body: unknown, good: string, bad: string, control: HTMLButtonElement | null) => Promise<boolean>, ask: (from: HTMLElement, ask: { title: string, words: string, button: string }, yes: (close: () => void) => Promise<void>) => void }} deps
  */
 export function wirePower(deps) {
   const on = /** @type {HTMLButtonElement} */ (part("printer-power-on"));
@@ -169,9 +169,9 @@ export function wirePower(deps) {
     if (view === null || view.off.off) return;
     const confirm = view.off.confirm;
     if (view.off.ask === null || confirm === null) return void deps.send("/api/printer/power", { on: false }, "The printer's power is off.", "Couldn't turn it off", off);
-    deps.ask(off, view.off.ask, async () => {
+    deps.ask(off, view.off.ask, async (close) => {
       await deps.send("/api/printer/power", { on: false, confirm }, "The printer's power is off.", "Couldn't turn it off", null);
-      deps.close();
+      close();
     });
   });
   const auto = /** @type {HTMLInputElement} */ (part("printer-power-auto"));

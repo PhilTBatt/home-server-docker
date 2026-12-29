@@ -171,3 +171,15 @@ test("the reply is taken only in its shape, and every word reaches the page as t
   assert.equal(stepLine(/** @type {any} */ (step)), "The room board · step 2 of 19");
   for (const more of [{ show: { kind: "words", name: "x" } }, { guide: "circuit-0a1b2c3d", show: { kind: "board", name: "MY lamp" } }]) assert.equal(wallLine(/** @type {any} */ ({ ...step, ...more })), "The wall's workbench shows this step. If it's gone, tap On the wall.");
 });
+
+test("one failed read leaves the open step up with why, and the card carries on reading", async () => {
+  const page = await roomWith({ open: step });
+  for (const reply of [offline, replied(500, { error: "It broke" }), { open: 3, guides: [] }]) {
+    page.replies["/api/guides"] = reply;
+    await page.pass(openEveryMs);
+    assert.deepEqual([page.shown("guide-open"), page.text("guide-say"), page.shown("guide-load")], [true, step.say, true]);
+  }
+  page.replies["/api/guides"] = { ...fromTheApi, open: { ...step, step: 3, say: "The next one." } };
+  await page.pass(openEveryMs);
+  assert.deepEqual([page.text("guide-say"), page.text("guide-load")], ["The next one.", ""]);
+});

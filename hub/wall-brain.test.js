@@ -32,6 +32,8 @@ function page() {
 
 test("the brain page is checked before it's drawn", () => {
   assert.equal(isBrainPage(page()), true);
+  assert.equal(isBrainPage({ ...page(), ageMs: 9 * 3_600_000 }), true, "Jarvis off for hours is an old page, not a broken one");
+  assert.equal(isBrainPage({ ...page(), ageMs: -1 }), false);
   const good = page();
   for (const bad of [
     null,

@@ -7,7 +7,7 @@ import { boxOf, cellAt, devicesHelp, hiddenNames, houseSummary, mostRoomName, na
 /**
  * @typedef {import("./wall-house.js").HouseMapPage} HouseMapPage
  * @typedef {import("./house-edit.js").Room} Room
- * @typedef {{ kind: "draw", pointer: number, start: import("./house-edit.js").Cell | null, index: number | null, moved: boolean } | { kind: "move", pointer: number, id: string, moved: boolean } | { kind: "tray", pointer: number, id: string, moved: boolean, x: number, y: number } | { kind: "drop", pointer: number }} Drag
+ * @typedef {{ kind: "draw", pointer: number, start: import("./house-edit.js").Cell | null, index: number | null, moved: boolean } | { kind: "move", pointer: number, id: string, moved: boolean, x: number, y: number, offX: number, offY: number } | { kind: "tray", pointer: number, id: string, moved: boolean, x: number, y: number } | { kind: "drop", pointer: number }} Drag
  * @typedef {{ load: () => Promise<void | false | null>, busy: () => boolean }} HouseCard
  */
 
@@ -286,7 +286,7 @@ export function createHouseCard() {
       drag = { kind: "draw", pointer: event.pointerId, start: cellAt(at.x, at.y, at.width, at.height), index, moved: false };
     } else {
       const dot = target?.closest(".hc-dot");
-      if (dot instanceof HTMLElement && dot.dataset.id !== undefined) drag = { kind: "move", pointer: event.pointerId, id: dot.dataset.id, moved: false };
+      if (dot instanceof HTMLElement && dot.dataset.id !== undefined) drag = { kind: "move", pointer: event.pointerId, id: dot.dataset.id, moved: false, x: at.x, y: at.y, offX: at.x - (parseFloat(dot.style.left) / 100) * at.width, offY: at.y - (parseFloat(dot.style.top) / 100) * at.height };
       else if (picked !== null) drag = { kind: "drop", pointer: event.pointerId };
       else return;
     }
@@ -306,9 +306,10 @@ export function createHouseCard() {
       drawDraft();
     }
     if (drag.kind === "move") {
+      if (!drag.moved && Math.hypot(at.x - drag.x, at.y - drag.y) < 8) return;
       drag.moved = true;
       const dot = plan.querySelector(`.hc-dot[data-id="${drag.id}"]`);
-      if (dot instanceof HTMLElement) Object.assign(dot.style, { left: `${(at.x / at.width) * 100}%`, top: `${(at.y / at.height) * 100}%` });
+      if (dot instanceof HTMLElement) Object.assign(dot.style, { left: `${((at.x - drag.offX) / at.width) * 100}%`, top: `${((at.y - drag.offY) / at.height) * 100}%` });
     }
   });
 
@@ -345,7 +346,7 @@ export function createHouseCard() {
         return;
       }
       if (cell === null) void takeOff(one.id);
-      else void place(one.id, cell);
+      else void place(one.id, cellAt(at.x - one.offX, at.y - one.offY, at.width, at.height) ?? cell);
       return;
     }
     if (one.kind === "drop" && picked !== null && cell !== null) void place(picked, cell);

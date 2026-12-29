@@ -303,7 +303,9 @@ export function goodnightView(page, now) {
       const room = stackBottom - stackTop - rising.length * (cardHeight + cardGap);
       const fit = Math.max(1, Math.floor((room - afternoonFrame) / afternoonLine));
       const lines = afternoonLines(page.tomorrow.afternoon).slice(0, fit);
-      rising.push({ title: "Afternoon", lines, tone: "afternoon", h: afternoonFrame + lines.length * afternoonLine, done: false });
+      const { items, more } = page.tomorrow.afternoon;
+      const hidden = lines.length > items.length ? 0 : items.length - lines.length + more;
+      rising.push({ title: hidden > 0 ? `Afternoon · ${hidden} more` : "Afternoon", lines, tone: "afternoon", h: afternoonFrame + lines.length * afternoonLine, done: false });
     }
     let bottom = stackBottom;
     rising.forEach((one, j) => {

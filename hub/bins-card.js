@@ -1,6 +1,7 @@
 // @ts-check
 import { cardWaitMs, keptNote, within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { londonDay } from "./london.js";
 import { tileRead } from "./tile-reads.js";
 import { binColour } from "./wall-bins.js";
 
@@ -99,6 +100,18 @@ export function binsCardLines(view) {
 
 /**
  * @param {BinsView | BinsGuest} view
+ * @param {number} now
+ * @returns {BinsView | BinsGuest}
+ */
+export function binsNow(view, now) {
+  if ("guest" in view) return view;
+  const today = Date.parse(`${londonDay(now)}T12:00:00Z`);
+  const next = view.next.map((day) => ({ ...day, inDays: Math.round((Date.parse(`${day.date}T12:00:00Z`) - today) / 86_400_000) })).filter((day) => day.inDays >= 0);
+  return { ...view, next, tomorrow: londonDay(Date.parse(view.at)) === londonDay(now) ? view.tomorrow : (next.find((day) => day.inDays === 1)?.bins ?? null) };
+}
+
+/**
+ * @param {BinsView | BinsGuest} view
  * @returns {import("./home-tiles.js").Part[]}
  */
 export function binsTile(view) {
@@ -181,9 +194,10 @@ export async function loadBins(kept = null) {
       sayLoad(status, "Couldn't reach the API.");
       return false;
     }
-    showView(old.reply);
-    sayLoad(status, `${keptNote(old.at, Date.now())} ${binsCardLines(old.reply).status}`);
-    tileRead("bins-card", old.reply, old.at);
+    const view = binsNow(old.reply, Date.now());
+    showView(view);
+    sayLoad(status, `${keptNote(old.at, Date.now())} ${binsCardLines(view).status}`);
+    tileRead("bins-card", view, old.at);
   }
 }
 

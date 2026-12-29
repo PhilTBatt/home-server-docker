@@ -472,3 +472,21 @@ test("everything from a model's file or from Claude goes in as plain text", asyn
   assert.ok(page.text("pieces-steps").includes(hostile));
   assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|outerHTML/);
 });
+
+test("with Claude busy on one model, the next one's buttons come back when he's done", async () => {
+  const other = "0000000b";
+  /** @type {((value: unknown) => void)[]} */
+  const waiting = [];
+  const page = await sheet({ [`/api/pieces/${id}`]: blank, [`/api/pieces/${other}`]: { ...blank, id: other, title: "Lamp" }, "/api/model-library": { guest: false, models: [model, { ...model, id: other, title: "Lamp" }], room: { bytes: 2048, mostBytes: 4e9, models: 2, mostModels: 500, full: false } } }, { writes: () => new Promise((done) => waiting.push(done)) });
+  await page.openSheet();
+  await page.click("pieces-ask");
+  page.byId("pieces-sheet").close();
+  await page.pass(300, 50);
+  page.byId("modellib-rows").querySelectorAll("li")[1].querySelector("button").click();
+  await page.settle();
+  await page.openSheet();
+  assert.deepEqual([page.text("pieces-model"), page.byId("pieces-ask").disabled], ["Lamp", true]);
+  waiting[0]({ ok: true });
+  await page.pass(200, 10);
+  assert.deepEqual([page.text("pieces-model"), page.byId("pieces-ask").disabled, page.byId("pieces-by-hand").disabled], ["Lamp", false, false]);
+});

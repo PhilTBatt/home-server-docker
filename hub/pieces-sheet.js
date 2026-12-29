@@ -240,6 +240,8 @@ const typedMakers = createHalfTyped(() => [/** @type {HTMLTextAreaElement} */ (p
 let picked = 1;
 let sureAsk = false;
 let busy = false;
+/** @type {string | null} */
+let asking = null;
 let looking = 0;
 /** @type {Promise<unknown>} */
 let saving = Promise.resolve();
@@ -636,7 +638,7 @@ async function loadPieces(id) {
  */
 async function waitForSteps(id) {
   const mine = looking;
-  const here = () => mine === looking && wanted === id && !busy;
+  const here = () => mine === looking && wanted === id && asking !== id;
   for (let tries = 0; tries < lookAgainMost; tries += 1) {
     await new Promise((done) => setTimeout(done, lookAgainMs));
     if (!here()) return;
@@ -674,6 +676,7 @@ async function askClaude() {
     return;
   }
   busy = true;
+  asking = model.id;
   ask.disabled = true;
   /** @type {HTMLButtonElement} */ (part("pieces-by-hand")).disabled = true;
   line("pieces-off", "");
@@ -687,8 +690,12 @@ async function askClaude() {
     wrote = await writeSteps(model.id, words.trim() === "" ? null : words);
   } catch {}
   busy = false;
+  asking = null;
   if (wrote.ok) typedMakers.saved(sent);
-  if (wanted !== model.id) return;
+  if (wanted !== model.id) {
+    if (now !== null && now.id === wanted) showAsk(now);
+    return;
+  }
   editing = -1;
   picked = 1;
   stopDrawing();

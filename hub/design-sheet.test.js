@@ -302,3 +302,14 @@ test("if the repo has board case files, every one is listed in their index and e
   assert.deepEqual(index.map((one) => one.file).sort(), files, `hub${casesFolder}/index.json must list every .scad file beside it as { file, title }`);
   for (const file of files) assert.doesNotMatch(readFileSync(new URL(file, folder), "utf8"), /(^|[^A-Za-z0-9_$])(include|use)\s*<|(^|[^A-Za-z0-9_$])(import|surface)\s*\(/, file);
 });
+
+test("if the design that's open can't be closed, a part to go with a model isn't asked for in its place", async () => {
+  viewer(async () => ({ openModel: async () => ({ failed: "no 3d", says: "" }), sendThumb: async () => false }));
+  const page = await workshop({ "/api/design": { ...idle, design: { ...design, saved: "000000bb" } }, "DELETE /api/design": replied(500, { error: "The disk's full" }) });
+  page.byId("modellib-rows").querySelectorAll("li")[0].querySelector("button").click();
+  await page.settle();
+  page.byId("modellib-remix").click();
+  await page.pass(200, 10);
+  assert.match(page.text("design-status"), /^Couldn't close the design that's open: The disk's full\. Nothing's been opened/);
+  assert.equal(page.shown("design-from"), false);
+});

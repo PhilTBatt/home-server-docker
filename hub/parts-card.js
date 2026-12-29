@@ -232,6 +232,7 @@ function input(id) {
 let shownView = null;
 /** @type {string | null} */
 let editing = null;
+let openedCount = "";
 let saving = false;
 const formKey = createFormKey();
 const typed = createHalfTyped(() => ["parts-name", "parts-form-code", "parts-count", "parts-want", "parts-place", "parts-words", "parts-most"].map(input));
@@ -243,6 +244,7 @@ let counting = Promise.resolve();
 let stream = null;
 /** @type {number | null} */
 let scanTimer = null;
+let starting = false;
 
 /**
  * @param {string} text
@@ -385,7 +387,8 @@ function openForm(existing, code) {
   part("parts-save").textContent = existing === null ? "Add to the drawer" : "Save";
   input("parts-name").value = existing?.name ?? "";
   input("parts-form-code").value = code;
-  input("parts-count").value = String(existing?.count ?? 1);
+  openedCount = String(existing?.count ?? 1);
+  input("parts-count").value = openedCount;
   input("parts-want").value = existing?.want === null || existing === null ? "" : String(existing.want);
   input("parts-place").value = existing?.place ?? "";
   input("parts-words").value = existing?.deal?.words ?? "";
@@ -455,9 +458,12 @@ async function save() {
   if ("problem" in made) return say(made.problem);
   const sent = typed.sending();
   const adding = editing === null;
+  const id = editing;
+  if (!adding && inputs.count.trim() === openedCount) delete made.body.count;
   saving = true;
   try {
-    const { status, reply, before } = adding ? await ask("", "POST", made.body, formKey.keyFor(JSON.stringify(made.body)), within(saveWaitMs)) : await ask(`/${editing}`, "PATCH", made.body, undefined, within(saveWaitMs));
+    await counting;
+    const { status, reply, before } = adding ? await ask("", "POST", made.body, formKey.keyFor(JSON.stringify(made.body)), within(saveWaitMs)) : await ask(`/${id}`, "PATCH", made.body, undefined, within(saveWaitMs));
     if (status !== 200 && status !== 201) return notSaved(sent, `Couldn't save it: ${errorText(reply, status)}.`);
     if (adding) formKey.answered();
     if (isObject(reply)) takeView(reply.view, before);
@@ -510,8 +516,9 @@ export function stopScan() {
 
 async function startScan() {
   const Maker = detectorMaker();
-  if (Maker === null || stream !== null) return;
+  if (Maker === null || stream !== null || starting) return;
   const video = /** @type {HTMLVideoElement} */ (part("parts-camera"));
+  starting = true;
   try {
     const supported = await Maker.getSupportedFormats();
     const formats = scanFormats.filter((one) => supported.includes(one));
@@ -546,6 +553,8 @@ async function startScan() {
   } catch {
     stopScan();
     say("Couldn't use the camera: type the code instead.");
+  } finally {
+    starting = false;
   }
 }
 

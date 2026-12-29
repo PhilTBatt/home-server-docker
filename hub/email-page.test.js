@@ -233,6 +233,20 @@ test("with the sheet shut before the hub's answered, what came of an Archive or 
   /** @type {any} */ (set)({ ok: true, undo: null });
   await page.settle();
   assert.equal(page.text("undo-line"), "I'll remind you Tue 15 Dec, 09:00. Undo");
+  const pulled = { items: [{ what: "booking", title: "Boiler visit", date: "2026-12-17", time: "10:30", until: null, place: null, amount: null, code: null, remind: away(86_400_000), calendar: null }] };
+  for (const [reply, words, reads] of /** @type {const} */ ([[{ ok: true, undo: null }, "I'll remind you Tue 15 Dec, 08:05. Undo", 1], [replied(502, { error: "The disk's full" }), "Couldn't set the reminder: The disk's full. Undo", 0]])) {
+    /** @type {((reply: unknown) => void) | null} */
+    let answered = null;
+    const later = await openEmail({ "POST /api/email/message/a-m10/pulled": pulled, "POST /api/email/item/a-m10/remind": () => new Promise((done) => (answered = done)) });
+    await later.click(button(later.byId("email-list").children[0], "Open"));
+    await later.click(button(later.byId("email-open"), "Pull out dates and codes"));
+    await later.click(button(later.byId("email-open"), "Remind me"));
+    await later.click(later.byId("email-sheet").querySelector(".sheet-close"));
+    later.forget();
+    /** @type {any} */ (answered)(reply);
+    await later.settle();
+    assert.deepEqual([later.text("undo-line"), later.asked("/api/email")], [words, reads]);
+  }
 });
 
 test("a security message opens with its words and nothing that would send it to Claude", async () => {

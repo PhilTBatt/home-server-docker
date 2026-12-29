@@ -65,6 +65,7 @@ test("each kind of event has its source and colour, and a kind the wall doesn't 
 test("every kind the hub's feed can post has a source on the wall, coloured as the day's board draws it", () => {
   const kinds = ["hub.started", "mode.switched", "reminder.due", "trains.changed", "phone.rang", "session.waiting", "screen.paired", "projector.switched", "morning.up", "backup.ran", "container.stopped", "container.started", "container.unhealthy", "monitor.down", "monitor.up", "note.arrived", "deal.found", "lookup.finished", "watcher.fired", "spend.warned", "reminder.snoozed", "dogs.fed", "dogs.walked", "game.achievement", "sound.heard", "print.started", "print.finished", "print.failed", "print.watch.paused", "printer.power"];
   assert.deepEqual([...kinds].sort(), Object.keys(sources).sort());
+  for (const kind of kinds) assert.equal(isTodayPage({ ...page(), events: page().events.map((/** @type {any} */ one) => ({ ...one, kind })) }), true, `the wall takes a day with ${kind}`);
   assert.deepEqual(sourceOf("spend.warned"), { name: "Jarvis's spend", tone: "warm" });
   for (const kind of ["dogs.fed", "dogs.walked"]) assert.deepEqual(sourceOf(kind), { name: "The dogs", tone: "soft" }, kind);
   assert.deepEqual(sourceOf("backup.ran"), { name: "Backups", tone: "mint" });

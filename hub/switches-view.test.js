@@ -146,6 +146,7 @@ test("following a flip: waiting, running and a hub that's restarting all carry o
   const after = (/** @type {boolean} */ on) => /** @type {import("./switches-view.js").SettingsPage} */ ({ ...page(), hub: { on: 1, off: 0, groups: [group([row({ on, value: on ? "on" : "off" })])] } });
   assert.equal(flipEndWords([asked], after(true), ""), "Reminders is on.");
   assert.equal(flipEndWords([asked], after(true), "ignored when it worked"), "Reminders is on.");
+  for (const says of [notPutBackSays, keptCopySays]) assert.equal(flipEndWords([asked], after(true), says), `Reminders is on. ${says}`, "what's left to do at the desk is said even when the change went in");
   assert.equal(flipEndWords([asked], after(false), putBackSays), `Reminders is still off. ${putBackSays}`);
   assert.equal(flipEndWords([row({ tap: true })], after(true), ""), "Reminders is still on.");
   assert.equal(flipEndWords([row({ tap: true })], after(false), ""), "Reminders is off.");

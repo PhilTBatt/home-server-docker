@@ -702,6 +702,37 @@ test("opened again while he's sorting it, the page says that and never offers So
   assert.deepEqual([lost.view().line, lost.posted("/sort").length], [busy, 1], "a tap that got there after all isn't sent twice");
 });
 
+test("what he said as guests arrived is sent once they've gone, and Sort it waits for it", async () => {
+  const one = rig();
+  one.think.start();
+  await settle();
+  await one.talk(10);
+  one.hub.shut = "guest";
+  one.think.guests(true);
+  await one.pass(3000);
+  const held = one.posted("/pieces/1").length;
+  one.hub.shut = null;
+  one.think.guests(false);
+  await one.pass(1000);
+  assert.ok(one.posted("/pieces/1").length > held, "sent again by itself");
+  assert.equal(one.hub.thought.pieces.length, 1);
+  await one.tap("sort");
+  await one.pass(2000);
+  assert.equal(one.posted("/sort").length, 1);
+});
+
+test("opened again after being closed while Jarvis sorted it, it shows what he made of it without another tap", async () => {
+  const one = rig();
+  await ramble(one);
+  one.hub.sorting = true;
+  one.think.close();
+  one.hub.sorting = false;
+  Object.assign(one.hub.thought, { version: 1, sorted: { question: null, headlines: "One idea." } });
+  one.think.start();
+  await settle();
+  assert.deepEqual([one.view().words, one.labels()], ["One idea.", ["Send it", "Throw it away"]]);
+});
+
 test("guest mode hides his words on the sheet the moment the page knows, and they're back the moment it's over", async () => {
   const one = rig();
   one.hub.thought = thoughtOf({ seconds: 60, live: true, version: 1, sorted: { question: null, headlines: "One idea." } });

@@ -463,6 +463,7 @@ export function createThinkAloud(parts) {
       if (recording === null) shown.ms = Math.max(shown.ms, read.thought.seconds * 1000);
     }
     shutTo(read.shut);
+    if (read.shut === null) void pump();
     if (read.thought !== null && read.shut === null && ["off", "kept", "asking", "ready", "sorting"].includes(shown.stage) && !followed()) {
       const stage = stageOf(read.thought);
       shown.stage = read.sorting && stage !== "ready" ? "sorting" : stage;
@@ -668,7 +669,11 @@ export function createThinkAloud(parts) {
       if (act === "stop" || act === "done") finish("");
       else if (act === "drop") void drop();
       else if (act === "carry") void record(false);
-      else if (act === "sort") void sort(false);
+      else if (act === "sort" && sent.some((one) => one.state === "sending")) {
+        show({ stage: "finishing", note: "" });
+        void pump();
+        void look();
+      } else if (act === "sort") void sort(false);
       else if (act === "again") void again();
       else if (act === "answer") {
         heldStart = false;
@@ -682,7 +687,11 @@ export function createThinkAloud(parts) {
     },
     start() {
       closed = false;
-      if (shown.stage !== "off" && shown.stage !== "gone" && shown.stage !== "sent") return void show({ parked: false });
+      if (shown.stage !== "off" && shown.stage !== "gone" && shown.stage !== "sent") {
+        show({ parked: false });
+        if (shown.stage === "kept") void look();
+        return;
+      }
       reset();
       void record(false);
     },

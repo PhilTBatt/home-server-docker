@@ -6,6 +6,7 @@ import { codeRoom, codeTop, gridOf, look, mostCells } from "./wall-look-settings
 import { quietZone, sizes } from "./wall-wifi.js";
 import * as fixtures from "./wall-look-fixtures/settings.js";
 import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
+import { frameOf } from "./wall-look-paper.js";
 
 /** @param {any} page @param {string} tab @param {any} [more] */
 function squares(page, tab, more = {}) {
@@ -69,6 +70,7 @@ test("a list of any length keeps inside the drawing, and every one is drawn", ()
 test("each page's name opens that page when it's touched, and only on Every page", () => {
   const { spots } = drawn(look, fixtures.full, "pages");
   assert.equal(spots.length, 18);
+  assert.deepEqual(look.spots?.(/** @type {any} */ ({ ...frameOf(fixtures.full, "pages"), draw: null })), [], "a page with no drawing has nothing to tap and doesn't stop the wall");
   assert.deepEqual(spots.slice(0, 4).map((spot) => spot.open), ["home", "daymap", "calendar", "weather"]);
   spots.forEach((one, i) => spots.slice(i + 1).forEach((two) => assert.ok(one.box[2] <= two.box[0] || two.box[2] <= one.box[0] || one.box[3] <= two.box[1] || two.box[3] <= one.box[1], `${one.key} ${two.key}`)));
   assert.deepEqual(drawn(look, fixtures.full, "switches").spots, []);

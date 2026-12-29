@@ -8,7 +8,7 @@ export { drawPrint, holdShape, isOutline, printThing, shapeOf } from "./wall-loo
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
 /** @typedef {{ naturalWidth?: number, naturalHeight?: number, width: number, height: number, src: string, onload: (() => void) | null, onerror: (() => void) | null }} Shot */
-/** @typedef {{ shown: any, shownAt: number, asked: string, askedAt: number, waiting: boolean }} Slot */
+/** @typedef {{ shown: any, shownAt: number, shownFor: string, asked: string, askedAt: number, waiting: boolean }} Slot */
 /** @typedef {{ kind: "live", clock: string | null } | { kind: "last", id: string, clock: string } | { kind: "none", words: string } | null} Camera */
 /** @typedef {{ name: string, note: string, more: string | null, tone: string, shape: string | null, picture: string | null }} Card */
 
@@ -56,10 +56,10 @@ export function printerKept() {
 /** @param {string} name @param {string} address @param {() => void} again @returns {Slot} */
 function shotIn(name, address, again) {
   let slot = slots.get(name);
-  if (slot === undefined) slots.set(name, (slot = { shown: null, shownAt: 0, asked: "", askedAt: -Infinity, waiting: false }));
+  if (slot === undefined) slots.set(name, (slot = { shown: null, shownAt: 0, shownFor: "", asked: "", askedAt: -Infinity, waiting: false }));
   const now = clockNow();
   if (slot.waiting && now - slot.askedAt < cameraWaitMs) return slot;
-  if (slot.asked === address && (slot.shown !== null || now - slot.askedAt < keepAskingMs)) return slot;
+  if (slot.asked === address && (slot.shownFor === address || now - slot.askedAt < keepAskingMs)) return slot;
   const mine = slot;
   mine.asked = address;
   mine.askedAt = now;
@@ -69,6 +69,7 @@ function shotIn(name, address, again) {
     if (mine.asked !== address) return;
     mine.waiting = false;
     mine.shown = shot;
+    mine.shownFor = address;
     mine.shownAt = clockNow();
     again();
   };
@@ -79,13 +80,18 @@ function shotIn(name, address, again) {
   return mine;
 }
 
+/** @param {string} name @param {string} address @param {() => void} again @returns {any} */
+function pictureIn(name, address, again) {
+  const slot = shotIn(name, address, again);
+  return slot.shownFor === address ? slot.shown : null;
+}
+
 /** @param {Camera} camera @param {boolean} still @param {() => void} again @returns {any} */
 export function cameraShot(camera, still, again) {
   if (camera === null) return null;
   if (camera.kind === "last") {
     if (!printPattern.test(camera.id)) return null;
-    const slot = shotIn("last", `/api/printer/camera/last?v=${camera.id}`, again);
-    return slot.asked.endsWith(camera.id) ? slot.shown : null;
+    return pictureIn("last", `/api/printer/camera/last?v=${camera.id}`, again);
   }
   const slot = shotIn("live", `/api/printer/camera?t=${Math.floor(clockNow() / (still ? cameraStillMs : cameraEveryMs))}`, again);
   return slot.shown !== null && clockNow() - slot.shownAt < cameraDeadMs + (still ? keepAskingMs : 0) ? slot.shown : null;
@@ -163,7 +169,7 @@ function cameraPanel(pen, f, camera, box, big) {
 
 /** @param {Pen} pen @param {LookFrame} f @param {import("./wall-look-print.js").Outline | null} outline @param {string | null} plate @param {number} share @returns {boolean} */
 function platePanel(pen, f, outline, plate, share) {
-  const picture = outline === null && typeof plate === "string" && platePattern.test(plate) ? shotIn("plate", `/api/printer/plate?v=${plate}`, pen.again).shown : null;
+  const picture = outline === null && typeof plate === "string" && platePattern.test(plate) ? pictureIn("plate", `/api/printer/plate?v=${plate}`, pen.again) : null;
   if (outline === null && picture === null) return false;
   const [x, y, w, h] = small.plate;
   const a = f.a * (1 - ease(pen.scatter * 1.5));
@@ -240,7 +246,7 @@ function paintPlate(pen, f, draw) {
   const a = f.a * (1 - ease(pen.scatter * 1.5));
   pen.card(922, 190, 640, 640, a, { f: 0.95, bg: "#10141F", on: 1, c: "civic" });
   if (outline === null) {
-    const picture = typeof plate === "string" && platePattern.test(plate) ? shotIn("plate", `/api/printer/plate?v=${plate}`, pen.again).shown : null;
+    const picture = typeof plate === "string" && platePattern.test(plate) ? pictureIn("plate", `/api/printer/plate?v=${plate}`, pen.again) : null;
     if (picture !== null) photo(pen, picture, 940, 208, 604, 604, a, true);
     pen.text("The slicer’s own picture", 1242, 868, 32, lookTheme.soft, a, "center", 500, true);
     return;
@@ -268,8 +274,7 @@ function paintModels(pen, f, draw) {
     const x = from + j * wide;
     pen.card(x - 175, 210, 350, 640, a, { on: j === 0, c: card.tone });
     const outline = shapeOf(card.shape, pen.again);
-    const picture = outline === null && typeof card.picture === "string" && cardPicture.test(card.picture) ? shotIn(`card${j}`, card.picture, pen.again) : null;
-    const shown = picture !== null && picture.asked === card.picture ? picture.shown : null;
+    const shown = outline === null && typeof card.picture === "string" && cardPicture.test(card.picture) ? pictureIn(`card${j}`, card.picture, pen.again) : null;
     if (outline !== null) {
       const tall = solidOf(outline).tall * 40 * Math.cos(0.62);
       drawPrint(pen, outline, 1, f.t, x, 430 + tall / 2, 40, a, { yaw: 0.6, colour: card.tone, bed: false });

@@ -7,12 +7,12 @@ export const verdictWords = /** @type {const} */ ({ fine: "it looked fine", fail
 export const noVerdictWords = "no answer";
 export const kindWords = /** @type {const} */ ({ spaghetti: "a tangle of loose filament", detached: "the part has come loose from the bed", "empty-bed": "nothing is on the bed", other: "it looks wrong" });
 export const proofAddress = "/api/printer/watch/frame";
-const states = ["idle", "early", "watching", "no jarvis", "capped", "acted"];
+const states = ["idle", "early", "watching", "no picture", "no jarvis", "capped", "acted"];
 const keys = "acted,everyMinutes,fromLayer,last,mostADay,on,proof,state,today";
 
 /**
  * @typedef {{ at: string, clock: string, verdict: "fine" | "failed" | "unsure" | null, kind: "spaghetti" | "detached" | "empty-bed" | "other" | null }} LastLook
- * @typedef {{ on: true, guest?: true, state: "idle" | "early" | "watching" | "no jarvis" | "capped" | "acted", everyMinutes: number, fromLayer: number, last: LastLook | null, acted: "paused" | "pinged" | null, proof: boolean, today: number, mostADay: number }} WatchReply
+ * @typedef {{ on: true, guest?: true, state: "idle" | "early" | "watching" | "no picture" | "no jarvis" | "capped" | "acted", everyMinutes: number, fromLayer: number, last: LastLook | null, acted: "paused" | "pinged" | null, proof: boolean, today: number, mostADay: number }} WatchReply
  * @typedef {{ line: string, bad: boolean, picture: string | null }} WatchLine
  */
 
@@ -59,6 +59,7 @@ export function watchLine(reply) {
   }
   if (reply.state === "no jarvis") return { ...none, line: noJarvisWords };
   if (reply.state === "capped") return { ...none, line: `${cappedWords} (${reply.today} of ${reply.mostADay})` };
+  if (reply.state === "no picture") return { ...none, line: `There's no camera picture, so Jarvis isn't watching this print${last}`, bad: true };
   if (reply.state === "early") return { ...none, line: `Jarvis starts watching at layer ${reply.fromLayer}${last}` };
   return { ...none, line: `${watchingWords}${last}` };
 }

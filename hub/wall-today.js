@@ -102,7 +102,7 @@ export function isTodayPage(value) {
   const hours = value.hours;
   if (!Array.isArray(hours) || hours.length > 4 || !hours.every((one) => isObject(one) && isClock(one.text) && isWhole(one.minute, 0, 1500))) return false;
   const events = value.events;
-  return Array.isArray(events) && events.length <= 200 && events.every((one) => isObject(one) && isWhole(one.seq, 1, Number.MAX_SAFE_INTEGER) && typeof one.kind === "string" && /^[a-z]{1,20}\.[a-z]{1,20}$/.test(one.kind) && typeof one.title === "string" && one.title.length > 0 && one.title.length <= 100 && isClock(one.time) && isWhole(one.minute, 0, 1500));
+  return Array.isArray(events) && events.length <= 200 && events.every((one) => isObject(one) && isWhole(one.seq, 1, Number.MAX_SAFE_INTEGER) && typeof one.kind === "string" && /^[a-z]{1,20}(?:\.[a-z]{1,20}){1,2}$/.test(one.kind) && typeof one.title === "string" && one.title.length > 0 && one.title.length <= 100 && isClock(one.time) && isWhole(one.minute, 0, 1500));
 }
 
 /**

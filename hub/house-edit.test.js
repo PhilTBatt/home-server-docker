@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { featuresOf, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
+import { featuresOf, fixture, pageReplies } from "./page-replies.js";
 import { openPage, replied } from "./page-rig.js";
 import { boxOf, cellAt, hiddenNames, houseSummary, nameSpots, nearestCell, overlaps, rectFrom, roomProblem, roomsBody, smallestPlan, spotOf, trayEmptyWords, withRoom, withoutRoom } from "./house-edit.js";
+import { gridHeight, gridWidth } from "./wall-house.js";
 import { wideOf } from "./wall-wrap.js";
 
 const lounge = { name: "Lounge", x: 0, y: 0, width: 20, height: 12 };
@@ -134,4 +136,27 @@ test("a house map whose file is damaged says so, and keeps the map you were look
   broken = true;
   await page.pass(5 * 60_000);
   assert.deepEqual([page.text("house-map-summary"), page.text("house-map-plan")], [`${error}. This is the map as it was last read.`, before]);
+});
+
+test("a shaky tap on a device picks it, and dragging one by its name moves it by as much as the finger moved", async () => {
+  const house = fixture("wall-house", "page")();
+  /** @type {any[]} */
+  const sent = [];
+  const id = "aaaaaaaaaa01";
+  const page = await openPage({ features: { devices: true, houseMap: true }, replies: { ...pageReplies(), "/api/house-map": { ...house, placed: [{ ...house.placed[0], id, x: 4, y: 4 }] }, [`PUT /api/house-map/devices/${id}`]: (/** @type {any} */ ask) => (sent.push(ask.body), house) } });
+  await page.open("house/map");
+  await page.click("house-map-devices-mode");
+  const plan = page.byId("house-map-plan");
+  plan.box = { left: 0, top: 0, width: gridWidth * 20, height: gridHeight * 20 };
+  const at = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y) => (type === "pointerdown" ? plan.querySelector(".hc-dot") : plan).dispatchEvent(pageEvent(type, { pointerId: 1, clientX: x, clientY: y }));
+  at("pointerdown", 120, 90);
+  at("pointermove", 123, 92);
+  at("pointerup", 123, 92);
+  await page.settle();
+  assert.deepEqual([sent, plan.querySelectorAll(".hc-selected").length], [[], 1]);
+  at("pointerdown", 120, 90);
+  at("pointermove", 160, 90);
+  at("pointerup", 160, 90);
+  await page.settle();
+  assert.deepEqual(sent, [{ x: 6, y: 4 }]);
 });

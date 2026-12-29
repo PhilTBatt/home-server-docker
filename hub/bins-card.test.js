@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { binsCardLines, isBinsView, whenText } from "./bins-card.js";
+import { binsCardLines, binsNow, isBinsView, whenText } from "./bins-card.js";
 import { wiringProblems } from "./card-wiring.js";
 import { pageReplies } from "./page-replies.js";
 import { openPage, replied } from "./page-rig.js";
@@ -47,4 +47,13 @@ test("bin days that couldn't be got say so once", async () => {
     await page.open("bins");
     assert.equal(page.text("bins-status"), says);
   }
+});
+
+test("a saved copy of the bin days is worked out again for today: yesterday's bins go, and tonight is about tomorrow", () => {
+  const same = binsNow(fromTheApi, Date.parse("2026-12-07T21:00:00.000Z"));
+  assert.deepEqual(same, fromTheApi);
+  const next = binsCardLines(binsNow(fromTheApi, Date.parse("2026-12-08T09:00:00.000Z")));
+  assert.deepEqual([next.tonight, next.days[0]], ["", "Today (Tue 8 Dec) \u00b7 Black bin and Green bin"]);
+  const later = binsCardLines(binsNow(fromTheApi, Date.parse("2026-12-14T09:00:00.000Z")));
+  assert.deepEqual([later.tonight, later.days.length, later.days[0]], ["Tonight: Brown bin and Food bin out for tomorrow.", 2, "Tomorrow (Tue 15 Dec) \u00b7 Brown bin and Food bin"]);
 });

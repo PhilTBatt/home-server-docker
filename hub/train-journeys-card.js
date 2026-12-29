@@ -371,9 +371,11 @@ async function soonAt(place, after) {
  * @param {SoonTrain} train
  */
 async function takeAndRun(place, train) {
+  const before = state.chain;
   state.chain = takeTrain(state.chain, train, state.need);
   drawChain();
   part("jny-soon").hidden = true;
+  part("jny-run").replaceChildren();
   const query = new URLSearchParams({ from: place.code, at: train.departs });
   if (state.day === "tomorrow") query.set("day", "tomorrow");
   say("Getting that train's stops...");
@@ -381,6 +383,13 @@ async function takeAndRun(place, train) {
     const { status, reply } = await read(`/api/train-explorer/run?${query.toString()}`);
     if (status !== 200 || !isRunReply(reply)) {
       say(errorText(reply, status));
+      return;
+    }
+    if (reply.train.headcode !== null && train.headcode !== null ? reply.train.headcode !== train.headcode : reply.train.destination !== train.destination) {
+      say(`Two trains leave ${place.name} at ${train.departs}, and the hub could only get the stops of the one to ${reply.train.destination}. Pick another train.`);
+      state.chain = before;
+      drawChain();
+      part("jny-soon").hidden = false;
       return;
     }
     say("");
@@ -432,6 +441,7 @@ function drawJourneys(reply) {
           const after = line.after;
           button.addEventListener("click", () => {
             state.chain = startChain(line.place, after, line.side === "off");
+            part("jny-run").replaceChildren();
             drawChain();
             void soonAt(line.place, after);
           });

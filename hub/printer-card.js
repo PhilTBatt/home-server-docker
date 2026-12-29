@@ -1110,13 +1110,10 @@ async function askToStart(button, file, plate, done) {
       return;
     }
     status.textContent = "";
-    askFirst(cardSheets, button, startAskView(reply), async () => {
-      const yes = /** @type {HTMLButtonElement} */ (part("printer-sheet-yes"));
-      yes.disabled = true;
+    askFirst(cardSheets, button, startAskView(reply), async (close) => {
       status.textContent = "Sending the file to the printer…";
       const started = await send("/api/printer/start", { challenge: reply.challenge }, "Started. Watch the first layer go down.", "It didn't start", null, startLostWords);
-      yes.disabled = false;
-      /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+      close();
       if (started) await loadPrintFiles();
     });
     if (done !== "") part("printer-sheet-words").textContent = `${startAskView(reply).words} ${done}.`;
@@ -1173,10 +1170,11 @@ export async function loadPrinter() {
   return good && listed.every((one) => one);
 }
 
-async function trustAgain() {
+/**
+ * @param {() => void} close
+ */
+async function trustAgain(close) {
   const status = part("printer-status");
-  const button = /** @type {HTMLButtonElement} */ (part("printer-sheet-yes"));
-  button.disabled = true;
   try {
     const response = await fetch("/api/printer/trust", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     /** @type {unknown} */
@@ -1184,26 +1182,30 @@ async function trustAgain() {
     status.textContent = response.ok ? "Trusted. Connecting to the printer." : `Couldn't trust it: ${errorText(reply, response.status)}.`;
   } catch {
     status.textContent = "Couldn't reach the API.";
-  } finally {
-    button.disabled = false;
   }
-  /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+  close();
   await loadPrinter();
 }
 
-/** @type {(() => Promise<void>) | null} */
+/** @typedef {(close: () => void) => Promise<void>} Yes */
+
+/** @type {Yes | null} */
 let onYes = null;
+let question = 0;
 
 /**
  * @param {Sheets} sheets
  * @param {HTMLElement} from
  * @param {{ title: string, words: string, button: string }} ask
- * @param {() => Promise<void>} yes
+ * @param {Yes} yes
  */
 export function askFirst(sheets, from, ask, yes) {
   part("printer-sheet-title").textContent = ask.title;
   part("printer-sheet-words").textContent = ask.words;
-  part("printer-sheet-yes").textContent = ask.button;
+  const button = /** @type {HTMLButtonElement} */ (part("printer-sheet-yes"));
+  button.textContent = ask.button;
+  button.disabled = false;
+  question += 1;
   onYes = yes;
   sheets.open(/** @type {HTMLDialogElement} */ (part("printer-sheet")), from);
 }
@@ -1235,9 +1237,9 @@ export function showPrinterCard(on, sheets, reminders = false) {
   for (const id of ["printer-pause", "printer-held-pause"]) button(id).addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button(id)));
   button("printer-resume").addEventListener("click", () => void send("/api/printer/resume", {}, "Carrying on.", "Couldn't resume it", button("printer-resume")));
   button("printer-light").addEventListener("click", () => void send("/api/printer/light", { on: button("printer-light").dataset.on === "true" }, "Done.", "Couldn't switch the light", button("printer-light")));
-  for (const id of ["printer-stop", "printer-held-stop"]) button(id).addEventListener("click", () => askFirst(sheets, button(id), stopAsk, async () => {
+  for (const id of ["printer-stop", "printer-held-stop"]) button(id).addEventListener("click", () => askFirst(sheets, button(id), stopAsk, async (close) => {
     await send("/api/printer/stop", {}, "Stopped.", "Couldn't stop it", null);
-    /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+    close();
   }));
   const speed = /** @type {HTMLSelectElement} */ (part("printer-speed"));
   speed.addEventListener("change", () => {
@@ -1258,13 +1260,20 @@ export function showPrinterCard(on, sheets, reminders = false) {
       });
     });
   }
-  wirePower({ send, ask: (from, ask, yes) => askFirst(sheets, from, ask, yes), close: () => /** @type {HTMLDialogElement} */ (part("printer-sheet")).close() });
+  wirePower({ send, ask: (from, ask, yes) => askFirst(sheets, from, ask, yes) });
   const input = /** @type {HTMLInputElement} */ (part("printer-file"));
   input.addEventListener("change", () => void uploadFile(input));
   part("printer-sheet-yes").addEventListener("click", () => {
     const run = onYes;
+    const mine = question;
     onYes = null;
-    if (run !== null) void run();
+    if (run === null) return;
+    button("printer-sheet-yes").disabled = true;
+    void run(() => {
+      if (question === mine) /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+    }).finally(() => {
+      if (question === mine) button("printer-sheet-yes").disabled = false;
+    });
   });
   part("printer-sheet").addEventListener("close", () => {
     onYes = null;

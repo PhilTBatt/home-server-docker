@@ -182,12 +182,13 @@ test("the question before a print is the hub's own: Is the plate clear?, with th
 test("stopping and starting always ask first: stop behind its sheet, and a print only from the yes on the plate-clear sheet, which carries the hub's one-use challenge", () => {
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(card, /for \(const id of \["printer-stop", "printer-held-stop"\]\) button\(id\)\.addEventListener\("click", \(\) => askFirst\(sheets, button\(id\), stopAsk, async \(\) => \{\n    await send\("\/api\/printer\/stop"/);
+  assert.match(card, /for \(const id of \["printer-stop", "printer-held-stop"\]\) button\(id\)\.addEventListener\("click", \(\) => askFirst\(sheets, button\(id\), stopAsk, async \(close\) => \{\n    await send\("\/api\/printer\/stop"/);
   assert.equal(card.match(/"\/api\/printer\/stop"/g)?.length, 1, "nothing else sends a stop");
   assert.equal(card.match(/"\/api\/printer\/start"/g)?.length, 1);
-  const asking = card.slice(card.indexOf("async function askToStart("), card.indexOf("/** @type {(() => Promise<void>) | null} */"));
+  const asking = card.slice(card.indexOf("async function askToStart("), card.indexOf("/** @type {Yes | null} */"));
+  assert.ok(asking.length > 100 && card.includes("/** @type {Yes | null} */"), "only the asking is looked at");
   assert.match(asking, /fetch\("\/api\/printer\/start\/ask", \{ method: "POST"/);
-  assert.match(asking, /askFirst\(cardSheets, button, startAskView\(reply\), async \(\) => \{[\s\S]*send\("\/api\/printer\/start", \{ challenge: reply\.challenge \}/, "the start is only ever inside the sheet's yes");
+  assert.match(asking, /askFirst\(cardSheets, button, startAskView\(reply\), async \(close\) => \{[\s\S]*send\("\/api\/printer\/start", \{ challenge: reply\.challenge \}/, "the start is only ever inside the sheet's yes");
   assert.match(card, /headers: \{ "Content-Type": "application\/octet-stream", "X-File-Name": encodeURIComponent\(file\.name\)\.slice\(0, 600\) \}, body: file \}/);
   const section = /<section id="printer-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
   for (const id of ["printer-pause", "printer-resume", "printer-stop", "printer-light", "printer-speed", "printer-control-why", "printer-start", "printer-start-why", "printer-file", "printer-files", "printer-files-none"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`), id);
@@ -510,4 +511,24 @@ test("a print that's finished keeps when it ended while the hub's away, one the 
   quiet.replies["/api/printer"] = offline;
   await quiet.pass(31_000);
   assert.deepEqual([quiet.shown("printer-done"), /^As it was at/.test(quiet.text("printer-done"))], [true, true], "one that wasn't printing says how old it is too");
+});
+
+test("a print that's slow to start never shuts or deadens the question he opens after it", async () => {
+  const idle = { ...good, printer: { ...good.printer, state: "idle", word: "Idle" } };
+  /** @type {((reply: unknown) => void) | null} */
+  let started = null;
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/printer": idle, "/api/printer/timing": replied(404, {}), "POST /api/printer/stop": { sent: true, sure: true, card: null }, "POST /api/printer/start/ask": { challenge: "0123456789abcdef0123456789abcdef", question: "Is the plate clear?", file: "Hallway hook", plate: 1, minutes: 91, grams: 12.3, filament: "PLA", options: "Bed levelling on", check: null }, "POST /api/printer/start": () => new Promise((done) => (started = done)) } });
+  await page.open("workshop/print");
+  await page.click(page.byId("printer-files").querySelector(".printer-plate-print"));
+  await page.click("printer-sheet-yes");
+  assert.equal(page.byId("printer-sheet-yes").disabled, true, "one tap, one start");
+  page.byId("printer-sheet").close();
+  await page.settle();
+  await page.click("printer-held-stop");
+  assert.deepEqual([page.text("printer-sheet-title"), page.byId("printer-sheet-yes").disabled], [stopAsk.title, false]);
+  /** @type {any} */ (started)({ sent: true, sure: true, card: null });
+  await page.settle();
+  assert.deepEqual([page.byId("printer-sheet").open, page.text("printer-sheet-title")], [true, stopAsk.title]);
+  await page.click("printer-sheet-yes");
+  assert.deepEqual([page.asked("/api/printer/stop", "POST"), page.byId("printer-sheet").open], [1, false]);
 });

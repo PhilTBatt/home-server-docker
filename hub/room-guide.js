@@ -220,6 +220,20 @@ async function act(what, body) {
 }
 
 /**
+ * @param {string} says
+ * @returns {boolean}
+ */
+function notRead(says) {
+  if (openGuide === null) showGuide(null, false);
+  else {
+    if (again !== null) clearTimeout(again);
+    again = part("guide-card").hidden ? null : setTimeout(() => void loadGuide(), openEveryMs);
+  }
+  sayLoad(part("guide-load"), says);
+  return false;
+}
+
+/**
  * @returns {Promise<boolean>}
  */
 export async function loadGuide() {
@@ -233,23 +247,13 @@ export async function loadGuide() {
       showGuide(null, true);
       return true;
     }
-    if (!response.ok) {
-      showGuide(null, false);
-      sayLoad(status, `Couldn't load the walk-throughs: ${whyNot(response, reply)}.`.replace(/\.\.$/, "."));
-      return false;
-    }
-    if (!isGuideReply(reply)) {
-      showGuide(null, false);
-      sayLoad(status, "Couldn't read the API's reply.");
-      return false;
-    }
+    if (!response.ok) return notRead(`Couldn't load the walk-throughs: ${whyNot(response, reply)}.`.replace(/\.\.$/, "."));
+    if (!isGuideReply(reply)) return notRead("Couldn't read the API's reply.");
     clearLoad(status);
     showGuide(reply, false);
     return true;
   } catch {
-    showGuide(null, false);
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    return notRead("Couldn't reach the API.");
   }
 }
 

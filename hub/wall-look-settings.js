@@ -145,8 +145,8 @@ export const look = {
   },
   rests: () => true,
   spots(f) {
-    const draw = /** @type {Record<string, any>} */ (f.draw);
-    if (draw.kind !== "pages") return [];
+    const draw = /** @type {Record<string, any> | null} */ (f.draw);
+    if (draw === null || draw.kind !== "pages") return [];
     return /** @type {Group[]} */ (draw.cells).flatMap((cell, j) => {
       const [x, y] = groupAt(j);
       return cell.pages.map((page, q) => ({ key: `page-${page.open}`, open: page.open, box: /** @type {[number, number, number, number]} */ ([x + 6, y + 69 + q * 44, x + 356, y + 111 + q * 44]) }));

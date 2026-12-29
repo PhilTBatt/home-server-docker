@@ -119,8 +119,10 @@ test("a full tomorrow still fits under its head: the afternoon card keeps only t
   assert.equal(tomorrow.length, 4);
   assert.ok(Math.min(...tomorrow.map((card) => card.y)) >= 126, "clear of the head");
   assert.deepEqual(tomorrow[3].lines, ["14:00 Four · 30 min"]);
+  assert.equal(tomorrow[3].title, "Afternoon · 3 more", "what didn't fit is counted");
   const two = goodnightView(samplePage({ tomorrow: { ...page.tomorrow, items: page.tomorrow.items.slice(0, 2) } }), now).cards.filter((card) => card.side === "tomorrow");
   assert.deepEqual(two[2].lines, ["14:00 Four · 30 min", "16:00 Five · 30 min", "2 more"], "with room, three lines");
+  assert.equal(two[2].title, "Afternoon");
 });
 
 test("the water sits low, so the cards and Jarvis are above it", () => {

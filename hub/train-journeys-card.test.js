@@ -189,6 +189,27 @@ test("the journeys on the screen are the last ones asked for, under the day they
   assert.match(page.asks.at(-1)?.path ?? "", /soon\?.*day=tomorrow/, "what's on the screen is still tomorrow's");
 });
 
+test("a train whose stops the hub can't get isn't shown with another's, and starting again clears the stops of the last one", async () => {
+  const soon = { day: "2026-03-10", station: { code: "XBJ", name: "Bravo Junction" }, after: "08:28", changeMinutes: 5, trains: [soonTrain()], credit: "c" };
+  const stop = (/** @type {string} */ name, /** @type {string} */ code, /** @type {string | null} */ asked) => ({ name, code, arrive: { booked: "08:42", expected: "08:43", actual: false, late: 1 }, depart: { booked: "08:43", expected: "08:44", actual: false, late: 1 }, platform: { now: "2", booked: "2", confirmed: false, changed: false, usual: null }, cancelled: false, asked });
+  const run = (/** @type {string} */ headcode, /** @type {string} */ destination) => ({ standIn: true, credit: "c", where: { kind: "between", stop: 0, next: 1, fraction: 0.4, reported: true, words: "w" }, weather: null, reasons: [], left: {}, train: { headcode, operator: "Stand-in Railways", departs: "08:35", from: "Bravo Junction", to: destination, destination, cancelled: false, late: 0 }, stops: [stop("Bravo Junction", "XBJ", "from"), stop(destination, "XEB", null)] });
+  const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": sample(), "/api/train-explorer/journeys/soon": soon, "/api/train-explorer/run": run("9Z99", "Hotel Halt") } });
+  await page.open("travel");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-form").requestSubmit();
+  await page.settle();
+  await page.click(page.byId("jny-options").querySelector("button"));
+  await page.click(page.byId("jny-soon-list").querySelector("button"));
+  assert.match(page.text("jny-status"), /Two trains leave Alpha Central at 08:35.*Hotel Halt/);
+  assert.deepEqual([page.text("jny-run"), page.shown("jny-soon")], ["", true]);
+  page.replies["/api/train-explorer/run"] = run(soonTrain().headcode ?? "", "Echo Bridge");
+  await page.click(page.byId("jny-soon-list").querySelector("button"));
+  assert.match(page.text("jny-run"), /Echo Bridge/);
+  await page.click(page.byId("jny-options").querySelector("button"));
+  assert.equal(page.text("jny-run"), "");
+});
+
 test("with no journeys found there's no stop to tap, so it doesn't say to", async () => {
   const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": { ...sample(), options: [] } } });
   await page.open("travel");

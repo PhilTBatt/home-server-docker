@@ -77,7 +77,7 @@ function isFolderName(value) {
  */
 export function isBrainPage(value) {
   if (!isObject(value) || value.kind !== "brain" || typeof value.told !== "boolean") return false;
-  if (!(value.ageMs === null || isCount(value.ageMs)) || !(value.builtAt === null || isTime(value.builtAt)) || !isCount(value.notes) || !(value.lastChange === null || isTime(value.lastChange)) || !isCount(value.more)) return false;
+  if (!(value.ageMs === null || (Number.isSafeInteger(value.ageMs) && Number(value.ageMs) >= 0)) || !(value.builtAt === null || isTime(value.builtAt)) || !isCount(value.notes) || !(value.lastChange === null || isTime(value.lastChange)) || !isCount(value.more)) return false;
   const folders = value.folders;
   if (!Array.isArray(folders) || folders.length > clusterSlots.length) return false;
   const foldersFit = folders.every((folder) => isObject(folder) && isFolderName(folder.name) && isCount(folder.count) && isCount(folder.recent) && (folder.newest === null || (isObject(folder.newest) && isText(folder.newest.title, 80) && isTime(folder.newest.changedAt))));

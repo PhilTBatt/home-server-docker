@@ -537,7 +537,15 @@ export async function openDesign(how = {}) {
   if (how.reopen != null) {
     const sent = await send("/api/design/open", { method: "POST", headers: json, body: JSON.stringify({ model: how.reopen.id }) });
     if (!sent.ok) status.textContent = `Couldn't open its design: ${sent.words}.`;
-  } else if (from !== null && held?.design != null) await send("/api/design", { method: "DELETE" });
+  } else if (from !== null && held?.design != null) {
+    const closed = await send("/api/design", { method: "DELETE" });
+    if (!closed.ok) {
+      from = null;
+      status.textContent = `Couldn't close the design that's open: ${closed.words}. ${notOpenedWords}`;
+      void loadCases();
+      return;
+    }
+  }
   await refreshDesign();
   void loadCases();
 }

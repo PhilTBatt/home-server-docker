@@ -580,6 +580,7 @@ export function flipStep(answer, elapsedMs, gones = flipGonesToEnd) {
  */
 export function flipEndWords(rows, after, detail) {
   const more = detail === "" ? "" : ` ${detail}`;
+  const atDesk = detail === notPutBackSays || detail === keptCopySays ? more : "";
   const [asked] = rows;
   if (rows.length === 1) {
     const wanted = !asked.on;
@@ -587,14 +588,14 @@ export function flipEndWords(rows, after, detail) {
     if (after === null) return `Couldn't read the switches back to check.${more} Reload this page to see whether ${asked.name} is ${wanted ? "on" : "off"}.`;
     const now = after.hub.groups.flatMap((group) => group.rows).find((row) => row.key === asked.key);
     if (now === undefined) return `Couldn't find ${asked.name} in the hub's answer.${more}`;
-    if (now.on === wanted) return `${name} is ${wanted ? "on" : "off"}.`;
+    if (now.on === wanted) return `${name} is ${wanted ? "on" : "off"}.${atDesk}`;
     return `${name} is still ${wanted ? "off" : "on"}.${more}`;
   }
   if (after === null) return `Couldn't read the switches back to check.${more} Reload this page to see how the ${rows.length} changes ended.`;
   const all = after.hub.groups.flatMap((group) => group.rows);
   const changed = rows.filter((row) => all.some((now) => now.key === row.key && now.on === !row.on));
   const same = rows.filter((row) => !changed.includes(row));
-  if (same.length === 0) return `All ${rows.length} are changed: ${listWords(rows.map((row) => `${row.name} is ${row.on ? "off" : "on"}`))}.`;
+  if (same.length === 0) return `All ${rows.length} are changed: ${listWords(rows.map((row) => `${row.name} is ${row.on ? "off" : "on"}`))}.${atDesk}`;
   if (changed.length === 0) return `None of the ${rows.length} changed.${more}`;
   return `${changed.length} of ${rows.length} changed. Still as ${same.length === 1 ? "it was" : "they were"}: ${listWords(same.map((row) => row.name))}.${more}`;
 }

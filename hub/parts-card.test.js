@@ -94,3 +94,51 @@ test("a drawer that couldn't be read stops saying it's loading, and one whose li
   assert.deepEqual([page.text("parts-summary"), page.text("parts-status")], [summary, "Couldn't reach the API."], "one that's been read stays, with why it isn't newer");
   assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<label id="parts-filter-label" for="parts-filter" hidden>/);
 });
+
+test("saving a part's name never puts back an old count, and a count he changed there is sent after any tap still going", async () => {
+  const { openPage } = await import("./page-rig.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  /** @type {string[]} */
+  const order = [];
+  /** @type {any[]} */
+  const sent = [];
+  /** @type {(() => void) | null} */
+  let counted = null;
+  const drawer = { ...fixture, parts: [{ ...fixture.parts[0], count: 5 }] };
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/parts": drawer, "POST /api/parts/00000002/count": () => new Promise((done) => (counted = () => (order.push("count"), done({ view: { ...drawer, parts: [{ ...drawer.parts[0], count: 6 }] } })))), "PATCH /api/parts/00000002": (/** @type {any} */ ask) => (order.push("save"), sent.push(ask.body), { view: drawer }) } });
+  await page.open("parts");
+  const buttons = () => page.byId("parts-list").querySelectorAll("button");
+  await page.click(buttons()[1]);
+  await page.click(buttons()[2]);
+  page.byId("parts-name").value = "ESP32 dev board";
+  await page.click("parts-save");
+  /** @type {any} */ (counted)();
+  await page.settle();
+  assert.deepEqual(order, ["count", "save"]);
+  assert.deepEqual([sent[0].name, "count" in sent[0]], ["ESP32 dev board", false]);
+  await page.click(buttons()[2]);
+  page.byId("parts-count").value = "9";
+  await page.click("parts-save");
+  assert.equal(sent[1].count, 9);
+});
+
+test("Scan tapped twice opens one camera", async () => {
+  const { openPage } = await import("./page-rig.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  let cameras = 0;
+  class Detector {
+    static async getSupportedFormats() {
+      return ["ean_13"];
+    }
+    async detect() {
+      return [];
+    }
+  }
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), around: { BarcodeDetector: Detector, navigator: { vibrate: () => true, mediaDevices: { getUserMedia: async () => ((cameras += 1), { getTracks: () => [] }) } } } });
+  await page.open("parts");
+  page.byId("parts-camera").play = async () => {};
+  page.byId("parts-scan").click();
+  page.byId("parts-scan").click();
+  await page.settle();
+  assert.equal(cameras, 1);
+});

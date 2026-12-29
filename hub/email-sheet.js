@@ -224,7 +224,11 @@ export function createEmailSheet(given) {
         const mine = turn;
         button.disabled = true;
         const got = await setReminder(key, remind.at);
-        if (mine !== turn) return;
+        if (mine !== turn) {
+          if ("says" in got) return given.done(got.says, null);
+          given.done(`I'll remind you ${remind.words}.`, got.undo);
+          return given.changed();
+        }
         button.disabled = false;
         line.textContent = "says" in got ? got.says : `I'll remind you ${remind.words}.`;
         if ("says" in got) return;
