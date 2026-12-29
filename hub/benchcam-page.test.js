@@ -86,7 +86,8 @@ test("everything he taps is at least 44 px tall, the main ones more, and it fill
   for (const [, height] of css.slice(css.indexOf("@media (orientation: landscape)")).matchAll(/\.bc-running \.bc-(?:main|button|stop) \{\n    min-height: (\d+)px;/g)) assert.ok(Number(height) >= 44, `${height} px on its side`);
   assert.match(bodyOf(".bc-page"), /height: 100dvh;/);
   assert.match(bodyOf(".bc-page"), /env\(safe-area-inset-bottom, 0px\)/);
-  assert.match(css, /@media \(orientation: landscape\) and \(max-height: 640px\)/);
+  const side = /@media \(orientation: landscape\) and \(max-height: (\d+)px\) \{\n  \.bc-running \{\n    grid-template-areas: "stage top"/.exec(css);
+  assert.ok(side !== null && Number(side[1]) >= 752 && Number(side[1]) < 1000, "a tablet on its side, 1280 by 752, has the board beside the step, and a big screen doesn't");
   assert.match(bodyOf(".bc-stage-aiming"), /touch-action: none;/, "sliding the magnifier doesn't scroll the page");
   assert.match(bodyOf(".bc-stick"), /position: sticky;/, "Done stays on the screen however long the step is");
   for (const [rule] of css.matchAll(/font-size: 0\.\d+rem/g)) assert.ok(Number(rule.slice(11, -3)) >= 0.75, rule);

@@ -631,7 +631,7 @@
   object-fit: contain;
 }
 
-@media (orientation: landscape) and (max-height: 640px) {
+@media (orientation: landscape) and (max-height: 800px) {
   .bc-running {
     grid-template-areas: "stage top" "stage mark" "stage panel";
     grid-template-columns: minmax(0, 1fr) minmax(300px, 40%);

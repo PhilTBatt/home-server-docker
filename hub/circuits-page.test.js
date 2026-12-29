@@ -74,6 +74,7 @@ test("the board takes touches itself, controls can't be selected, and the page f
     const least = /min-height: (\d+)px;/.exec(body(selector));
     assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
   }
+  assert.match(readFileSync(new URL("./circuits-code.css", import.meta.url), "utf8"), /@media \(orientation: landscape\) and \(pointer: coarse\) and \(min-width: 900px\) \{\s*\.cs-keys \{\s*grid-template-columns: repeat\(14, minmax\(0, 1fr\)\);/, "a tablet on its side has the code's keys in one row");
   assert.match(css, /@media \(orientation: landscape\) and \(max-height: 540px\)/);
   assert.match(body(".cs-wide .cs-unit"), /white-space: normal;/, "VCC GND SCL SDA is wider than half a small phone, so it takes two lines there and never runs under the button beside it");
   assert.match(readFileSync(new URL("./src/circuits/ui/gadget-controls.tsx", import.meta.url), "utf8"), /class="cs-units cs-wide" role="group" aria-label="The order of its four pins"/);
