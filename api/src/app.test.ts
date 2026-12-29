@@ -1834,7 +1834,6 @@ async function sessionCookieFrom(app: Awaited<ReturnType<typeof sessionsApp>>["a
   return given.value;
 }
 
-
 test("logins per device: the Bearer token still opens every route, on or off", async () => {
   for (const on of [false, true]) {
     const { app } = await sessionsApp(on);
@@ -2942,18 +2941,6 @@ test("MUSIC_BARS: off, the loudness routes are a 404 and the picture is as befor
   assert.deepEqual(await read(), { level: null }, "the level from before the mute is gone");
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await post(9, auth)).statusCode, 401, "the wall's token never posts");
   for (const payload of [{ level: 101 }, { level: -1 }, { level: 1.5 }, { level: "5" }, { level: 5, words: "x" }, {}, []]) assert.equal((await app.inject({ method: "POST", url: "/wall/loudness", headers: goodHeader, payload })).statusCode, 400, JSON.stringify(payload));
-});
-
-test("GET /nfc is a 404 until NFC is on, then needs the hub's token and never the wall's", async () => {
-  const off = await buildRealApp({ logger: false, config });
-  assert.deepEqual([(await off.inject({ method: "GET", url: "/nfc", headers: goodHeader })).statusCode], [404]);
-  const app = await buildRealApp({ logger: false, config: { ...config, nfc: { on: true } } });
-  const reply = await app.inject({ method: "GET", url: "/nfc", headers: goodHeader });
-  assert.deepEqual([reply.statusCode, reply.json().flows], [200, ["up", "leave", "bedtime"]]);
-  for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/nfc", ...auth })).statusCode, 401);
-  const listed = (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
-  assert.equal(listed.nfc, true);
-  assert.equal(Object.keys(listed).filter((name) => name !== "nfc").length, 23, "not a feature or a switch chore, so the runner's list doesn't change");
 });
 
 test("a hub built without the dog log answers /dogs with a 404 that says so, and the features list leaves it out", async () => {

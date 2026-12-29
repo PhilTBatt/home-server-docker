@@ -31,7 +31,6 @@ export const measured = {
   EXPLAIN: "on",
   MODELS: "on",
   MISSION: "on",
-  NFC: "on",
   PARTY: "on",
   PROJECTS: "example/home-hub,example/robot,example/deckbuilder",
   PROJECTS_BRAIN: "on",

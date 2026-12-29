@@ -53,7 +53,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_ROOM_TWIN", name: "your room in 3D on the wall", category: "scenes", phone: "both" },
   { key: "GUEST_WIFI", name: "the Wi-Fi code page", category: "pages", phone: "off-only" },
   { key: "MISSION", name: "what the lab did overnight", category: "lab", phone: "off-only" },
-  { key: "NFC", name: "the Tags card, for trying NFC tags", category: "phone", phone: "both" },
   { key: "LIBRARY_PLAY", name: "play on a Jellyfin app", category: "media", phone: "off-only" },
   { key: "LIBRARY_PHONE", name: "watching a film on the phone", category: "media", phone: "off-only" },
   { key: "LIBRARY_YOUTUBE", name: "YouTube in the library", category: "media", phone: "off-only" },

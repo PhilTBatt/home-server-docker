@@ -129,7 +129,6 @@ const whoMayUse = {
     GET /morning
     POST /morning/off /morning/snooze /morning/up
     GET /network
-    GET /nfc
     GET /notebook /notebook/photos/:photo
     POST /notebook /notebook/:id/brain /notebook/:id/photos /notebook/search
     GET /notify/held

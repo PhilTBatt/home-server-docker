@@ -25,7 +25,6 @@ const more = {
   GMAIL: "on",
   EMAIL_READER: "on",
   MISSION: "on",
-  NFC: "on",
   PARTY: "on",
   PROJECTS: "example/home-hub,example/robot,example/deckbuilder",
   PROJECTS_BRAIN: "on",

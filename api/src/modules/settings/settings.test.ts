@@ -84,7 +84,7 @@ test("the list is tidy: no setting twice, every category used and known, names s
 });
 
 test("a value is only ever on, off, one of that setting's own words, set or unset, and always a word the page will take", () => {
-  const seen = seenOf({ WALL_LOW_POWER: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", WALL_CITY_STANDBY: " on ", REMINDERS: "on" }, { WALL_LOW_POWER: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
+  const seen = seenOf({ WALL_LOW_POWER: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", WALL_CITY_STANDBY: " on ", REMINDERS: "on" }, { WALL_LOW_POWER: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", WLED: "off" });
   assert.deepEqual([seen.WALL_LOW_POWER, seen.PARTY, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
   assert.deepEqual([seen.PROJECTOR_POWER.value, seen.FOOTBALL_COMPETITION.value], ["wake-sleep", "PL"], "a word with a hyphen or capitals is still a word");
   assert.deepEqual(seen.FORECAST_SOURCE, { value: "metoffice", given: true }, "one of its own words shows even when the feature it belongs to is off and the hub never read it");
@@ -93,7 +93,7 @@ test("a value is only ever on, off, one of that setting's own words, set or unse
   assert.deepEqual(seen.WALL_CITY_STANDBY, { value: "on", given: true }, "spaces round a value don't hide it");
   assert.equal("REMINDERS" in seen, false, "what's built in isn't a switch, so a line left for one isn't shown");
   assert.deepEqual(seen.WALL_SPEAKING, { value: "wobble", given: false }, "with no line, the default the hub chose is shown, marked as not set");
-  assert.deepEqual(seen.NFC, { value: "off", given: false });
+  assert.deepEqual(seen.WLED, { value: "off", given: false });
   assert.deepEqual(seen.PLANES, { value: "off", given: false }, "an on-or-off switch with no line is off, as every one of them is unless set");
   assert.deepEqual(seen.FORECAST_SOURCE === undefined ? null : seenOf({}, {}).FORECAST_SOURCE, { value: settingUnset, given: false }, "a choice of words with no line, which the hub didn't read, is just unset: the page doesn't guess its default");
   assert.deepEqual([seenOf({}, {}).DISRUPTIONS_SOURCE, seenOf({}, {}).TRAIN_SHARE_VIEW, seenOf({}, {}).RTT_TOKEN_KIND, seenOf({}, {}).TRAM_RADAR].map((one) => one.value), ["board", "detailed", "access", "off"], "four choices are read by their own modules, which don't note what they chose, so the list says what a missing line means");
@@ -133,7 +133,7 @@ test("the page groups the hub's settings by category with counts, names a flip o
   for (const feature of Object.keys(switchKeys) as SwitchFeature[]) assert.equal(row(switchKeys[feature])?.say, row(switchKeys[feature])?.on === false && byHand.includes(switchKeys[feature]) ? null : featureLabels[feature], switchKeys[feature]);
   const talkOn = settingsPage(readConfig({ ...fewest, CHORES: "on", SWITCHES: "on", TALK: "on" }).settings?.seen ?? {}, config.features, null).hub.groups.flatMap((group) => group.rows).find((one) => one.key === "TALK");
   assert.deepEqual([talkOn?.flip, talkOn?.say], ["switch-off-talk", "talk to Jarvis"], "what to say is the name Jarvis knows it by, whatever the page calls it");
-  assert.deepEqual(row("NFC"), { key: "NFC", name: "the Tags card, for trying NFC tags", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
+  assert.deepEqual(row("WLED"), { key: "WLED", name: "the light strip", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   assert.deepEqual(row("PROJECTOR_POWER"), { key: "PROJECTOR_POWER", name: "how the projector is turned on and off", value: "wake-sleep", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   for (const group of page.hub.groups) assert.equal(group.on, group.rows.filter((one) => one.on).length, group.id);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.flip !== null, (Object.values(switchKeys) as string[]).includes(one.key) && (one.on || !byHand.includes(one.key)), one.key);

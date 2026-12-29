@@ -26,8 +26,9 @@ function sent(page) {
   return counts;
 }
 
-test("the hub takes exactly the ids the phone's map gives: every page, view, tile, sheet and card, and nothing else", () => {
-  assert.deepEqual([...ids.openIds].sort(), [...openIds].sort());
+test("the hub takes exactly the ids the phone's map gives: every page, view, tile, sheet and card, and nothing else but the cards that are gone", () => {
+  assert.deepEqual([...ids.openIds].sort(), [...openIds, ...ids.goneOpens].sort());
+  assert.deepEqual(ids.goneOpens.filter((/** @type {string} */ id) => openIds.includes(id)), [], "only a card that's gone is kept for a page still open from before");
   assert.deepEqual(ids.openPageNames, Object.fromEntries(pages.map((page) => [page.id, page.name])), "the Sunday recap names a page as the app does");
   assert.equal(new Set(openIds).size, openIds.length);
   for (const page of pages) assert.ok(openIds.includes(page.id) && (page.views.length < 2 || page.views.every((view) => openIds.includes(`${page.id}/${view.id}`))), page.id);
