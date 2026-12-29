@@ -55,8 +55,6 @@ const whoMayUse = {
     GET /deals/details /deals/explain /deals/ideas /deals/listing/:id /deals/matches /deals/page /deals/searches /deals/searches/:id/cuts /deals/searches/:id/hidden
     GET /deals/scan /deals/status
     POST /deals/check /deals/ideas/:id/star /deals/scan /deals/searches/:id/snooze /deals/searches/:id/wake
-    GET /deck
-    POST /deck/press
     GET /deckbuilder /deckbuilder/cards /deckbuilder/runs/:id
     POST /deckbuilder/cards/:id /deckbuilder/runs
     GET /deliveries

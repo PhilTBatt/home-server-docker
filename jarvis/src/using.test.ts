@@ -6,7 +6,7 @@ import { hubActionTools, hubNoYesTools, hubReadTools } from "./hub-tools.js";
 import { mostUsing, notLooking, usingBook, usingIds, usingOf } from "./using.js";
 import { createWall, hubWall, usingLingerMs, type WallExtra, type WallReport } from "./wall.js";
 
-const plainHub = ["get_build_guide", "get_features", "get_watchers", "get_mode", "get_held_notifications", "get_chore", "get_events", "get_mission", "get_spend", "get_explanation", "get_timings", "get_phrases", "get_routines", "search_hub", "get_patterns", "get_app_opens", "get_deck", "get_page_sets", "get_wall_pin", "get_lockdown", "get_personal_data", "get_wrapped", "add_watcher", "cancel_watcher", "run_chore", "accept_pattern", "send_to_phone", "save_routine", "remove_routine", "offer_pattern", "stop_phone_ring"];
+const plainHub = ["get_build_guide", "get_features", "get_watchers", "get_mode", "get_held_notifications", "get_chore", "get_events", "get_mission", "get_spend", "get_explanation", "get_timings", "get_phrases", "get_routines", "search_hub", "get_patterns", "get_app_opens", "get_page_sets", "get_wall_pin", "get_lockdown", "get_personal_data", "get_wrapped", "add_watcher", "cancel_watcher", "run_chore", "accept_pattern", "send_to_phone", "save_routine", "remove_routine", "offer_pattern", "stop_phone_ring"];
 
 test("every tool of his is given a source here or named as only the hub, so a new one is decided on, never guessed", () => {
   for (const tool of [...hubReadTools, ...hubActionTools, ...hubNoYesTools]) {

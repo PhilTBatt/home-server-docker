@@ -62,7 +62,7 @@ function isRow(row) {
   return row.why === null || isPlain(row.why);
 }
 
-export const mostStores = 64;
+export const mostStores = 80;
 const phoneId = "this-phone";
 export const saidStaysMs = 2 * 60_000;
 /** @type {WeakMap<HTMLElement, { id: string, text: string, at: number }>} */

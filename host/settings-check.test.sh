@@ -104,6 +104,9 @@ check "and none of the files the check takes its names from has that name" "0" "
 printf 'WALL_GAME_CARD=on\n' > "$work/left.env"
 output=$(bash "$here/settings-check.sh" files "$work/left.env" 2>&1)
 check "a line left for the old look's card of what's being played is no mistake either, against the real lists of names" "0|" "$?|$output"
+printf 'DECK=on\nDECK_KEYS=maybe\n' > "$work/left.env"
+output=$(bash "$here/settings-check.sh" files "$work/left.env" 2>&1)
+check "a line left for the old Stream Deck counter is no mistake either, against the real lists of names" "0|" "$?|$output"
 
 fresh
 printf 'MORNING=on\nAPI_TOKEN=sk-not-a-real-keyMORNING=on\n' > "$work/repo/api/.env"

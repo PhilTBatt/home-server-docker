@@ -122,7 +122,6 @@
       "mcp__hub__get_build_guide",
       "mcp__hub__get_patterns",
       "mcp__hub__get_app_opens",
-      "mcp__hub__get_deck",
       "mcp__hub__get_sky",
       "mcp__hub__get_dog_log",
       "mcp__hub__get_deckbuilder",

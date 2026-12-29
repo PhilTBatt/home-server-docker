@@ -27,7 +27,6 @@ export const measured = {
   FORGE_IDEAS: "on",
   ROOM_TWIN: "on",
   PARTS_DEALS: "on",
-  DECK: "on",
   DRIVE_MODE: "on",
   EXPLAIN: "on",
   MODELS: "on",

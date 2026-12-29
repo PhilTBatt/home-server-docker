@@ -11,10 +11,10 @@ import { createLists } from "../lists/lists.js";
 import { createParty } from "../party/party.js";
 import { createShared } from "../shared/shared.js";
 import { createJarvisLogDesk } from "./jarvis.js";
-import { deliveriesLeftHolds, leftoverFilesIn, leftovers, leftoverStores, notebookLeftNoForget } from "./leftover.js";
+import { deckLeftHolds, deliveriesLeftHolds, leftoverFilesIn, leftovers, leftoverStores, notebookLeftNoForget } from "./leftover.js";
 import { noStore, notInGuest, phoneOnly } from "./routes.js";
 import { footballNoForget, guidesNoForget } from "./setup.js";
-import { createPrivacyStores, leftHolds, leftKept, leftOn, leftTitle, mostStores } from "./stores.js";
+import { createPrivacyStores, goneKept, goneTitle, leftHolds, leftKept, leftOn, leftTitle, mostStores } from "./stores.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", PRIVACY: "on", PRIVACY_FORGET: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
@@ -139,7 +139,7 @@ test("every store that a switch can turn off has a switched-off row: listed whil
   assert.equal((await readFile(files.deliveries, "utf8")).includes(mark), true);
   const rows = await stores.list(at);
   assert.deepEqual(rows.map((row) => row.id), all.map((one) => one.id));
-  for (const row of rows) assert.deepEqual([row.title.endsWith(" (switched off)"), row.kept, row.read, row.unit, (row.items ?? 0) > 0, (row.bytes ?? 0) > 0, row.place], [true, leftKept, "ok", "files", true, true, "disk"], row.id);
+  for (const row of rows) assert.deepEqual([row.title.endsWith(row.id === "deck" ? " (taken out)" : " (switched off)"), row.kept, row.read, row.unit, (row.items ?? 0) > 0, (row.bytes ?? 0) > 0, row.place], [true, row.id === "deck" ? goneKept : leftKept, "ok", "files", true, true, "disk"], row.id);
   assert.equal(rows.find((row) => row.id === "phone-inbox")?.items, 2, "a set-aside .bad copy is counted too");
   assert.deepEqual(rows.filter((row) => row.forget === "no").map((row) => [row.id, row.why]), [["football", footballNoForget], ["deal-guides", guidesNoForget], ["notebook", notebookLeftNoForget]]);
   const kept = ["football", "deal-guides", "notebook"];
@@ -197,4 +197,32 @@ test("what the workshop's switched features leave behind is listed: every file e
   for (const [id, path] of seeds) await assert.rejects(stat(join(dir, path)), /ENOENT/, id);
   for (const path of ["sensor-boards.json", "printer/pin.json"]) assert.equal(await readFile(join(dir, path), "utf8"), mark, "the boards' tokens and the printer's certificate aren't his data, and stay");
   assert.deepEqual(stores.ids(), []);
+});
+
+test("the old Stream Deck's press counts stay on the disk, are listed as taken out while they're there, and Forget removes them", async () => {
+  const files = await folderOf();
+  const file = join(files.dir, "deck", "presses.json");
+  const none = await appWith({}, files);
+  assert.equal((await rowsOf(none)).some((row) => row.id === "deck"), false, "nothing saved, so no row");
+  await none.close();
+  const saved = JSON.stringify({ since: "2026-11-01T08:00:00.000Z", presses: { back: 3 } });
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, saved);
+  for (const env of [{}, { DECK: "on", DECK_KEYS: "15" }] as Record<string, string>[]) {
+    const app = await appWith(env, files);
+    const row = (await rowsOf(app)).find((one) => one.id === "deck");
+    assert.deepEqual([row?.title, row?.holds, row?.kept, row?.items, row?.bytes, row?.forget], [goneTitle("The old Stream Deck's press counts"), deckLeftHolds, goneKept, 1, saved.length, "yes"]);
+    assert.equal(await readFile(file, "utf8"), saved, "starting the hub leaves the file as it is");
+    await app.close();
+  }
+  const guest = await appWith({}, files, true);
+  assert.equal((await guest.inject({ method: "POST", url: "/privacy/deck/forget", cookies: phone, payload: { yes: "deck" } })).statusCode, 409);
+  await guest.close();
+  const app = await appWith({}, files);
+  assert.equal((await app.inject({ method: "POST", url: "/privacy/deck/forget", headers: hub, payload: { yes: "deck" } })).statusCode, 403);
+  const done = await app.inject({ method: "POST", url: "/privacy/deck/forget", cookies: phone, payload: { yes: "deck" } });
+  assert.deepEqual([done.statusCode, done.json().done], [200, "forgot"]);
+  await assert.rejects(stat(file), /ENOENT/);
+  assert.equal((await rowsOf(app)).some((row) => row.id === "deck"), false);
+  await app.close();
 });

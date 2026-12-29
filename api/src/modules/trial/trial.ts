@@ -51,7 +51,6 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   mission: "kept",
   updateWatch: "off",
   guestWifi: "kept",
-  deck: "off",
   nfc: "off",
   connections: "kept",
   goodnight: "off",
