@@ -512,6 +512,9 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   let drawer = null;
   /** @type {import("./drive-map.js").MapColours | null} */
   let colours = null;
+  /** @type {Map<string, number>} */
+  const turns = new Map();
+  const turnOf = (/** @type {string | null | undefined} */ id) => turns.get(id ?? "") ?? 0;
 
   const measured = () => {
     if (size !== undefined) return size();
@@ -559,16 +562,23 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     return shot === null ? null : ageOf(shot, clock.now());
   };
 
-  /** @param {HTMLCanvasElement} canvas @param {Shot | null} shot @param {Box} area */
-  const paintShot = (canvas, shot, area) => {
+  /** @param {HTMLCanvasElement} canvas @param {Shot | null} shot @param {Box} area @param {number} [turn] */
+  const paintShot = (canvas, shot, area, turn = 0) => {
     const k = canvas.getContext("2d", { alpha: false });
     if (k === null) return;
-    const to = shot === null ? null : fitIn(shot.picture, area);
+    const onSide = turn % 2 === 1;
+    const to = shot === null ? null : fitIn(onSide ? { width: shot.picture.height, height: shot.picture.width } : shot.picture, area);
     if (to === null || to.w < area.w - 1 || to.h < area.h - 1) {
       k.fillStyle = "#05070b";
       k.fillRect(0, 0, canvas.width, canvas.height);
     }
-    if (to !== null && shot !== null) k.drawImage(/** @type {CanvasImageSource} */ (/** @type {unknown} */ (shot.picture)), to.x, to.y, to.w, to.h);
+    if (to === null || shot === null) return;
+    const image = /** @type {CanvasImageSource} */ (/** @type {unknown} */ (shot.picture));
+    if (turn === 0) return void k.drawImage(image, to.x, to.y, to.w, to.h);
+    const [w, h] = onSide ? [to.h, to.w] : [to.w, to.h];
+    k.setTransform([1, 0, -1, 0][turn], [0, 1, 0, -1][turn], [0, -1, 0, 1][turn], [1, 0, -1, 0][turn], to.x + to.w / 2, to.y + to.h / 2);
+    k.drawImage(image, -w / 2, -h / 2, w, h);
+    k.setTransform(1, 0, 0, 1, 0, 0);
   };
 
   const paintPictures = () => {
@@ -579,11 +589,11 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
       eyes.forget(/** @type {string} */ (view));
       shot = null;
     }
-    const key = `${view} ${shot?.n ?? ""}`;
+    const key = `${view} ${shot?.n ?? ""} ${turnOf(view)}`;
     if (key !== drawnPicture) {
       const first = shot !== null && drawnPicture.split(" ")[0] !== String(view);
       drawnPicture = key;
-      paintShot(picture, shot, { x: 0, y: 0, w: picture.width, h: picture.height });
+      paintShot(picture, shot, { x: 0, y: 0, w: picture.width, h: picture.height }, turnOf(view));
       if (shot !== null) {
         const age = ageOf(shot, now);
         smoothMs = first || smoothMs === 0 ? age : smoothMs + 0.15 * (age - smoothMs);
@@ -597,7 +607,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
       nextShot = null;
     }
     const old = nextShot !== null && ageOf(nextShot, now) > times.pictureOldMs;
-    const nextKey = beside === null ? "" : `${beside.id} ${nextShot?.n ?? ""} ${beside.name}`;
+    const nextKey = beside === null ? "" : `${beside.id} ${nextShot?.n ?? ""} ${turnOf(beside.id)} ${beside.name}`;
     if (nextKey !== drawnNext) {
       drawnNext = nextKey;
       next.hidden = beside === null;
@@ -605,7 +615,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
         const wide = Math.max(1, Math.round((nextPicture.clientWidth || 160) * Math.min(2, box.sharp)));
         const high = Math.round((wide * 3) / 4);
         if (nextPicture.width !== wide || nextPicture.height !== high) Object.assign(nextPicture, { width: wide, height: high });
-        paintShot(nextPicture, nextShot, { x: 0, y: 0, w: wide, h: high });
+        paintShot(nextPicture, nextShot, { x: 0, y: 0, w: wide, h: high }, turnOf(beside.id));
         say(nextName, beside.name);
         if (changes) next.setAttribute("aria-label", `Change the view to ${beside.name}`);
       }
@@ -968,6 +978,12 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     },
     wake,
     look: () => look,
+    turn() {
+      const id = look?.on === true ? look.view : null;
+      if (id === null) return;
+      turns.set(id, (turnOf(id) + 1) % 4);
+      wake();
+    },
     race: () => raceNow,
     takeRace,
     trouble: () => trouble,

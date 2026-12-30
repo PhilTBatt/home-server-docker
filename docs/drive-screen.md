@@ -23,6 +23,8 @@ The page says what's ready: whether the robot's been heard, which cameras are th
 
 They fade back when nothing's changed for a few seconds.
 
+**Turn picture,** at the top, turns that camera's picture a quarter of the way round each time you tap it, for when the phone on the robot has slipped or fallen on its side. The robot doesn't stop and nothing on it is touched. It's only on the screen you tap: another screen and a recording stay as they were, and opening the page again starts it the phone's own way up. Forwards is still the robot's own forwards. It can't help with a phone that's fallen flat.
+
 **The delay** is how old the picture is by the time you see it, counted from when it reached the hub. The time it takes to get from the camera to the hub isn't in it, because the hub can't know that. Over 250 ms it says "Slow signal" and your own driving is slowed down to match. A picture more than a second and a half old goes grey and says how old it is.
 
 **The map** has the robot in the middle, pointing up, with rings at 25 and 50 cm. The edge is 1.2 metres away. The bright curves are what its sensor's hearing now: each is as wide as the sensor's beam, because it can't tell where in the beam the thing is. The dots are everything it's heard since it started, and the dashed line is the way it's come. It works out where it is from its own wheels, so the longer you drive, the more the map drifts. It's a sketch.

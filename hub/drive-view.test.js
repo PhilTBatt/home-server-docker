@@ -292,6 +292,7 @@ function viewed({ changes = false, w = 1280, h = 720, hidden = () => false, wiri
   return {
     view, hub, time, troubles, one, live,
     has: (/** @type {string} */ name) => one("drv").classList.contains(name),
+    calls: (/** @type {string} */ name) => canvases.get(name)?.calls ?? [],
     last: (/** @type {string} */ name) => canvases.get(name)?.calls.at(-1)?.[0],
     drawn: (/** @type {string} */ name) => canvases.get(name)?.calls.filter(([what]) => what === "drawImage").map(([, picture]) => /** @type {any} */ (picture).name) ?? [],
     async look(/** @type {any} */ more) {
@@ -326,6 +327,33 @@ test("a swap shows the other camera at once from what's already here, and the sm
   await look({ n: 3, view: "room" });
   assert.equal(drawn("drv-picture").at(-1), "picture 21", "no new picture had to come first");
   assert.deepEqual([drawn("drv-next-picture").at(-1), one("drv-next-name").textContent], ["picture 11", "Robot"]);
+});
+
+test("a camera that's on its side is turned the right way up from here, a quarter at a time, that camera only, and big and small alike", async () => {
+  const { view, look, picture, calls, hub, time } = viewed();
+  const last = (/** @type {string} */ name) => calls(name).filter(([what]) => what === "drawImage" || what === "setTransform").slice(-3).map(([what, ...more]) => (what === "drawImage" ? more.slice(1) : more).map((/** @type {any} */ one) => Math.round(one)));
+  await look({ n: 2 });
+  await picture("robot", 11);
+  await picture("room", 21);
+  const asked = hub.open().length;
+  view.turn();
+  await time.pass(20);
+  assert.deepEqual(last("drv-picture"), [[0, 1, -1, 0, 640, 360], [-482, -362, 965, 724], [1, 0, 0, 1, 0, 0]], "round its middle, whole enough to drive by, and drawn at once with no new picture");
+  view.turn();
+  await time.pass(20);
+  assert.deepEqual(last("drv-picture"), [[-1, 0, 0, -1, 640, 360], [-640, -480, 1280, 960], [1, 0, 0, 1, 0, 0]]);
+  view.turn();
+  await time.pass(20);
+  assert.deepEqual(last("drv-picture")[0], [0, -1, 1, 0, 640, 360]);
+  assert.equal(calls("drv-next-picture").some(([what]) => what === "setTransform"), false, "the room's camera hasn't moved");
+  assert.equal(hub.open().length, asked, "nobody else is told");
+  await look({ n: 3, view: "room" });
+  assert.deepEqual(last("drv-picture").at(-1), [0, -120, 1280, 960]);
+  assert.deepEqual(last("drv-next-picture")[0].slice(0, 4), [0, -1, 1, 0]);
+  await look({ n: 4, view: "robot" });
+  view.turn();
+  await time.pass(20);
+  assert.deepEqual(last("drv-picture").at(-1), [0, -120, 1280, 960], "four is back where it began");
 });
 
 test("a view with no picture yet is never the last one's: the screen goes dark and says what it's waiting for", async () => {

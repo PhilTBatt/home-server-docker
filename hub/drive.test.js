@@ -940,6 +940,26 @@ test("recording is off until it's pressed, says so in red words on the button, a
   assert.deepEqual([button(), drive.sent("/film").at(-1)], [["Record", "false", true], { on: false }]);
 });
 
+test("the picture can be turned while he drives, only while there's a camera to turn, and the hub isn't told", async () => {
+  let given = 0;
+  const drive = await openDrive({ look: {}, replies: { "/api/drive/cameras/robot/frame": () => (given++ === 0 ? pictured(11) : new Promise(() => undefined)) } });
+  const canvas = fakeCanvas();
+  Object.assign(PageElement.prototype, { getContext: () => canvas.context });
+  assert.deepEqual([drive.shown("drv-turn"), drive.text("drv-turn")], [true, "Turn picture"]);
+  const bar = [...drive.page.querySelectorAll("button")].map((one) => one.id);
+  assert.ok(bar.indexOf("drv-turn") > bar.indexOf("drv-open"), "after Menu, or Menu goes down under the sticks on a small phone");
+  await drive.click("drv-turn");
+  await drive.pass(100, 20);
+  assert.deepEqual(canvas.calls.find(([what]) => what === "setTransform")?.slice(1, 5), [0, 1, -1, 0]);
+  assert.equal(drive.asks.some((/** @type {any} */ one) => one.method !== "GET" && !one.path.endsWith("/sticks")), false);
+  drive.set({ menu: true, stopped: "menu" });
+  await drive.pass(100, 20);
+  assert.equal(drive.shown("drv-turn"), false);
+  drive.set({ menu: false, stopped: "let-go", view: null, cameras: [] });
+  await drive.pass(100, 20);
+  assert.equal(drive.shown("drv-turn"), false);
+});
+
 test("a hub that says no to recording leaves it off, in the hub's own words", async () => {
   const drive = await openDrive({ look: {}, replies: { "POST /api/drive/film": () => replied(409, { error: "The disk is full" }) } });
   await drive.click("drv-film");
