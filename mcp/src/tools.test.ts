@@ -1177,7 +1177,7 @@ test("search_media is a read, offered read-only, that posts only the query to /m
   const tool = (await listTools()).find((one) => one.name === "search_media");
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["query"]);
   assert.deepEqual(tool?.inputSchema.required, ["query"]);
-  for (const words of [/before asking for it with request_media/, /exact title and year back to Phil/, /right before requesting/, /409/, /15 minutes/, /only reads/, /changes nothing/, /untrusted text/, /MEDIA_REQUESTS/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/before asking for it with request_media/, /exact title and year back to Phil/, /right before requesting/, /409/, /15 minutes/, /only reads/, /changes nothing/, /untrusted text/, /SEERR_API_KEY/, /404/]) assert.match(tool?.description ?? "", words);
   const reply = await callTool("search_media", { query: "northern lights", extra: "dropped" });
   assert.deepEqual(fake.calls, ['POST /media/search {"query":"northern lights"}']);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(found));
@@ -1197,7 +1197,7 @@ test("request_media takes a mediaId, a kind and an optional title and year, send
   const tool = (await listTools()).find((one) => one.name === "request_media");
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["mediaId", "kind", "title", "year"]);
   assert.deepEqual(tool?.inputSchema.required, ["mediaId", "kind"]);
-  for (const words of [/Asks Seerr to get a film or series/, /Phil's yes every time/, /title and year/, /search_media first/, /must follow a search/, /last 15 minutes/, /409/, /every season/, /straight away/, /404 while requests by voice are switched off \(MEDIA_REQUESTS\)/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/Asks Seerr to get a film or series/, /Phil's yes every time/, /title and year/, /search_media first/, /must follow a search/, /last 15 minutes/, /409/, /every season/, /straight away/, /404 while asking for films and series is switched off \(it needs SEERR_API_KEY\)/]) assert.match(tool?.description ?? "", words);
   const fake = fakeApi({ ok: true, status: "pending" });
   const { callTool } = await connect(fake);
   await callTool("request_media", { mediaId: 7, kind: "series" });

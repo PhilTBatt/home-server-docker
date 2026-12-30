@@ -4,7 +4,7 @@ import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { notSwitches } from "./check.js";
 import { hubSettings } from "./registry.js";
-import { waitingAlerts, waitingAlertsMore, waitingGroup, waitingWhere, waitingWhereMany, withWaiting } from "./waiting.js";
+import { waitingAlerts, waitingAlertsMore, waitingGroup, waitingRight, waitingRightMany, waitingWhere, waitingWhereMany, withWaiting } from "./waiting.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
 const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test", BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass", KUMA_STATUS_PAGE: "home" };
@@ -41,6 +41,16 @@ test("the Settings page names what each part that's off is waiting for, by the s
   const page = { groups: [{ id: "one", name: "One", about: "The first", rows: [] }] };
   assert.equal(withWaiting(page, null), page);
   assert.deepEqual(withWaiting(page, group).groups.map((one) => one.id), ["one", "waiting"]);
+});
+
+test("a line that's there and can't be used is asked for in a form that can be, never as if it weren't there", () => {
+  const says = (env: Record<string, string>) => waitingGroup(readConfig({ ...all, ...env }))?.rows.map((row) => [row.id, row.value, row.where]);
+  assert.deepEqual(says({ SPOTIFY_CLIENT_ID: "nope" }), [["waiting-spotify", "Waiting for a usable SPOTIFY_CLIENT_ID", waitingRight]]);
+  assert.deepEqual(says({ SPOTIFY_CLIENT_ID: "nope", SPOTIFY_REDIRECT_URI: "" }), [["waiting-spotify", "Waiting for a usable SPOTIFY_REDIRECT_URI and SPOTIFY_CLIENT_ID", waitingRightMany]]);
+  assert.deepEqual(says({ KUMA_URL: "ftp://kuma" }), [["waiting-kuma", "Waiting for a usable KUMA_URL", waitingRight]]);
+  assert.deepEqual(says({ BESZEL_PASSWORD: "" }), [["waiting-beszel", "Waiting for BESZEL_PASSWORD", waitingWhere]], "one that's only missing is only waited for");
+  const worst = says({ BESZEL_URL: "nope", BESZEL_USER: "nope", BESZEL_PASSWORD: "a\nb", BESZEL_SYSTEM: "a\tb" }) ?? [];
+  assert.ok(worst.length === 1 && worst[0][1].length <= 80, "the phone's page takes a value of 80 characters at most");
 });
 
 test("GET /settings/general carries it after the page's own groups, without a value in it, and the whole page is as it was when nothing is waiting", async () => {

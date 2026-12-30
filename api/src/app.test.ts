@@ -1734,11 +1734,11 @@ test("with a media switch on, the hub's token reads GET /media, the wall reads t
   assert.equal((await app.inject({ method: "GET", url: "/media/poster/radarr-movie-12" })).statusCode, 401);
   const wallOff = await buildRealApp({ logger: false, config: { ...on, features: { ...on.features, wall: false } }, media });
   assert.equal((await wallOff.inject({ method: "GET", url: "/media/poster/radarr-movie-12", cookies: { wall_token: wallToken } })).statusCode, 401, "with the wall off its token opens nothing");
-  assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404, "requests stay off until MEDIA_REQUESTS");
+  assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404, "requests stay off until Seerr's key is there");
   assert.deepEqual(asked, ["page", "page", "poster radarr-movie-12", "poster radarr-movie-12"]);
 });
 
-test("with MEDIA_REQUESTS on, the hub's token can search and request, and the wall's can't", async () => {
+test("with requests on, the hub's token can search and request, and the wall's can't", async () => {
   const { media, asked } = standMedia();
   const on = { ...config, media: { ...config.media, seerr: true, seerrKey: "seerr-key-0123456789", requests: true } };
   const found = { mediaId: 7, kind: "film" as const, title: "Paper Moons", year: 2020, status: "none" as const };

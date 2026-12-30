@@ -28,3 +28,9 @@ test("HOME_PHONE takes up to four names or addresses, and the refusal never repe
   assert.deepEqual(readHomePhone("x".repeat(mostPhoneLength)), ["x".repeat(mostPhoneLength)]);
   assert.throws(() => readConfig({ ...base, ...tailscale, WHO_HOME: "on", HOME_PHONE: "secret-name-\u0007" }), (error: Error) => !error.message.includes("secret-name") && error.message.includes("HOME_PHONE ("));
 });
+
+test("a network login that can't be right leaves who's home off with it, and never stops a start", () => {
+  const config = readConfig({ ...base, ...tailscale, TAILSCALE_CLIENT_ID: "has space", WHO_HOME: "on", HOME_PHONE: "Phone" });
+  assert.deepEqual([config.whoHome, config.leftOff], [undefined, ["TAILSCALE_CLIENT_ID"]]);
+  assert.deepEqual(readConfig({ ...base, ...tailscale, WHO_HOME: "on", HOME_PHONE: "Phone" }).whoHome, { on: true, phones: ["phone"] });
+});

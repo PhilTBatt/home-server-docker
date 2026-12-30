@@ -32,9 +32,9 @@ const realTrains = { TRAIN_EXPLORER: "on", RTT_TOKEN: "made-up-rtt-token-0123456
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("106 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 106);
-  assert.equal(new Set(builtInHub).size, 106);
+test("107 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 107);
+  assert.equal(new Set(builtInHub).size, 107);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -139,8 +139,8 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the library", (config) => config.library?.on === true, library],
     ["Sonarr", (config) => config.media.sonarr, { SONARR_API_KEY: "made-up-key" }],
     ["Radarr", (config) => config.media.radarr, { RADARR_API_KEY: "made-up-key" }],
-    ["Seerr, for reading", (config) => config.media.seerr && !config.media.requests, { SEERR_API_KEY: "made-up-key" }],
-    ["asking Seerr for a film", (config) => config.media.requests, { SEERR_API_KEY: "made-up-key", MEDIA_REQUESTS: "on" }],
+    ["Seerr", (config) => config.media.seerr, { SEERR_API_KEY: "made-up-key" }],
+    ["asking Seerr for a film", (config) => config.media.requests, { SEERR_API_KEY: "made-up-key" }],
     ["AdGuard on the network page", (config) => config.network.adguard && !config.network.tailscale, adguard],
     ["Tailscale on the network page", (config) => config.network.tailscale && !config.network.adguard, tailscale],
     ["play time", (config) => config.playTime?.on === true, steam],
@@ -198,8 +198,8 @@ test("half of Steam's, the library's, Spotify's, AdGuard's or Tailscale's pair l
 });
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {
-  const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE|SEERR_API_KEY|LIBRARY_JELLYFIN_USER)`), Object.keys(env)[0]);
-  for (const name of ["WALL_GLOW", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "REMINDERS_LATER", "FORECAST_HERE", "MEDIA_REQUESTS", "LIBRARY_PLAY", "LIBRARY_PHONE"]) wrong({ [name]: "on" });
+  const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE|LIBRARY_JELLYFIN_USER)`), Object.keys(env)[0]);
+  for (const name of ["WALL_GLOW", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "REMINDERS_LATER", "FORECAST_HERE", "LIBRARY_PLAY", "LIBRARY_PHONE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));
 });
@@ -220,6 +220,7 @@ test("a part left off for a line that's missing or can't be used is named once a
   assert.deepEqual([leftOffLine(undefined), leftOffLine([])], [null, null]);
   assert.equal(leftOffLine(["BESZEL_PASSWORD"]), "Left off for now, since this line in api/.env is missing or can't be used: BESZEL_PASSWORD");
   assert.deepEqual(checkSettings({ ...whole, BESZEL_USER: "not-an-email", KUMA_STATUS_PAGE: "ho--me" }), { ok: true, line: `${hubSettingsFine}\nLeft off for now, since these lines in api/.env are missing or can't be used: BESZEL_USER, KUMA_STATUS_PAGE` });
+  assert.deepEqual(checkSettings({ ...whole, SONARR_API_KEY: "planted value", STEAM_ID: "planted" }), { ok: true, line: `${hubSettingsFine}\nLeft off for now, since these lines in api/.env are missing or can't be used: SONARR_API_KEY, STEAM_ID` });
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst leftOff = leftOffLine\(config\.leftOff\);\nif \(leftOff !== null\) app\.log\.warn\(leftOff\);\n/);
 });
 

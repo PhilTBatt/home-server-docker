@@ -64,7 +64,7 @@ test("GET /media/poster/:id serves only the contract's ids, as the image it is, 
   assert.deepEqual((await offApp.inject({ method: "GET", url: "/media/poster/sonarr-series-1" })).statusCode, 404);
 });
 
-test("POST /media/search and /media/request are a 404 unless MEDIA_REQUESTS is on, before their body is even read", async () => {
+test("POST /media/search and /media/request are a 404 while requests are off, before their body is even read", async () => {
   const { media, asked } = standMedia();
   for (const app of [await appWith(media, false), await appWith(undefined, true)]) {
     for (const [url, payload] of [["/media/search", { query: "harbour" }], ["/media/request", { mediaId: 3, kind: "series" }], ["/media/request", { nonsense: true }], ["/media/search", "not json"]] as const) {
@@ -165,7 +165,7 @@ test("what search_media found is forgotten after 15 minutes, and only the latest
   assert.equal(searched.has("film", 6), false, "a clock that goes back forgets rather than keeping");
 });
 
-test("GET /media/found/:kind/:id gives Seerr's own title, year and state for one id, and is a 404 unless MEDIA_REQUESTS is on", async () => {
+test("GET /media/found/:kind/:id gives Seerr's own title, year and state for one id, and is a 404 while requests are off", async () => {
   const lookedFor: unknown[] = [];
   const lookUp: LookUp = async (kind, mediaId) => (lookedFor.push([kind, mediaId]), { kind, mediaId, title: "Harbour Watch", year: 2024, status: "none" });
   const { media } = standMedia();

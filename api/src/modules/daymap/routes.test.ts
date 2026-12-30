@@ -121,6 +121,8 @@ test("DAY_MAP_MUSIC asks Spotify's sign-in for recently played; WALL_DAY_MAP and
   const music = readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" });
   assert.equal(music.spotify.recent, true);
   assert.deepEqual(music.dayMap, { on: true, wall: false, music: true });
+  const unusable = readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on", SPOTIFY_CLIENT_ID: "nope", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" });
+  assert.deepEqual([unusable.dayMap?.music, unusable.spotify.recent, unusable.leftOff], [false, undefined, ["SPOTIFY_CLIENT_ID"]], "a client ID that can't be right leaves the songs off the map, and never stops a start");
   assert.throws(() => readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on" }), /DAY_MAP_MUSIC \(on needs SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI set/);
   assert.throws(() => readConfig({ ...fewest, ...located, WALL_DAY_MAP: "on" }), /WALL_DAY_MAP \(on needs DAY_MAP=on/);
 });
