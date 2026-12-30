@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launch } from "../page-check/cdp.mjs";
 import { startsOf, tripsOf } from "./goes.mjs";
-import { fromApi, fromReplies, makeIdentity, openHub, slow4g } from "./caddy.mjs";
+import { fromApi, fromReplies, hubRules, makeIdentity, newestFile, openHub, slow4g } from "./caddy.mjs";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const quietMs = 1_500;
@@ -226,9 +226,10 @@ function sayRuns(runs) {
   return `${table(rows)}${more.length === 0 ? "" : `\n\n${table([["place", "drawn", "page full", "requests", "answers", "down the line"], ...more])}`}`;
 }
 
-function sayFiles(hub) {
+function sayFiles(hub, caddyfile) {
   const html = readFileSync(join(hub, "index.html"), "utf8");
-  const read = (file) => readFileSync(join(hub, file), "utf8");
+  const rules = hubRules(readFileSync(caddyfile, "utf8"));
+  const read = (file) => readFileSync(join(hub, newestFile(hub, rules.triesFor(`/${file}`))), "utf8");
   const { trips, files } = tripsOf(html, read);
   const size = (names) => names.reduce((sum, one) => sum + Buffer.byteLength(read(one)), 0);
   return [
@@ -265,7 +266,7 @@ async function main() {
   const args = readArgs(process.argv.slice(2));
   const { featuresOf, pageReplies } = await import(pathToFileURL(join(repo, "hub/page-replies.js")).href);
   const answer = args.api === null ? fromReplies({ "/api/health": { ok: true }, "/api/system/features": featuresOf("most"), ...pageReplies() }) : fromApi(args.api, process.env.MEASURE_TOKEN);
-  process.stdout.write(`${sayFiles(resolve(args.hub))}\n\n${args.slow} times slower than this machine (${cpus().length} cores, load ${loadavg()[0].toFixed(1)}), ${slow4g.name}: ${slow4g.downBits / 1e6} Mbit/s down, ${slow4g.tripMs} ms round trip. HUB_COMPRESS ${args.compress}, HUB_FRESH ${args.fresh}. ${args.api === null ? "The API's answers are made up" : "The real API answers"}.\n\n`);
+  process.stdout.write(`${sayFiles(resolve(args.hub), args.caddyfile)}\n\n${args.slow} times slower than this machine (${cpus().length} cores, load ${loadavg()[0].toFixed(1)}), ${slow4g.name}: ${slow4g.downBits / 1e6} Mbit/s down, ${slow4g.tripMs} ms round trip. HUB_COMPRESS ${args.compress}, HUB_FRESH ${args.fresh}. ${args.api === null ? "The API's answers are made up" : "The real API answers"}.\n\n`);
   if (args.look !== null) mkdirSync(args.look, { recursive: true });
   const browser = await openBrowser();
   const runs = [];

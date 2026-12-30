@@ -48,6 +48,19 @@ function pathMatches(pattern, path) {
   return new RegExp(`^${parts.join(".*")}$`, "i").test(path);
 }
 
+function newestOf(matcher) {
+  const [name, file] = matcher.inside ?? [];
+  const [kind, ...tries] = words(file?.inside?.[0]?.line ?? "");
+  const pattern = /^path_regexp (\S+)$/.exec(name?.line ?? "")?.[1];
+  if (matcher.inside?.length !== 2 || pattern === undefined || file.line !== "file" || file.inside.length !== 2 || kind !== "try_files" || file.inside[1].line !== "try_policy most_recently_modified") return null;
+  return { when: new RegExp(pattern), tries };
+}
+
+export function newestFile(root, tries) {
+  const found = tries.map((path) => ({ path, facts: statSync(join(root, path), { bigint: true, throwIfNoEntry: false }) })).filter((one) => one.facts !== undefined);
+  return found.reduce((best, one) => (best === null || one.facts.mtimeNs > best.facts.mtimeNs ? one : best), null)?.path ?? tries[0];
+}
+
 export function hubRules(text, settings = {}) {
   const filled = text.replace(/\{\$([A-Z_]+)(?::([^}]*))?\}/g, (_, name, otherwise) => settings[name] ?? otherwise ?? "");
   const whole = blockOf(filled.split("\n").map((line) => line.trim()), 0).inside;
@@ -64,8 +77,14 @@ export function hubRules(text, settings = {}) {
   const headers = Object.fromEntries((site.inside.find((one) => one.line === "header")?.inside ?? []).map((one) => words(one.line)));
   const lines = spread(files.inside);
   const matchers = new Map();
+  let newest = null;
   for (const one of lines) {
     if (!one.line.startsWith("@")) continue;
+    const small = one.line === "@small" ? newestOf(one) : null;
+    if (small !== null) {
+      newest = small;
+      continue;
+    }
     const [name, ...rest] = words(one.line);
     const not = rest[0] === "not";
     const [kind, ...patterns] = not ? rest.slice(1) : rest;
@@ -75,6 +94,7 @@ export function hubRules(text, settings = {}) {
   const named = (parts) => (parts[0]?.startsWith("@") ? [matchers.get(parts[0]), parts.slice(1)] : [() => true, parts]);
   const changes = [];
   let squash = null;
+  let rewritten = false;
   for (const one of lines) {
     const [does, ...rest] = words(one.line);
     if (does === "header") {
@@ -83,12 +103,14 @@ export function hubRules(text, settings = {}) {
     } else if (does === "encode") {
       const [when, ways] = named(rest);
       squash = { when, ways };
-    } else if (!["root", "file_server"].includes(does) && !does.startsWith("@")) throw new Error(`the measuring server doesn't know the Caddyfile's ${does}`);
+    } else if (one.line === "rewrite @small {file_match.relative}" && newest !== null) rewritten = true;
+    else if (!["root", "file_server"].includes(does) && !does.startsWith("@")) throw new Error(`the measuring server doesn't know the Caddyfile's ${does}`);
   }
   const hidden = words(lines.find((one) => one.line === "file_server")?.inside?.find((one) => one.line.startsWith("hide "))?.line ?? "").slice(1);
   return {
     hidden,
     squash,
+    triesFor: (path) => (rewritten && newest.when.test(path) ? newest.tries.map((one) => one.replaceAll("{path}", path)) : [path]),
     headersFor(path) {
       const given = { ...headers };
       for (const { when, name, value, swap } of changes) {
@@ -191,8 +213,9 @@ export async function openHub({ hub, caddyfile, settings, answer, speed = slow4g
   const asked = [];
   const kept = new Map();
 
-  const sendFile = (request, response, path) => {
-    const headers = rules.headersFor(path);
+  const sendFile = (request, response, wanted) => {
+    const headers = rules.headersFor(wanted);
+    const path = newestFile(root, rules.triesFor(wanted));
     const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path));
     const inside = file.startsWith(root + sep) && !file.slice(root.length + 1).split(sep).some((part) => rules.hidden.includes(part));
     if (!inside || !existsSync(file) || !statSync(file).isFile()) {

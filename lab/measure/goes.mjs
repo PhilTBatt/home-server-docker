@@ -1,5 +1,5 @@
 export function importsOf(code) {
-  const found = code.matchAll(/^[ \t]*(?:import|export)\b[^"'`;()]*?\bfrom\s*["']([^"']+)["']|^[ \t]*import\s*["']([^"']+)["']/gm);
+  const found = code.matchAll(/(?:^|;)[ \t]*(?:import|export)\b[^"'`;()]*?\bfrom\s*["']([^"']+)["']|(?:^|;)[ \t]*import\s*["']([^"']+)["']/gm);
   return [...new Set([...found].map((one) => one[1] ?? one[2]))];
 }
 
