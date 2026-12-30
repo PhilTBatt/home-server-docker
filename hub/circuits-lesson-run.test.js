@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { readyPico } from "./circuits-kept-pico.js";
 
 const here = new URL(".", import.meta.url).pathname;
 const folder = new URL("./circuits/pico/", import.meta.url);
@@ -45,7 +46,7 @@ function desk(lesson, extra = {}) {
   /** @type {any[]} */
   const fromPico = [];
   const hasPico = circuit.parts.some((/** @type {any} */ part) => part.kind === "pico");
-  const pico = hasPico ? engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => fromPico.push(event), reportEvery: 16 }) : null;
+  const pico = hasPico ? readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => fromPico.push(event), reportEvery: 16 }) : null;
   const pins = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in", pull: "none", level: 0, duty: 0, edges: 0, use: "none" }));
   let run = lessonRun.startRun(lesson);
   let taken = 0;
@@ -56,8 +57,6 @@ function desk(lesson, extra = {}) {
   /** @type {any} */
   let wiring = loop.wiringOf(circuit);
   if (pico !== null) {
-    pico.boot();
-    while (pico.state() !== "ready") pico.advance(0.005);
     fromPico.length = 0;
   }
   function plug() {

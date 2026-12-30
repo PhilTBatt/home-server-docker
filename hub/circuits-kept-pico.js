@@ -8,6 +8,7 @@ const still = { ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 };
 
 /** @param {Board} board */
 function bare({ pico, rough }) {
+  pico.stop();
   for (const id of rough) pico.roughWires(id, null);
   rough.clear();
   pico.setKit({ keypads: [], lcds: [], sonars: [], servos: [] });
@@ -34,7 +35,7 @@ export function readyPico(engine, options) {
   if (board === undefined) {
     /** @type {Board} */
     const made = { pico: null, heard: () => {}, holder: {}, rough: new Set() };
-    made.pico = engine.createPico({ ...how, emit: (/** @type {any} */ event) => made.heard(event), keepLoaded: 4 });
+    made.pico = engine.createPico({ ...how, emit: (/** @type {any} */ event) => made.heard(event), keepLoaded: 8 });
     boards.set(kind, made);
     board = made;
   } else {
@@ -47,7 +48,10 @@ export function readyPico(engine, options) {
   held.holder = mine;
   held.heard = emit;
   pico.boot();
-  while (pico.state() !== "ready") pico.advance(0.005);
+  for (let gone = 0; pico.state() !== "ready"; gone += 0.005) {
+    if (gone > 5) throw new Error(`the Pico never came to its prompt: ${pico.state()}`);
+    pico.advance(0.005);
+  }
   /** @type {any} */
   const mineOnly = {};
   for (const name of Object.keys(pico)) {

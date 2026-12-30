@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { readyPico } from "./circuits-kept-pico.js";
 
 const here = new URL(".", import.meta.url).pathname;
 const folder = new URL("./circuits/pico/", import.meta.url);
@@ -71,7 +72,7 @@ function bench(lesson, extra = {}) {
   /** @type {any[]} */
   const fromPico = [];
   const hasPico = circuit.parts.some((/** @type {any} */ part) => part.kind === "pico");
-  const pico = hasPico ? engine.createPico({ bootrom, firmware, emit: (/** @type {any} */ event) => fromPico.push(event), reportEvery: 16 }) : null;
+  const pico = hasPico ? readyPico(engine, { bootrom, firmware, emit: (/** @type {any} */ event) => fromPico.push(event), reportEvery: 16 }) : null;
   const pins = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in", pull: "none", level: 0, duty: 0, edges: 0, use: "none" }));
   /** @type {{ events: any[], text: string, part: string, wand: any[], strips: any[], error: any, picoRunning: boolean, frame: any, last: any, running: boolean, time: number, reached: number }} */
   const state = { events: [], text: "", part: "", wand: [], strips: [], error: null, picoRunning: false, frame: null, last: null, running: false, time: 0, reached: 0 };
@@ -120,8 +121,6 @@ function bench(lesson, extra = {}) {
   /** @param {number} gpio */
   const onKeypad = (gpio) => (sensed.kit?.keypads ?? []).some((/** @type {any} */ one) => one.lines.includes(gpio));
   if (pico !== null) {
-    pico.boot();
-    while (pico.state() !== "ready") pico.advance(0.005);
     fromPico.length = 0;
   }
   function plug() {
