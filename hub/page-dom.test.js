@@ -56,7 +56,7 @@ test("two with the same id give the first down the page, whichever was made firs
 
 test("asking for an id, there or not, doesn't look at every element on the page", () => {
   const page = pageOf(list);
-  const looked = mock.method(PageElement.prototype, "everyone");
+  const looked = mock.method(PageElement.prototype, "everyOf");
   const walked = mock.method(PageElement.prototype, "withId");
   assert.equal(page.getElementById("p150")?.textContent, "150");
   assert.equal(page.getElementById("nowhere"), null);
@@ -127,4 +127,66 @@ test("the way to write a time is made once for each way of asking, and still say
   const at = new Date("2026-07-01T12:00:00Z");
   assert.deepEqual([one.format(at), abroad.format(at)], ["13:00", "21:00"]);
   assert.ok(one instanceof Intl.DateTimeFormat);
+});
+
+test("a date's own ways of saying itself use those too, and say what they always did", () => {
+  const at = new Date("2026-07-01T12:00:00Z");
+  const zone = { timeZone: "Europe/London" };
+  const asked = /** @type {const} */ ({ ...zone, hour: "2-digit", minute: "2-digit" });
+  const made = Intl.DateTimeFormat;
+  let times = 0;
+  Intl.DateTimeFormat = new Proxy(made, { construct: (target, given) => ((times += 1), new target(...given)) });
+  try {
+    assert.deepEqual([at.toLocaleTimeString("en-GB", asked), at.toLocaleDateString("en-GB", { ...zone, weekday: "short" }), at.toLocaleString("en-GB", { ...zone, weekday: "short", hour: "2-digit" })], ["13:00", "Wed", "Wed, 13"]);
+    assert.equal(times, 3);
+    assert.deepEqual([at.toLocaleTimeString("en-GB", zone), at.toLocaleDateString("en-GB", zone), at.toLocaleString("en-GB", zone), at.toLocaleDateString("en-GB", asked), at.toLocaleTimeString("en-GB", { ...zone, weekday: "short" })], ["13:00:00", "01/07/2026", "01/07/2026, 13:00:00", "01/07/2026, 13:00", "Wed 13:00:00"]);
+    assert.deepEqual([new Date(Number.NaN).toLocaleTimeString("en-GB", asked), times], ["Invalid Date", 3]);
+  } finally {
+    Intl.DateTimeFormat = made;
+  }
+});
+
+test("copies and pages made from the same words change on their own", () => {
+  const words = '<html><body><p id="one" class="a b" title="x &amp; y"><b>in</b></p></body></html>';
+  const [first, second] = [pageOf(words), pageOf(words)];
+  const [one, two] = /** @type {any[]} */ ([first.getElementById("one"), second.getElementById("one")]);
+  const copy = one.cloneNode(true);
+  copy.classList.add("c");
+  copy.id = "copy";
+  one.setAttribute("title", "changed");
+  one.removeAttribute("class");
+  one.querySelector("b").textContent = "out";
+  assert.deepEqual([[...one.attributes], [...two.attributes], [...copy.attributes]], [
+    [["id", "one"], ["title", "changed"]],
+    [["id", "one"], ["class", "a b"], ["title", "x & y"]],
+    [["id", "copy"], ["class", "a b c"], ["title", "x & y"]],
+  ]);
+  assert.deepEqual([one.textContent, two.textContent, copy.textContent, first.querySelectorAll(".a").length, second.querySelectorAll(".a").length], ["out", "in", "in", 0, 1]);
+  assert.deepEqual([one.attributes.size, one.attributes.has("class"), one.attributes.get("class"), [...one.attributes.keys()], [...one.attributes.values()], one.attributes.delete("class")], [2, false, undefined, ["id", "title"], ["one", "changed"], false]);
+});
+
+test("looking for something passes over every part of the page that can't hold it", () => {
+  const page = pageOf(`<html><body>${Array.from({ length: 50 }, (_, at) => `<section><div class="card"><p><b class="${at === 7 ? "rare" : "plain"}"></b></p></div></section>`).join("")}</body></html>`);
+  const fitted = mock.method(PageElement.prototype, "fitsChain");
+  const looking = (/** @type {string} */ selector) => {
+    const before = fitted.mock.callCount();
+    return [page.querySelectorAll(selector).length, fitted.mock.callCount() - before];
+  };
+  assert.deepEqual([looking(".rare"), looking("b"), looking("[data-late]")], [[1, 5], [50, 201], [0, 0]]);
+  const cards = page.querySelectorAll(".card");
+  const late = /** @type {any} */ (cards[20].querySelector("b"));
+  late.dataset.late = "yes";
+  assert.deepEqual([page.querySelectorAll("[data-late]"), cards[20].querySelector("[data-late]"), cards[21].querySelector("[data-late]")], [[late], late, null]);
+  const made = page.createElement("i");
+  late.append(made);
+  made.className = "deep";
+  assert.deepEqual([page.querySelectorAll(".deep"), page.querySelector("section i.deep")], [[made], made]);
+  cards[30].append(cards[20]);
+  assert.deepEqual([page.querySelectorAll(".card .card i"), looking(".card .card .deep")[0]], [[made], 1]);
+  const fragment = page.createElement("template");
+  fragment.innerHTML = '<u class="kept"></u>';
+  assert.equal(fragment.content.querySelector(".kept")?.tagName, "U");
+  page.body.append(fragment.content);
+  assert.equal(page.querySelectorAll("body > .kept").length, 1);
+  mock.restoreAll();
 });

@@ -9,6 +9,7 @@ const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00
  * @returns {string}
  */
 function decoded(text) {
+  if (!text.includes("&")) return text;
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
     if (name.startsWith("#x")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
     if (name.startsWith("#")) return String.fromCodePoint(Number(name.slice(1)));
@@ -16,12 +17,19 @@ function decoded(text) {
   });
 }
 
+/** @type {Map<string, string>} */
+const attributeNames = new Map();
+
 /**
  * @param {string} name
  * @returns {string}
  */
-function dashed(name) {
-  return name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+function dataName(name) {
+  const kept = attributeNames.get(name);
+  if (kept !== undefined) return kept;
+  const made = `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+  attributeNames.set(name, made);
+  return made;
 }
 
 export class PageText {
@@ -68,7 +76,9 @@ export class PageTarget {
    */
   heard(event, first = false) {
     event.currentTarget = this;
-    for (const one of (this.listening?.get(event.type) ?? []).filter((one) => one.first === first)) {
+    const kept = this.listening?.get(event.type);
+    if (kept === undefined) return;
+    for (const one of kept.filter((one) => one.first === first)) {
       if (one.once) this.removeEventListener(event.type, one.run);
       one.run.call(this, event);
     }
@@ -107,8 +117,26 @@ export function pageEvent(type, more = {}) {
   };
 }
 
+/** @type {Map<string, number>} */
+const places = new Map();
+
 /**
- * @typedef {{ tag: string | null, id: string | null, classes: string[], attributes: { name: string, value: string | null }[], not: Simple[][], scope: boolean, checked: boolean }} Simple
+ * @param {readonly string[]} names
+ * @returns {[number, number]}
+ */
+function marksOf(names) {
+  /** @type {[number, number]} */
+  const marks = [0, 0];
+  for (const name of names) {
+    const place = places.get(name) ?? places.size % 60;
+    places.set(name, place);
+    marks[place < 30 ? 0 : 1] |= 1 << place % 30;
+  }
+  return marks;
+}
+
+/**
+ * @typedef {{ tag: string | null, id: string | null, classes: string[], attributes: { name: string, value: string | null }[], not: Simple[][], scope: boolean, checked: boolean, marks: [number, number] }} Simple
  * @typedef {{ how: " " | ">", simple: Simple }[]} Chain
  */
 
@@ -118,12 +146,12 @@ export function pageEvent(type, more = {}) {
  */
 function readSimple(text) {
   /** @type {Simple} */
-  const simple = { tag: null, id: null, classes: [], attributes: [], not: [], scope: false, checked: false };
+  const simple = { tag: null, id: null, classes: [], attributes: [], not: [], scope: false, checked: false, marks: [0, 0] };
   let rest = text;
   for (;;) {
     const found = /^(?:(\*)|([a-z][a-z0-9-]*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|(:scope)|(:checked)|:not\(([^()]*)\))/i.exec(rest);
     if (found === null || found[0] === "") break;
-    if (found[2] !== undefined) simple.tag = found[2].toLowerCase();
+    if (found[2] !== undefined) simple.tag = found[2].toUpperCase();
     if (found[3] !== undefined) simple.id = found[3];
     if (found[4] !== undefined) simple.classes.push(found[4]);
     if (found[5] !== undefined) simple.attributes.push({ name: found[5], value: found[6] ?? null });
@@ -132,24 +160,23 @@ function readSimple(text) {
     if (found[9] !== undefined) simple.not.push(found[9].split(",").map((one) => readSimple(one.trim()).simple));
     rest = rest.slice(found[0].length);
   }
+  simple.marks = marksOf([...(simple.tag === null ? [] : [`<${simple.tag}`]), ...simple.attributes.map((one) => `[${one.name}`), ...simple.classes]);
   return { simple, rest };
 }
 
 /** @type {Map<string, Chain[]>} */
 const selectors = new Map();
-/** @type {Map<string, string[]>} */
+/** @type {Map<string, { names: string[], tidy: string, once: string }>} */
 const splits = new Map();
 
-/**
- * @param {string} words
- * @returns {string[]}
- */
+/** @param {string} words */
 function split(words) {
   const kept = splits.get(words);
   if (kept !== undefined) return kept;
   const names = words.split(/\s+/).filter((one) => one !== "");
-  splits.set(words, names);
-  return names;
+  const made = { names, tidy: names.join(" "), once: [...new Set(names)].join(" ") };
+  splits.set(words, made);
+  return made;
 }
 
 /**
@@ -194,7 +221,7 @@ class PageClasses {
   }
 
   names() {
-    return split(this.element.className);
+    return split(this.element.className).names;
   }
 
   /** @param {string} name */
@@ -204,12 +231,14 @@ class PageClasses {
 
   /** @param {string[]} names */
   add(...names) {
-    this.element.className = [...new Set([...this.names(), ...names])].join(" ");
+    const now = split(this.element.className);
+    this.element.className = names.every((one) => now.names.includes(one)) ? now.once : [...new Set([...now.names, ...names])].join(" ");
   }
 
   /** @param {string[]} names */
   remove(...names) {
-    this.element.className = this.names().filter((one) => !names.includes(one)).join(" ");
+    const now = split(this.element.className);
+    this.element.className = names.some((one) => now.names.includes(one)) ? now.names.filter((one) => !names.includes(one)).join(" ") : now.tidy;
   }
 
   /**
@@ -224,12 +253,61 @@ class PageClasses {
   }
 }
 
-/** @extends {Map<string, string>} */
-class PageAttributes extends Map {
+/** @type {any} */
+const none = Object.freeze([]);
+
+/**
+ * @param {readonly string[]} names
+ * @param {readonly string[]} values
+ */
+function attributesOf(names, values) {
+  const [name, id] = ["class", "id"].map((one) => (names.includes(one) ? values[names.indexOf(one)] : undefined));
+  const { names: classes } = split(name ?? "");
+  return { names, values, id, classes, marks: marksOf([...names.map((one) => `[${one}`), ...classes]) };
+}
+
+/** @typedef {ReturnType<typeof attributesOf>} Attributes */
+
+const bare = attributesOf(none, none);
+
+class PageAttributes {
+  /** @type {Attributes} */
+  #now = bare;
+
   /** @param {PageElement} element */
   constructor(element) {
-    super();
     this.element = element;
+  }
+
+  /** @param {Attributes} now */
+  start(now) {
+    this.#now = now;
+    this.element.mark(now.marks);
+    if (now.id !== undefined) this.element.ownerDocument.named(now.id).add(this.element);
+  }
+
+  /** @param {PageAttributes} from */
+  copy(from) {
+    this.start(from.#now);
+  }
+
+  get classes() {
+    return this.#now.classes;
+  }
+
+  get size() {
+    return this.#now.names.length;
+  }
+
+  /** @param {string} name */
+  has(name) {
+    return this.#now.names.includes(name);
+  }
+
+  /** @param {string} name */
+  get(name) {
+    const at = this.#now.names.indexOf(name);
+    return at === -1 ? undefined : this.#now.values[at];
   }
 
   /**
@@ -238,7 +316,38 @@ class PageAttributes extends Map {
    */
   set(name, value) {
     if (name === "id") this.element.ownerDocument.named(value).add(this.element);
-    return super.set(name, value);
+    const { names, values } = this.#now;
+    const at = names.indexOf(name);
+    if (at !== -1 && values[at] === value) return this;
+    this.#now = at === -1 ? attributesOf([...names, name], [...values, value]) : attributesOf(names, values.with(at, value));
+    this.element.mark(this.#now.marks);
+    return this;
+  }
+
+  /** @param {string} name */
+  delete(name) {
+    const { names, values } = this.#now;
+    const at = names.indexOf(name);
+    if (at === -1) return false;
+    this.#now = attributesOf(names.toSpliced(at, 1), values.toSpliced(at, 1));
+    return true;
+  }
+
+  keys() {
+    return this.#now.names.values();
+  }
+
+  values() {
+    return this.#now.values.values();
+  }
+
+  entries() {
+    const { names, values } = this.#now;
+    return names.map((name, at) => /** @type {[string, string]} */ ([name, values[at]])).values();
+  }
+
+  [Symbol.iterator]() {
+    return this.entries();
   }
 }
 
@@ -249,6 +358,8 @@ export class PageElement extends PageTarget {
   #dataset;
   /** @type {PageClasses | undefined} */
   #classList;
+  /** @type {{ left: number, top: number, width: number, height: number } | undefined} */
+  #box;
 
   /**
    * @param {string} tag
@@ -258,18 +369,44 @@ export class PageElement extends PageTarget {
     super();
     this.tagName = tag.toUpperCase();
     this.ownerDocument = page;
-    /** @type {Map<string, string>} */
     this.attributes = new PageAttributes(this);
     /** @type {(PageElement | PageText)[]} */
-    this.childNodes = [];
+    this.childNodes = none;
     /** @type {PageElement | null} */
     this.parentElement = null;
     /** @type {string | null} */
     this.typed = null;
     /** @type {boolean | null} */
     this.ticked = null;
-    /** @type {{ left: number, top: number, width: number, height: number }} */
-    this.box = { left: 0, top: 0, width: 0, height: 0 };
+    const [low, high] = marksOf([`<${this.tagName}`]);
+    this.low = low;
+    this.high = high;
+  }
+
+  /** @param {readonly [number, number]} marks */
+  mark([low, high]) {
+    for (let one = /** @type {PageElement | null} */ (this); one !== null; one = one.parentElement) {
+      if ((one.low & low) === low && (one.high & high) === high) return;
+      one.low |= low;
+      one.high |= high;
+    }
+  }
+
+  /** @param {Chain[]} chains */
+  mayHold(chains) {
+    for (const chain of chains) {
+      const [low, high] = chain[chain.length - 1]?.simple.marks ?? [0, 0];
+      if ((this.low & low) === low && (this.high & high) === high) return true;
+    }
+    return false;
+  }
+
+  get box() {
+    return (this.#box ??= { left: 0, top: 0, width: 0, height: 0 });
+  }
+
+  set box(value) {
+    this.#box = value;
   }
 
   /** @returns {Record<string, any>} */
@@ -288,16 +425,16 @@ export class PageElement extends PageTarget {
   get dataset() {
     const element = this;
     return (this.#dataset ??= new Proxy(/** @type {Record<string, string | undefined>} */ ({}), {
-      get: (_, name) => (typeof name === "string" ? element.attributes.get(`data-${dashed(name)}`) : undefined),
+      get: (_, name) => (typeof name === "string" ? element.attributes.get(dataName(name)) : undefined),
       set: (_, name, value) => {
-        element.attributes.set(`data-${dashed(String(name))}`, String(value));
+        element.attributes.set(dataName(String(name)), String(value));
         return true;
       },
       deleteProperty: (_, name) => {
-        element.attributes.delete(`data-${dashed(String(name))}`);
+        element.attributes.delete(dataName(String(name)));
         return true;
       },
-      has: (_, name) => element.attributes.has(`data-${dashed(String(name))}`),
+      has: (_, name) => element.attributes.has(dataName(String(name))),
     }));
   }
 
@@ -345,7 +482,7 @@ export class PageElement extends PageTarget {
   /** @param {string} html */
   set innerHTML(html) {
     this.replaceChildren();
-    readInto(this, html, this.ownerDocument);
+    grow(this, shapeOf(html), this.ownerDocument);
   }
 
   /** @returns {string} */
@@ -411,12 +548,20 @@ export class PageElement extends PageTarget {
 
   /** @param {(PageElement | PageText | string)[]} nodes */
   taken(nodes) {
-    return nodes.flatMap((one) => (one instanceof PageElement && one.tagName === "FRAGMENT" ? one.childNodes : [one])).map((one) => {
-      const node = typeof one === "string" || typeof one === "number" ? new PageText(String(one)) : one;
-      if (node instanceof PageElement) node.remove();
-      node.parentElement = this;
-      return node;
-    });
+    /** @type {(PageElement | PageText)[]} */
+    const taken = [];
+    for (const one of nodes) {
+      for (const each of one instanceof PageElement && one.tagName === "FRAGMENT" ? one.childNodes : [one]) {
+        const node = typeof each === "string" || typeof each === "number" ? new PageText(String(each)) : each;
+        if (node instanceof PageElement) {
+          node.remove();
+          this.mark([node.low, node.high]);
+        }
+        node.parentElement = this;
+        taken.push(node);
+      }
+    }
+    return taken;
   }
 
   /** @param {(PageElement | PageText | string)[]} nodes */
@@ -439,7 +584,7 @@ export class PageElement extends PageTarget {
   /** @param {(PageElement | PageText | string)[]} nodes */
   replaceChildren(...nodes) {
     for (const one of this.childNodes) one.parentElement = null;
-    this.childNodes = [];
+    this.childNodes = none;
     this.append(...nodes);
     for (const one of this.ownerDocument.watchers) one.changed(this);
   }
@@ -521,34 +666,45 @@ export class PageElement extends PageTarget {
    */
   fits(simple, scope) {
     if (simple.scope && this !== scope) return false;
-    if (simple.tag !== null && this.tagName.toLowerCase() !== simple.tag) return false;
+    if (simple.tag !== null && this.tagName !== simple.tag) return false;
     if (simple.id !== null && this.id !== simple.id) return false;
-    if (!simple.classes.every((name) => this.classList.contains(name))) return false;
-    if (!simple.attributes.every((one) => this.attributes.has(one.name) && (one.value === null || this.attributes.get(one.name) === one.value))) return false;
+    for (const name of simple.classes) if (!this.attributes.classes.includes(name)) return false;
+    for (const one of simple.attributes) {
+      if (!this.attributes.has(one.name) || (one.value !== null && this.attributes.get(one.name) !== one.value)) return false;
+    }
     if (simple.checked && !this.checked && !this.selected) return false;
-    return simple.not.every((some) => !some.some((one) => this.fits(one, scope)));
+    for (const some of simple.not) for (const one of some) if (this.fits(one, scope)) return false;
+    return true;
   }
 
   /**
    * @param {Chain} chain
    * @param {PageElement | null} scope
+   * @param {number} [at]
    * @returns {boolean}
    */
-  fitsChain(chain, scope) {
-    const last = chain.at(-1);
-    if (last === undefined || !this.fits(last.simple, scope)) return false;
-    if (chain.length === 1) return true;
-    const before = chain.slice(0, -1);
+  fitsChain(chain, scope, at = chain.length - 1) {
+    if (at < 0 || !this.fits(chain[at].simple, scope)) return false;
+    if (at === 0) return true;
     for (let one = this.parentElement; one !== null; one = one.parentElement) {
-      if (one.fitsChain(before, scope)) return true;
-      if (last.how === ">") return false;
+      if (one.fitsChain(chain, scope, at - 1)) return true;
+      if (chain[at].how === ">") return false;
     }
+    return false;
+  }
+
+  /**
+   * @param {Chain[]} chains
+   * @param {PageElement | null} scope
+   */
+  fitsAny(chains, scope) {
+    for (const chain of chains) if (this.fitsChain(chain, scope)) return true;
     return false;
   }
 
   /** @param {string} selector */
   matches(selector) {
-    return readSelector(selector).some((chain) => this.fitsChain(chain, this));
+    return this.fitsAny(readSelector(selector), this);
   }
 
   /**
@@ -558,23 +714,6 @@ export class PageElement extends PageTarget {
   closest(selector) {
     for (let one = /** @type {PageElement | null} */ (this); one !== null; one = one.parentElement) if (one.matches(selector)) return one;
     return null;
-  }
-
-  /** @returns {PageElement[]} */
-  everyone() {
-    /** @type {PageElement[]} */
-    const all = [];
-    this.gather(all);
-    return all;
-  }
-
-  /** @param {PageElement[]} all */
-  gather(all) {
-    for (const one of this.childNodes) {
-      if (!(one instanceof PageElement)) continue;
-      all.push(one);
-      one.gather(all);
-    }
   }
 
   /**
@@ -595,8 +734,23 @@ export class PageElement extends PageTarget {
    * @returns {PageElement[]}
    */
   querySelectorAll(selector) {
-    const chains = readSelector(selector);
-    return this.everyone().filter((one) => chains.some((chain) => one.fitsChain(chain, this)));
+    /** @type {PageElement[]} */
+    const all = [];
+    this.everyOf(readSelector(selector), this, all);
+    return all;
+  }
+
+  /**
+   * @param {Chain[]} chains
+   * @param {PageElement} scope
+   * @param {PageElement[]} all
+   */
+  everyOf(chains, scope, all) {
+    for (const one of this.childNodes) {
+      if (!(one instanceof PageElement) || !one.mayHold(chains)) continue;
+      if (one.fitsAny(chains, scope)) all.push(one);
+      if (one.childNodes.length > 0) one.everyOf(chains, scope, all);
+    }
   }
 
   /**
@@ -606,8 +760,8 @@ export class PageElement extends PageTarget {
    */
   firstOf(chains, scope) {
     for (const one of this.childNodes) {
-      if (!(one instanceof PageElement)) continue;
-      const found = chains.some((chain) => one.fitsChain(chain, scope)) ? one : one.firstOf(chains, scope);
+      if (!(one instanceof PageElement) || !one.mayHold(chains)) continue;
+      const found = one.fitsAny(chains, scope) ? one : one.firstOf(chains, scope);
       if (found !== null) return found;
     }
     return null;
@@ -693,6 +847,7 @@ export class PageElement extends PageTarget {
   get content() {
     const inside = this.ownerDocument.createElement("fragment");
     inside.childNodes = this.childNodes;
+    inside.mark([this.low, this.high]);
     return inside;
   }
 
@@ -702,7 +857,7 @@ export class PageElement extends PageTarget {
    */
   cloneNode(deep = false) {
     const copy = this.ownerDocument.createElement(this.tagName.toLowerCase());
-    for (const [name, value] of this.attributes) copy.attributes.set(name, value);
+    copy.attributes.copy(this.attributes);
     if (deep) copy.append(...this.childNodes.map((one) => (one instanceof PageElement ? one.cloneNode(true) : new PageText(one.data))));
     return copy;
   }
@@ -754,33 +909,62 @@ for (const name of ["name", "href", "src", "alt", "title", "placeholder", "min",
   });
 }
 
+/** @typedef {{ tag: string, attributes: Attributes, inside: (Shape | string)[], around: Shape | null }} Shape */
+
 /**
- * @param {PageElement} into
  * @param {string} html
- * @param {PageDocument} page
+ * @returns {Shape}
  */
-function readInto(into, html, page) {
-  let at = into;
+export function shapeOf(html) {
+  /** @type {Shape} */
+  const whole = { tag: "", attributes: bare, inside: [], around: null };
+  let at = whole;
   for (const found of html.matchAll(/<!--[^]*?-->|<!doctype[^>]*>|<\/([a-z0-9]+)\s*>|<([a-z0-9]+)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|[^<]+/gi)) {
-    const [whole, closing, opening, attributes, closed] = found;
+    const [words, closing, opening, attributes, closed] = found;
     if (closing !== undefined) {
-      for (let one = /** @type {PageElement | null} */ (at); one !== null && one !== into; one = one.parentElement) {
-        if (one.tagName !== closing.toUpperCase()) continue;
-        at = one.parentElement ?? into;
+      const tag = closing.toUpperCase();
+      for (let one = at; one.around !== null; one = one.around) {
+        if (one.tag !== tag) continue;
+        at = one.around;
         break;
       }
       continue;
     }
     if (opening !== undefined) {
-      const made = page.createElement(opening);
-      for (const [, name, quoted, single, bare] of (attributes ?? "").matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) made.attributes.set(name, decoded(quoted ?? single ?? bare ?? ""));
-      at.append(made);
+      /** @type {Map<string, string>} */
+      const given = new Map();
+      for (const [, name, quoted, single, bare] of (attributes ?? "").matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) given.set(name, decoded(quoted ?? single ?? bare ?? ""));
+      /** @type {Shape} */
+      const made = { tag: opening.toUpperCase(), attributes: given.size === 0 ? bare : attributesOf([...given.keys()], [...given.values()]), inside: [], around: at };
+      at.inside.push(made);
       if (!voids.has(opening.toLowerCase()) && closed !== "/") at = made;
       continue;
     }
-    if (!whole.startsWith("<!")) at.append(new PageText(decoded(whole)));
+    if (!words.startsWith("<!")) at.inside.push(decoded(words));
   }
+  return whole;
 }
+
+/**
+ * @param {PageElement} into
+ * @param {Shape} shape
+ * @param {PageDocument} page
+ */
+function grow(into, shape, page) {
+  into.childNodes = shape.inside.length === 0 ? none : shape.inside.map((one) => {
+    const made = typeof one === "string" ? new PageText(one) : page.createElement(one.tag);
+    if (typeof one !== "string") {
+      /** @type {PageElement} */ (made).attributes.start(one.attributes);
+      grow(/** @type {PageElement} */ (made), one, page);
+      into.mark([/** @type {PageElement} */ (made).low, /** @type {PageElement} */ (made).high]);
+    }
+    made.parentElement = into;
+    return made;
+  });
+}
+
+/** @type {Map<string, Shape>} */
+const shapes = new Map();
 
 export class PageWatcher {
   /** @param {(changes: { target: PageElement }[]) => void} run */
@@ -823,7 +1007,9 @@ export class PageDocument extends PageTarget {
     this.fullscreenElement = null;
     const root = new PageElement("root", this);
     this.documentElement = root;
-    readInto(root, html, this);
+    const shape = shapes.get(html) ?? shapeOf(html);
+    shapes.set(html, shape);
+    grow(root, shape, this);
     this.documentElement = root.querySelector("html") ?? root;
     this.documentElement.parentElement = null;
     this.body = root.querySelector("body") ?? this.documentElement;

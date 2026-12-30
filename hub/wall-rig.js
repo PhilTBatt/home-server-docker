@@ -25,6 +25,7 @@ export const drawFrame = (holder, given, acts) => {
   holder.replaceChildren(...tabs.map((tab, i) => made("tab:" + tab.id, 100 + i * 200, tab.name)), ...(given.body.flip === undefined && given.body.rows.length === 0 ? [] : [made("more", 1560, "Tell me more")]));
 };`;
 const standInPages = `${drawers.filter((name) => name !== "drawFrame").map((name) => `export const ${name} = (...given) => void globalThis.wallDrawn?.push({ name: "${name}", given });`).join("\n")}${drawers.includes("drawFrame") ? standInFrame : ""}`;
+const caught = { /** @type {string[]} */ troubles: [], /** @type {unknown} */ by: null };
 const preact = { built: true, slow: false, loads: 0, /** @type {string[]} */ asked: [], /** @type {string | null} */ missing: null };
 
 registerHooks({
@@ -262,7 +263,11 @@ export async function openWall(options = {}) {
   const drawn = [];
   /** @type {string[]} */
   const troubles = [];
-  mock.method(console, "error", (/** @type {unknown[]} */ ...words) => void troubles.push(words.map((word) => (word instanceof Error ? (word.stack ?? word.message) : String(word))).join(" ")));
+  caught.troubles = troubles;
+  if (console.error !== caught.by) {
+    mock.method(console, "error", (/** @type {unknown[]} */ ...words) => void caught.troubles.push(words.map((word) => (word instanceof Error ? (word.stack ?? word.message) : String(word))).join(" ")));
+    caught.by = console.error;
+  }
   const still = Object.assign(new PageTarget(), { matches: false });
   const stored = new Map(Object.entries(options.stored ?? {}));
   const frames = {
