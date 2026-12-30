@@ -192,7 +192,7 @@ export function createFindBox(deps) {
   const box = /** @type {HTMLInputElement} */ (part("find-words"));
   const list = part("find-list");
   const status = part("find-status");
-  const opener = part("open-find");
+  const openers = [part("open-find"), part("menu-find")];
   let run = 0;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
@@ -265,15 +265,15 @@ export function createFindBox(deps) {
     event.preventDefault();
     if (shown.length > 0) open(shown[0]);
   });
-  const show = () => {
+  const show = (/** @type {HTMLElement} */ opener) => {
     box.value = "";
     typed();
     deps.sheets.open(sheet, opener);
     box.focus();
   };
-  opener.addEventListener("click", show);
+  for (const opener of openers) opener.addEventListener("click", () => show(opener));
   return {
-    open: show,
+    open: () => show(openers[0]),
     again() {
       if (sheet.open) typed();
     },

@@ -551,6 +551,10 @@ html {
   padding: 20px 14px 4px;
 }
 
+.menu-find {
+  margin-bottom: 10px;
+}
+
 .menu-places .pic-tile {
   --pic: clamp(58px, 11dvh, 104px);
   width: 100%;
