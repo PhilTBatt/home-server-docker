@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { panelBeside, panelLines, panelRows } from "./wall-panel.js";
 
 const section = (/** @type {string} */ id, count = 1) => ({ id, title: id, tone: "next", items: Array.from({ length: count }, (_, i) => ({ id: `${id}-${i}`, title: id, do: { run: id } })) });
@@ -46,4 +47,11 @@ test("up and down go line by line in the same column, left and right only along 
 test("the row for the rest says whether they need him too, or are only good to know", () => {
   const more = (/** @type {any} */ now2) => panelRows(menu, { ...mail, ...now2 }, now).find((row) => row.id === "more-mail")?.title;
   assert.deepEqual([more({ count: 4 }), more({ count: 2 })], ["2 more in your inbox", "2 more, just so you know"]);
+});
+
+test("the small tiles start a line of their own on the screen as they do for the stick, with fewer than four big ones too", () => {
+  const rows = panelRows({ sections: menu.sections.filter((one) => one.id !== "lights") }, mail, now);
+  const lines = panelLines(rows);
+  assert.equal(lines.findIndex((line) => line.some((row) => row.id === "pages")), lines.findIndex((line) => line.some((row) => row.id === "ask")) + 1);
+  assert.match(readFileSync(new URL("wall-controls.css", import.meta.url), "utf8"), /\.ct-panel \.ct-band-1 \+ \.ct-band-2 \{\n  grid-column: 1 \/ span 1;\n\}/);
 });

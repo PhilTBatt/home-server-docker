@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { calmPicture, dimClass, flatTransform, isProfile, overlayZoom, profileFor, screenClass, screenClasses, screenIdFrom, screenKey, stageScale, tvClass, usesCorners } from "./wall-screen.js";
+import { byFitButton, calmPicture, dimClass, flatTransform, isProfile, overlayZoom, profileFor, screenClass, screenClasses, screenIdFrom, screenKey, stageScale, tvClass, usesCorners } from "./wall-screen.js";
 import { letterbox, matrixFor } from "./wall-fit.js";
 
 const fixture = JSON.parse('{"at":"2026-12-03T19:00:00.000Z","clock":"19:00","day":"Thursday evening","phase":"daytime","mode":null,"modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[],"train":null,"timers":[],"playing":null,"morning":null,"screens":[{"id":"projector","kind":"projector","inches":100,"calm":"lively"},{"id":"front-room","kind":"tv","inches":55,"calm":"calm"},{"id":"den","kind":"tv","inches":43,"calm":"dim"}]}');
@@ -44,6 +44,13 @@ test("the corner fit is used with no profile and on a projector, never on a TV",
   assert.equal(usesCorners(null), true);
   assert.equal(usesCorners(profileFor(fixture, "projector")), true);
   assert.equal(usesCorners(profileFor(fixture, "front-room")), false);
+});
+
+test("moving the mouse brings up the fit button only down in the bottom right corner, where the button is", () => {
+  assert.equal(byFitButton(1800, 900, 1920, 1080), true);
+  for (const [x, y] of [[960, 540], [1800, 500], [500, 1000], [0, 0]]) assert.equal(byFitButton(x, y, 1920, 1080), false, `${x}, ${y}`);
+  assert.match(js, /window\.addEventListener\("pointermove", \(event\) => \{\n  if \(byFitButton\(event\.clientX, event\.clientY, window\.innerWidth, window\.innerHeight\)\) offerSetup\(\);\n\}\);/);
+  assert.doesNotMatch(js, /"pointermove", offerSetup/);
 });
 
 test("calm and dim give that screen the low-power look; lively and no profile give back the very same picture", () => {

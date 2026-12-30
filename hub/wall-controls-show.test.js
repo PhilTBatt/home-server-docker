@@ -581,6 +581,21 @@ test("while a robot's driven the strip never offers what A and Y would do any ot
   assert.equal(it.controls.tells().drawer, "menu");
 });
 
+test("the Nunchuk's C is only called Back while it goes back: it changes the view while a robot's driven, and likes the song on the music page with nothing lit", async () => {
+  const by = { kind: "nunchuk", buttons: { z: { press: "pick" }, c: { press: "close", hold: "menu" } } };
+  const strip = async (/** @type {any} */ options, lit = false) => {
+    const it = wall({ things: lit ? things : [], place: { page: "sky", title: "Tonight's sky", tab: "next", tabs: 1, opening: false, open: true }, beside: true, ...options });
+    it.take({ by, steps: [{ n: 1, do: "right", agoMs: 5 }], n: 1 });
+    await it.settle();
+    return it.strip();
+  };
+  const music = { page: "music", title: "Now playing", tab: "next", tabs: 1, opening: false, open: true };
+  assert.match(await strip({}), /Back/);
+  assert.doesNotMatch(await strip({ driven: true }), /Back/);
+  assert.doesNotMatch(await strip({ place: music }), /Back/);
+  assert.doesNotMatch(await strip({ place: music }, true), /Back/, "with no places along the top it stays on the music");
+});
+
 test("what's highlighted is told each time it changes and only then: the thing itself, the page it opens, a row of whatever drawer is open, and nothing once it's put away", async () => {
   const it = wall({ leads: { tile: "weather" } });
   assert.equal(it.controls.tells().lit, null, "nothing's lit until something's pressed");
@@ -639,6 +654,23 @@ function placed(more = {}) {
   got.on.place = { page: "daymap", title: "Your day", tab: "a", tabs: 2, opening: false, open: true };
   return { ...got, up, went };
 }
+
+test("with places the Nunchuk's C is called Back on Now playing while something's lit, and not once nothing is", async () => {
+  const it = placed();
+  it.on.place = { page: "music", title: "Now playing", tab: "a", tabs: 2, opening: false, open: true };
+  const by = { kind: "nunchuk", buttons: { z: { press: "pick" }, c: { press: "close", hold: "menu" } } };
+  it.take({ by, steps: [{ n: 1, do: "up", agoMs: 5 }], n: 1 });
+  await it.settle();
+  assert.notEqual(it.controls.tells().lit, null);
+  it.controls.say("Paused");
+  it.controls.paint();
+  assert.match(it.strip(), /^Paused.*Back/);
+  await it.pass(litMs + 1);
+  it.controls.say("Paused");
+  it.controls.paint();
+  assert.match(it.strip(), /^Paused/);
+  assert.doesNotMatch(it.strip(), /Back/);
+});
 
 test("with places the arrows go along the tabs, up to the tiles, on up to the places and across to the count", async () => {
   const { press, ring, went, on, up, drawer, strip } = placed();

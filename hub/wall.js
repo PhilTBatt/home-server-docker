@@ -1,6 +1,6 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
-import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
+import { byFitButton, calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, lookFitChip, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainView, wordsRoom } from "./wall-cards.js";
 import { morningPage, morningView } from "./wall-morning.js";
 import { isServerMap } from "./wall-map.js";
@@ -6807,7 +6807,9 @@ window.addEventListener("keydown", (event) => {
 
 document.addEventListener("visibilitychange", () => moreTold.again.abort());
 window.addEventListener("online", () => moreTold.again.abort());
-window.addEventListener("pointermove", offerSetup);
+window.addEventListener("pointermove", (event) => {
+  if (byFitButton(event.clientX, event.clientY, window.innerWidth, window.innerHeight)) offerSetup();
+});
 fitOpen.addEventListener("click", openSetup);
 byId("fit-save").addEventListener("click", () => {
   commitSurface();

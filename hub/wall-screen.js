@@ -65,6 +65,17 @@ export function usesCorners(profile) {
 }
 
 /**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} screenWidth
+ * @param {number} screenHeight
+ * @returns {boolean}
+ */
+export function byFitButton(x, y, screenWidth, screenHeight) {
+  return x > screenWidth * 0.75 && y > screenHeight * 0.7;
+}
+
+/**
  * @template {object} T
  * @param {T} picture
  * @param {ScreenProfile | null} profile

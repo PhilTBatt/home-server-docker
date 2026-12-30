@@ -472,6 +472,10 @@
   font-size: 32px;
 }
 
+.ct-panel .ct-band-1 + .ct-band-2 {
+  grid-column: 1 / span 1;
+}
+
 .ct-panel .ct-row.ct-on {
   background: #262c3e;
   color: #f6f4f0;
