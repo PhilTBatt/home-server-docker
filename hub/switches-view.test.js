@@ -301,7 +301,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(css, /\.switches-bar-buttons button\[hidden\] \{\n  display: none;\n\}/, "the page gives its buttons a display of their own, which would otherwise show one that's marked hidden");
   assert.match(script, /clearButton\.addEventListener\("click", \(\) => \{\n  if \(gate\.busy\(\) \|\| ask\.open\) return;\n  waiting = \[\];\n  status\(""\);\n  void recheck\(\);\n\}\);/);
-  assert.match(script, /if \(tapping && marked\) \{[^}]*const stuck = checkRowOf\(check, row\.key\);\n    if \(stuck !== null\) words\.append\(made\("span", "switches-warning small", checkRowWords\(stuck, row, keyNamer\(page\)\)\)\);/, "the warning goes under the row it's about");
+  assert.match(script, /if \(tapping && marked\) \{[^}]*const stuck = checkRowOf\(check, row\.key\);\n    if \(stuck !== null\) says\.push\(made\("span", "switches-warning small", checkRowWords\(stuck, row, keyNamer\(page\)\)\)\);[^]*?words\.append\(\.\.\.says\);/, "the warning goes under the row it's about");
   assert.ok(script.includes(`function question() {
   if (ask.open || !canApply(waiting.length, check, gate.busy()) || !gate.ask(waiting)) return;
   const words = applyAsk(waiting);
@@ -331,7 +331,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
 }`), "the question is drawn afresh from applyAsk every time: its heading, what happens, its warning, every line with its own warning, the yes; it opens at the top with Not now focused (Enter means no), says when the list runs past the screen, and is forgotten if it can't open");
   assert.equal([...script.matchAll(/ask(?:Question|What|Warning|List|Scroll|Yes)\.(?:textContent|hidden|replaceChildren|append)\b/g)].length, 10, "nothing else draws on the question");
   assert.equal(askScrollWords(20), "All 20 are listed below. Scroll down past the last one to reach the buttons.");
-  assert.match(script, /const tapping = page !== null && page\.tapping && row\.tap;[^]*item\.append\(words, tapping \? flipButton\(row, marked\) : made/, "a button only where the hub says so");
+  assert.match(script, /const tapping = page !== null && page\.tapping && row\.tap;[^]*item\.append\(words, tapping \? flipButton\(row, marked, said\) : made/, "a button only where the hub says so");
   assert.match(script, /button\.disabled = gate\.busy\(\) \|\| \(!marked && toggledWaiting\(waiting, row\) === waiting\);/, "and none can be pressed while one flip is under way, or to mark more than the most");
   assert.match(script, /async function flip\(rows\) \{\n  try \{\n    keep\(waitingKey, null\);\n    keep\(askedKey, [^\n]*\n    render\(\);\n    const said = await runFlip\(/, "the buttons are redrawn disabled before anything is sent");
   assert.match(script, /\n    putBack = said\.includes\(putBackSays\) \? changesOf\(rows\) : \[\];\n    status\(said\);\n/, "a list that was put back is remembered, and any other ending forgets it");
@@ -665,6 +665,9 @@ test("each category is a tile that says how many are on, a tap opens its switche
   assert.equal(panelOf(page, "day").hidden, false, "drawn again, and still open");
   assert.equal(panelOf(page, "day").querySelector(".switches-tap").getAttribute("aria-checked"), "true", "it shows where it will go");
   assert.match(panelOf(page, "day").querySelector(".is-waiting").textContent, /Will switch on when you apply/);
+  const waitingButton = panelOf(page, "day").querySelector(".is-waiting .switches-tap");
+  assert.deepEqual((waitingButton.getAttribute("aria-describedby") ?? "").split(" ").map((/** @type {string} */ id) => page.byId(id)?.textContent), ["Will switch on when you apply"], "read out with the button, which already shows where it will go");
+  assert.equal(panelOf(page, "day").querySelectorAll(".switches-tap")[1].getAttribute("aria-describedby"), null);
   assert.equal(tilesOf(page)[0].textContent, "Your day1 of 2 on, 1 waiting");
   tilesOf(page)[0].click();
   assert.equal(panelOf(page, "day").hidden, true);

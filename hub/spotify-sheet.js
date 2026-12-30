@@ -3,6 +3,7 @@ import { showDip } from "./spotify-dip.js";
 
 export const answerKey = "hub-spotify-answer";
 export const signedOutSays = "Not signed in.";
+export const leavingMostMs = 5_000;
 const authorizeStart = "https://accounts.spotify.com/authorize?";
 
 /**
@@ -96,7 +97,12 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
   let seen = { kind: "unread" };
   let turn = 0;
   let working = false;
+  let ending = false;
   let leaving = false;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let leavingEnds;
+  /** @type {Promise<void>} */
+  let current = Promise.resolve();
 
   const words = () => (seen.kind === "read" ? statusWords(seen.status) : seen.kind === "failed" ? seen.why : "Checking...");
 
@@ -114,7 +120,9 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
     again.hidden = !signedIn;
     signOut.hidden = !signedIn;
     if (!signedIn) dip.hidden = true;
-    for (const button of [start, signIn, again, signOut, finishing]) button.disabled = working;
+    for (const button of [start, signIn, again]) button.disabled = working || ending || leaving;
+    signOut.disabled = working || ending;
+    finishing.disabled = ending;
   }
 
   /**
@@ -159,35 +167,60 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
   /**
    * @param {() => Promise<void>} work
    */
-  async function alone(work) {
-    if (working) return;
+  function alone(work) {
+    if (working) return current;
     working = true;
     draw();
-    try {
-      await work();
-    } finally {
-      working = leaving;
+    current = work().finally(() => {
+      working = false;
       draw();
-    }
+    });
+    return current;
   }
+
+  const stay = () => {
+    if (!leaving) return;
+    clearTimeout(leavingEnds);
+    leaving = false;
+    draw();
+  };
 
   const post = (/** @type {string} */ path, /** @type {unknown} */ body = undefined) => fetch(`/api/spotify/${path}`, body === undefined ? { method: "POST" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 
-  const begin = () => alone(async () => {
+  const begin = () => leaving || ending ? undefined : alone(async () => {
     const response = await post("sign-in");
+    if (ending) return;
     if (response === null) return say("Couldn't reach the hub, so signing in didn't start. Try again in a moment.");
     if (!response.ok) return say(`Couldn't start signing in: ${await reasonOf(response)}.`);
     /** @type {{ url?: unknown } | null} */
     const started = await response.json().catch(() => null);
     if (typeof started?.url !== "string" || !started.url.startsWith(authorizeStart)) return say("The hub gave an address that isn't Spotify's, so it wasn't opened.");
+    if (ending) return;
     leaving = true;
+    leavingEnds = setTimeout(stay, leavingMostMs);
     window.location.assign(started.url);
   });
 
   /**
    * @param {string} search
    */
-  const finish = (search) => alone(async () => {
+  async function finish(search) {
+    if (ending) return;
+    ending = true;
+    draw();
+    try {
+      await current.catch(() => undefined);
+      await alone(() => use(search));
+    } finally {
+      ending = false;
+      draw();
+    }
+  }
+
+  /**
+   * @param {string} search
+   */
+  async function use(search) {
     const answer = answerIn(search);
     if (answer === null) return say("That address has no answer from Spotify in it.");
     say("Finishing the sign-in...");
@@ -204,13 +237,13 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
     if (await read()) say("Signed in to Spotify.");
     else say("Signed in to Spotify, but the hub couldn't be asked again just now.");
     if (seen.kind === "read" && seen.status.signedIn) void showDip(dip, fetch);
-  });
+  }
 
   window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    leaving = false;
-    working = false;
-    draw();
+    if (event.persisted) stay();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) stay();
   });
   start.addEventListener("click", begin);
   signIn.addEventListener("click", begin);
@@ -231,7 +264,7 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
   }));
   paste.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (working) return;
+    if (ending) return;
     let search;
     try {
       search = new URL(address.value.trim()).search;

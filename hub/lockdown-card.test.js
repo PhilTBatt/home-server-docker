@@ -195,3 +195,22 @@ test("a PIN left in the box when it's put away, or when the answer to an undo is
     assert.match(page.text("lockdown-text"), /^If a key leaks/, how);
   }
 });
+
+test("a lockdown that can't be read is never still said to be off, and one that was locked stays open at the top", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/lockdown": open }, hash: "#security" });
+  const said = () => [page.text("lockdown-heading"), page.text("lockdown-state")];
+  const first = () => page.byId("lockdown-card").nextElementSibling === page.byId("security-glance");
+  assert.deepEqual([said(), first()], [["Lockdown, off", ""], false]);
+  page.replies["/api/lockdown"] = offline;
+  await page.pass(31_000);
+  assert.deepEqual([said(), page.byId("lockdown-fold").open], [["Lockdown", "Couldn't reach the API."], false]);
+  page.replies["/api/lockdown"] = locked;
+  await page.pass(31_000);
+  assert.deepEqual([said(), first()], [["Locked down", ""], true]);
+  page.replies["/api/lockdown"] = offline;
+  await page.pass(31_000);
+  assert.deepEqual([said(), first(), page.byId("lockdown-fold").open, page.text("lockdown-text")], [["Lockdown", "Couldn't reach the API."], true, true, "Couldn't reach the API. It was locked down when last read."]);
+  page.replies["/api/lockdown"] = open;
+  await page.pass(31_000);
+  assert.deepEqual([said(), first()], [["Lockdown, off", ""], false]);
+});

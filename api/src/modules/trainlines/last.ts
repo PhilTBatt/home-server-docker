@@ -9,7 +9,7 @@ import type { RunView, TrainExplorer } from "../trainexplorer/explorer.js";
 import type { RunAsk } from "../trainexplorer/run.js";
 import type { OnBoard } from "../trains/change-watch.js";
 import type { LeaveNudge } from "../trains/leave.js";
-import type { MyTrainReader, MyWay } from "../trains/my-train.js";
+import { nightEnds, type MyTrainReader, type MyWay } from "../trains/my-train.js";
 import { canRead } from "./diagram.js";
 import { emptyMap, placeOf, trainOnMap, shownTone, type MapFacts, type TrainMapPage } from "./map-line.js";
 import type { PlacesRead } from "./places.js";
@@ -28,7 +28,7 @@ export type LastJourney = {
   tick(now: Date): Promise<void>;
   page(now: Date): Promise<LastPage>;
   kept(): Promise<{ journeys: number; oldest: string | null } | null>;
-  forget(): Promise<void>;
+  forget(now: Date): Promise<void>;
 };
 export type LastOptions = {
   explorer: TrainExplorer;
@@ -105,6 +105,25 @@ export function runKept(view: RunView): KeptRun | "cancelled" | null {
   if (stops.length > mostLastStops) return null;
   return { stops, left: timeOf(view.stops[from].depart), gotIn: timeOf(view.stops[to].arrive ?? view.stops[to].depart) };
 }
+
+export const forgottenFile = (file: string) => `${file.replace(/\.json$/, "")}-forgotten.json`;
+
+export async function forgetLast(file: string, now: Date): Promise<void> {
+  await rm(file, { force: true });
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  await saveAtomically(forgottenFile(file), `${JSON.stringify({ at: now.getTime() })}\n`);
+}
+
+async function forgottenAt(file: string): Promise<number> {
+  try {
+    const value: unknown = JSON.parse(await readFile(forgottenFile(file), "utf8"));
+    return isObject(value) && Number.isSafeInteger(value.at) ? (value.at as number) : Infinity;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? -Infinity : Infinity;
+  }
+}
+
+const eveningOf = (ms: number) => londonDayOf(ms - nightEnds * 60_000);
 
 export function createLastJourney(options: LastOptions): LastJourney {
   const { explorer } = options;
@@ -191,6 +210,7 @@ export function createLastJourney(options: LastOptions): LastJourney {
     const ask = await options.ask(way, journey.taken, now);
     if (ask === null || ask.to === null) return null;
     const off: SetOff = { way, day: journey.day, leaves: journey.taken, from: ask.from, to: ask.to };
+    if (leftAt(off) <= (await forgottenAt(file))) return null;
     const key = JSON.stringify(off);
     if (logged?.key !== key || now.getTime() >= logged.until) {
       const run = canRead(explorer.client) ? await read(off).catch(() => null) : null;
@@ -207,7 +227,7 @@ export function createLastJourney(options: LastOptions): LastJourney {
         if (kept === null || ask === null || ask.to === null) return;
         const on: SetOff = { way, day: ask.day, leaves, from: ask.from, to: ask.to };
         if (JSON.stringify(kept.on) === JSON.stringify(on)) return;
-        const before = kept.on !== null && (kept.on.way !== way || kept.on.day !== on.day) ? { ...kept.on, run: null } : kept.last;
+        const before = kept.on !== null && (kept.on.way !== way || eveningOf(leftAt(kept.on)) !== eveningOf(leftAt(on))) ? { ...kept.on, run: null } : kept.last;
         next = -Infinity;
         missed = 0;
         await save({ on, last: before });
@@ -216,9 +236,10 @@ export function createLastJourney(options: LastOptions): LastJourney {
       inTurn(async () => {
         const kept = await loaded();
         if (kept === null) return;
-        const wrong = (one: SetOff | null) => one?.way === "home" && one.day === londonDayOf(now.getTime());
-        if (!wrong(kept.on) && !wrong(kept.last)) return;
-        await save(wrong(kept.on) ? { on: null, last: kept.last } : { on: kept.on, last: null });
+        const wrong = (one: SetOff | null) => one?.way === "home" && eveningOf(leftAt(one)) === eveningOf(now.getTime());
+        const riding = kept.on?.way === "home";
+        if (!riding && !wrong(kept.last)) return;
+        await save(riding ? { on: null, last: kept.last } : { on: kept.on, last: null });
       }),
     tick: (now) => inTurn(() => settle(now)),
     page: (now) =>
@@ -252,9 +273,9 @@ export function createLastJourney(options: LastOptions): LastJourney {
         const days = [kept.last?.day, kept.on?.day].filter((day) => day !== undefined).sort();
         return { journeys: days.length, oldest: days[0] === undefined ? null : `${days[0]}T00:00:00.000Z` };
       }),
-    forget: () =>
+    forget: (now) =>
       inTurn(async () => {
-        await rm(file, { force: true });
+        await forgetLast(file, now);
         held = { on: null, last: null };
         logged = null;
         told = false;
@@ -291,15 +312,15 @@ export function lastStore(last: LastJourney, file = lastFile): PersonalStore {
   return {
     id: "last-train",
     title: "Your last train journey",
-    holds: "The last train you told the hub you were on: the day, its stations, when it left and got in and how late, for the map on Travel. While you're on one, that train too",
+    holds: "The last train you told the hub you were on, and the one you're on now: the day, its stations, when it left and got in and how late, for Travel's map. After Forget, only when you forgot it, so the commute log's isn't offered instead",
     kept: "One journey, until the next one or you forget it",
     place: "disk",
     async count() {
       const held = await last.kept();
       return { items: held?.journeys ?? null, unit: "journeys", bytes: await bytesOn([file]), oldest: held?.oldest ?? null };
     },
-    async forget() {
-      await last.forget();
+    async forget(now) {
+      await last.forget(now);
       return "forgot";
     },
   };

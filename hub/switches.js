@@ -109,15 +109,17 @@ function made(tag, className, text) {
 /**
  * @param {SettingRow} row
  * @param {boolean} marked
+ * @param {string} said
  * @returns {HTMLButtonElement}
  */
-function flipButton(row, marked) {
+function flipButton(row, marked, said) {
   const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", ""));
   button.type = "button";
   button.dataset.at = `switch ${row.key}`;
   button.setAttribute("role", "switch");
   button.setAttribute("aria-checked", String(row.on !== marked));
   button.setAttribute("aria-label", row.name);
+  if (said !== "") button.setAttribute("aria-describedby", said);
   button.disabled = gate.busy() || (!marked && toggledWaiting(waiting, row) === waiting);
   button.addEventListener("click", () => mark(row));
   return button;
@@ -138,15 +140,19 @@ function drawRow(row, shared) {
   const flip = tapping ? "" : flipWords(row);
   if (flip !== "") words.append(made("span", "switches-flip small", flip));
   const marked = waiting.some((one) => one.key === row.key);
+  let said = "";
   if (tapping && marked) {
     item.classList.add("is-waiting");
-    words.append(made("span", "switches-mark", markWords(row)));
+    const says = [made("span", "switches-mark", markWords(row))];
     const stuck = checkRowOf(check, row.key);
-    if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row, keyNamer(page))));
+    if (stuck !== null) says.push(made("span", "switches-warning small", checkRowWords(stuck, row, keyNamer(page))));
+    for (const [index, one] of says.entries()) one.id = `switch-says-${index}-${row.key}`;
+    said = says.map((one) => one.id).join(" ");
+    words.append(...says);
   }
   const why = page === null ? "" : whyWords(page, row);
   if (why !== "" && why !== shared) words.append(made("span", "switches-why small", why));
-  item.append(words, tapping ? flipButton(row, marked) : made("span", "switches-value", stateWords(row)));
+  item.append(words, tapping ? flipButton(row, marked, said) : made("span", "switches-value", stateWords(row)));
   return item;
 }
 

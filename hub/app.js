@@ -709,7 +709,7 @@ const trainState = byId("train-state");
 const trainChange = byId("train-change");
 const trainLater = byId("train-later");
 const trainLaterList = byId("train-later-list");
-const homeTrain = createHomeTrain({ box: byId("train-home"), say: byId("train-home-say"), list: byId("train-home-list"), note: byId("train-home-note"), told: (leaves) => offerMyTrain("home", leaves) });
+const homeTrain = createHomeTrain({ box: byId("train-home"), say: byId("train-home-say"), list: byId("train-home-list"), note: byId("train-home-note"), told: (leaves, read) => offerMyTrain("home", leaves, read ? "none" : "unread") });
 const trainTram = byId("train-tram");
 const trainKept = byId("train-kept");
 const leaveText = byId("leave-line");
@@ -3593,7 +3593,7 @@ async function loadTrain() {
   const office = kept.away ? { status: 0, reply: null } : await fetch("/api/office-days", { cache: "no-store", signal: within(cardWaitMs) }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
   if (trainCard.hidden) {
-    offerMyTrain("out", null);
+    offerMyTrain("out", null, "day off");
     onMyWayLate.textContent = "";
     return;
   }
@@ -3607,7 +3607,7 @@ async function loadTrain() {
   trainTram.hidden = true;
   trainChange.hidden = true;
   trainLater.hidden = true;
-  offerMyTrain("out", at === null ? (leg?.leaves ?? null) : null);
+  offerMyTrain("out", at === null ? (leg?.leaves ?? null) : null, read === null || at !== null ? "unread" : "none");
   if (read === null || leg === undefined) {
     trainTime.textContent = "-";
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;

@@ -48,7 +48,7 @@ export function homeTrainWords(train, now) {
 }
 
 /**
- * @param {{ box: HTMLElement, say: HTMLElement, list: HTMLElement, note: HTMLElement, told?: (leaves: string | null) => void }} parts
+ * @param {{ box: HTMLElement, say: HTMLElement, list: HTMLElement, note: HTMLElement, told?: (leaves: string | null, read: boolean) => void }} parts
  */
 export function createHomeTrain({ box, say, list, note, told = () => {} }) {
   let turn = 0;
@@ -57,11 +57,12 @@ export function createHomeTrain({ box, say, list, note, told = () => {} }) {
 
   /**
    * @param {HomeRide | null} ride
+   * @param {boolean} [off]
    */
-  function draw(ride) {
+  function draw(ride, off = false) {
     box.hidden = ride === null || (ride.trains.length === 0 && ride.on === null);
     const now = londonMinutes(Date.now());
-    told(ride?.on ?? ride?.trains.find((train) => !hasGone(train, now))?.leaves ?? null);
+    told(ride?.on ?? ride?.trains.find((train) => !hasGone(train, now))?.leaves ?? null, ride !== null || off);
     const rows = (ride?.trains ?? []).map((train) => ({ train, words: homeTrainWords(train, now), on: train.leaves === ride?.on }));
     const next = JSON.stringify([ride?.on ?? null, rows.map(({ train, words }) => [train.leaves, words])]);
     if (next === drawn) return;
@@ -133,7 +134,7 @@ export function createHomeTrain({ box, say, list, note, told = () => {} }) {
     const mine = turn;
     const response = await fetch(route, { cache: "no-store", signal: within(waitMs) }).catch(() => null);
     const reply = /** @type {unknown} */ (response?.ok ? await response.json().catch(() => null) : null);
-    if (mine === turn) draw(isHomeRide(reply) ? reply : null);
+    if (mine === turn) draw(isHomeRide(reply) ? reply : null, response?.status === 404);
   }
 
   return { load, forget: () => (turn += 1, draw(null)) };

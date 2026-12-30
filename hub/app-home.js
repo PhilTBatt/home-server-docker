@@ -58,7 +58,7 @@ export function diaryOf(reply, now) {
 }
 
 /**
- * @typedef {{ name: string, line: string, more: string, waiting: boolean, quiet: { chip: string } | null }} TodaySaid
+ * @typedef {{ name: string, line: string, more: string, trouble: string, waiting: boolean, quiet: { chip: string } | null }} TodaySaid
  */
 
 /**
@@ -67,23 +67,25 @@ export function diaryOf(reply, now) {
  * @returns {TodaySaid}
  */
 export function todayOf(seen, now) {
-  const says = (/** @type {string} */ line, /** @type {Partial<TodaySaid>} */ more = {}) => ({ name: "Today", line, more: "", waiting: false, quiet: null, ...more });
+  const says = (/** @type {string} */ line, /** @type {Partial<TodaySaid>} */ more = {}) => ({ name: "Today", line, more: "", trouble: "", waiting: false, quiet: null, ...more });
   if (seen === undefined) return says("Loading...", { waiting: true });
   if (seen === null) return says("Couldn't read the hub");
   const reply = /** @type {CalendarReply} */ (seen.read);
   const { line, trouble } = diaryOf(reply, now);
-  if (trouble !== "") return says(trouble);
   const today = reply.days.find((day) => day.date === reply.today);
   const events = today?.events ?? [];
   const unlisted = today?.more ?? 0;
   const ahead = events.filter((event) => event.allDay || Date.parse(event.end) > now);
   const timed = ahead.filter((event) => !event.allDay);
   const next = timed.find((event) => Date.parse(event.start) > now) ?? timed[0] ?? ahead[0];
+  if (next === undefined && trouble !== "") return says(trouble);
   if (next === undefined) return unlisted > 0 ? says(line) : says(events.length === 0 ? line : "All done", { quiet: { chip: events.length === 0 ? "No plans" : "Plans done" } });
   const [only] = diaryOf({ ...reply, days: [{ date: reply.today, events: [next], more: 0 }] }, now).rows;
   const others = ahead.length - 1 + unlisted;
   const name = next.allDay ? "Today" : Date.parse(next.start) > now ? only.time : "Now";
-  return says(only.name, { name, more: others === 0 ? "" : `+${others} more` });
+  const unread = reply.accounts.filter((one) => one.state !== "ok");
+  const which = reply.source.why === null && unread.length === 1 && unread[0].label !== null ? unread[0].label : "every calendar";
+  return says(only.name, { name, more: others === 0 ? "" : `+${others} more`, trouble: trouble === "" ? "" : `Couldn't read ${which}` });
 }
 
 /**
@@ -193,6 +195,9 @@ export function createHome(deps) {
 
   const diary = tile("diary", "calendar", "Today", "calendar", () => deps.open("calendar", { page: "calendar", view: "calendar" }));
   const others = made("span", "now-more");
+  const unread = made("span", "now-unread");
+  unread.hidden = true;
+  /** @type {HTMLElement} */ (diary.querySelector(".pic-words")).append(" ", unread);
   diary.append(others);
   const sky = tile("sky", "weather", "Weather", "cloud", () => deps.open("weather", { page: "weather", view: null }));
   const job = tile("job", "workshop", "The print", "printer", () => deps.go({ page: "workshop", view: "print" }));
@@ -236,8 +241,12 @@ export function createHome(deps) {
     const said = todayOf(seen, now());
     diary.hidden = !deps.on("calendar-card") || deps.calm();
     say(diary, said.name, said.line, "calendar");
-    diary.setAttribute("aria-label", [said.name === "Today" ? "" : "Today", said.name, said.line, said.more].filter((one) => one !== "").join(", "));
+    diary.setAttribute("aria-label", [said.name === "Today" ? "" : "Today", said.name, said.line, said.more, said.trouble].filter((one) => one !== "").join(", "));
     if (others.textContent !== said.more) others.textContent = said.more;
+    unread.hidden = said.trouble === "";
+    if (unread.textContent !== said.trouble) unread.textContent = said.trouble;
+    const only = got !== null && got.trouble !== "" && said.trouble === "";
+    diary.classList.toggle("now-wrong", only);
     const box = byId("day-diary");
     const wrong = got === null ? (seen === null && deps.on("calendar-card") ? "Couldn't load the calendar." : "") : got.trouble;
     const problem = byId("day-diary-wrong");
@@ -247,7 +256,7 @@ export function createHome(deps) {
     drawRows(byId("day-diary-rows"), got === null ? [] : got.rows);
     byId("day-diary-fold").hidden = got === null || got.rows.length === 0;
     byId("day-diary-count").textContent = got === null ? "" : `${got.line} today`;
-    byId("day-diary-next").textContent = got === null || got.rows.length === 0 ? "" : said.quiet !== null ? "All done" : got.trouble !== "" ? "" : said.name === "Today" ? said.line : `${said.name} ${said.line}`;
+    byId("day-diary-next").textContent = got === null || got.rows.length === 0 ? "" : said.quiet !== null ? "All done" : only ? "" : said.name === "Today" ? said.line : `${said.name} ${said.line}`;
   }
 
   function drawNow() {

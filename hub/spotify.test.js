@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pageReplies } from "./page-replies.js";
-import { answerIn, answerKey, isSignInStatus, statusWords } from "./spotify-sheet.js";
+import { answerIn, answerKey, isSignInStatus, leavingMostMs, statusWords } from "./spotify-sheet.js";
 
 const html = readFileSync(new URL("./spotify.html", import.meta.url), "utf8");
 const out = { signedIn: false, scopes: null, signedInAt: null, refreshedAt: null, signingIn: false, problem: null };
@@ -212,6 +212,37 @@ test("a second tap while Spotify is opening starts nothing new, and coming Back 
   page.view.dispatchEvent({ type: "pageshow", persisted: true });
   await page.settle();
   assert.equal(page.byId("spotify-start").disabled, false);
+});
+
+test("a sign-in that never leaves the page gives its button back after a moment, or as soon as he's back, and the paste box works all along", async () => {
+  const page = await listen(out, { "POST /api/spotify/sign-in": { url: authorize }, "POST /api/spotify/callback": {} });
+  const off = () => ["spotify-start", "spotify-sign-in", "spotify-finish"].map((id) => page.byId(id).disabled);
+  await page.click("spotify-start");
+  assert.deepEqual(off(), [true, true, false]);
+  await page.pass(leavingMostMs + 100);
+  assert.deepEqual(off(), [false, false, false]);
+  await page.click("spotify-start");
+  assert.deepEqual([page.view.left.length, off()], [2, [true, true, false]]);
+  page.page.dispatchEvent({ type: "visibilitychange" });
+  assert.deepEqual(off(), [false, false, false]);
+  await page.click("spotify-start");
+  page.byId("spotify-address").value = "https://hub.home/spotify.html?state=abc&code=def";
+  page.byId("spotify-paste").requestSubmit();
+  await page.settle();
+  assert.equal(page.asked("/api/spotify/callback", "POST"), 1);
+});
+
+test("an address pasted while a sign-in is still starting is used, and the page doesn't go off to Spotify under it", async () => {
+  /** @type {(value: unknown) => void} */
+  let answer = () => {};
+  const page = await listen(out, { "POST /api/spotify/sign-in": () => new Promise((resolve) => (answer = resolve)), "POST /api/spotify/callback": {} });
+  await page.click("spotify-start");
+  page.byId("spotify-address").value = "https://hub.home/spotify.html?state=abc&code=def";
+  page.byId("spotify-paste").requestSubmit();
+  await page.settle();
+  answer({ url: authorize });
+  await page.settle();
+  assert.deepEqual([page.asked("/api/spotify/callback", "POST"), page.view.left, page.byId("spotify-start").disabled], [1, [], false]);
 });
 
 test("an answer the hub turned away before using it stays in the box, with why", async () => {

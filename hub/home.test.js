@@ -192,6 +192,7 @@ test("the reminders' tile counts today's and says the next one, then the next on
   assert.deepEqual(words(remindersTile([], at)), ["Nothing coming up."]);
   const lost = (/** @type {number} */ days) => new Date(at.getTime() - days * 86_400_000).toISOString();
   assert.deepEqual(words(remindersTile([], at, lost(20))), ["Your reminders' file was damaged, so any you'd set are gone"], "never nothing coming up, when what was coming up was lost");
+  assert.deepEqual([remindersTile([], at, lost(20))[0].is, remindersTile(today, at, lost(1)).at(-1)?.is], ["look", "look"], "a warning is shown whole, where a plain line stops after two");
   assert.equal(words(remindersTile(today, at, lost(1))).at(-1), "Older ones were lost");
   assert.equal(words(remindersTile(today, at, lost(8))).includes("Older ones were lost"), false, "said for a week beside new ones");
 });

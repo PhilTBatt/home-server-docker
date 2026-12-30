@@ -40,13 +40,11 @@ function standInClient(now: () => number, limits?: { minute: number; hour: numbe
 
 function counting(client: RttClient): { client: RttClient; services: () => number } {
   let services = 0;
-  return {
-    client: { ...client, service: async (identity, date) => {
-      services += 1;
-      return client.service(identity, date);
-    } },
-    services: () => services,
-  };
+  const counted = (one: RttClient): RttClient => ({ ...one, service: async (identity, date) => {
+    services += 1;
+    return one.service(identity, date);
+  }, reserving: (spare) => counted(one.reserving?.(spare) ?? one) });
+  return { client: counted(client), services: () => services };
 }
 
 function journeyAsk(extra: Partial<JourneyAsk> = {}): JourneyAsk {
@@ -529,7 +527,27 @@ test("the phone's map left open for an hour reads no more than the wall's, and w
   held = 75;
   assert.deepEqual([(await low.look(phoneAsk, false)).trains.length, asked], [1, before], "one he's just looked up is drawn from what's kept");
   time.pass(4);
-  assert.deepEqual([(await low.look(phoneAsk, false)).trains[0].dot?.asOf, asked], [londonAsOf(time.now() - 4 * 60_000), before], "then as it last was, with its time");
+  const stale = await low.look(phoneAsk, false);
+  assert.deepEqual([stale.trains[0].dot?.asOf, stale.why, asked], [londonAsOf(time.now() - 4 * 60_000), heldBack, before], "then as it last was, with its time and why it's no newer");
+  held = 0;
+  time.pass(4);
+  const again = await low.look(phoneAsk, false);
+  assert.deepEqual([again.why, again.trains[0].dot?.asOf], [null, londonAsOf(time.now())]);
+});
+
+test("a look that starts with one read to spare stops at the reserve part-way instead of going past it", async () => {
+  const time = clock(at(8 * 60 + 20));
+  let asked = 0;
+  const standIn = createRttStandIn(time.now);
+  const budget = createBudget(time.now);
+  const client = createRttClient(standInRtt, { fetcher: async (...sent) => {
+    asked += 1;
+    return standIn(...sent);
+  }, now: time.now, budget });
+  const base = budget.reserve();
+  budget.addReserve(() => 79 - base);
+  const page = await createTrainMap(createTrainExplorer(client, { now: time.now }), placesReader([async () => standInPlaces()]), { now: time.now }).look(phoneAsk, false);
+  assert.deepEqual([asked, page.trains.length, page.why], [1, 0, heldBack]);
 });
 
 function londonAsOf(ms: number): string {

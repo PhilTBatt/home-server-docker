@@ -233,6 +233,8 @@ function input(id) {
 export const partsFirst = 12;
 /** @type {ReturnType<typeof createSeeAll> | null} */
 let seeAll = null;
+/** @type {string | null} */
+let addedId = null;
 /** @type {PartsView | null} */
 let shownView = null;
 /** @type {string | null} */
@@ -289,8 +291,7 @@ function draw() {
   part("parts-summary").textContent = summaryText(shownView);
   for (const id of ["parts-filter-label", "parts-filter"]) part(id).hidden = shownView.parts.length === 0;
   const fits = filtered(shownView.parts, input("parts-filter").value);
-  const few = seeAll !== null && seeAll.shown(fits).length < fits.length;
-  const items = fits.filter((one, index) => !few || index < partsFirst || one.missing).map((one) => {
+  const items = (seeAll === null ? fits : seeAll.shown(fits, (one) => one.missing || one.id === addedId)).map((one) => {
     const item = document.createElement("li");
     item.className = one.missing ? "parts-item parts-missing" : "parts-item";
     const words = document.createElement("div");
@@ -477,6 +478,10 @@ async function save() {
     const { status, reply, before } = adding ? await ask("", "POST", made.body, formKey.keyFor(JSON.stringify(made.body)), within(saveWaitMs)) : await ask(`/${id}`, "PATCH", made.body, undefined, within(saveWaitMs));
     if (status !== 200 && status !== 201) return notSaved(sent, `Couldn't save it: ${errorText(reply, status)}.`);
     if (adding) formKey.answered();
+    if (adding && isObject(reply) && isPart(reply.part)) {
+      addedId = reply.part.id;
+      if (filtered([reply.part], input("parts-filter").value).length === 0) input("parts-filter").value = "";
+    }
     if (isObject(reply)) takeView(reply.view, before);
     done(sent, status === 201 ? "Added to the drawer." : "Saved.", adding);
   } catch {

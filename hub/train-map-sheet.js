@@ -29,6 +29,8 @@ export const awayWords = "The hub didn't answer.";
 export const staleWords = "The hub didn't answer, so this is how it last was.";
 export const nothingWords = "No train chosen. Look one up in Any train, or ask Jarvis to watch one.";
 export const noNextWords = "None of your trains is coming up on the hub's boards.";
+export const unreadNextWords = "The hub couldn't read your trains, so it can't say if one is coming up.";
+export const dayOffWords = "It isn't an office day, so the hub hasn't looked for your trains.";
 export const noLastWords = "No journey kept yet. Tap On my way, or say which train home you're on, and it'll be here once it's in.";
 export const lastDamagedWords = "The hub's file of your last journey is damaged. Forget it under What the hub knows about me to start again.";
 export const unbuiltWords = "The map couldn't be opened. If it stays like this, the hub's pages need building: on the server, run bash host/hub-build.sh";
@@ -167,6 +169,9 @@ let sheets = null;
 let on = false;
 /** @type {{ asked: TrainAsk | null, out: MineAsk | null, home: MineAsk | null }} */
 const asks = { asked: null, out: null, home: null };
+/** @typedef {"none" | "unread" | "day off"} WhyNone */
+/** @type {{ out: WhyNone, home: WhyNone }} */
+const whyNone = { out: "unread", home: "unread" };
 /** @type {TrainAsk | MineAsk | LastAsk | null} */
 let ask = null;
 /** @type {LastPage | null} */
@@ -177,6 +182,7 @@ let page = null;
 let map = null;
 let opening = false;
 let fitted = "";
+let legendDrawn = "";
 let chosen = 0;
 let turn = 0;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -200,6 +206,7 @@ function clear() {
   page = null;
   last = null;
   fitted = "";
+  legendDrawn = "";
   chosen = 0;
   part("txm-canvas").replaceChildren();
   part("txm-trains").replaceChildren();
@@ -241,6 +248,10 @@ function drawWords(words) {
   const legend = journey === null ? view.legend.map((one) => ({ tone: one.tone, lines: [one.text, one.sub] })) : page.trains.map((train) => ({ tone: train.tone, lines: lastWords(journey, train) }));
   chosen = Math.min(chosen, Math.max(0, legend.length - 1));
   part("txm-credit").textContent = view.credit;
+  const drawing = JSON.stringify(legend);
+  if (drawing === legendDrawn) return;
+  legendDrawn = drawing;
+  const focused = [...part("txm-trains").querySelectorAll("button")].findIndex((button) => button === document.activeElement);
   part("txm-trains").replaceChildren(...legend.map((one, i) => {
     const row = document.createElement("li");
     const button = document.createElement("button");
@@ -263,6 +274,7 @@ function drawWords(words) {
     row.append(button);
     return row;
   }));
+  if (focused !== -1) part("txm-trains").querySelectorAll("button")[Math.min(focused, legend.length - 1)]?.focus({ preventScroll: true });
 }
 
 /**
@@ -359,7 +371,7 @@ function show(next) {
   part("txm-last").setAttribute("aria-pressed", String(isLast));
   if (next !== null) return void look(turn);
   part("txm-frame").hidden = true;
-  say(noNextWords);
+  say(whyNone.out === "day off" ? dayOffWords : [whyNone.out, whyNone.home].includes("unread") ? unreadNextWords : noNextWords);
 }
 
 /**
@@ -383,8 +395,10 @@ export function offerAskedTrain(train) {
 /**
  * @param {"out" | "home"} way
  * @param {string | null} leaves
+ * @param {WhyNone} [why]
  */
-export function offerMyTrain(way, leaves) {
+export function offerMyTrain(way, leaves, why = "none") {
+  whyNone[way] = why;
   asks[way] = leaves === null ? null : { mine: way, at: leaves };
 }
 

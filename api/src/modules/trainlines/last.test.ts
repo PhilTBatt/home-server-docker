@@ -15,7 +15,7 @@ import { createTrainExplorer, type RunView } from "../trainexplorer/explorer.js"
 import { createOnBoard } from "../trains/change-watch.js";
 import { trainsLocked } from "../trains/routes.js";
 import type { MyWay } from "../trains/my-train.js";
-import { createLastJourney, lastStore, readLastFile, runKept, withLastTake, withLastTap, type LastOptions, type LastPage } from "./last.js";
+import { createLastJourney, forgottenFile, lastStore, readLastFile, runKept, withLastTake, withLastTap, type LastOptions, type LastPage } from "./last.js";
 import { createTrainMap } from "./map-line.js";
 import { placesReader } from "./places.js";
 import { lastTrainGuest, lastTrainOff, phoneMapOnly, trainLinesRoutes } from "./routes.js";
@@ -109,6 +109,47 @@ test("a run whose arrival was never reported says so rather than claiming a time
   await last.note("out", "08:33", go(12, 4));
   await last.undo(go(12, 5));
   assert.equal((await last.page(go(12, 6))).journey?.leaves, "08:33", "only the way home can be taken back");
+});
+
+test("a train home either side of midnight is taken back the same evening, and changing to a later one doesn't keep the first", async (t) => {
+  const evening = async () => {
+    const made = await maker(t);
+    const options: LastOptions = { explorer: made.explorer, places, file: made.file, ask: async (_way, leaves) => ({ from: "XEB", at: leaves, day: leaves < "03:00" ? "2026-03-11" : day, to: "XGL" }), changes: () => false };
+    return { last: createLastJourney(options), read: async () => JSON.parse(await readFile(made.file, "utf8")) as unknown };
+  };
+  const after = await evening();
+  await after.last.note("home", "00:05", at(23, 50));
+  await after.last.undo(at(23, 55));
+  assert.deepEqual(await after.read(), { on: null, last: null });
+  const before = await evening();
+  await before.last.note("home", "23:40", at(23, 35));
+  await before.last.undo(at(24, 2));
+  assert.deepEqual(await before.read(), { on: null, last: null });
+  const changed = await evening();
+  await changed.last.note("home", "23:40", at(23, 35));
+  await changed.last.note("home", "00:05", at(23, 50));
+  await changed.last.undo(at(24, 2));
+  assert.deepEqual(await changed.read(), { on: null, last: null });
+  const kept = await evening();
+  await kept.last.note("home", "00:05", at(23, 50));
+  await kept.last.tick(at(26, 50));
+  assert.equal((await kept.last.kept())?.journeys, 1);
+  await kept.last.undo(at(26, 55));
+  assert.equal((await kept.last.kept())?.journeys, 0, "one already kept that evening goes too");
+});
+
+test("forgetting it means the commute log's own isn't offered in its place, a restart included, until he makes another journey", async (t) => {
+  let logged = { day, way: "morning", taken: "08:33", by: "tap" } as CommuteJourney;
+  const { last, again, file, go } = await maker(t, { logged: async () => logged });
+  assert.equal((await last.page(go(12))).journey?.leaves, "08:33");
+  await last.forget(go(12, 1));
+  assert.deepEqual([(await last.page(go(12, 2))).journey, (await again().page(go(12, 3))).journey], [null, null]);
+  assert.deepEqual(JSON.parse(await readFile(forgottenFile(file), "utf8")), { at: at(12, 1).getTime() }, "only when, never a journey");
+  await assert.rejects(stat(file), /ENOENT/);
+  logged = { ...logged, taken: "12:33" };
+  assert.equal((await last.page(go(20))).journey?.leaves, "12:33");
+  await writeFile(forgottenFile(file), "oops");
+  assert.equal((await last.page(go(20, 1))).journey, null, "not offered when it can't tell");
 });
 
 test("before the first one's kept, the commute log's own is offered as most likely, never as sure, and only from a tap", async (t) => {

@@ -205,9 +205,10 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
 
   const watchedKeys = (guest: boolean) => (guest ? [] : watchedNow().map((one) => `${one.identity}|${one.date}`));
 
-  const looks = new Map<string, KeptPage<TrainMapPage>>();
-  const lookFor = (key: string): KeptPage<TrainMapPage> => {
-    const held = looks.get(key) ?? createKeptPage<TrainMapPage>((page) => (page.why === null ? pageRereadMs : missedAgainMs), now);
+  type Look = { kept: KeptPage<TrainMapPage>; why: string | null };
+  const looks = new Map<string, Look>();
+  const lookFor = (key: string): Look => {
+    const held = looks.get(key) ?? { kept: createKeptPage<TrainMapPage>((page) => (page.why === null ? pageRereadMs : missedAgainMs), now), why: null };
     looks.delete(key);
     looks.set(key, held);
     if (looks.size > mostLooks) looks.delete(looks.keys().next().value as string);
@@ -223,7 +224,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
     let run: RunView | null = null;
     if (ask !== null) {
       try {
-        run = await explorer.run(ask, guest, canRead(client) ? client : reserved(client, Infinity));
+        run = await explorer.run(ask, guest, reserved(client, canRead(client) ? "page" : Infinity));
         trains.push(runOnMap(known, run, at));
       } catch (error) {
         why = error instanceof RttError && error.reserve ? heldBack : whyNot(error);
@@ -248,9 +249,15 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
     async summary(guest) {
       return summaryOf((await build(guest)).page);
     },
-    look: (ask, guest) => {
+    async look(ask, guest) {
       const key = `${guest}|${JSON.stringify(ask)}|${watchedKeys(guest).join(",")}`;
-      return lookFor(key).read(key, () => lookAgain(ask, guest), (page) => page.why === null);
+      const held = lookFor(key);
+      const page = await held.kept.read(key, async () => {
+        const fresh = await lookAgain(ask, guest);
+        held.why = fresh.why;
+        return fresh;
+      }, (one) => one.why === null);
+      return held.why === null ? page : { ...page, why: held.why };
     },
   };
 }

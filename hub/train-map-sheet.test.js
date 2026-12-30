@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { phoneLayers, phoneStyle, smallerText } from "./phone-geo.js";
-import { awayWords, lastDamagedWords, lastWords, lookingWords, mapAddress, mapEveryMs, mapHook, mapRoom, mapSideMost, namedStops, noLastWords, noNextWords, nothingWords, readLastPage, staleWords, unbuiltWords } from "./train-map-sheet.js";
+import { awayWords, dayOffWords, lastDamagedWords, lastWords, lookingWords, mapAddress, mapEveryMs, mapHook, mapRoom, mapSideMost, namedStops, noLastWords, noNextWords, nothingWords, readLastPage, staleWords, unbuiltWords, unreadNextWords } from "./train-map-sheet.js";
 import { mapStyle, mapTones, overlayLayers } from "./wall-geo.js";
 import { readTrainMapPage } from "./wall-trainlines.js";
 
@@ -25,7 +25,7 @@ const run = { standIn: false, train: { headcode: "2A10", operator: null, departs
 const address = "/api/train-lines/phone?from=XAC&at=08%3A33&day=today";
 
 /**
- * @param {{ features?: Record<string, unknown>, replies?: Record<string, any>, built?: boolean }} [more]
+ * @param {{ features?: Record<string, unknown>, replies?: Record<string, any>, built?: boolean, caches?: unknown }} [more]
  */
 async function phone(more = {}) {
   /** @type {any[]} */
@@ -39,7 +39,7 @@ async function phone(more = {}) {
   const page = await openPage({
     features: { trains: true, trainExplorer: true, trainMap: true, modes: true, ...more.features },
     replies: { ...pageReplies(), "/api/train-explorer/run": run, [address]: good, ...more.replies },
-    around: { [mapHook]: async () => {
+    around: { ...(more.caches === undefined ? {} : { caches: more.caches }), [mapHook]: async () => {
       loads += 1;
       if (more.built === false) throw new Error("not built");
       return { createGeoMap };
@@ -213,7 +213,7 @@ test("Travel's Now has one Map button: it opens on the train home, else the card
   assert.equal(askedFor(page, own), 1, "the card's next train when there's none home");
 });
 
-test("with no train of his coming the Map button opens on his last journey, and Next says there's none", async () => {
+test("with no train of his known the Map button opens on his last journey, and Next says they weren't read", async () => {
   const { page, trains } = await phone({ features: { trains: false }, replies: { [lastAddress]: lastPage } });
   await page.open("travel/plan");
   assert.equal(page.shown("train-card"), false);
@@ -222,7 +222,7 @@ test("with no train of his coming the Map button opens on his last journey, and 
   assert.deepEqual([switched(page), trains()[0][0]], [["false", "true"], "The 17:14 from Alpha Central"]);
   await page.click("txm-next");
   await page.settle();
-  assert.deepEqual([switched(page), trains(), page.text("txm-status"), page.shown("txm-frame")], [["true", "false"], [], noNextWords, false]);
+  assert.deepEqual([switched(page), trains(), page.text("txm-status"), page.shown("txm-frame")], [["true", "false"], [], unreadNextWords, false]);
   page.replies[lastAddress] = { ...lastPage, journey: null, map: { ...good, state: "none", trains: [] } };
   const say = async () => {
     await page.click("txm-last");
@@ -236,6 +236,51 @@ test("with no train of his coming the Map button opens on his last journey, and 
   assert.deepEqual(await say(), [lastDamagedWords, false, 0]);
   page.replies[lastAddress] = replied(409, { error: "Your last journey is hidden while guests are here" });
   assert.deepEqual(await say(), ["Your last journey is hidden while guests are here.", false, 0]);
+});
+
+test("Next says none is coming only when the boards were read and had none: not when they failed, are the copy the phone kept, or it's a day at home", async () => {
+  const empty = { ...pageReplies()["/api/trains"], departures: [] };
+  const next = async (/** @type {Record<string, any>} */ replies, /** @type {(page: Page) => Promise<void>} */ then = async () => {}) => {
+    /** @type {Map<string, string>} */
+    const store = new Map();
+    const caches = { open: async () => ({ put: async (/** @type {string} */ key, /** @type {Response} */ response) => void store.set(key, await response.text()), match: async (/** @type {string} */ key) => (store.has(key) ? new Response(store.get(key)) : undefined) }), delete: async () => true, keys: async () => [] };
+    const { page } = await phone({ caches, replies: { "/api/trains": empty, "/api/trains/home": { trains: [], on: null }, [lastAddress]: lastPage, ...replies } });
+    await page.open("travel");
+    await page.settle();
+    await then(page);
+    await page.click("txm-now");
+    await page.settle();
+    await page.click("txm-next");
+    await page.settle();
+    return page.text("txm-status");
+  };
+  assert.equal(await next({}), noNextWords);
+  assert.equal(await next({ "/api/trains/home": replied(404, { error: "off" }) }), noNextWords, "trains home switched off isn't a failure");
+  assert.equal(await next({ "/api/trains": offline }), unreadNextWords);
+  assert.equal(await next({ "/api/trains": replied(502, { error: "no board" }) }), unreadNextWords);
+  assert.equal(await next({ "/api/trains/home": offline }), unreadNextWords);
+  const copied = await next({ "/api/trains": pageReplies()["/api/trains"] }, async (page) => {
+    page.replies["/api/trains"] = offline;
+    await page.pass(125_000, 1_000);
+    assert.equal(page.shown("train-kept"), true, "the phone's copy is up");
+  });
+  assert.equal(copied, unreadNextWords);
+  const day = { day: "2026-12-30", weekday: "wed", office: false, oneOff: false };
+  assert.equal(await next({ "/api/office-days": { days: ["tue"], today: day, tomorrow: day } }), dayOffWords);
+});
+
+test("a refresh leaves the trains' buttons alone when nothing's changed, and keeps the one in hand when it has", async () => {
+  const { page, find, map } = await phone({ replies: { [address]: { ...good, trains: [asked, watched] } } });
+  await find();
+  await map();
+  const buttons = () => page.byId("txm-trains").querySelectorAll("button");
+  const second = buttons()[1];
+  second.focus();
+  await page.pass(mapEveryMs + 10, 1_000);
+  assert.deepEqual([buttons()[1] === second, page.view.document.activeElement === second], [true, true]);
+  page.replies[address] = { ...good, trains: [asked, { ...watched, dot: { ...watched.dot, asOf: "08:39" } }] };
+  await page.pass(mapEveryMs + 10, 1_000);
+  assert.deepEqual([buttons()[1] === second, page.view.document.activeElement === buttons()[1]], [false, true]);
 });
 
 test("a last journey is worded in the past, and what isn't known is said: a guess, only the ends, no reported arrival, the change", () => {

@@ -32,7 +32,7 @@ import { scenesFile } from "../scenes/scenes.js";
 import { readingsFile } from "../sensors/sensors.js";
 import { sharedFile } from "../shared/shared.js";
 import { favouritesFile } from "../stations/favourites.js";
-import { lastFile } from "../trainlines/last.js";
+import { forgetLast, lastFile } from "../trainlines/last.js";
 import { platformsFile } from "../trainexplorer/platforms.js";
 import { monthTallyFile } from "../wall/month-tally.js";
 import { footballNoForget, guidesNoForget, type StoreParts } from "./setup.js";
@@ -85,7 +85,7 @@ export function leftovers(files: LeftoverFiles = {}): Leftover[] {
     { id: "house-map", title: "Your house map", paths: [files.houseMap ?? defaultHouseMapFile] },
     { id: "train-platforms", title: "Usual platforms", paths: [files.platforms ?? platformsFile] },
     { id: "station-favourites", title: "Your favourite stations", paths: [files.stationFavourites ?? favouritesFile] },
-    { id: "last-train", title: "Your last train journey", paths: [files.lastTrain ?? lastFile] },
+    { id: "last-train", title: "Your last train journey", paths: [files.lastTrain ?? lastFile], forget: () => forgetLast(files.lastTrain ?? lastFile, new Date()) },
     { id: "scenes", title: "Your room scenes", paths: [files.scenes ?? scenesFile] },
     { id: "sensors", title: "Your sensor boards' readings", paths: [files.sensorReadings ?? readingsFile], holds: sensorsLeftHolds },
     { id: "model-search", title: "Your last model search", paths: [files.modelPictures ?? join(dataDir, modelPicturesFolder)] },

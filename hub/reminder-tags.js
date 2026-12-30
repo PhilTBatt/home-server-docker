@@ -137,7 +137,7 @@ export const asideOnTileMs = 7 * 86_400_000;
 export function remindersTile(reminders, now, aside = null) {
   const at = typeof aside === "string" ? Date.parse(aside) : Number.NaN;
   const face = remindersFace(reminders, now, Number.isFinite(at));
-  return at > now.getTime() - asideOnTileMs && face.length > 1 ? [...face, { is: "line", text: "Older ones were lost" }] : face;
+  return at > now.getTime() - asideOnTileMs && face.length > 1 ? [...face, { is: "look", text: "Older ones were lost" }] : face;
 }
 
 /**
@@ -156,5 +156,5 @@ function remindersFace(reminders, now, lost) {
   if (next !== undefined) return [{ is: "title", text: next.text }, { is: "line", text: `${next.time}${next.sub === "" ? "" : `, ${next.sub}`}` }];
   const waiting = rows("Set for later");
   if (waiting.length > 0) return [{ is: "title", text: waiting[0].text }, { is: "line", text: waiting[0].tag }];
-  return [lost ? { is: "line", text: "Your reminders' file was damaged, so any you'd set are gone" } : { is: "quiet", text: "Nothing coming up.", chip: "No reminders" }];
+  return [lost ? { is: "look", text: "Your reminders' file was damaged, so any you'd set are gone" } : { is: "quiet", text: "Nothing coming up.", chip: "No reminders" }];
 }

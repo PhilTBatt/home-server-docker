@@ -113,8 +113,10 @@ export function lockdownCard(parts, deps = {}) {
   };
   /** @param {string} line */
   const unread = (line) => {
-    say(line);
+    say(locked ? `${line} It was locked down when last read.` : line);
+    parts.heading.textContent = "Lockdown";
     parts.state.textContent = line;
+    if (locked) parts.fold.open = true;
     deps.looked?.("unread");
   };
   /**
