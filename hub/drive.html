@@ -17,22 +17,26 @@
     <button id="drv-open" class="drv-open" type="button" hidden>Menu</button>
     <button id="drv-film" class="drv-open drv-film" type="button" aria-pressed="false" hidden>Record</button>
     <button id="drv-turn" class="drv-open drv-turn" type="button" hidden>Turn picture</button>
-    <button id="drv-hand-back" class="drv-open" type="button" hidden>Buttons, no picture</button>
+    <button id="drv-hand-back" class="drv-open" type="button" hidden>Back to the buttons</button>
     <section id="drv-hand" class="drv-hand" aria-label="The Nunchuk" hidden>
+      <button id="drv-hand-view" class="drv-hand-view" type="button">
+        <canvas id="drv-hand-shot" class="drv-hand-shot"></canvas>
+        <span id="drv-hand-none" class="drv-hand-none"></span>
+        <span class="drv-hand-full">Full screen</span>
+      </button>
       <div class="drv-hand-says" role="status">
         <p id="drv-hand-big" class="drv-hand-big"></p>
         <p id="drv-hand-small" class="drv-hand-small"></p>
       </div>
       <button id="drv-hand-stop" class="drv-hand-stop" type="button">Stop</button>
+      <div class="drv-go">
+        <button id="drv-hand-menu" class="drv-other" type="button">Menu</button>
+        <button id="drv-hand-film" class="drv-other drv-film" type="button" aria-pressed="false">Record</button>
+      </div>
       <p id="drv-hand-facts" class="drv-hand-small"></p>
       <p id="drv-hand-sight" class="drv-hand-small"></p>
       <h2 id="drv-hand-set" class="drv-hand-set"></h2>
       <dl id="drv-hand-does" class="drv-hand-does" aria-labelledby="drv-hand-set"></dl>
-      <div class="drv-go">
-        <button id="drv-hand-menu" class="drv-other" type="button">Menu</button>
-        <button id="drv-hand-film" class="drv-other drv-film" type="button" aria-pressed="false">Record</button>
-        <button id="drv-hand-picture" class="drv-other" type="button">Show the picture here</button>
-      </div>
     </section>
     <button id="drv-again" class="drv-again" type="button" hidden>Run the pretend robot here</button>
     <section id="drv-wander" class="drv-wander" aria-label="Driving itself" hidden>
