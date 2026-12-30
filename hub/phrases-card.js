@@ -147,6 +147,8 @@ export function phrasesNote(view) {
   return `${view.phrases.length === 1 ? "1 thing" : `${view.phrases.length} things`} his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Say one your own way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things. A few, like lockdown, need the words here.`;
 }
 
+const wordsOnOneLine = 18;
+
 /**
  * @param {PhrasesView} view
  * @param {number} now
@@ -155,9 +157,11 @@ export function phrasesNote(view) {
 export function sayTile(view, now) {
   const aloud = view.phrases.filter((phrase) => phrase.room);
   if (view.toldAt === null || aloud.length === 0) return [{ is: "line", text: "Jarvis hasn't told the hub his list yet." }];
+  const words = aloud[Math.floor(now / 86_400_000) % aloud.length].says[0];
+  if (words.length > wordsOnOneLine) return [{ is: "title", text: `"${words}"` }];
   return [
-    { is: "title", text: `"${aloud[Math.floor(now / 86_400_000) % aloud.length].says[0]}"` },
-    { is: "line", text: view.phrases.length === 1 ? "The one thing he does himself" : `One of ${view.phrases.length} things he does himself` },
+    { is: "title", text: `"${words}"` },
+    { is: "line", text: view.phrases.length === 1 ? "The one thing he does himself" : `One of ${view.phrases.length} he knows` },
   ];
 }
 

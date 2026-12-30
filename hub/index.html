@@ -61,7 +61,7 @@
         <ul id="for-you-list" class="needs" hidden></ul>
         <div id="home-now" class="home-now" hidden></div>
         <div class="home-top">
-          <button id="open-find" class="find-bar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span>Find anything</span></button>
+          <button id="open-find" class="find-bar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span>Find<span class="home-find-more"> anything</span></span></button>
           <div class="quick">
             <div id="mode" class="mode" hidden>
               <button id="mode-pill" class="pick mode-pill" type="button">Mode</button>
@@ -76,13 +76,17 @@
         <button id="ring" class="tile tile-wide status-tile" type="button" data-tile="status">
           <span id="ring-art" class="status-ring"></span>
           <span class="tile-body">
-            <span id="ring-title" class="tile-title">Checking</span>
+            <span class="ring-said">
+              <span id="ring-title" class="tile-title">Checking</span>
+              <span id="ring-clear" class="ring-clear" hidden>Nothing needs you</span>
+            </span>
             <span id="ring-dots" class="status-dots" hidden></span>
             <span id="ring-words" class="unseen"></span>
           </span>
         </button>
 
         <div id="home-tiles" class="tiles"></div>
+        <div id="home-quiet" class="home-quiet" hidden></div>
       </div>
 
       <div id="page-media" class="tab" hidden>
@@ -915,7 +919,10 @@
         <section id="day-diary" class="day-diary" aria-labelledby="day-diary-heading" hidden>
           <h2 id="day-diary-heading" class="unseen">What's on today</h2>
           <p id="day-diary-wrong" class="small" aria-live="polite" hidden></p>
-          <div id="day-diary-rows" class="diary-rows"></div>
+          <details id="day-diary-fold" class="fold" hidden>
+            <summary><span class="fold-words"><span id="day-diary-count" class="fold-name"></span><span id="day-diary-next" class="fold-sub"></span></span></summary>
+            <div id="day-diary-rows" class="diary-rows"></div>
+          </details>
         </section>
         <div id="segments-day" class="segments" role="group" aria-label="Your day" hidden></div>
         <div id="view-day-map" class="stack view" hidden>

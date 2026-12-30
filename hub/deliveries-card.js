@@ -125,7 +125,7 @@ export function deliveriesTile(reply) {
   const out = coming.filter((one) => one.status === "out");
   const due = coming.filter((one) => one.today);
   const first = out[0] ?? due[0] ?? coming[0] ?? reply.deliveries[0];
-  if (first === undefined) return reply.source.state === "failed" ? [{ is: "look", text: "The email couldn't be read" }] : [{ is: "line", text: "Nothing on its way." }];
+  if (first === undefined) return reply.source.state === "failed" ? [{ is: "look", text: "The email couldn't be read" }] : [{ is: "quiet", text: "Nothing on its way.", chip: "No parcels" }];
   const title = out.length > 0 ? `${out.length} out today` : due.length > 0 ? `${due.length} due today` : coming.length > 0 ? `${coming.length} on the way` : `${reply.deliveries.length} delivered`;
   const more = (coming.length === 0 ? reply.deliveries : coming).length - 1;
   return [

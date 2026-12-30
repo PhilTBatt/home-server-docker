@@ -1,10 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { diaryOf, inLeads, lampOf, lifted, skyOf } from "./app-home.js";
+import { diaryOf, flatOnes, inLeads, lampOf, lifted, skyOf, todayOf } from "./app-home.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { offline, openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied, silent } from "./page-rig.js";
 import { tiles } from "./sections.js";
 
 /** @typedef {Awaited<ReturnType<typeof openPage>>} Page */
@@ -24,6 +25,65 @@ test("today's list has each thing with its time and place, and says which are ov
   ] }] });
   assert.deepEqual(diaryOf(reply, now), { rows: [{ time: "07:00", name: "Early one", more: "until 07:30", past: true }, { time: "14:00", name: "Review", more: "Room 4", past: false }, { time: "All day", name: "(No title)", more: "", past: false }], line: "4 things on", trouble: "" });
   assert.equal(diaryOf({ ...reply, days: [] }, now).line, "Nothing on");
+});
+
+test("Today's tile has the next to start and how many more, then what's on, and is only quiet when nothing's left and all of it could be read", () => {
+  const event = { account: "a", kind: "event", tentative: false, location: null, allDay: false };
+  const at = (/** @type {string} */ title, /** @type {string} */ from, /** @type {string} */ to) => ({ ...event, title, start: `2026-12-14T${from}:00Z`, end: `2026-12-14T${to}:00Z` });
+  const all = { ...event, title: "Holiday", allDay: true, start: "2026-12-14", end: "2026-12-15" };
+  const seen = (/** @type {any[]} */ events, more = 0, why = /** @type {string | null} */ (null)) => /** @type {any} */ ({ read: { today: "2026-12-14", source: { state: "ok", why }, accounts: [], days: [{ date: "2026-12-14", more, events }] } });
+  const said = (/** @type {any} */ given) => {
+    const { name, line, more, waiting, quiet } = todayOf(given, now);
+    return [name, line, more, waiting, quiet?.chip ?? null];
+  };
+  const on = at("Early shift", "07:00", "09:00");
+  const over = at("Early one", "06:00", "07:00");
+  assert.deepEqual(said(seen([all, over, on, at("Review", "14:00", "15:00"), at("Tea", "17:00", "18:00")], 1)), ["14:00", "Review", "+4 more", false, null]);
+  assert.deepEqual(said(seen([all, on])), ["Now", "Early shift", "+1 more", false, null]);
+  assert.deepEqual(said(seen([all])), ["Today", "Holiday", "", false, null]);
+  assert.deepEqual(said(seen([])), ["Today", "Nothing on", "", false, "No plans"]);
+  assert.deepEqual(said(seen([over])), ["Today", "All done", "", false, "Plans done"]);
+  assert.deepEqual(said(seen([over], 2)), ["Today", "3 things on", "", false, null], "there are some it can't list");
+  assert.deepEqual(said(seen([], 0, "signed out")), ["Today", "Signed out", "", false, null]);
+  assert.deepEqual([said(null), said(undefined)], [["Today", "Couldn't read the hub", "", false, null], ["Today", "Loading...", "", true, null]]);
+});
+
+test("however many tiles there are at the top, each row of them is full", () => {
+  const css = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.home-now \{\n {2}display: grid;\n {2}grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\n\.home-now > \* \{\n {2}grid-column: span 2;/);
+  assert.match(css, /\n\.home-now\[data-many="2"\] > \*,\n\.home-now > \.is-flat \{\n {2}grid-column: span 3;/);
+  assert.match(css, /\n\.home-now\[data-many="1"\] > \.is-flat \{\n {2}grid-column: span 6;/);
+  for (let many = 1; many <= 5; many++) {
+    let row = 0;
+    for (const flat of flatOnes(many)) {
+      row += many === 1 ? 6 : flat || many === 2 ? 3 : 2;
+      assert.ok(row <= 6, String(many));
+      if (row === 6) row = 0;
+    }
+    assert.equal(row, 0, `${many} tiles leave a hole`);
+  }
+});
+
+test("a tile with nothing to say is a small word under the tiles that still opens its page, once everything has been read, and comes back when it has something", async () => {
+  const empty = { ...looks(), "/api/reminders": { reminders: [] }, "/api/countdowns": { .../** @type {any} */ (pageReplies()["/api/countdowns"]), countdowns: [] }, "/api/inbox": { .../** @type {any} */ (pageReplies()["/api/inbox"]), items: [] }, "/api/calendar": { .../** @type {any} */ (pageReplies()["/api/calendar"]), days: [] } };
+  const chips = (/** @type {Page} */ page) => page.byId("home-quiet").children.map((/** @type {any} */ one) => one.textContent);
+  const on = (/** @type {Page} */ page, /** @type {string} */ id) => page.page.querySelector(`#home-tiles [data-tile="${id}"]`) !== null;
+  const page = await open(empty);
+  assert.deepEqual([page.shown("home-quiet"), chips(page)], [true, ["No reminders", "No plans", "No messages", "No countdowns"]]);
+  assert.deepEqual([["reminders", "inbox", "countdowns", "email"].map((id) => on(page, id)), page.page.querySelector(".now-diary")?.hidden], [[false, false, false, true], true]);
+  await page.click(page.byId("home-quiet").children[1]);
+  assert.equal(page.view.location.hash, "#calendar");
+  await page.back();
+  page.replies["/api/reminders"] = pageReplies()["/api/reminders"];
+  page.replies["/api/countdowns"] = offline;
+  page.replies["/api/calendar"] = pageReplies()["/api/calendar"];
+  await page.pass(6 * 60_000, 30_000);
+  assert.deepEqual([chips(page), on(page, "reminders"), on(page, "countdowns"), page.page.querySelector(".now-diary")?.hidden], [["No messages"], true, true, false], "one it can't read is a tile, never nothing");
+  const waiting = await open({ ...empty, "/api/countdowns": silent });
+  assert.deepEqual([waiting.shown("home-quiet"), on(waiting, "reminders"), on(waiting, "countdowns"), waiting.page.querySelector(".now-diary")?.hidden], [false, true, true, false], "nothing moves until the last one's in");
+  const full = await open();
+  assert.deepEqual([full.shown("home-quiet"), chips(full)], [false, []]);
 });
 
 test("the weather's tile says how warm it is and when the rain starts or stops, from now on", () => {
@@ -66,11 +126,17 @@ test("the inbox has the same rows, then what's only good to know, and the bar co
   assert.equal(page.shown("page-home"), true);
 });
 
-test("with nothing needing him the row says so and opens the inbox, and where the wall can't be read there's no row and the old tiles stay", async () => {
+test("with nothing needing him there's no row, only a tick in the ring's when everything else is well too, and where the wall can't be read there's no row and the old tiles stay", async () => {
   const clear = await open({ ...looks(), "/api/wall/look/home": { ...lookHome, notes: [] } });
-  assert.deepEqual([clear.text("for-you-said"), clear.shown("bar-count")], ["Nothing needs you", false]);
-  await clear.click("for-you");
-  assert.equal(clear.view.location.hash, "#jarvis/inbox");
+  assert.deepEqual([clear.shown("for-you"), clear.shown("bar-count"), clear.text("ring-title"), clear.shown("ring-clear")], [false, false, "Needs a look: Jellyfin", false], "never a tick beside something that needs a look");
+  const doctor = /** @type {any} */ (pageReplies()["/api/system/doctor"]);
+  const well = { ...looks(), "/api/system/alerts": { ok: true, problems: [] }, "/api/system/doctor": { ...doctor, overall: "ok", checks: doctor.checks.map((/** @type {any} */ one) => ({ ...one, state: "ok" })) } };
+  const good = await open({ ...well, "/api/wall/look/home": { ...lookHome, notes: [] } });
+  assert.deepEqual([good.text("ring-title"), good.shown("ring-clear"), good.text("ring-clear"), good.shown("for-you")], ["All good", true, "Nothing needs you", false]);
+  const wanted = await open(well);
+  assert.deepEqual([wanted.shown("for-you"), wanted.shown("ring-clear")], [true, false]);
+  const unread = await open({ ...well, "/api/wall/look/home": () => replied(500, null), "/api/wall/look/places": () => replied(500, null) });
+  assert.deepEqual([unread.text("ring-title"), unread.shown("ring-clear")], ["All good", false], "a list that couldn't be read is never nothing");
   const none = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   assert.equal(none.shown("for-you"), false);
   for (const tile of inLeads) assert.notEqual(none.page.querySelector(`#home-tiles [data-tile="${tile}"]`), null, tile);

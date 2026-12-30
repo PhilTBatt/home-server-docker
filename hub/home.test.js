@@ -289,7 +289,8 @@ test("Say to Jarvis gives one of the things he does in the room, a different one
   assert.equal(new Set(days).size, view.phrases.length);
   assert.ok(days.includes('"which bins"'));
   assert.equal(words(sayTile(view, now + 3 * 60 * minute))[0], words(sayTile(view, now))[0], "the same all morning");
-  assert.equal(words(sayTile(view, now))[1], "One of 5 things he does himself");
+  assert.equal(words(sayTile(view, now))[1], "One of 5 he knows");
+  assert.equal(sayTile({ ...view, phrases: view.phrases.map((one) => ({ ...one, says: ["that one's fiddly do another first"] })) }, now).length, 1, "a long one has the room to itself");
   assert.deepEqual(words(sayTile({ ...view, phrases: view.phrases.map((/** @type {any} */ one, /** @type {number} */ at) => ({ ...one, room: at === 3 })) }, now))[0], '"what\'s the weather"');
   for (const none of [{ ...view, toldAt: null }, { ...view, phrases: [] }]) assert.deepEqual(words(sayTile(none, now)), ["Jarvis hasn't told the hub his list yet."]);
 });
@@ -540,5 +541,5 @@ test("the Good morning banner is on Home only while the morning's running", asyn
   await page.pass(31_000);
   assert.equal(page.shown("morning-card"), true);
   const order = page.byId("page-home").children.map((/** @type {any} */ one) => one.id).filter((/** @type {string} */ id) => id !== "");
-  assert.deepEqual(order, ["morning-card", "for-you", "for-you-list", "home-now", "home-status", "on-my-way-late", "ring", "home-tiles"]);
+  assert.deepEqual(order, ["morning-card", "for-you", "for-you-list", "home-now", "home-status", "on-my-way-late", "ring", "home-tiles", "home-quiet"]);
 });

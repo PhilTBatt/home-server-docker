@@ -176,10 +176,10 @@ test("every part of Home has its own row on a wide screen, so nothing lands on t
   const from = page.indexOf('<div id="page-home"');
   const home = page.slice(from, page.indexOf('<div id="page-media"', from));
   const parts = [...home.matchAll(/^ {8}<\w+ ([^>]*)>/gm)].map(([, said]) => ({ id: /id="([^"]+)"/.exec(said)?.[1], names: /class="([^"]+)"/.exec(said)?.[1].split(" ") ?? [] }));
-  assert.equal(parts.length, 10);
+  assert.equal(parts.length, 11);
   const rows = [...look.matchAll(/#page-home > ([.#][\w-]+) \{\n(?: {4}grid-column: 2;\n)? {4}grid-row: (\d+)/g)].map(([, name, row]) => ({ name, row: Number(row) }));
   const rowOf = (/** @type {typeof parts[number]} */ part) => rows.find(({ name }) => name === `#${part.id}` || part.names.some((one) => name === `.${one}`))?.row;
-  assert.deepEqual(parts.map(rowOf), [1, 2, 3, 4, 5, 6, 7, 8, 9, 5]);
+  assert.deepEqual(parts.map(rowOf), [1, 2, 3, 4, 5, 6, 7, 8, 9, 5, 10]);
   assert.match(look, /#page-home:not\(\[hidden\]\) \{\n {4}row-gap: 0;\n {4}grid-template-rows: repeat\(9, auto\) 1fr;/, "a long right column leaves its spare height at the end, not between the parts on the left");
 });
 

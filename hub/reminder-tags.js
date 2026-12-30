@@ -156,5 +156,5 @@ function remindersFace(reminders, now, lost) {
   if (next !== undefined) return [{ is: "title", text: next.text }, { is: "line", text: `${next.time}${next.sub === "" ? "" : `, ${next.sub}`}` }];
   const waiting = rows("Set for later");
   if (waiting.length > 0) return [{ is: "title", text: waiting[0].text }, { is: "line", text: waiting[0].tag }];
-  return [{ is: "line", text: lost ? "Your reminders' file was damaged, so any you'd set are gone" : "Nothing coming up." }];
+  return [lost ? { is: "line", text: "Your reminders' file was damaged, so any you'd set are gone" } : { is: "quiet", text: "Nothing coming up.", chip: "No reminders" }];
 }
