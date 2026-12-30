@@ -237,6 +237,7 @@ async function look() {
     }
     say("");
     draw(reply);
+    part("txc-run").scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) say("The hub didn't answer.");
   }

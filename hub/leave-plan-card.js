@@ -165,6 +165,8 @@ async function call(path, init) {
   return { status: response.status, reply };
 }
 
+export const foldWords = { plain: "From when you need to be there", failed: "Couldn't read your places" };
+
 /** @type {{ ask: { place: string, arrive: string, day: "today" | "tomorrow" } | null, askedOn: string }} */
 const state = { ask: null, askedOn: "" };
 
@@ -175,6 +177,7 @@ function drawChosen(chosen) {
   const today = londonDay(new Date());
   const view = chosenView(chosen, today);
   part("lpl-usual").textContent = view.empty;
+  part("lpl-says").textContent = view.rows[0]?.text ?? foldWords.plain;
   part("lpl-chosen").replaceChildren(
     ...view.rows.map((row) => {
       const item = made("li", "", "lpl-chosen-row");
@@ -192,6 +195,7 @@ export async function loadLeavePlan() {
     const { status, reply } = await call("/api/leave-plan");
     if (status !== 200 || !isPlacesReply(reply)) {
       sayLoad(part("lpl-status"), errorText(reply, status));
+      part("lpl-says").textContent = foldWords.failed;
       return false;
     }
     clearLoad(part("lpl-status"));
@@ -206,6 +210,7 @@ export async function loadLeavePlan() {
     drawChosen(reply.chosen);
   } catch {
     sayLoad(part("lpl-status"), "The hub didn't answer.");
+    part("lpl-says").textContent = foldWords.failed;
     return false;
   }
 }
@@ -257,6 +262,7 @@ async function plan() {
     state.ask = ask;
     state.askedOn = askedOn;
     drawPlan(reply);
+    part("lpl-found").scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) say("The hub didn't answer.");
   }

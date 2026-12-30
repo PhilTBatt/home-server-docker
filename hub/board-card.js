@@ -8,7 +8,7 @@ import { createSeeAll } from "./see-all.js";
  * @typedef {{ due: string, expected: string, platform: string | null, destination: string | null, via: string | null, operator: string | null, cancelled: boolean, reason: string | null }} StationDeparture
  * @typedef {{ station: string, name: string, at: string, departures: StationDeparture[], buses: number, messages: string[], platforms: boolean | null }} StationBoardReply
  * @typedef {{ time: string, destination: string, platform: string, status: string, late: boolean, reason: string }} PhoneBoardLine
- * @typedef {{ title: string, made: string, lines: PhoneBoardLine[], notes: string[], empty: string | null }} PhoneBoard
+ * @typedef {{ title: string, made: string, lines: PhoneBoardLine[], why: string[], notes: string[], empty: string | null }} PhoneBoard
  * @typedef {{ crs: string, name: string }} Favourite
  * @typedef {{ chosen: boolean, most: number, list: Favourite[], damaged?: true }} Favourites
  */
@@ -159,13 +159,27 @@ function statusOf(one) {
 }
 
 /**
+ * @param {string | null} reason
+ * @returns {string}
+ */
+export function shortReason(reason) {
+  const cut = (reason ?? "").replace(/^This train (?:has been|was|is|will be) (?:delayed|cancelled) (?:by|because of|due to) /i, "").replace(/\.$/, "");
+  return cut === reason ? cut : cut.charAt(0).toUpperCase() + cut.slice(1);
+}
+
+/**
  * @param {StationBoardReply} reply
  * @returns {PhoneBoard}
  */
 export function phoneBoard(reply) {
-  const lines = reply.departures.map((one) => ({ time: one.due, destination: [one.destination ?? "See the station's board", one.via ?? ""].filter((part) => part !== "").join(" "), platform: one.platform ?? "", ...statusOf(one), reason: one.reason ?? "" }));
+  /** @type {Map<string, number>} */
+  const said = new Map();
+  for (const why of reply.departures.map((one) => shortReason(one.reason))) if (why !== "") said.set(why, (said.get(why) ?? 0) + 1);
+  const shared = [...said].filter(([, count]) => count > 1);
+  const alone = (/** @type {string} */ why) => ((said.get(why) ?? 0) > 1 ? "" : why);
+  const lines = reply.departures.map((one) => ({ time: one.due, destination: [one.destination ?? "See the station's board", one.via ?? ""].filter((part) => part !== "").join(" "), platform: one.platform ?? "", ...statusOf(one), reason: alone(shortReason(one.reason)) }));
   const notes = [...reply.messages, ...(reply.buses === 0 ? [] : [`${reply.buses} replacement ${reply.buses === 1 ? "bus" : "buses"} on the board.`])];
-  return { title: reply.name, made: `Board at ${londonClock.format(new Date(reply.at))}`, lines, notes, empty: lines.length === 0 ? "No trains in the next two hours." : null };
+  return { title: reply.name, made: `Board at ${londonClock.format(new Date(reply.at))}`, lines, why: shared.map(([why, count]) => `${count} trains: ${why}`), notes, empty: lines.length === 0 ? "No trains in the next two hours." : null };
 }
 
 /**
@@ -253,6 +267,8 @@ function draw() {
     }),
     ...(board.empty === null ? [] : [made("li", board.empty, "row")]),
   );
+  part("board-why").hidden = board.why.length === 0;
+  part("board-why").replaceChildren(...board.why.map((why) => made("li", why, "")));
   part("board-notices").hidden = board.notes.length === 0;
   part("board-notices-count").textContent = board.notes.length === 1 ? "1 notice" : `${board.notes.length} notices`;
   part("board-notices-first").textContent = board.notes[0] ?? "";
@@ -343,6 +359,7 @@ function nameShown() {
 function drawNames() {
   const pick = part("board-names");
   pick.hidden = names.length === 0;
+  part("board-heading").classList.toggle("unseen", names.length > 0);
   pick.textContent = asked === null ? "Your stations" : (nameShown() ?? "Another station");
 }
 

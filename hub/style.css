@@ -1780,8 +1780,32 @@ div.health-fault,
   gap: 12px;
 }
 
+.train-next[hidden] {
+  display: none;
+}
+
 .train-next .big-time {
-  font-size: 2.5rem;
+  font-size: 1.65rem;
+}
+
+.train-next .pill {
+  margin-left: auto;
+}
+
+.train-go {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.train-go .primary {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.train-go > p {
+  flex: 1 1 8rem;
 }
 
 .train-to {
@@ -1790,25 +1814,34 @@ div.health-fault,
 }
 
 .train-change {
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--raised);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 
 .train-home .rows {
-  margin: 8px 0;
+  margin: 6px 0;
+}
+
+.train-home .row {
+  min-height: 52px;
+  padding-block: 4px;
+  font-size: 0.88rem;
+}
+
+.train-after {
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding-block: 7px;
+  row-gap: 0;
+}
+
+.train-after > .row-sub {
+  flex: 1 0 100%;
 }
 
 .train-home .row button {
   flex: none;
   width: auto;
   min-height: 44px;
-}
-
-.leave-line {
-  margin-top: 0.4rem;
 }
 
 .reminders {
@@ -6922,6 +6955,44 @@ dialog::backdrop {
   margin: 0;
   padding: 0;
   accent-color: var(--accent);
+}
+
+.travel-ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.travel-ends select {
+  width: 100%;
+}
+
+.travel-when > input {
+  flex: 1 1 6.5rem;
+  width: auto;
+  min-width: 0;
+}
+
+.travel-when > select {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+}
+
+#txc-run,
+#jny-found,
+#lpl-found {
+  scroll-margin-top: 72px;
+}
+
+.travel-fold form button {
+  padding-inline: 10px;
+  font-size: 0.88rem;
+}
+
+.travel-fold form input,
+.travel-fold form select {
+  margin-block: 0;
 }
 
 .txc-form {

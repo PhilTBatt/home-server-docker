@@ -30,7 +30,7 @@ test("a change of trains is said from what the hub gives: when he gets in, the t
 });
 
 test("the trains after the next one are rows with their own state, and only a few of them", () => {
-  assert.deepEqual(laterTrains("Charlie Parkway", [first, late]), [{ time: "08:47", where: "Platform 2", change: "Change at Charlie Parkway: 09:20 to 09:31 (11 min)", state: "Expected 08:52", late: true }]);
+  assert.deepEqual(laterTrains("Charlie Parkway", [first, late]), [{ time: "08:47", where: "Platform 2", change: "Change 09:20 to 09:31 (11 min)", state: "Expected 08:52", late: true }]);
   assert.deepEqual(laterTrains(null, [first]), []);
   assert.equal(laterTrains(null, Array(9).fill({ ...first, platform: null })).length, mostLater);
   assert.equal(laterTrains(null, [first, { ...first, platform: null }])[0].where, "No platform yet");
@@ -88,7 +88,7 @@ test("Now shows the next train with its change, and the ones after it as rows; a
   const page = await openPage({ features: { trains: true }, replies: { ...pageReplies(), "/api/trains": journeys } });
   await page.open("travel");
   assert.deepEqual(["train-time", "train-to", "train-state", "train-change"].map(page.text), ["08:31", "To Bravo Junction, platform 2", "On time", "Change at Charlie Parkway: 09:02 to 09:10, platform 4 (8 min)"]);
-  assert.equal(page.text("train-later-list"), "08:47Platform 2Change at Charlie Parkway: 09:20 to 09:31 (11 min)Expected 08:52");
+  assert.equal(page.text("train-later-list"), "08:47Platform 2Expected 08:52Change 09:20 to 09:31 (11 min)");
   page.replies["/api/trains"] = { ...journeys, journeys: [late] };
   await page.pass(121_000);
   assert.equal(page.shown("train-later"), false);

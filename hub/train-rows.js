@@ -77,14 +77,25 @@ export function changeLine(via, leg) {
 }
 
 /**
+ * @param {Leg[]} legs
+ * @param {import("./leave-card.js").LeaveView | null} leave
+ * @returns {boolean}
+ */
+export function topSaysIt(legs, leave) {
+  if (legs.length === 0 || legs[0].cancelled) return false;
+  return leave === null || (leave.state !== "waiting" && leave.state !== "sent") || leave.train === null || leave.train === legs[0].leaves;
+}
+
+/**
  * @param {unknown} via
  * @param {Leg[]} legs
  * @returns {TrainRow[]}
  */
 export function laterTrains(via, legs) {
+  const named = legs.length > 0 && changeLine(via, legs[0]) !== null;
   return legs.slice(1, 1 + mostLater).map((leg) => {
     const state = trainStateText(leg);
-    return { time: leg.leaves, where: boardsAt(leg) ?? "No platform yet", change: changeLine(via, leg), state: state.text, late: state.late };
+    return { time: leg.leaves, where: boardsAt(leg) ?? "No platform yet", change: named ? (changeLine(via, leg)?.replace(`Change at ${via}: `, "Change ") ?? null) : changeLine(via, leg), state: state.text, late: state.late };
   });
 }
 

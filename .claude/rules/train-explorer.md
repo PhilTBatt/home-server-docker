@@ -43,3 +43,4 @@ paths:
 - When the train put up can't be read, `createTrainMap` keeps the last it had of that same train (`lastShown`, in memory) and gives `why` on the `ok` page; the page is still made afresh, so watched trains' dots never wait for it.
 - The run's clock times get their day in `trainParts` from the stop he boards (`view.day` and its booked time), working out both ways to the nearest time each step: never from the first stop, which may have been the night before.
 - RTT's line-up window is London wall time with no offset, so `lineUp` moves an end that falls in the hour that repeats in October out of it (`clearOfRepeatedHour`) and keeps only services whose real times are in the window asked for.
+- Plan on the phone is three folds (`txc-fold`, `jny-fold`, `lpl-fold`), the first open; each answer is scrolled to when it lands. `lpl-says` on the shut fold is the nudge he chose, or that his places couldn't be read.

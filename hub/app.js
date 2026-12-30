@@ -114,7 +114,7 @@ import { createSeeAll } from "./see-all.js";
 import { dropSecondTaps } from "./second-tap.js";
 import { keepAnswersInSight } from "./answer-in-sight.js";
 import { createSheets } from "./sheets.js";
-import { changeLine, laterTrains, trainStateText, withBuses } from "./train-rows.js";
+import { changeLine, laterTrains, topSaysIt, trainStateText, withBuses } from "./train-rows.js";
 import { cardOn, cardRules, guestCardsOn, pageOf, tabIds, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead, tileSeen } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
@@ -698,6 +698,8 @@ const ringArt = byId("ring-art");
 const ringDots = byId("ring-dots");
 const ringWords = byId("ring-words");
 const trainCard = byId("train-card");
+const trainNow = byId("train-now");
+const trainNext = byId("train-next");
 const trainTime = byId("train-time");
 const trainTo = byId("train-to");
 const trainState = byId("train-state");
@@ -3596,6 +3598,8 @@ async function loadTrain() {
     trainTime.textContent = "-";
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;
     trainState.textContent = "";
+    if (read === null) lastTrains = null;
+    trimTrain();
     if ("text" in got && got.status === 423) {
       tileRead("train-card", { locked: true });
       return;
@@ -3628,7 +3632,13 @@ async function loadTrain() {
  */
 function showTrainTile(read, at = null) {
   lastTrains = read;
+  trimTrain();
   tileRead("train-card", { ...read, leave: lastLeave }, at);
+}
+
+function trimTrain() {
+  trainNext.hidden = lastTrains !== null && topSaysIt(lastTrains.legs, lastLeave);
+  trainNow.hidden = [trainNext, trainChange, trainTram, trainKept, leaveText, leaveGo].every((one) => one.hidden);
 }
 
 /**
@@ -3637,23 +3647,23 @@ function showTrainTile(read, at = null) {
  */
 function trainRow(one) {
   const item = document.createElement("li");
-  item.className = "row";
+  item.className = "row train-after";
   const time = document.createElement("span");
   time.className = "row-time";
   time.textContent = one.time;
   const words = document.createElement("span");
   words.className = "row-words";
   words.append(one.where);
-  if (one.change !== null) {
-    const change = document.createElement("span");
-    change.className = "row-sub";
-    change.textContent = one.change;
-    words.append(change);
-  }
   const state = document.createElement("span");
   state.className = one.late ? "pill late" : "pill";
   state.textContent = one.state;
   item.append(time, words, state);
+  if (one.change !== null) {
+    const change = document.createElement("span");
+    change.className = "row-sub";
+    change.textContent = one.change;
+    item.append(change);
+  }
   return item;
 }
 
@@ -3665,6 +3675,7 @@ async function loadLeave() {
   leaveText.textContent = line ?? "";
   leaveText.hidden = line === null;
   leaveGo.hidden = lastLeave === null || !onMyWayShown(lastLeave);
+  trimTrain();
 }
 
 /**
@@ -3677,6 +3688,7 @@ async function sayOnMyWay(line = leaveText) {
   if (response === null || !response.ok) {
     line.textContent = `Couldn't say you're on your way: ${response === null ? "couldn't reach the API" : `the API replied ${response.status}`}.`;
     line.hidden = false;
+    trimTrain();
     return;
   }
   onMyWayLate.textContent = "";
