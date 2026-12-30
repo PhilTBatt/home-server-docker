@@ -308,7 +308,37 @@ test("a download says its speed and wait in words he can read, and the library's
   const downloads = [one({ speedKBps: 12000, etaSeconds: 259200 }), one({ speedKBps: 2440, etaSeconds: 3900 }), one({ speedKBps: 980, etaSeconds: 86400 }), one({ speedKBps: 5 }), one({ percent: 0, state: "stalledDL" }), one({ percent: 100, etaSeconds: 0, state: "stalledUP" })];
   const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/media/downloads": downloads } });
   await page.open("media/downloads");
-  assert.deepEqual(page.byId("downloads").children.map((/** @type {any} */ row) => row.textContent), ["Quiz Night: 50% at 12 MB/s, 3 days left", "Quiz Night: 50% at 2.4 MB/s, 1h 5m left", "Quiz Night: 50% at 980 KB/s, 1 day left", "Quiz Night: 50% at 5 KB/s", "Quiz Night: 0%. Not moving", "Quiz Night: 100%, finished"]);
+  assert.deepEqual(page.byId("downloads").children.map((/** @type {any} */ row) => row.textContent), ["Quiz Night 50% 12 MB/s, 3 days left", "Quiz Night 50% 2.4 MB/s, 1h 5m left", "Quiz Night 50% 980 KB/s, 1 day left", "Quiz Night 50% 5 KB/s", "Quiz Night 0% Not moving", "Quiz Night 100% Finished"]);
+  assert.deepEqual([page.byId("downloads").querySelector(".downloads-bar").children[0].style.width, page.shown("downloads-all")], ["50%", false]);
   await page.open("media/watch");
-  assert.equal(page.text("library"), "412 films · 63 shows · 2871 episodes");
+  assert.equal(page.text("library"), "412 films · 63 shows · 2871 episodes", "said in full when no card above says the films and shows");
+});
+
+test("a long list of downloads shows its first six and the rest behind See all, which goes with a list that can't be read", async () => {
+  const downloads = Array.from({ length: 9 }, (_, at) => ({ name: `Quiz Night ${at}`, percent: 50, speedKBps: 5, etaSeconds: null, state: "downloading" }));
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/media/downloads": downloads } });
+  await page.open("media/downloads");
+  const many = () => page.byId("downloads").children.length;
+  assert.deepEqual([many(), page.text("downloads-all")], [6, "See all 9"]);
+  await page.click("downloads-all");
+  assert.equal(many(), 9);
+  page.replies["/api/media/downloads"] = [];
+  await page.pass(16_000);
+  assert.deepEqual([page.text("downloads"), page.shown("downloads-all")], ["Nothing downloading.", false]);
+});
+
+test("Watch says its films and shows once, on the title's line, with only the episodes beside Scan library", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("media/watch");
+  const top = page.byId("lib-heading").parentElement;
+  assert.deepEqual([top.className, top.children.map((/** @type {any} */ one) => one.id), page.text("lib-status"), page.text("library")], ["lib-top", ["lib-heading", "lib-status"], "412 films · 63 shows", "2871 episodes"]);
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.lib-top \{[^}]*flex-wrap: wrap;[^}]*justify-content: space-between;/, "a longer line, a failed read's say, goes under the title");
+  assert.match(css, /\n\.lib-search \{[^}]*align-items: center;/, "and the box and its button are as tall as each other");
+  assert.match(css, /\n\.lib-row \{[^}]*scrollbar-width: none;/);
+});
+
+test("the one picture tile under Watch and play and Jarvis is a slim row, never a whole row of its own height", () => {
+  const css = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  for (const id of ["page-media", "page-jarvis"]) assert.match(css, new RegExp(`#${id} > \\.pic-tiles > \\.pic-tile:only-child[^{]*\\{[^}]*--pic: 44px;[^}]*flex-direction: row;`), id);
 });
