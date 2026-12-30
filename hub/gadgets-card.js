@@ -864,6 +864,11 @@ function stopOne(id) {
 }
 
 export function stopGadgets() {
+  closeButton();
+  stopWatching();
+}
+
+function stopWatching() {
   clearTimeout(soon);
   stopBluetooth();
   for (const id of [...watching.keys()]) stopOne(id);
@@ -991,6 +996,7 @@ async function openButton(gadget, name) {
     playlistsAt = Number.NEGATIVE_INFINITY;
   }
   part("gadgets-form-status").textContent = "";
+  /** @type {HTMLButtonElement} */ (part("gadgets-save")).disabled = false;
   part("gadgets-usual").textContent = `${gadget.changed.includes(name) ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
   part("gadgets-one-default").hidden = !gadget.changed.includes(name);
   for (const how of /** @type {const} */ (["press", "hold"])) {
@@ -1109,12 +1115,41 @@ async function change(method, path, status, failed, body) {
 }
 
 /**
+ * @param {Parameters<typeof change>} asked
+ */
+async function act(...asked) {
+  const mine = editing;
+  const done = await change(...asked);
+  if (done !== null && mine !== null && editing === mine) closeButton();
+  return done;
+}
+
+/**
+ * @param {NonNullable<typeof editing>} mine
+ * @param {string} method
+ * @param {string} failed
+ * @param {object} [body]
+ * @returns {Promise<boolean>}
+ */
+async function sendButton(mine, method, failed, body) {
+  const line = made("p", "");
+  const done = await change(method, buttonsAt(mine.gadget, mine.button), line, failed, body);
+  const here = editing === mine;
+  if (done === null) {
+    const text = line.textContent ?? "";
+    part(here ? "gadgets-form-status" : "gadgets-status").textContent = here ? text : `${nameOn(mine.gadget, mine.button)} on ${mine.gadget.name}: ${text}`;
+  } else if (here) closeButton(true);
+  return done !== null;
+}
+
+/**
  * @param {SubmitEvent} event
  */
 async function saveButton(event) {
   event.preventDefault();
   if (editing === null) return;
-  const { gadget, button: name } = editing;
+  const mine = editing;
+  const { gadget, button: name } = mine;
   const status = part("gadgets-form-status");
   /** @type {ButtonSet} */
   const set = {};
@@ -1134,21 +1169,18 @@ async function saveButton(event) {
   if (turn !== null) set.turn = turn;
   const go = /** @type {HTMLButtonElement} */ (part("gadgets-save"));
   go.disabled = true;
-  const path = buttonsAt(gadget, name);
-  const done = sameSet(set, gadget.defaults[name]) ? await change("DELETE", path, status, "Couldn't save it") : await change("PUT", path, status, "Couldn't save it", set);
-  go.disabled = false;
-  if (done === null) return;
-  closeButton(true);
+  const done = sameSet(set, gadget.defaults[name]) ? await sendButton(mine, "DELETE", "Couldn't save it") : await sendButton(mine, "PUT", "Couldn't save it", set);
+  if (editing === null || editing === mine) go.disabled = false;
+  if (!done) return;
   part("gadgets-status").textContent = `${nameOn(gadget, name)} on ${gadget.name}: ${setWords(set, moves, choices)}.`;
   await loadGadgets();
 }
 
 async function oneToDefault() {
   if (editing === null) return;
-  const { gadget, button: name } = editing;
-  const done = await change("DELETE", buttonsAt(gadget, name), part("gadgets-form-status"), "Couldn't put it back");
-  if (done === null) return;
-  closeButton(true);
+  const mine = editing;
+  const { gadget, button: name } = mine;
+  if (!(await sendButton(mine, "DELETE", "Couldn't put it back"))) return;
   part("gadgets-status").textContent = `${nameOn(gadget, name)} on ${gadget.name} is back to its default: ${setWords(gadget.defaults[name], moves, choices)}.`;
   await loadGadgets();
 }
@@ -1160,7 +1192,7 @@ async function allToDefault(gadget) {
   const count = gadget.changed.length;
   const fresh = (gadget.pads ?? []).length > 0 && gadget.plain !== true;
   if (fresh ? !window.confirm("Start new controllers from the default buttons? The ones already here keep theirs.") : !window.confirm(`Put every button on ${gadget.name} back to its default? ${count === 1 ? "The one you changed is" : `The ${count} you changed are`} forgotten.`)) return;
-  const done = await change("DELETE", buttonsAt(gadget), part("gadgets-status"), "Couldn't put them back");
+  const done = await act("DELETE", buttonsAt(gadget), part("gadgets-status"), "Couldn't put them back");
   if (done !== null) part("gadgets-status").textContent = fresh ? "New controllers start from the default buttons now." : `Every button on ${gadget.name} is back to its default.`;
   await loadGadgets();
 }
@@ -1172,7 +1204,7 @@ async function allToDefault(gadget) {
 async function newToken(gadget, from) {
   if (!window.confirm(`Give ${gadget.name} a new token? Its old one stops working at once, so its buttons do nothing until the new one is in.`)) return;
   const status = part("gadgets-status");
-  const reply = await change("POST", `/api/gadgets/${gadget.id}/token`, status, "Couldn't do that");
+  const reply = await act("POST", `/api/gadgets/${gadget.id}/token`, status, "Couldn't do that");
   if (reply === null) return;
   if (!isObject(reply) || typeof reply.token !== "string" || !tokenShape.test(reply.token)) {
     status.textContent = "Couldn't do that: the hub's reply wasn't a token.";
@@ -1213,7 +1245,7 @@ async function copyToken() {
 async function removeGadget(gadget) {
   const readings = sendsReadings(picoRead?.reply ?? null, gadget) ? " So are its readings." : "";
   if (!window.confirm(`Remove ${gadget.name}? Its token stops working at once and ${(gadget.pads ?? []).length > 0 ? "every controller's" : "its"} button changes are forgotten.${readings}`)) return;
-  const done = await change("DELETE", `/api/gadgets/${gadget.id}`, part("gadgets-status"), "Couldn't remove it");
+  const done = await act("DELETE", `/api/gadgets/${gadget.id}`, part("gadgets-status"), "Couldn't remove it");
   if (done !== null) part("gadgets-status").textContent = `Removed ${gadget.name}.`;
   readAllAgain();
   await loadGadgets();
@@ -1224,7 +1256,7 @@ async function removeGadget(gadget) {
  */
 async function forgetPad(gadget) {
   if (!window.confirm(`Forget ${gadget.name}? Its button changes go, and it starts afresh if it's plugged in again.`)) return;
-  const done = await change("DELETE", `/api/gadgets/${gadget.id}/pads/${gadget.pad}`, part("gadgets-status"), "Couldn't forget it");
+  const done = await act("DELETE", `/api/gadgets/${gadget.id}/pads/${gadget.pad}`, part("gadgets-status"), "Couldn't forget it");
   if (done !== null) part("gadgets-status").textContent = `Forgot ${gadget.name}.`;
   await loadGadgets();
 }
@@ -1504,6 +1536,9 @@ function gadgetRow(gadget, now) {
   if (tags.length > 0 || gadget.parts?.includes("tags")) detail.append(made("h4", "quiet-label", "Its tags"), tags.length > 0 ? cells(gadget, tags, keys) : small(noTagsSays));
   if (spare.length > 0) {
     const fold = folded(spareSays, String(spare.length), cells(gadget, spare, keys));
+    fold.addEventListener("toggle", () => {
+      if (!fold.open && fold.contains(part("gadgets-form"))) closeButton();
+    });
     detail.append(fold);
     folds.set(`${cardId(gadget)} spare`, fold);
   }
@@ -1511,7 +1546,7 @@ function gadgetRow(gadget, now) {
   box.append(...acts);
   if (!off) detail.append(...readsLines(gadget));
   more.append(...(off ? [] : optionRows(gadget)), box, ...padsNotes(gadget));
-  if (taps && !off && !waits) more.append(small(lightsSays));
+  if (taps && !off && !waits) (acts.length > 0 ? more : says).append(small(lightsSays));
   if (gadget.parts !== undefined && gadget.parts.length > 0 && taps && !onlyOneFits(picoRead?.reply ?? null, gadget.kind, gadget.parts)) more.append(small(`Fitted: ${gadget.parts.map(partName).join(", ")}.`));
   const about = pico && !off ? [programLine(gadget, now), boardLine(gadget)].filter((line) => line !== "").join(" ") : "";
   if (about !== "") more.append(small(about));
@@ -1571,7 +1606,8 @@ function showGadgets(reply, now) {
   const ids = gadgets.flatMap(cardsOf).map(cardId);
   if (editing !== null && !ids.includes(cardId(editing.gadget))) return closeButton();
   const fresh = met === null ? undefined : ids.find((id) => met?.has(id) !== true);
-  met = new Set(ids);
+  if (guest) met = null;
+  else if (editing === null) met = new Set(ids);
   if (fresh !== undefined && editing === null) openAt = fresh;
   if (key !== drawnKey && editing === null) {
     drawnKey = key;
@@ -1764,7 +1800,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
   wireBluetooth(away);
   wireBoards(opener, () => void (boardsAt = Date.now()), (id, from) => void addAgain(id, from));
   wirePico({
-    change,
+    change: act,
     open: (from) => {
       const sheet = /** @type {HTMLDialogElement} */ (part("gadgets-sheet"));
       if (!sheet.open) opener.open(sheet, from);
@@ -1792,7 +1828,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
   part("gadgets-sheet").addEventListener("close", forgetToken);
   for (const how of /** @type {const} */ (["press", "hold"])) part(`gadgets-${how}`).addEventListener("change", () => showWith(how));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopGadgets();
+    if (document.hidden) stopWatching();
     else if (!away()) {
       watchAll();
       readSoon();

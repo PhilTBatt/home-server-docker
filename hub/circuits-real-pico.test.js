@@ -296,7 +296,7 @@ test("the studio's words for the real board: every state in plain words, and wha
   assert.deepEqual(words({ kind: "login" }).go, { href: "/#circuits", words: "Log in" });
   const none = words(view(200, { board: null, run: null }));
   assert.match(none.says, /No test board yet/);
-  assert.match(none.more, /tap Add a gadget, pick Test board, then set it up/);
+  assert.match(none.more, /tap the plus \(Add a gadget\), pick Test board, then set it up/);
   assert.deepEqual(none.go, { href: "/#gadgets", words: "Open Gadgets" });
   assert.match(readFileSync(new URL("./sections.js", import.meta.url), "utf8"), /id: "gadgets", tab: "room"/, "the page it sends him to is there");
   const board = { id: "test-1", name: "Bench", awake: true, heardAt: null, says: "Raspberry Pi Pico 2 W with RP2350; MicroPython 1.29.0" };

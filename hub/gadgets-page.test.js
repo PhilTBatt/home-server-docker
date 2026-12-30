@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { padShapes } from "./gadgets-card.js";
+import { lightsSays, padShapes } from "./gadgets-card.js";
 import { kindLine, rowPicture, stateOf } from "./gadgets-row.js";
 import { picoDrawing } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
@@ -128,6 +128,110 @@ test("the list isn't drawn again under a form he's in, catches up once it's shut
   locked.replies["/api/gadgets"] = () => new Response(JSON.stringify({ error: "locked" }), { status: 423 });
   await locked.pass(6_000);
   assert.deepEqual([locked.byId("gadgets-form").hidden, locked.shown("gadgets-head"), locked.byId("gadgets-list").children.length], [true, false, 0]);
+});
+
+const held = () => {
+  /** @type {(value: Response) => void} */
+  let answer = () => undefined;
+  const reply = () => new Promise((done) => void (answer = done));
+  return { reply, answer: (/** @type {number} */ status, /** @type {object} */ body) => answer(new Response(JSON.stringify(body), { status })) };
+};
+
+test("a save or a back to default that lands late leaves the form he's moved on to alone, and says how it went beside the list", async () => {
+  const changed = { ...sofa, changed: ["up"], buttons: { ...buttons, up: button("home") } };
+  const page = await opened([changed]);
+  for (const [method, start, failed, went] of [["PUT", () => page.byId("gadgets-form").requestSubmit(), "Couldn't save it", /^Joystick up on Sofa controller: /], ["DELETE", () => page.byId("gadgets-one-default").click(), "Couldn't put it back", /^Joystick up on Sofa controller is back to its default/]]) {
+    for (const status of [200, 500]) {
+      const late = held();
+      page.replies[`${method} /api/gadgets/controller-1/buttons/up`] = late.reply;
+      await page.click(cell(row(page), "Joystick up"));
+      /** @type {() => void} */ (start)();
+      await page.settle();
+      await page.click(cell(row(page), "Joystick down"));
+      assert.equal(page.byId("gadgets-save").disabled, false, "he can save the new one meanwhile");
+      page.byId("gadgets-press").value = "home";
+      late.answer(status, status === 200 ? { buttons: {}, changed: [] } : { error: "made up" });
+      await page.settle();
+      assert.deepEqual([page.shown("gadgets-form"), page.text("gadgets-form-title"), page.byId("gadgets-press").value, page.text("gadgets-form-status")], [true, "Joystick down", "home", ""], `${method} ${status}`);
+      if (status === 200) assert.match(page.text("gadgets-status"), /** @type {RegExp} */ (went));
+      else assert.equal(page.text("gadgets-status"), `Joystick up on Sofa controller: ${failed}: made up.`);
+      await page.click("gadgets-form-shut");
+    }
+  }
+});
+
+test("coming out of guest mode opens nothing by itself", async () => {
+  const page = await opened([pad, sofa]);
+  page.replies["/api/gadgets"] = { guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null };
+  await page.pass(6_000);
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [pad, sofa] };
+  await page.pass(6_000);
+  assert.deepEqual(openRows(page), [false, false]);
+});
+
+test("something done to a gadget with a button's form open shuts the form and shows, and one that fails, or that ends after he's opened another, leaves the form", async () => {
+  const ready = { ...sofa, changed: ["up"], buttons: { ...buttons, up: button("home") }, update: { ...quiet, runs: "0123456789ab", ready: true } };
+  const acts = /** @type {const} */ ([["All buttons back to default", "DELETE /api/gadgets/controller-1/buttons", { buttons: {}, changed: [] }, { ...ready, changed: [], buttons }], ["Update now", "POST /api/gadgets/controller-1/update", { gadget: ready }, { ...ready, update: { ...ready.update, allowed: 600 } }]]);
+  for (const [name, route, reply, after] of acts) {
+    const page = await opened([ready]);
+    const tap = async () => page.click(row(page).querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === name));
+    await page.click(cell(row(page), "Joystick down"));
+    page.replies[route] = () => new Response(JSON.stringify({ error: "made up" }), { status: 500 });
+    await tap();
+    assert.equal(page.shown("gadgets-form"), true, `${name} that fails`);
+    const late = held();
+    page.replies[route] = late.reply;
+    await tap();
+    await page.click(cell(row(page), "Joystick up"));
+    late.answer(200, reply);
+    await page.settle();
+    assert.deepEqual([page.shown("gadgets-form"), page.text("gadgets-form-title")], [true, "Joystick up"], `${name} that's late`);
+    page.replies[route] = reply;
+    page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [after] };
+    const before = row(page);
+    await tap();
+    assert.equal(page.shown("gadgets-form"), false, name);
+    assert.notEqual(row(page), before, `${name} shows`);
+  }
+});
+
+test("shutting the fold a form is in shuts the form, so the list goes on being drawn", async () => {
+  const page = await opened([sofa]);
+  await page.click(row(page).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith("Third button (X):")));
+  await page.click(row(page).querySelector(".gg-spare > summary"));
+  assert.equal(page.byId("gadgets-form").hidden, true);
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [{ ...sofa, name: "Desk controller" }] };
+  await page.pass(6_000);
+  assert.equal(row(page).querySelector(".gg-name").textContent, "Desk controller");
+});
+
+test("leaving the page shuts a form, the phone's screen going off doesn't, and a gadget added while one is open opens once it's shut", async () => {
+  const page = await opened([sofa]);
+  await page.click(cell(row(page), "Joystick up"));
+  page.byId("gadgets-press").value = "home";
+  page.page.hidden = true;
+  page.page.dispatchEvent(pageEvent("visibilitychange"));
+  page.page.hidden = false;
+  page.page.dispatchEvent(pageEvent("visibilitychange"));
+  await page.settle();
+  assert.deepEqual([page.shown("gadgets-form"), page.byId("gadgets-press").value], [true, "home"]);
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [sofa, { ...sofa, id: "controller-2", name: "New one" }] };
+  await page.pass(6_000);
+  assert.equal(page.byId("gadgets-list").children.length, 1);
+  await page.click("gadgets-form-shut");
+  assert.deepEqual(openRows(page), [false, true]);
+  await page.click(cell(row(page, 1), "Joystick up"));
+  await page.open("home");
+  await page.open("gadgets");
+  assert.deepEqual([page.byId("gadgets-form").hidden, openRows(page)], [true, [false, true]]);
+});
+
+test("a connected controller with nothing behind three dots still says that a press lights it up", async () => {
+  const one = { id: "0a1b2c3d", name: "Example USB pad", connected: 1, heardAt: at, seen: ["a"], changed: [], buttons: pad.buttons };
+  const page = await opened([{ ...pad, from: one.name, told: true, plugged: 1, plain: false, padsFull: false, pads: [one] }]);
+  await page.click(top(page, 1));
+  const line = row(page, 1).querySelectorAll("p").find((/** @type {any} */ part) => part.textContent === lightsSays);
+  assert.deepEqual([row(page, 1).querySelector(".gg-dots"), page.shown(line)], [null, true]);
 });
 
 test("on a wide window the open gadget sits beside the list, one is always open, and a narrow one puts it back in its row", async () => {

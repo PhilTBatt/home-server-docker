@@ -1473,7 +1473,7 @@ test("each sensor board's guide carries its own program and every step to the re
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("BOOTSEL")), id);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("delete gadget-setup.py") && line.includes("nowhere on the laptop or in the repo")), id);
     const [kind, ticked] = gadgets[id];
-    const add = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, "));
+    const add = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap the plus (Add a gadget), "));
     assert.ok(guide.setup[add].includes(`pick ${kind}${ticked} and tap Add it. Then make its set-up file`), guide.setup[add]);
     onTheServer(guide.setup[add - 1], ["PICO_GADGETS", "SENSORS"]);
     assert.ok(guide.setup[add + 1].startsWith("In Thonny: with the Pico plugged into the laptop, choose File, Open..., then This computer if it asks, and open gadget-setup.py from Downloads. It is the only file this board needs. Don't run it yet.") && guide.setup.some((/** @type {string} */ line) => line.includes(`the ${kind.toLowerCase()} says Heard just now`)), "one file, run once, and the phone says when it worked");

@@ -211,7 +211,7 @@ test("a gadget's set-up file is made in the laptop's browser, where it runs, but
     const at = steps.findIndex((step) => step.id === "add");
     const [add, next] = steps.slice(at) as [GuideStep, GuideStep];
     const kind = { "shortcut-pad": "Shortcut pad", controller: "Controller", robot: "Robot", trolley: "Robot", room: "Room box", "filament-box": "Filament box", door: "Door board", window: "Window board", "room-box": "Room box", "clip-on": "Controller clip-on" }[id];
-    assert.ok(add.say.startsWith("In the laptop's browser, on the hub's Gadgets page, tap Add a gadget") && add.say.includes(`pick ${kind}`) && /tap Add it\b/.test(add.say), `${id}: ${add.say}`);
+    assert.ok(add.say.startsWith("In the laptop's browser, on the hub's Gadgets page, tap the plus (Add a gadget)") && add.say.includes(`pick ${kind}`) && /tap Add it\b/.test(add.say), `${id}: ${add.say}`);
     const file = id === "shortcut-pad" || id === "controller" ? next : add;
     assert.match(file.say, makes, id);
     assert.match(file.done, /^The laptop's Downloads has gadget-setup\.py in it/, id);
