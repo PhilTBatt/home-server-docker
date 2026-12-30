@@ -345,10 +345,14 @@ html {
   z-index: 6;
 }
 
+.now-playing {
+  background: #11131e;
+}
+
 .tabs {
   height: calc(62px + env(safe-area-inset-bottom, 0px));
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
-  background: rgba(9, 10, 18, 0.96);
+  background: var(--ground);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -531,6 +535,7 @@ html {
 
 .menu-cell {
   position: relative;
+  display: grid;
   min-width: 0;
 }
 
@@ -666,7 +671,7 @@ html {
   top: 10px;
   left: 12px;
   z-index: 2;
-  width: 56%;
+  width: calc(54% - 20px);
   min-height: 78px;
   padding-left: 12px;
   display: flex;
@@ -705,7 +710,7 @@ html {
 
 .top-big {
   overflow-wrap: anywhere;
-  font: 600 1.85rem/1.02 var(--heading);
+  font: 600 clamp(1.45rem, 6.9vw, 1.85rem)/1.02 var(--heading);
   letter-spacing: -0.02em;
 }
 

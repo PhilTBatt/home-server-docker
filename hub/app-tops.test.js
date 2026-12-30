@@ -1,9 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readLeads } from "./app-leads.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
-import { saidFor, trainSaid } from "./app-tops.js";
+import { actionWide, elseWords, saidFor, trainSaid } from "./app-tops.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { openPage } from "./page-rig.js";
 import { pageOf, tabIds } from "./sections.js";
@@ -23,7 +24,7 @@ test("the train's words count down to leaving, then say to go, then that he's on
 });
 
 test("every place says something at its top with nothing read, and what's live once it is, red only when something's wrong", () => {
-  const deps = { view: () => null, seen: () => undefined, playing: () => null, now: () => Date.parse("2026-12-14T08:05:00Z") };
+  const deps = { view: () => null, seen: () => undefined, playing: () => null, messages: () => 0, now: () => Date.parse("2026-12-14T08:05:00Z") };
   const empty = readLeads(null, null);
   for (const id of tabIds) {
     const said = saidFor(id, { ...deps, leads: () => empty });
@@ -31,7 +32,7 @@ test("every place says something at its top with nothing read, and what's live o
     assert.equal(said.bad, false, id);
   }
   const full = { ...deps, leads: () => readLeads(lookPlaces, lookHome) };
-  assert.deepEqual([saidFor("home", full).kick, saidFor("home", full).big], ["Monday 14 December", "08:31"]);
+  assert.deepEqual([saidFor("home", full).kick, saidFor("home", full).big], ["Next train", "08:31"]);
   assert.deepEqual([saidFor("day", full).kick, saidFor("day", full).big, saidFor("day", full).sub], ["Next, 09:30", "Stand-up", "In 42 min. Two more after it."]);
   assert.deepEqual([saidFor("room", full).big, saidFor("room", full).sub], ["20\u00b0", "Lights: 40%"]);
   assert.deepEqual([saidFor("more", full).big, saidFor("more", full).bad, saidFor("more", full).art], ["Jellyfin's stopped", true, "serverbad"]);
@@ -39,6 +40,36 @@ test("every place says something at its top with nothing read, and what's live o
   assert.deepEqual([saidFor("jarvis", { ...full, view: () => "inbox" }).big, saidFor("jarvis", { ...full, view: () => "say" }).big], ["2 for you", "Anything here"]);
   const song = { name: "A song title", by: "An artist", on: true };
   assert.deepEqual([saidFor("media", { ...full, playing: () => song }).kick, saidFor("media", { ...full, playing: () => ({ ...song, on: false }) }).kick], ["Now playing", "Paused"]);
+});
+
+test("Home's top never puts the date over a time, which would read as the clock: a train is named, and the date is there for anything else", () => {
+  const read = { to: "City", via: null, legs: [leg], leave: null };
+  const deps = { view: () => null, playing: () => null, messages: () => 0, now: () => Date.parse("2026-12-14T08:05:00Z"), leads: () => readLeads(lookPlaces, lookHome) };
+  const said = saidFor("home", { ...deps, seen: () => ({ read }) });
+  assert.deepEqual([said.kick, said.big, said.sub], ["Next train", "08:31", "To City, platform 2, on time."]);
+  const leaving = saidFor("home", { ...deps, seen: () => ({ read: { ...read, leave } }) });
+  assert.deepEqual([leaving.kick, leaving.big], ["Leave in", "12 min"]);
+  assert.equal(saidFor("home", { ...deps, seen: () => undefined, leads: () => ({ ...readLeads(lookPlaces, lookHome), opens: "server" }) }).kick, "Monday 14 December");
+});
+
+test("the inbox's top counts the messages waiting, and never says there's nothing else while there are some or before they've been read", async () => {
+  assert.deepEqual([elseWords(0, 0), elseWords(0, 1), elseWords(0, 2), elseWords(3, 2), elseWords(3, null), elseWords(0, null)], ["Nothing else to know.", "And 1 message.", "And 2 messages.", "And 2 messages, 3 good to know.", "And 3 good to know.", ""]);
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/wall/look/places": lookPlaces, "/api/wall/look/home": lookHome } });
+  await page.click("bar-inbox");
+  await page.settle();
+  assert.equal(page.page.querySelector('[data-top="jarvis"] .top-sub')?.textContent, "And 3 messages, 1 good to know.");
+});
+
+test("a shut top's words end before the picture starts, and the picture makes room for a round button", () => {
+  const look = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  const [, share, less] = /\n\.top-said \{[^}]*\n  width: calc\((\d+)% - (\d+)px\);/.exec(look) ?? [];
+  const left = Number(/\n\.top-said \{[^}]*\n  left: (\d+)px;/.exec(look)?.[1]);
+  const tops = readFileSync(new URL("./app-tops.js", import.meta.url), "utf8");
+  const starts = Number(/left: mix\(wide \* ([\d.]+), /.exec(tops)?.[1]) * 100;
+  assert.ok(Number(share) <= starts && Number(less) > left, "the words stop short of it");
+  assert.match(tops, /wide: mix\(wide \* 0\.44 - beside, /);
+  const round = Number(/\n\.round \{[^}]*\n  width: (\d+)px;/.exec(readFileSync(new URL("./style.css", import.meta.url), "utf8"))?.[1]);
+  assert.ok(actionWide >= round);
 });
 
 test("each place has one top with its name for a screen reader, which opens and shuts with a press and shuts when he leaves", async () => {
@@ -75,7 +106,7 @@ test("the train on Travel can be moved with the arrow keys once the picture's op
 });
 
 test("a train kept from before the signal went says how old it is", () => {
-  const deps = { view: () => null, playing: () => null, now: () => Date.parse("2026-12-14T08:05:00Z"), leads: () => readLeads(null, null) };
+  const deps = { view: () => null, playing: () => null, messages: () => 0, now: () => Date.parse("2026-12-14T08:05:00Z"), leads: () => readLeads(null, null) };
   const read = { to: "City", via: null, legs: [leg], leave: null };
   assert.equal(saidFor("travel", { ...deps, seen: () => ({ read }) }).sub, "To City, platform 2, on time.");
   assert.match(saidFor("travel", { ...deps, seen: () => ({ read, at: "2026-12-14T07:30:00Z" }) }).sub, /^As of 07:30\. To City/);

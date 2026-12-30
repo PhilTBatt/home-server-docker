@@ -75,8 +75,8 @@ export function whenWords(at) {
  * @returns {{ heading: string, when: string, text: string }}
  */
 export function inboxLine(item) {
-  const who = item.from === "jarvis" ? "From Jarvis" : "From Claude Code";
-  return { heading: item.title === null ? who : `${item.title} (${who.toLowerCase()})`, when: whenWords(item.at), text: item.text };
+  const who = item.from === "jarvis" ? "Jarvis" : "Claude Code";
+  return { heading: item.title === null ? `From ${who}` : `${item.title} (from ${who})`, when: whenWords(item.at), text: item.text };
 }
 
 /**

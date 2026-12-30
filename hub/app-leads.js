@@ -13,7 +13,7 @@ import { wallPages } from "./place-map.js";
 export const factsMost = 3;
 export const forHim = ["claude", "bins", "reminder", "jarvis"];
 
-/** @type {Readonly<Record<string, { art: string, route: Route, act: string }>>} */
+/** @type {Readonly<Record<string, { art: string, route: Route | null, act: string }>>} */
 export const noteGoes = {
   server: { art: "serverbad", route: { page: "health", view: null }, act: "See why" },
   alerts: { art: "health", route: { page: "health", view: null }, act: "See why" },
@@ -25,7 +25,7 @@ export const noteGoes = {
   parcels: { art: "van", route: { page: "deliveries", view: null }, act: "Parcels" },
   train: { art: "train", route: { page: "travel", view: "now" }, act: "Your train" },
   claude: { art: "ask", route: { page: "jarvis", view: "claude" }, act: "Open Claude" },
-  jarvis: { art: "ask", route: { page: "health", view: null }, act: "See why" },
+  jarvis: { art: "ask", route: null, act: "" },
   countdown: { art: "calendar", route: { page: "lists", view: "countdowns" }, act: "Countdowns" },
 };
 

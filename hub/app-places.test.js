@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readLeads } from "./app-leads.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
@@ -62,6 +63,25 @@ test("the arrow on a place in the Menu shows its views and every page in it, and
       assert.deepEqual([page.byId("menu-sheet").open, page.view.location.hash], [false, `#${id}/${views.at(-1)?.id}`]);
     }
   }
+});
+
+test("the Inbox tile is on Jarvis's other views and never on the inbox itself", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: looks() });
+  const there = () => page.page.querySelector('[data-doors="jarvis"] > .is-away') !== null;
+  await page.click("bar-inbox");
+  assert.equal(there(), false);
+  await page.click(page.byId("segments-jarvis").children.find((/** @type {any} */ one) => one.dataset.view === "say"));
+  assert.equal(there(), true);
+  await page.click("bar-inbox");
+  assert.equal(there(), false);
+});
+
+test("nothing shows through the two bars at the bottom, and the Menu's tiles in a row are as tall as each other", () => {
+  const look = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  assert.match(look, /\n  --ground: #[0-9a-f]{6};/);
+  assert.match(look, /\n\.tabs \{[^}]*\n  background: var\(--ground\);/);
+  assert.match(look, /\n\.now-playing \{[^}]*\n  background: #[0-9a-f]{6};/);
+  assert.match(look, /\n\.menu-cell \{[^}]*\n  display: grid;/);
 });
 
 test("the talk box has a button to hold as well as the bar's, and only holding one listens", async () => {

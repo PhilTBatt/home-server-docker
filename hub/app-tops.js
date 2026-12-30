@@ -14,11 +14,12 @@ import { endOf, lineFrom, start, tripAt } from "./train-line.js";
  * @typedef {import("./app-leads.js").Leads} Leads
  * @typedef {import("./sections.js").TabId} TabId
  * @typedef {{ kick: string, big: string, sub: string, facts: [string, string][], bad: boolean, art: string }} Said
- * @typedef {{ leads: () => Leads, view: () => string | null, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, playing: () => { name: string, by: string, on: boolean } | null, now?: () => number }} Deps
+ * @typedef {{ leads: () => Leads, view: () => string | null, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, playing: () => { name: string, by: string, on: boolean } | null, messages: () => number | null, now?: () => number }} Deps
  */
 
 export const low = 142;
 export const high = 430;
+export const actionWide = 48;
 export const drawEveryMs = 50;
 export const sleepsAfterMs = 20_000;
 
@@ -56,14 +57,15 @@ export function saidFor(id, deps) {
   if (id === "home") {
     const train = leads.opens === "train" ? trainOf(deps) : null;
     const head = leads.heads.get(leads.opens);
+    if (train !== null) return { ...train, bad: false, art: "train" };
     const kick = dateWords.format((deps.now ?? Date.now)());
-    if (train !== null) return { ...train, kick, big: train.kick === "Leave in" ? `Leave in ${train.big}` : train.big, sub: train.kick === "Next train" || train.kick === "On your way" ? `${train.kick}. ${train.sub}` : train.sub, bad: false, art: "train" };
     if (head === undefined) return { ...plain, kick, big: "Home Hub", sub: "" };
-    return { kick, big: head.big, sub: `${head.kick}. ${head.sub}`, facts: head.facts, bad: head.bad, art: head.art ?? (head.bad && leads.opens === "server" ? "serverbad" : (artOfTab[leads.opens] ?? "home")) };
+    const isTime = /^\d{1,2}:\d{2}/.test(head.big);
+    return { kick: isTime ? head.kick : kick, big: head.big, sub: isTime ? head.sub : `${head.kick}. ${head.sub}`, facts: head.facts, bad: head.bad, art: head.art ?? (head.bad && leads.opens === "server" ? "serverbad" : (artOfTab[leads.opens] ?? "home")) };
   }
   if (id === "jarvis" && deps.view() === "inbox" && leads.asked) {
     const { needs, known } = leads;
-    return { ...plain, kick: "Inbox", big: needs.length === 0 ? "All clear" : `${needs.length} for you`, sub: known.length === 0 ? "Nothing else to know." : `And ${known.length} good to know.`, bad: needs.some((one) => one.bad), art: "inbox" };
+    return { ...plain, kick: "Inbox", big: needs.length === 0 ? "All clear" : `${needs.length} for you`, sub: elseWords(known.length, deps.messages()), bad: needs.some((one) => one.bad), art: "inbox" };
   }
   if (id === "jarvis") return { ...plain, kick: "Ask Jarvis", big: "Anything here", sub: "Hold the button to talk, or pick something to say." };
   if (id === "media") {
@@ -81,6 +83,17 @@ export function saidFor(id, deps) {
   if (head === undefined) return plain;
   if (id === "day") return { ...head, kick: head.kick, big: head.name === "" ? head.big : head.name, sub: `${head.name === "" || head.big === head.name ? "" : `${head.big}. `}${head.sub}`, art: pictures.day };
   return { ...head, art: id === "more" && head.bad ? "serverbad" : pictures[id] };
+}
+
+/**
+ * @param {number} known
+ * @param {number | null} messages
+ * @returns {string}
+ */
+export function elseWords(known, messages) {
+  const parts = [messages === null || messages === 0 ? "" : `${messages} message${messages === 1 ? "" : "s"}`, known === 0 ? "" : `${known} good to know`].filter((one) => one !== "");
+  if (parts.length > 0) return `And ${parts.join(", ")}.`;
+  return messages === null ? "" : "Nothing else to know.";
 }
 
 /** @param {Deps} deps */
@@ -231,8 +244,9 @@ export function createTops(deps) {
       return;
     }
     const mix = (/** @type {number} */ a, /** @type {number} */ b) => a + (b - a) * head.p;
+    const beside = head.node.querySelector(".page-action:not([hidden])") === null ? 0 : actionWide;
     const foot = head.said !== null && head.said.facts.length > 0 ? 78 : 16;
-    art.drawPicture(head.canvas, head.said?.art ?? pictures[head.id], { t: time, wide, tall, sharp, sway: 0.05 * Math.sin(time * 0.3), box: { left: mix(wide * 0.54, 20), top: mix(6, 116), wide: mix(wide * 0.44, wide - 40), tall: mix(low - 14, high - 116 - foot) } });
+    art.drawPicture(head.canvas, head.said?.art ?? pictures[head.id], { t: time, wide, tall, sharp, sway: 0.05 * Math.sin(time * 0.3), box: { left: mix(wide * 0.54, 20), top: mix(6, 116), wide: mix(wide * 0.44 - beside, wide - 40), tall: mix(low - 14, high - 116 - foot) } });
   }
 
   /** @param {any} head @param {boolean} open */
