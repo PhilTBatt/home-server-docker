@@ -7,8 +7,8 @@ export const mostSessions = 20;
 export const sessionDays = 60;
 export const sessionLifeMs = sessionDays * 24 * 60 * 60 * 1000;
 export const seenWriteMs = 5 * 60 * 1000;
-export const deviceWords = ["Android phone", "iPhone", "iPad", "Windows PC", "Mac", "Linux PC", "Xbox", "TV", "Unknown device"] as const;
-export const browserWords = ["Chrome", "Edge", "Firefox", "Safari", "Samsung Internet", "Fully Kiosk", "Home Hub app", "Other browser"] as const;
+export const deviceWords = ["Android phone", "iPhone", "iPad", "Fire tablet", "Tablet", "Windows PC", "Mac", "Linux PC", "Xbox", "TV", "Unknown device"] as const;
+export const browserWords = ["Chrome", "Edge", "Firefox", "Safari", "Samsung Internet", "Silk", "Fully Kiosk", "Home Hub app", "Other browser"] as const;
 export const badStoreMessage = "the login sessions file couldn't be used, so every device logs in again";
 export const tokenChangedMessage = "the hub's token isn't the one these logins were made with, so every device logs in again";
 export const fingerprintLabel = "home-hub login sessions v1";
@@ -79,7 +79,8 @@ export function labelFor(userAgent: string | undefined): string {
     : /SMART-TV|SmartTV|Tizen|Web0S|webOS|BRAVIA|GoogleTV|Google TV|Android TV|AFT[A-Z]|HbbTV|CrKey|Roku/i.test(agent) ? "TV"
     : /iPad/.test(agent) ? "iPad"
     : /iPhone|iPod/.test(agent) ? "iPhone"
-    : /Android/.test(agent) ? (/Mobile/.test(agent) ? "Android phone" : /; wv\)/.test(agent) ? "TV" : "Unknown device")
+    : /Android[^;)]*; KF[A-Z]{2}/.test(agent) || (/Silk\//.test(agent) && !/Android/.test(agent)) ? "Fire tablet"
+    : /Android/.test(agent) ? (/Mobile/.test(agent) ? "Android phone" : /; wv\)/.test(agent) && !/HomeHubApp\//.test(agent) ? "TV" : "Tablet")
     : /Windows/.test(agent) ? "Windows PC"
     : /Macintosh|Mac OS X/.test(agent) ? "Mac"
     : /Linux|X11|CrOS/.test(agent) ? "Linux PC"
@@ -88,6 +89,7 @@ export function labelFor(userAgent: string | undefined): string {
     /HomeHubApp\//.test(agent) ? "Home Hub app"
     : /Fully/.test(agent) ? "Fully Kiosk"
     : /SamsungBrowser\//.test(agent) ? "Samsung Internet"
+    : /Silk\//.test(agent) ? "Silk"
     : /Edg(e|A|iOS)?\//.test(agent) ? "Edge"
     : /Firefox\/|FxiOS\//.test(agent) ? "Firefox"
     : /Chrome\/|CriOS\/|Chromium\//.test(agent) ? "Chrome"
