@@ -1,4 +1,5 @@
 // @ts-check
+import { gadgetWallLines, readGadgetList, sceneGadgets } from "./room-gadgets.js";
 
 export const itemKinds = ["bed", "desk", "sofa", "chair", "table", "shelf", "wardrobe", "drawers", "tv-stand", "rug", "lamp", "plant", "speaker", "screen", "door", "window", "box"];
 export const kindWords = { bed: "Bed", desk: "Desk", sofa: "Sofa", chair: "Chair", table: "Table", shelf: "Shelf", wardrobe: "Wardrobe", drawers: "Drawers", "tv-stand": "TV stand", rug: "Rug", lamp: "Lamp", plant: "Plant", speaker: "Speaker", screen: "Screen", door: "Door", window: "Window", box: "Box" };
@@ -55,13 +56,13 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u20
  * @typedef {{ id: string, name: string, by: "app" | "ai", current: boolean, shown: boolean, items: ItemView[], devices: PlacedView[], projector: Projector | null, beam: Beam | null, beamWhy: string | null }} Layout
  * @typedef {{ id: string, name: string, kind: string, online: boolean | null }} Waiting
  * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, current: string | null, shown: string | null, layouts: Layout[], devices: { state: "off" | "ok" | "stale" | "failed", list: Waiting[] }, counts: { layouts: number, drafts: number } }} RoomTwinPage
- * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, layout: Layout | null, layouts: number, devices: "off" | "ok" | "stale" | "failed" }} RoomWallPage
+ * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, layout: Layout | null, layouts: number, devices: "off" | "ok" | "stale" | "failed", gadgets?: import("./room-gadgets.js").RoomGadget[] }} RoomWallPage
  * @typedef {{ key: string, x: number, y: number, z: number, across: number, along: number, height: number, tone: string, label: string, picked: boolean, outside: boolean }} SceneBox
  * @typedef {{ key: string, x: number, y: number, z: number, state: "on" | "off" | "unknown", label: string, picked: boolean }} SceneDot
  * @typedef {{ key: string, x: number, y: number, z: number, aim: number, tilt: number, picked: boolean }} SceneProjector
  * @typedef {[number, number, number]} Point
  * @typedef {{ lens: Point, corners: Point[], fits: boolean, parts: { kind: string, corners: Point[] }[] }} SceneBeam
- * @typedef {{ room: RoomSize, boxes: SceneBox[], dots: SceneDot[], projector: SceneProjector | null, beam: SceneBeam | null }} SceneView
+ * @typedef {{ room: RoomSize, boxes: SceneBox[], dots: SceneDot[], projector: SceneProjector | null, beam: SceneBeam | null, gadgets?: import("./room-gadgets.js").SceneGadget[] }} SceneView
  * @typedef {{ title: string, layout: string, lines: string[], scene: SceneView | null, empty: string, guest: string, note: string }} RoomWallView
  */
 
@@ -195,7 +196,7 @@ export function readRoomTwinPage(value) {
 export function readRoomWallPage(value) {
   if (!isObject(value) || value.kind !== "room" || typeof value.guest !== "boolean" || !(value.room === null || isRoom(value.room))) return null;
   if (!(value.layout === null || isLayout(value.layout)) || !isNumber(value.layouts, 0, mostLayouts) || !["off", "ok", "stale", "failed"].includes(String(value.devices))) return null;
-  return /** @type {RoomWallPage} */ ({ kind: "room", guest: value.guest, room: value.room, layout: value.layout, layouts: value.layouts, devices: value.devices });
+  return /** @type {RoomWallPage} */ ({ kind: "room", guest: value.guest, room: value.room, layout: value.layout, layouts: value.layouts, devices: value.devices, ...(value.gadgets === undefined ? {} : { gadgets: readGadgetList(value.gadgets) ?? [] }) });
 }
 
 /**
@@ -429,10 +430,13 @@ export function roomWallView(page, options) {
     const on = guest ? null : layout.devices.filter((device) => device.online === true).length;
     lines.push(on === null || page.devices !== "ok" ? `${placed} device${placed === 1 ? "" : "s"} placed.` : `${on} of ${placed} device${placed === 1 ? "" : "s"} on now.`);
   }
+  const gadgets = guest ? [] : (page.gadgets ?? []).filter((gadget) => gadget.place !== null);
+  lines.push(...gadgetWallLines(gadgets));
   const outside = layout.items.filter((item) => item.outside).length;
   if (outside > 0) lines.push(`${outside} item${outside === 1 ? " pokes" : "s poke"} past a wall.`);
   const which = layout.current ? "How the room is now" : layout.by === "ai" ? "Suggested by Jarvis or Claude" : "A draft layout";
-  return { title, layout: `${which}: ${layout.name}`, lines, scene: sceneOf(page.room, layout, { guest }), empty: "", guest: guest ? "Guest mode" : "", note: roomNote };
+  const scene = sceneOf(page.room, layout, { guest });
+  return { title, layout: `${which}: ${layout.name}`, lines, scene: gadgets.length === 0 ? scene : { ...scene, gadgets: sceneGadgets(gadgets) }, empty: "", guest: guest ? "Guest mode" : "", note: roomNote };
 }
 
 /**

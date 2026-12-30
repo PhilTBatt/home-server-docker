@@ -12,7 +12,7 @@ import { picoMine, picoRoutes, picoShown } from "./pico-routes.js";
 import { createRuns } from "./run.js";
 import { runRoutes, takesCode } from "./run-routes.js";
 import { followParts, type FollowOf, type FollowShown, type ScreenOf } from "./screen.js";
-import { createUpdates } from "./update.js";
+import { createUpdates, type UpdateView } from "./update.js";
 
 export type PicoWiring = { on: boolean; oldPhones?: boolean; server: string; sensors?: SensorParts; lights?: boolean };
 type Shared = { prefix: string; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; file?: string; root?: () => Promise<string | null>; python?: ReturnType<typeof createPython>; screen?: () => ScreenOf | undefined };
@@ -65,6 +65,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     forgetPrinted: () => runs.clear(),
     heard: (id: string): void => updates.seen(id, clock().getTime()),
     shown: (gadget: Gadget): object => withOptions(gadget, shown(gadget)),
+    updateOf: (gadget: Gadget): UpdateView | undefined => shown(gadget).update,
     updates,
     saved,
     seen: <Found extends Gadget | "refused" | null>(found: Found): Found | null => (found !== null && found !== "refused" && isPicoKind(found.kind) && !wiring.on ? null : found),

@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { dropPlace, isPastWalls, sceneGadgets, type RoomGadget } from "../room-gadgets.js";
+import { AddGadget, GadgetChips, GadgetPanel, useGadgets } from "./room/gadget-panel.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
 
@@ -59,7 +61,7 @@ function Field({ label, value, least, most, onSave }: { label: string; value: nu
   );
 }
 
-function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room: RoomSize; layout: Layout; picked: string | null; guest: boolean; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onMoved: () => void }) {
+function Stage({ room, layout, gadgets, picked, guest, onPick, onMove, onCarry, onMoved }: { room: RoomSize; layout: Layout; gadgets: RoomGadget[]; picked: string | null; guest: boolean; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onCarry: (gadget: RoomGadget, spotAt: (height: number) => { x: number; y: number } | null) => void; onMoved: (key: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<RoomScene | null>(null);
@@ -67,7 +69,7 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
   const hold = useRef<{ key: string | null; x: number; y: number; moved: boolean; carried: boolean; pointers: Map<number, { x: number; y: number }>; spread: number }>({ key: null, x: 0, y: 0, moved: false, carried: false, pointers: new Map(), spread: 0 });
 
   const putDown = () => {
-    if (hold.current.carried) onMoved();
+    if (hold.current.carried && hold.current.key !== null) onMoved(hold.current.key);
     hold.current.carried = false;
     hold.current.key = null;
   };
@@ -91,9 +93,10 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
     };
   }, []);
 
+  const drawn = sceneGadgets(gadgets, picked);
   useEffect(() => {
-    scene.current?.draw(sceneOf(room, layout, { picked, guest }));
-  }, [room, layout, picked, guest]);
+    scene.current?.draw({ ...sceneOf(room, layout, { picked, guest }), gadgets: drawn });
+  }, [room, layout, JSON.stringify(drawn), picked, guest]);
 
   const lifted = (id: number) => {
     const now = hold.current;
@@ -149,6 +152,11 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
           if (!now.moved && Math.hypot(dx, dy) < 6) return;
           now.moved = true;
           if (now.key !== null) {
+            const held = gadgets.find((gadget) => `gadget-${gadget.id}` === now.key);
+            if (held !== undefined) {
+              now.carried = true;
+              return onCarry(held, (height) => scene.current?.floorAt(event.clientX, event.clientY, height) ?? null);
+            }
             const spot = scene.current?.floorAt(event.clientX, event.clientY, heightOf(layout, now.key));
             if (spot !== null && spot !== undefined) {
               now.carried = true;
@@ -175,7 +183,7 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
         }}
       ></canvas>
       <div ref={labels} class="rp-labels" aria-hidden="true"></div>
-      {layout.items.length === 0 && layout.devices.length === 0 && layout.projector === null ? <p class="rp-bare">This is your room with nothing in it. Add a bed or a desk under Add, below.</p> : null}
+      {layout.items.length === 0 && layout.devices.length === 0 && layout.projector === null && gadgets.every((gadget) => gadget.place === null) ? <p class="rp-bare">This is your room with nothing in it. Add a bed or a desk under Add, below.</p> : null}
     </div>
   );
 }
@@ -302,6 +310,7 @@ function App() {
   const saver = useRef<ReturnType<typeof createLayoutSaver> | null>(null);
   saver.current ??= createLayoutSaver({ put: (layout) => ask("PUT", `/layouts/${layout.id}`, layoutBody(layout)).catch(() => null), say: (text, bad) => setStatus({ text, bad }), saved: (id) => loadNow.current(id) });
   const saves = saver.current;
+  const kit = useGadgets(ask);
 
   const load = async (keep: string | null = chosen) => {
     window.clearTimeout(again.current);
@@ -374,6 +383,7 @@ function App() {
   const layout = draft;
   const pickedItem = layout !== null && picked?.startsWith("item-") ? (layout.items.find((item) => `item-${item.id}` === picked) ?? null) : null;
   const pickedDevice = layout !== null && picked?.startsWith("device-") ? (layout.devices.find((one) => `device-${one.id}` === picked) ?? null) : null;
+  const pickedGadget = kit.gadgets.find((gadget) => `gadget-${gadget.id}` === picked && gadget.place !== null) ?? null;
   const free = layout === null ? [] : unplaced(page, layout);
 
   return (
@@ -411,9 +421,15 @@ function App() {
       </p>
       {room !== null && layout !== null ? (
         <>
+          {kit.says === "" ? null : (
+            <p class={`rp-status${kit.bad ? " rp-bad" : ""}`} aria-live="polite">
+              {kit.says}
+            </p>
+          )}
           <Stage
             room={room}
             layout={layout}
+            gadgets={kit.gadgets}
             picked={picked}
             guest={page.guest}
             onPick={setPicked}
@@ -423,8 +439,27 @@ function App() {
               setDraft(next);
               saves.change(next, null);
             }}
-            onMoved={() => latest.current !== null && change(latest.current)}
+            onCarry={(gadget, spotAt) => {
+              const place = dropPlace(spotAt, gadget, room, layout.items);
+              if (place !== null) kit.drag(gadget.id, place);
+            }}
+            onMoved={(key) => (key.startsWith("gadget-") ? kit.drop() : latest.current !== null && change(latest.current))}
           />
+          <GadgetChips gadgets={kit.gadgets} known={kit.known} picked={picked} onPick={setPicked} />
+          {pickedGadget !== null && pickedGadget.place !== null ? (
+            <GadgetPanel
+              gadget={pickedGadget}
+              known={kit.known}
+              outside={isPastWalls(pickedGadget.place, room)}
+              now={Date.now()}
+              height={
+                <div class="rp-fields">
+                  <Field label="Off the floor (cm)" value={pickedGadget.place.z} least={0} most={room.height} onSave={(z) => pickedGadget.place !== null && kit.put(pickedGadget.id, { ...pickedGadget.place, z })} />
+                </div>
+              }
+              onTake={() => (setPicked(null), kit.take(pickedGadget.id))}
+            />
+          ) : null}
           <div class="rp-beam">
             {beamLines(layout, room).map((line, i) => (
               <p key={`beam-${i}`}>{line}</p>
@@ -490,6 +525,18 @@ function App() {
                   Place it
                 </button>
               </div>
+            )}
+            {page.guest ? null : (
+              <AddGadget
+                gadgets={kit.gadgets}
+                known={kit.known}
+                room={room}
+                items={layout.items}
+                onPlace={(id, place) => {
+                  setPicked(`gadget-${id}`);
+                  kit.put(id, place);
+                }}
+              />
             )}
             {layout.projector === null ? (
               <button

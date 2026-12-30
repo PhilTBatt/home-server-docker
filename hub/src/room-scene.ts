@@ -1,5 +1,6 @@
 import { AmbientLight, BackSide, BoxGeometry, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Plane, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, type Object3D } from "three";
 import type { Point, SceneView } from "../room-twin.js";
+import { gadgetGroup, gadgetPoints, gadgetSpots, tapped } from "./room-gadget-shapes.js";
 
 export type Label = { key: string; label: string; left: number; top: number; picked: boolean };
 export type RoomScene = {
@@ -69,6 +70,7 @@ export function buildScene(scene: SceneView): Group {
     mesh.position.set(dot.x, dot.z, dot.y);
     group.add(mesh);
   }
+  for (const gadget of scene.gadgets ?? []) group.add(gadgetGroup(gadget, colours));
   if (scene.projector !== null) {
     const body = new Group();
     body.position.set(scene.projector.x, scene.projector.z, scene.projector.y);
@@ -147,6 +149,20 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { pixelRatio
     return new Vector2(((clientX - box.left) / Math.max(1, box.width)) * 2 - 1, -((clientY - box.top) / Math.max(1, box.height)) * 2 + 1);
   };
 
+  const struck = (clientX: number, clientY: number): string | null => {
+    if (group === null) return null;
+    raycaster.setFromCamera(pointer(clientX, clientY), camera);
+    for (const hit of raycaster.intersectObjects(group.children, true)) {
+      let one: Object3D | null = hit.object;
+      while (one !== null) {
+        if (typeof one.userData.key === "string") return one.userData.key;
+        if (one.userData.shell === true) break;
+        one = one.parent;
+      }
+    }
+    return null;
+  };
+
   const resize = () => {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
@@ -173,17 +189,9 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { pixelRatio
       }
     },
     pick(clientX, clientY) {
-      if (group === null) return null;
-      raycaster.setFromCamera(pointer(clientX, clientY), camera);
-      for (const hit of raycaster.intersectObjects(group.children, true)) {
-        let one: Object3D | null = hit.object;
-        while (one !== null) {
-          if (typeof one.userData.key === "string") return one.userData.key;
-          if (one.userData.shell === true) break;
-          one = one.parent;
-        }
-      }
-      return null;
+      const box = canvas.getBoundingClientRect();
+      const spots = gadgetSpots(shown?.gadgets ?? [], camera, box.width, box.height);
+      return tapped(struck(clientX, clientY), spots, clientX - box.left, clientY - box.top);
     },
     floorAt(clientX, clientY, height) {
       raycaster.setFromCamera(pointer(clientX, clientY), camera);
@@ -202,6 +210,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { pixelRatio
         out.push({ key, label, left: Math.round(((seen.x + 1) / 2) * width), top: Math.round(((1 - seen.y) / 2) * height), picked });
       };
       for (const box of shown.boxes) add(box.key, box.label, new Vector3(box.x, box.z + box.height, box.y), box.picked);
+      for (const gadget of shown.gadgets ?? []) add(gadget.key, gadget.label, gadgetPoints(gadget).label, gadget.picked);
       for (const dot of shown.dots) add(dot.key, dot.label, new Vector3(dot.x, dot.z + 8, dot.y), dot.picked);
       return out;
     },

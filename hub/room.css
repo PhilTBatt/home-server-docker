@@ -182,3 +182,65 @@
   text-align: center;
   color: var(--muted);
 }
+
+.rp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+.rp-chip[aria-pressed="true"] {
+  border-color: var(--yellow);
+}
+
+.rp-chip-state {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.rp-bead {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.rp-is-on .rp-bead {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.rp-is-unknown .rp-bead {
+  border-style: dashed;
+}
+
+.rp-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-door {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  text-decoration: none;
+}

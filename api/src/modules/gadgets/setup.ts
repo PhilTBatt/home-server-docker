@@ -12,6 +12,7 @@ import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./ga
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
+import { liveGadget, type LiveGadget } from "./live.js";
 import { createRunners, runsAny, type MoveGroup, type Runner } from "./moves.js";
 import { createJoinCodes, oldPhoneRoutes } from "./old-phone.js";
 import { padRoutes } from "./pad-routes.js";
@@ -45,6 +46,7 @@ export type GadgetsSetUp = {
   menuUp(up: () => boolean): void;
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null, on?: () => boolean): void;
   heard(id: string): void;
+  live(): LiveGadget[];
   wall(does: WallDoes): void;
   wallNow(): WallDoes | undefined;
   screen(of: ScreenOf): void;
@@ -124,6 +126,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     menuUp: (up) => presses.menuUp(up),
     takeOver: (first, on) => presses.takeOver(first, on),
     heard: pico.heard,
+    live: () => gadgets.list().map((gadget) => liveGadget(gadget, presses, pico.updateOf(gadget), (clock?.() ?? new Date()).getTime())),
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
     forgetPrinted: pico.forgetPrinted,

@@ -1,6 +1,9 @@
+import { gadgetIdPattern, mostGadgets } from "../gadgets/gadgets.js";
+
 export type RoomTwinSettings = { on: true };
 
 export const defaultRoomTwinFile = "/data/room-twin.json";
+export const defaultRoomGadgetsFile = "/data/room-gadgets.json";
 export const itemKinds = ["bed", "desk", "sofa", "chair", "table", "shelf", "wardrobe", "drawers", "tv-stand", "rug", "lamp", "plant", "speaker", "screen", "door", "window", "box"] as const;
 export type ItemKind = (typeof itemKinds)[number];
 export const partKinds = ["main", "clock", "card"] as const;
@@ -30,7 +33,9 @@ export const mostFileBytes = 256 * 1024;
 export type RoomSize = { width: number; depth: number; height: number };
 export type Turn = 0 | 90 | 180 | 270;
 export type Item = { id: string; kind: ItemKind; name: string; x: number; y: number; z: number; width: number; depth: number; height: number; turn: Turn };
-export type Placed = { id: string; x: number; y: number; z: number };
+export type Spot = { x: number; y: number; z: number };
+export type Placed = { id: string } & Spot;
+export type GadgetPlace = { id: string } & Spot;
 export type Part = { kind: PartKind; left: number; top: number; width: number; height: number };
 export type Projector = { x: number; y: number; z: number; aim: number; tilt: number; throw: number; parts: Part[] };
 export type Layout = { id: string; name: string; by: LayoutBy; items: Item[]; devices: Placed[]; projector: Projector | null };
@@ -41,6 +46,7 @@ export const emptyRoomTwin: RoomTwinFile = { room: null, layouts: [], current: n
 export const roomTwinOff = { error: "The 3D room is switched off: set ROOM_TWIN to on in api/.env" };
 export const roomHelp = `Send { width, depth, height }: the room's inside in whole centimetres, width and depth from ${smallestRoom} to ${largestRoom}, height from ${lowestCeiling} to ${highestCeiling}`;
 export const layoutHelp = `Send { name, items, devices, projector }: a name of up to ${mostNameLength} characters; up to ${mostItems} items, each { id, kind, name, x, y, z, width, depth, height, turn } in whole centimetres (kind one of ${itemKinds.join(", ")}; turn 0, 90, 180 or 270; an id of up to 12 small letters and digits used once); up to ${mostPlaced} devices, each { id, x, y, z } with a device id used once; projector null or { x, y, z, aim, tilt, throw, parts } (aim 0 to 359 degrees, 0 facing the back wall and 90 the right wall; tilt ${leastTilt} to ${mostTilt}; throw ${leastThrow} to ${mostThrow}; up to ${mostParts} parts, each { kind, left, top, width, height } as fractions of the picture, kind one of ${partKinds.join(", ")})`;
+export const spotHelp = `Send exactly { x, y, z } in whole centimetres: x and y from 0 to ${largestRoom}, z from 0 to ${highestCeiling}`;
 export const pickHelp = "Send { id }: a layout's id";
 
 export function isWhole(value: unknown, least: number, most: number): value is number {
@@ -93,13 +99,41 @@ export function readItem(value: unknown): Item | null {
   return { id, kind: kind as ItemKind, name: tidyName(name, mostItemNameLength), x, y, z, width, depth, height, turn };
 }
 
+export function readSpot(value: unknown): Spot | null {
+  const fields = fieldsOf(value, ["x", "y", "z"]);
+  if (fields === null) return null;
+  const { x, y, z } = fields;
+  if (!isWhole(x, 0, largestRoom) || !isWhole(y, 0, largestRoom) || !isWhole(z, 0, highestCeiling)) return null;
+  return { x, y, z };
+}
+
+export function readRoomGadgetsFile(text: string): GadgetPlace[] | null {
+  if (text.length > mostFileBytes) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const fields = fieldsOf(parsed, ["v", "places"]);
+  if (fields === null || fields.v !== 1 || !Array.isArray(fields.places) || fields.places.length > mostGadgets) return null;
+  const places: GadgetPlace[] = [];
+  for (const one of fields.places) {
+    const { id, ...rest } = fieldsOf(one, ["id", "x", "y", "z"]) ?? {};
+    const spot = readSpot(rest);
+    if (typeof id !== "string" || !gadgetIdPattern.test(id) || spot === null || places.some((place) => place.id === id)) return null;
+    places.push({ id, ...spot });
+  }
+  return places;
+}
+
 export function readPlaced(value: unknown): Placed | null {
   const fields = fieldsOf(value, ["id", "x", "y", "z"]);
   if (fields === null) return null;
-  const { id, x, y, z } = fields;
-  if (typeof id !== "string" || !/^[0-9a-f]{12}$/.test(id)) return null;
-  if (!isWhole(x, 0, largestRoom) || !isWhole(y, 0, largestRoom) || !isWhole(z, 0, highestCeiling)) return null;
-  return { id, x, y, z };
+  const { id, ...rest } = fields;
+  const spot = readSpot(rest);
+  if (typeof id !== "string" || !/^[0-9a-f]{12}$/.test(id) || spot === null) return null;
+  return { id, ...spot };
 }
 
 export function readPart(value: unknown): Part | null {
