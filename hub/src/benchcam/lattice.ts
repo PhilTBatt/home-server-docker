@@ -1,4 +1,4 @@
-import { flatColumns, flatHeights, type FlatBoard, type Spot } from "./flat.js";
+import { flatColumns, flatHeights, flatTall, type FlatBoard, type Spot } from "./flat.js";
 import { deepest, depthAt, middled, nearestOf, reachOf, type Dot, type Sight } from "./holes.js";
 import { backwards, planeFrom, through, type Pair } from "./plane.js";
 
@@ -8,7 +8,7 @@ export type Node = { i: number; j: number; dot: Dot };
 export type Ends = { sure: boolean; wrong: boolean };
 export type Nearest = ReturnType<typeof nearestOf>;
 
-export const latticeSettings = { reach: 0.3, seeds: 16, leastNodes: 24, fits: 0.24, hole: 0.5, lead: 8, mostStray: 0.06, mostStrayHere: 0.14, stops: 5, nearAcross: 8, nearDown: 5, bendMost: 0.06, bendPairs: 110, shade: 0.2, alikeLeast: 0.2, alikeMost: 0.9, shallow: 0.3, bare: 0.4 } as const;
+export const latticeSettings = { reach: 0.3, seeds: 16, leastNodes: 24, fits: 0.24, hole: 0.5, lead: 8, mostStray: 0.06, mostStrayHere: 0.14, onPlace: 0.18, stops: 5, nearAcross: 8, nearDown: 5, bendMost: 0.06, bendPairs: 110, shade: 0.2, alikeLeast: 0.2, alikeMost: 0.9, shallow: 0.3, bare: 0.4, past: 9, pastHoles: 4, bareRow: 0.8 } as const;
 export type Start = { bend: number | null; near: boolean; lots: number };
 export const starts: readonly Start[] = [
   { bend: null, near: false, lots: 2 },
@@ -346,30 +346,43 @@ export function endsOf(sight: Sight, lens: Lens, board: FlatBoard, known: Known,
     const begins = grid.reduce((sum, line) => sum + (line[x] < 0 && line[x + 1] > 0 ? 1 : 0), 0);
     if ((stops >= latticeSettings.stops && after <= 4) || (begins >= latticeSettings.stops && before <= 4)) wrong = true;
   }
+  if (grid.some((line) => line.filter((one) => one < 0).length >= columns * latticeSettings.bareRow)) wrong = true;
+  for (const [end, way] of [[0, -1], [columns - 1, 1]] as const) for (const row of whole ? mainRows : []) {
+    let past = 0;
+    for (let away = 2; away <= latticeSettings.past; away += 1) if (state(end + way * away, row) > 0) past += 1;
+    if (past >= latticeSettings.pastHoles) wrong = true;
+  }
   let gutter = 0;
   for (let x = 1; x < columns; x += 3) for (const row of [8, 9]) if (state(x, row) > 0) gutter += 1;
   if (gutter >= 5) wrong = true;
   return { sure: sure && !wrong, wrong };
 }
 
+function isHole(sight: Sight, lens: Lens, x: number, y: number, dot: Dot, pitch: number, known: Known): boolean {
+  const at = spotOf(lens, x, y);
+  return known.plastic(x, y, levelAt(sight, dot, pitch)) && patchAt(sight, lens, x, y, dot.x - at.x, dot.y - at.y, patch) && likeness(known.shape) >= known.alike;
+}
+
 export function drifts(sight: Sight, lens: Lens, board: FlatBoard, known: Known): boolean {
   const { light, depth } = known;
   const columns = flatColumns[board];
   const least = depth * latticeSettings.hole;
-  const holes = [0, 0, 0, 0];
-  const stray = [0, 0, 0, 0];
+  const across = 6;
+  const holes = new Array<number>(across * 2).fill(0);
+  const stray = new Array<number>(across * 2).fill(0);
   for (const y of mainRows) for (let x = 0; x < columns; x += 1) {
     const at = spotOf(lens, x, y);
     const pitch = pitchOf(lens, x, y);
     const dot = deepest(sight, at.x, at.y, pitch, pitch * 0.55, light);
     if (dot === null || dot.depth < least) continue;
-    const part = Math.floor((x * holes.length) / columns);
-    if (Math.hypot(dot.x - at.x, dot.y - at.y) < pitch * 0.27) holes[part] += 1;
-    else if ((probeAt(sight, lens, x, y, known)?.best ?? least) < least) stray[part] += 1;
+    if (!isHole(sight, lens, x, y, dot, pitch, known)) continue;
+    const part = Math.floor((x * across) / columns) + (y < flatTall / 2 ? 0 : across);
+    if (Math.hypot(dot.x - at.x, dot.y - at.y) < pitch * latticeSettings.onPlace) holes[part] += 1;
+    else stray[part] += 1;
   }
   const sum = (list: number[]): number => list.reduce((total, one) => total + one, 0);
   const { mostStray, mostStrayHere } = latticeSettings;
-  return sum(stray) > mostStray * (sum(holes) + sum(stray)) || stray.some((count, part) => count >= 5 && count > mostStrayHere * (holes[part] + count));
+  return sum(holes) < latticeSettings.leastNodes || sum(stray) > mostStray * (sum(holes) + sum(stray)) || stray.some((count, part) => count >= 4 && count > mostStrayHere * (holes[part] + count));
 }
 
 export function lensFrom(pairs: readonly Pair[], x: number, y: number, k: number | null): Lens | null {

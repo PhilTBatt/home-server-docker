@@ -21,9 +21,10 @@ export type Found = {
   light: boolean;
   depth: number;
   sure: boolean;
+  open: number[];
 };
 
-export const findSettings = { leastHoles: 45, leastShare: 0.16, followHoles: 24, followSlack: 0.42, tightSlack: 0.2, tapReach: 5, otherWay: 0.6 } as const;
+export const findSettings = { leastHoles: 45, leastShare: 0.16, followHoles: 24, followSlack: 0.42, tightSlack: 0.2, tapReach: 5, otherWay: 0.6, busyShare: 0.3, mostOpened: 6 } as const;
 
 export function greyOf(rgba: Grey, into?: Uint8Array): Uint8Array {
   const count = rgba.length >> 2;
@@ -58,6 +59,10 @@ function plainOf(lens: Lens, board: FlatBoard): number[] {
   const right = flatColumns[board] - 1;
   const pairs = [0, 0.25, 0.5, 0.75, 1].flatMap((x) => [0, 0.5, 1].map((y) => ({ from: { x: x * right, y: y * flatTall }, to: spotOf(lens, x * right, y * flatTall) })));
   return planeFrom(pairs) ?? lens.h;
+}
+
+function openIn(pairs: readonly Pair[]): number[] {
+  return pairs.map(({ from }) => from.y * 100 + from.x);
 }
 
 type Settled = { lens: Lens; depth: number; cells: Spot[] };
@@ -104,13 +109,20 @@ function proven(sight: Sight, from: Lens, board: FlatBoard, light: boolean, star
       continue;
     }
     const ends = endsOf(sight, lens, board, known, true);
-    if (shift.lead < latticeSettings.lead || ends.wrong || drifts(sight, lens, board, known)) return null;
-    return { board, h: plainOf(lens, board), lens, ...railsOf(sight, lens, board, known), holes: settled.cells.length, pitch: pitchOf(lens, flatColumns[board] / 2, flatTall / 2), light, depth, sure: ends.sure };
+    if (shift.lead < latticeSettings.lead || ends.wrong || drifts(sight, lens, board, knownFrom(sight, lens, seenBy(sight, lens, board, light, depth, latticeSettings.fits).pairs.map((pair) => pair.from), light, depth))) return null;
+    return { board, h: plainOf(lens, board), lens, ...railsOf(sight, lens, board, known), holes: settled.cells.length, pitch: pitchOf(lens, flatColumns[board] / 2, flatTall / 2), light, depth, sure: ends.sure, open: openIn(seenBy(sight, lens, board, light, depth, findSettings.tightSlack).pairs) };
   }
   return null;
 }
 
 type Prior = { board: FlatBoard; area: Area; pitchAt: (x: number, y: number) => number; basisAt: (dots: readonly Dot[], index: number) => Basis | null; toBoard: ((spot: Spot) => Spot) | null; bend: number | null };
+
+function busy(lines: readonly number[]): Set<number> {
+  const counts = new Map<number, number>();
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1);
+  const least = Math.max(...counts.values()) * findSettings.busyShare;
+  return new Set([...counts].filter(([, count]) => count >= least).map(([line]) => line));
+}
 
 function reachedBy(prior: Prior, nodes: readonly Node[]): { across: [number, number]; down: [number, number] } {
   if (prior.toBoard !== null) {
@@ -120,10 +132,18 @@ function reachedBy(prior: Prior, nodes: readonly Node[]): { across: [number, num
     const far = findSettings.tapReach;
     return { across: [i - far, i + far], down: [j - far, j + far] };
   }
-  const is = nodes.map((node) => node.i).sort((left, right) => left - right);
-  const js = nodes.map((node) => node.j).sort((left, right) => left - right);
-  const few = Math.floor(nodes.length * 0.02);
-  return { across: [is[is.length - 1 - few] - flatColumns[prior.board] - 1, is[few] + 2], down: [js[js.length - 1 - few] - flatTall - 1, js[few] + 1] };
+  const rows = busy(nodes.map((node) => node.j));
+  const columns = busy(nodes.filter((node) => rows.has(node.j)).map((node) => node.i));
+  const js = [...rows];
+  const is = [...columns];
+  return { across: [Math.max(...is) - flatColumns[prior.board] - 1, Math.min(...is) + 2], down: [Math.max(...js) - flatTall - 1, Math.min(...js) + 1] };
+}
+
+function isNear({ toBoard, board }: Prior, { lens }: Found): boolean {
+  if (toBoard === null) return true;
+  const middle = { x: (flatColumns[board] - 1) / 2, y: flatTall / 2 };
+  const at = toBoard(spotOf(lens, middle.x, middle.y));
+  return Math.abs(at.x - middle.x) <= findSettings.tapReach + 1 && Math.abs(at.y - middle.y) <= findSettings.tapReach + 1;
 }
 
 type Dots = { light: boolean; dots: Dot[]; usual: number };
@@ -163,7 +183,7 @@ function lockOn(sight: Sight, prior: Prior, { light, dots, usual }: Dots): Found
     if (tried.some((spots) => spots.every((spot, index) => Math.hypot(spot.x - at[index].x, spot.y - at[index].y) < 2.5))) continue;
     tried.push(at);
     const found = proven(sight, lens, prior.board, light, depth, prior.bend);
-    if (found !== null && found.sure) return found;
+    if (found !== null && found.sure && isNear(prior, found)) return found;
   }
   return null;
 }
@@ -273,6 +293,11 @@ export function followBoard(grey: Grey, width: number, height: number, last: Fou
   const known = knownFrom(sight, lens, kept.map((pair) => pair.from), light, depth);
   const ends = endsOf(sight, lens, board, known, false);
   if (ends.wrong) return null;
+  const open = openIn(again.pairs);
+  if (!ends.sure) {
+    const before = new Set(last.open);
+    if (open.filter((hole) => !before.has(hole)).length > findSettings.mostOpened) return null;
+  }
   const place = lens;
-  return { ...last, ...railsKept(last, () => (ends.sure ? railsOf(sight, place, board, known) : last)), lens, h: plainOf(lens, board), holes: kept.length, pitch: pitchOf(lens, flatColumns[board] / 2, flatTall / 2), depth, sure: ends.sure };
+  return { ...last, ...railsKept(last, () => (ends.sure ? railsOf(sight, place, board, known) : last)), lens, h: plainOf(lens, board), holes: kept.length, pitch: pitchOf(lens, flatColumns[board] / 2, flatTall / 2), depth, sure: ends.sure, open: ends.sure ? open : last.open };
 }
