@@ -6,8 +6,8 @@ import { wallPages } from "../wall/pages.js";
 import { listedGroups, listedNow, listedPages, mostOpened, placeIdOf } from "./listed.js";
 import { lookPages, type LookParts } from "./pages/index.js";
 
-test("the wall's list is twenty-one pages in nine groups and Drive mode under Workshop, each one a page the new look has", () => {
-  assert.equal(listedPages.length + 1, 22);
+test("the wall's list is twenty-two pages in nine groups and Drive mode under Workshop, each one a page the new look has", () => {
+  assert.equal(listedPages.length + 1, 23);
   assert.equal(listedGroups.length, 9);
   assert.equal(new Set(listedPages.map((page) => page.id)).size, listedPages.length);
   assert.deepEqual(listedPages, listedGroups.flatMap((group) => group.pages));
@@ -20,7 +20,7 @@ test("the wall's list is twenty-one pages in nine groups and Drive mode under Wo
 
 test("a page that's off is counted as off, a hidden one is neither there nor off, and an empty group goes", () => {
   const view = listedNow((id) => !["printer", "bench", "games", "drive"].includes(id), (id) => ["security", "train"].includes(id));
-  assert.deepEqual([view.there, view.off], [16, 4]);
+  assert.deepEqual([view.there, view.off], [17, 4]);
   assert.deepEqual(view.groups.map((group) => group.name), ["Home", "Your day", "Travel", "House", "Watch and play", "Workshop", "Server", "Jarvis", "Settings"]);
   assert.deepEqual(view.groups.find((group) => group.name === "Server")?.pages.map((page) => page.id), ["server"]);
 });

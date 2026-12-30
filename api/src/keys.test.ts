@@ -264,7 +264,7 @@ const whoMayUse = {
     GET /talk/think
     POST /talk /talk/:id/answer /talk/not-me /talk/tap /talk/think /talk/think/:thought/pieces/:n /talk/think/:thought/send /talk/think/:thought/sort
     DELETE /talk/think/:thought
-    GET /wall/look/:page /wall/pair/open
+    GET /wall/look/:page /wall/maze /wall/pair/open
     POST /wall/pair/confirm /wall/pair/open
   `,
   "phone or Jarvis": `
@@ -464,7 +464,7 @@ const alsoOpenTo = {
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
     GET /printer/camera /printer/camera/last /printer/lapse /printer/lapses/:id/frames/:layer /printer/plate
     GET /robots/drive/live
-    GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/pages/:id
+    GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/maze /wall/pages/:id
     GET /wall/sky /wall/voice/clip /wall/voice/next /wall/wand /wall/weather
     POST /canvas/answer /canvas/pages/keep /wall/opened
     POST /wall/speed

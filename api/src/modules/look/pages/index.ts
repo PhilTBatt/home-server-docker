@@ -11,6 +11,7 @@ import { homeLook, type HomeParts } from "./home.js";
 import { howLook, type HowParts } from "./how.js";
 import { inboxLook, type InboxParts } from "../../wallpages/inbox.js";
 import { libraryLook, type LibraryParts } from "./library.js";
+import { mazeLook, type MazePageParts } from "../../wallpages/maze.js";
 import { musicLook, type MusicParts } from "./music.js";
 import { myroomLook, type MyRoomParts } from "../../wallpages/myroom.js";
 import { overnightLook, type OvernightParts } from "./overnight.js";
@@ -44,6 +45,7 @@ export type LookParts = {
   overnight: OvernightParts;
   inbox: InboxParts;
   myroom: MyRoomParts;
+  maze: MazePageParts;
 };
 
 export function lookPages(parts: LookParts): LookPages {
@@ -68,6 +70,7 @@ export function lookPages(parts: LookParts): LookPages {
     overnight: overnightLook(parts.overnight),
     inbox: inboxLook(parts.inbox),
     myroom: myroomLook(parts.myroom),
+    maze: mazeLook(parts.maze),
     drive: driveLook(),
   };
 }

@@ -16,6 +16,7 @@ IDLE_MS = 100
 TAP_MS = 100
 BEAT_LEAST = 26
 OLD_BEATS = (40, 55)
+EXTRA_BEAT = 21
 STEPS = 7
 GO, SWAP, MENU, SLOWER, FASTER = 1 << 7, 1 << 6, 1 << 11, 1 << 13, 1 << 14
 SHOWN = ((1, SWAP), (2, MENU), (4, SLOWER), (8, FASTER))
@@ -70,7 +71,15 @@ def beaten(beat, push):
     return size if beat & 1 else -size
 
 
+def pressing(beat, extra):
+    size = EXTRA_BEAT + extra - 1
+    return size if beat & 1 else -size
+
+
 class Usb:
+    extra = 0
+    extra_at = None
+
     def __init__(self):
         self.open = False
         self.busy = False
@@ -138,7 +147,16 @@ class Usb:
             self.tapped = now
         return self.tap
 
-    def tell(self, now, held):
+    def pressed(self, extras, now):
+        if self.extra_at is not None and since(now, self.extra_at) < TAP_MS:
+            return self.extra
+        was = self.extra
+        self.extra = 0 if was else extras.one()
+        if was or self.extra:
+            self.extra_at = now
+        return self.extra
+
+    def tell(self, now, held, extras=None):
         tap = self.shown(held.taps, now)
         down = GO if held.go else 0
         for bit, button in SHOWN:
@@ -147,12 +165,14 @@ class Usb:
         what = struct.pack("<Hbbb", down, share(held.slide), share(-held.drive), share(held.spin))
         push = max(-STEPS, min(STEPS, round(held.y * STEPS)))
         gone = since(now, self.sent)
-        changed = self.last is None or what != self.last[:5] or push != self.push
+        was = self.extra
+        extra = self.pressed(extras, now) if extras is not None and gone >= SOON_MS and not self.busy else was
+        changed = extra != was or self.last is None or what != self.last[:5] or push != self.push
         if self.busy or gone < SOON_MS or not (changed or gone >= (HELD_MS if held.go else IDLE_MS)):
             return False
         self.beat = (self.beat + 1) % 4
         self.push = push
-        self.last = what + struct.pack("<b", beaten(self.beat, push))
+        self.last = what + struct.pack("<b", pressing(self.beat, extra) if extra else beaten(self.beat, push))
         self.sent = now
         self.busy = True
         try:

@@ -35,6 +35,8 @@ LET_GO = 0.3
 OLD_TAP_MS = 1500
 LONG_AGO = 1 << 29
 SWAP, MENU, SLOWER, FASTER = 1, 2, 4, 8
+SETTLE_MS = 25
+MOST_WAITING = 3
 
 
 def since(now, then):
@@ -370,3 +372,97 @@ class Held:
             self.tap(FASTER if pad.y > 0 else SLOWER, now)
         if not self.used and time.ticks_diff(now, self.since) >= MENU_MS:
             self.tap(MENU, now)
+
+
+class Extras:
+    def __init__(self, pins, falling=None):
+        self.pins = pins
+        self.down = (1 << len(pins)) - 1
+        self.free = 0
+        self.fell = [None] * len(pins)
+        self.moved = [None] * len(pins)
+        self.waiting = [[] for _ in pins]
+        self.asked = [0] * len(pins)
+        self.stepped = None
+        self.said = 0
+        self.unsure = None
+        if falling is not None:
+            for n, pin in enumerate(pins):
+                pin.irq(lambda pin, n=n: self.fall(n), falling)
+
+    def fall(self, n):
+        if not self.down >> n & 1 and self.fell[n] is None and not self.pins[n].value():
+            self.fell[n] = time.ticks_ms()
+
+    def step(self, now):
+        away = self.stepped is not None and since(now, self.stepped) >= SETTLE_MS
+        self.stepped = now
+        for n, pin in enumerate(self.pins):
+            bit = 1 << n
+            fell = self.fell[n]
+            if fell is not None and (self.down & bit or not away and pin.value()):
+                self.fell[n] = None
+            elif away and fell is not None:
+                self.fell[n] = None
+                self.down |= bit
+                self.moved[n] = None
+                self.press(n, fell)
+            if bool(self.down & bit) != bool(pin.value()):
+                self.moved[n] = None
+            elif self.moved[n] is None:
+                self.moved[n] = now
+            elif since(now, self.moved[n]) >= SETTLE_MS:
+                self.moved[n] = None
+                self.fell[n] = None
+                self.down ^= bit
+                if self.down & bit:
+                    self.press(n, now)
+                else:
+                    self.free |= bit
+            while self.waiting[n] and since(now, self.waiting[n][0]) > OLD_TAP_MS:
+                self.waiting[n].pop(0)
+
+    def press(self, n, now):
+        if self.free >> n & 1 and len(self.waiting[n]) < MOST_WAITING:
+            self.waiting[n].append(now)
+
+    def one(self):
+        for n, times in enumerate(self.waiting):
+            if times:
+                times.pop(0)
+                return n + 1
+        return 0
+
+    def soon(self):
+        return any(self.waiting) or bool(self.said & ~self.down)
+
+    def busy(self):
+        return bool(self.said) or self.unsure is not None
+
+    def bits(self, now):
+        if self.unsure is not None:
+            for n, asked in enumerate(self.asked):
+                if since(now, asked) > OLD_TAP_MS:
+                    self.said &= ~(1 << n)
+            return self.said
+        out = 0
+        for n, times in enumerate(self.waiting):
+            bit = 1 << n
+            if self.said & bit:
+                if not times and self.down & bit:
+                    out |= bit
+            elif times:
+                self.asked[n] = times.pop(0)
+                out |= bit
+        self.said = out
+        return out
+
+    def heard(self, yes, now):
+        if yes or not self.said:
+            self.unsure = None
+        elif self.unsure is None:
+            self.unsure = now
+
+    def forget(self):
+        self.said = 0
+        self.unsure = None

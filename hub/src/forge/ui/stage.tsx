@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { turnWithNunchuk } from "../../studio/nunchuk.js";
 import { alongLine, fit, onPlane, orbit, pan, pixelSize, project, rayAt, startCam, zoom, type Cam, type Screen } from "../camera.js";
 import type { Drawn } from "../engine.js";
 import { handlesOf, pullOps, type Handle } from "../handles.js";
@@ -279,6 +280,16 @@ export function Stage(props: StageProps) {
   useEffect(() => {
     if (!fitOwed()) fitNow();
   }, [props.fitKey]);
+
+  useEffect(() => turnWithNunchuk({
+    read: () => cam.current,
+    write: (next) => {
+      cam.current = next;
+      view.current?.setCam(next);
+      draw();
+    },
+    turned: (from: Cam, by) => zoom(orbit(from, by.yaw / 0.4, by.pitch / 0.4), 1 / by.zoom),
+  }), []);
 
   useEffect(() => {
     const ids = new Set(drawn.current.keys());

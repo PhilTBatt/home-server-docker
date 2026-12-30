@@ -15,7 +15,7 @@ export const placesOf: readonly { id: PlaceId; name: string; tone: LookTone; ids
   { id: "day", name: "Your day", tone: "next", ids: ["daymap", "calendar", "weather", "sky"] },
   { id: "travel", name: "Travel", tone: "watch", ids: ["train", "departures"] },
   { id: "house", name: "House", tone: "field", ids: ["myroom", "inbox", "dealwatch"] },
-  { id: "play", name: "Watch and play", tone: "pink", ids: ["music", "library", "games"] },
+  { id: "play", name: "Watch and play", tone: "pink", ids: ["music", "library", "games", "maze"] },
   { id: "workshop", name: "Workshop", tone: "media", ids: ["printer", "bench", "robots", drivePageId] },
   { id: "server", name: "Server", tone: "civic", ids: ["server", "security"] },
   { id: "jarvis", name: "Jarvis", tone: "jarvis", ids: ["ask", "how"] },

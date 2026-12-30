@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { engine } from "./circuits-pico-bench.js";
-import { pushOf } from "./drive-sticks.js";
+import { extraOf, pushOf } from "./drive-sticks.js";
 import { createHost, gadget, gadgetFiles } from "./drive-nunchuk-rig.js";
 
 const says = [0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02, 0xc0];
@@ -100,6 +100,20 @@ def move(now):
   host.go(1000);
   assert.ok(host.found.reports.length > seen + 5);
   assert.ok(!host.state.text.slice(at).includes("would post"), "it's one or the other: nothing over the Wi-Fi while it's plugged in");
+  for (const gpio of [9, 10, 13, 14]) host.input(gpio, 1);
+  host.go(300);
+  const quiet = host.found.reports.length;
+  for (const gpio of [9, 10, 13, 14]) {
+    host.input(gpio, 0);
+    host.go(60);
+    host.input(gpio, 1);
+    host.go(340);
+  }
+  const beats = host.found.reports.slice(quiet).map((one) => (((one.bytes[5] ?? 0) << 24) >> 24));
+  const extras = beats.map((beat) => extraOf({ id: "Nunchuk", index: 0, mapping: "", axes: [0, 0, 0, beat / 127], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }));
+  assert.deepEqual(extras.filter((one, i) => one !== 0 && one !== extras[i - 1]), [1, 2, 4, 8], "each extra button is one press, in the beat's own sizes");
+  assert.ok(beats.every((beat, i) => beat !== beats[i - 1] && Math.abs(beat) > 20 && Math.abs(beat) < 60 && pushOf(beat / 127) === 0), "the beat goes on, and to an older page it's a stick at rest");
+  assert.ok(host.found.reports.slice(quiet).every((one) => one.bytes[0] === 0 && one.bytes[1] === 0), "and never a button Android would take for Back or OK");
   host.state.awake = false;
   assert.ok(host.until(() => host.state.text.slice(at).includes('"kind": "nunchuk"'), 5000), "pulled out, or the laptop asleep, it goes over to the Wi-Fi");
 });

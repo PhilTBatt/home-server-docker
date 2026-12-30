@@ -246,7 +246,7 @@ function pictureOf(pen, outline, printed, yaw, pitch, colour) {
   let number = numbers.get(outline);
   if (number === undefined) numbers.set(outline, (number = ++numbered));
   const turned = Math.round(yaw * 60) / 60;
-  const key = `${number}/${printed}/${turned}/${pitch}/${colour}`;
+  const key = `${number}/${printed}/${turned}/${pitch.toFixed(2)}/${colour}`;
   const had = pictures.get(key);
   if (had !== undefined) {
     pictures.delete(key);

@@ -20,6 +20,14 @@ export const quickPages = { bench: 1_500, printer: 4_000, music: 10_000, train: 
 
 export const neverKept = ["settings"];
 
+export const lightsEveryMs = 700;
+
+/** @param {LookPage | null} page @returns {{ picked: unknown } | null} */
+export const roomLights = (page) => {
+  const draw = page?.id === "myroom" ? page.tabs[0]?.body?.draw : null;
+  return draw?.picked === undefined ? null : { picked: draw.picked };
+};
+
 /** @param {string} id @param {string | null} tab @returns {string} */
 export function lookAddress(id, tab) {
   return `/api/wall/look/${id}${tab === null ? "" : `?tab=${tab}`}`;
@@ -179,8 +187,11 @@ export function createLookFeed(ask, now, heard) {
       openKey = want.key;
       if (open.asking) return;
       const missing = want.tab !== null && open.page !== null && open.tab !== want.tab && open.thin.has(want.tab);
-      const every = open.failedAt !== null ? askAgainIn(open.misses) : (quickPages[want.id] ?? pageEveryMs);
+      const every = open.failedAt !== null ? askAgainIn(open.misses) : (roomLights(open.page)?.picked ?? null) !== null ? lightsEveryMs : (quickPages[want.id] ?? pageEveryMs);
       if (missing || at - open.askedAt >= every) void askPage(open, want.id, want.tab);
+    },
+    roomAgain() {
+      if (roomLights(open?.page ?? null) !== null && open !== null) open.askedAt = -Infinity;
     },
     again() {
       home.askedAt = -Infinity;

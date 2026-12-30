@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { buttons, calm, times } from "./drive-shared.js";
-import { createSticks, isNunchuk, kindNames, levelOf, padName, pushOf, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
+import { createSticks, extraOf, isNunchuk, kindNames, levelOf, padName, pushOf, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
 
 /** @typedef {import("./drive-shared.js").Sticks} Sticks */
 const { swap, menu, slower, faster, leave } = buttons;
@@ -313,6 +313,139 @@ test("the first press after a quiet spell isn't lost, a tap quicker than the hub
   press(pad, 7, false);
   await alive(900);
   assert.equal(got.some((one) => one.go), false, "a drive that's over is never sent");
+  sticks.stop();
+});
+
+test("an extra button on the Nunchuk comes in the beat's own sizes: one press is one message, the stick stays where it was, and an old page would see a stick at rest", async () => {
+  const pad = padOf("Home Hub Nunchuk", 4, 17);
+  let beats = 0, push = 0, extra = 0, fails = false;
+  const { page, go } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [];
+  const sticks = createSticks({ send: () => null, hand: (one) => (got.push(one), fails ? null : { set: "robot" }), only: true }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[3] = extra === 0 ? beatOf(beats++, push) : ((beats++ % 2 === 0 ? 1 : -1) * (20 + extra)) / 127;
+      await go(20);
+    }
+  };
+  const press = async (/** @type {number} */ which) => {
+    extra = which;
+    await alive(100);
+    extra = 0;
+    await alive(100);
+  };
+  sticks.start();
+  await alive(200);
+  for (const which of [1, 2, 3, 4]) await press(which);
+  assert.deepEqual(got.map((one) => one.extra ?? 0).filter((one) => one !== 0), [1, 2, 4, 8]);
+  assert.ok(got.every((one) => one.go === false && (one.extra === undefined || one.extra > 0)), "it never drives, and is only there when it's pressed");
+  push = 1;
+  pad.buttons[5] = { pressed: true, value: 1 };
+  await alive(200);
+  got.length = 0;
+  await press(2);
+  assert.ok(got.length > 2 && got.every((one) => one.y > 0 && one.go), "still held and still pushed while the beat says something else");
+  assert.equal(got.filter((one) => one.extra === 2).length, 1);
+  pad.buttons[5] = { pressed: false, value: 0 };
+  push = 0;
+  await alive(200);
+  got.length = 0;
+  fails = true;
+  await press(3);
+  fails = false;
+  await alive(600);
+  const sent = got.map((one) => one.extra ?? 0).join("").replace(/^0+|0+$/g, "");
+  assert.match(sent, /^44+$/, "one the hub may not have had is said again without a gap, so it's still one press");
+  await alive(300);
+  got.length = 0;
+  page.document.hasFocus = () => false;
+  await press(1);
+  page.document.hasFocus = () => true;
+  await alive(200);
+  assert.equal(got.some((one) => one.extra !== undefined), false, "pressed while another page was in front");
+  sticks.stop();
+  const linux = padOf("Nunchuk", 4, 16);
+  for (let size = 1; size <= 127; size += 1) {
+    const beat = size / 127;
+    for (const one of [pad, linux]) one.axes[3] = beat;
+    const want = size >= 21 && size <= 24 ? 1 << (size - 21) : 0;
+    assert.deepEqual([extraOf(pad), extraOf(linux)], [want, 0], `${size}`);
+    if (want !== 0) assert.equal(pushOf(beat), 0);
+  }
+  for (let n = 0; n < 4; n += 1) for (let step = -7; step <= 7; step += 1) {
+    pad.axes[3] = beatOf(n, step / 7);
+    assert.equal(extraOf(pad), 0, "no push of the stick is a button");
+  }
+});
+
+test("an extra button is heard while another controller is driving from the same page, and that one stops for a moment and no more", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  let beats = 0, extra = 0;
+  const { page, go, key } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [];
+  const sticks = createSticks({ send: (one) => (got.push(one), { menu: false }), hand: (one) => (got.push(one), { set: "robot" }) }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[5] = extra === 0 ? beatOf(beats++) : ((beats++ % 2 === 0 ? 1 : -1) * (20 + extra)) / 127;
+      await go(20);
+    }
+  };
+  sticks.start();
+  key("Space", true);
+  key("KeyW", true);
+  await alive(300);
+  assert.equal(got.at(-1).kind, "keys");
+  got.length = 0;
+  extra = 1;
+  await alive(100);
+  extra = 0;
+  await alive(300);
+  assert.deepEqual(got.filter((one) => one.kind === "nunchuk").map((one) => [one.go, one.extra ?? 0]), [[false, 0], [false, 1]]);
+  assert.deepEqual([got.at(-1).kind, got.at(-1).go, got.at(-1).drive], ["keys", true, 1]);
+  const [mine, theirs] = ["keys", "nunchuk"].map((kind) => got.filter((one) => one.kind === kind));
+  assert.equal(new Set(mine?.map((one) => one.boot)).size, 1);
+  assert.equal(new Set(theirs?.map((one) => one.boot)).size, 1);
+  assert.notEqual(mine?.[0].boot, theirs?.[0].boot, "a hand of its own, so the hub never takes it for the keys being let go");
+  assert.ok(mine?.every((one, i) => i === 0 || one.n === mine[i - 1].n + 1), "with a count of its own too");
+  assert.deepEqual(theirs?.map((one) => one.n), [1, 2]);
+  extra = 1;
+  await alive(20);
+  key("Space", false);
+  key("KeyW", false);
+  extra = 0;
+  await alive(100);
+  const over = got.findLastIndex((one) => one.kind === "keys" && one.go);
+  assert.ok(got.slice(over + 1).some((one) => one.boot === mine?.[0].boot && !one.go), "and a let-go just after one is still said at once");
+  sticks.stop();
+});
+
+test("an extra button's answer from another set never takes away another controller's slowing by the picture's age", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  let beats = 0, extra = 0;
+  const { page, go, key } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [];
+  const sticks = createSticks({ send: (one) => (got.push(one), { menu: false }), hand: () => ({ set: "music" }), ageMs: () => 600 }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[5] = extra === 0 ? beatOf(beats++) : ((beats++ % 2 === 0 ? 1 : -1) * (20 + extra)) / 127;
+      await go(20);
+    }
+  };
+  sticks.start();
+  key("Space", true);
+  key("KeyW", true);
+  await alive(300);
+  extra = 1;
+  await alive(100);
+  extra = 0;
+  await alive(300);
+  const driven = [...new Set(got.filter((one) => one.go).map((one) => one.drive))];
+  assert.ok(calm(600) < 1);
+  assert.equal(driven.length, 1, `${driven}`);
+  assert.ok(driven[0] < 1);
   sticks.stop();
 });
 
@@ -693,6 +826,35 @@ test("an old picture slows it down, the menu's highlight is quick, a hub that ca
   from = sent.length;
   await go(1000);
   assert.ok(sent.length - from >= 18);
+});
+
+test("in a game a Nunchuk left still says how it's tilted 20 a second, and slows down again once it's done", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  let beats = 0;
+  const { page, go } = openPage({ pads: [pad] });
+  let got = 0;
+  const answer = { set: "game" };
+  const sticks = createSticks({ send: () => null, hand: async () => (got++, { ...answer }), only: true }, { page, now: () => Date.now() });
+  const alive = async (/** @type {number} */ ms) => {
+    const from = got;
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[5] = beatOf(beats++);
+      await go(20);
+    }
+    return got - from;
+  };
+  sticks.start();
+  await alive(200);
+  press(pad, 7, true);
+  await alive(100);
+  press(pad, 7, false);
+  await alive(1000);
+  const quick = await alive(2000);
+  assert.ok(quick >= 30 && quick <= 41, `${quick} in two seconds`);
+  answer.set = "menus";
+  await alive(600);
+  const slow = await alive(2000);
+  assert.ok(slow >= 3 && slow <= 5, `${slow} in two seconds`);
 });
 
 test("a hub that never answers doesn't hold the next message up for good", async () => {

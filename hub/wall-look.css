@@ -745,6 +745,25 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   display: none;
 }
 
+.mz-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 720px;
+  pointer-events: none;
+}
+
+.mz-layer[hidden] {
+  display: none;
+}
+
+.mz-canvas {
+  position: absolute;
+  display: block;
+}
+
+#look.lk-on-places .mz-layer,
 #look.lk-on-places .lk-canvas {
   transform-origin: 0 0;
   transform: translate(-83.27px, -35.3px) scale(1.09123);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isJpeg, readAfter, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { isJpeg, readAfter, readHand, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView } from "./messages.js";
 import { buttonsMost, usualSetup } from "./shared.js";
 
 const sticks = { v: 1, boot: "9f3a1c2e", n: 812, kind: "nunchuk", go: true, drive: 0.62, slide: -0.2, spin: 0, buttons: 0 };
@@ -17,6 +17,15 @@ function refuses(read: (value: unknown) => unknown, good: object, changes: Recor
 test("sticks are read exactly, and anything that isn't is refused whole", () => {
   refuses(readSticks, sticks, { v: [2, "1"], boot: ["9F3A1C2E", "9f3a", "9f3a1c2e0", 9], n: [-1, 1.5, 2 ** 31, "1"], kind: ["wheel", "", 1, "constructor"], go: [1, "true", null], drive: [1.001, -1.001, "0.5", null, Number.NaN, Number.POSITIVE_INFINITY], slide: [2], spin: [-2], buttons: [-1, 0.5, buttonsMost + 1, "1"] });
   assert.notEqual(readSticks({ ...sticks, buttons: buttonsMost }), null, "bits he adds later are taken");
+});
+
+test("the Nunchuk's extra buttons are four bits or left out, and nothing else is taken with them", () => {
+  const hand = { ...sticks, y: 0.5 };
+  assert.deepEqual(readHand(hand), hand);
+  for (const extra of [0, 1, 15]) assert.deepEqual(readHand({ ...hand, extra }), { ...hand, extra });
+  for (const extra of [-1, 16, 1.5, "1", null, true, [1]]) assert.equal(readHand({ ...hand, extra }), null, JSON.stringify(extra));
+  for (const bad of [{ ...hand, extra: 1, more: 1 }, { ...hand, extra: 1, kind: "pad" }]) assert.equal(readHand(bad), null);
+  assert.equal(readSticks({ ...sticks, extra: 1 }), null, "only the Nunchuk's own way in");
 });
 
 test("a robot's report is read exactly", () => {

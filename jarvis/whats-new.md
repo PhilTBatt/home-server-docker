@@ -315,6 +315,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 EXPLAINER_FILMS: Tell me what's wrong with a film, like make it slower or the second bit's wrong, and I make a changed copy. The one you had stays as it was.
 - 2026-12-29 EXPLAINER_FILMS: With a design open in the Design studio, say make a film about the lock I've got open and I make one from it.
 - 2026-12-29: Log in to the hub on a tablet and your list of logged in devices calls it a tablet, or a Fire tablet, instead of an unknown device.
+- 2026-12-29 LIGHTS: Once your room has lights, your Nunchuk works them with Your room on the TV. Push left or right to pick one, up or down to dim it, and tap Z for on or off.
+- 2026-12-29 DRIVE_MODE: Your Nunchuk turns the 3D things on the TV. On the workbench, the robots or the printer, hold Z and tilt it. The stick brings it nearer, and a tap of Z puts it back.
+- 2026-12-29 DRIVE_MODE: You can add up to four buttons of your own to the Nunchuk and pick what each one does on the phone, like changing its control set or stopping everything.
+- 2026-12-29 DRIVE_MODE: Say play the marble maze, and tilt your Nunchuk to roll a marble home on the TV. Z starts a new maze and C leaves. Tap Z on your other Nunchuk and two of you can race.
 
 ## Already told
 

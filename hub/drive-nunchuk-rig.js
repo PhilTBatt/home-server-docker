@@ -352,6 +352,8 @@ export function createHost() {
       this.type("\r");
       return there && this.until(() => state.text.includes(">>>"), 2000);
     },
+    /** @param {number} gpio @param {0 | 1} level */
+    input: (gpio, level) => chip.gpio[gpio]?.setInputValue(level === 1),
     /** @param {number} reply */
     hub: (reply) => chip.writeUint32(0x4005800c, reply),
     /** @param {number} ms */
@@ -402,5 +404,5 @@ export const gadget = (move) => `${kept}${move}\n${files.gadgetProgram.replace(/
 /** @param {(files: Record<string, string>) => string | null} installer */
 export function gadgetFiles(installer) {
   const all = [...simFiles.map((name) => [name, files.boardSim[name]]), ...boardFiles.map((name) => [name, files.boardShared[name]]), ["wires.py", wires]];
-  return all.map(([name, text]) => installer({ [name]: text })).join("");
+  return all.map(([name, text]) => `${installer({ [name]: text })}\x04`).join("");
 }

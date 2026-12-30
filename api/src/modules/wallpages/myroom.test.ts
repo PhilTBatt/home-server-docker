@@ -33,6 +33,17 @@ test("one half failing leaves the other, both failing is a failure, and nothing 
   assert.equal(myroomLook({}), undefined);
 });
 
+test("the light the Nunchuk has picked is the one drawn and ringed, all of them ring both, and with no lights the page is as it was", async () => {
+  const lights = [light("ceiling", { id: "big", name: "big light" }), light("lamp", { id: "desk", name: "desk lamp", on: true, brightness: 40 }), light("strip", { id: "shelf", name: "shelf strip by the bed", on: true, brightness: 70 })];
+  const draw = async (picked: string | null) => body(await read({ lights: async () => lights, picked: () => picked, boards: () => [board("room", { temp: 20 })] }))?.draw as { lamp: number; cards: string[][]; picked: unknown };
+  assert.equal((await draw(null)).picked, null);
+  const shelf = await draw("shelf");
+  assert.deepEqual([shelf.lamp, shelf.cards[1], shelf.picked], [0.7, ["Shelf strip by the bed", "70%", "next"], { lamp: 1, big: null }]);
+  assert.deepEqual((await draw("big")).picked, { lamp: null, big: 2 });
+  assert.deepEqual((await draw("all")).picked, { lamp: 1, big: 2 });
+  assert.equal("picked" in (body(await read({ lights: async () => [], picked: () => null, boards: () => [board("room", { temp: 20 })] }))?.draw ?? {}), false);
+});
+
 test("a guest is given nothing, without a light or a board being asked", async () => {
   let asked = 0;
   const page = await read({ lights: async () => (asked++, []), boards: () => (asked++, []) }, { guest: true });

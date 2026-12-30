@@ -15,7 +15,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
 /** @typedef {"pad" | "remote" | "touch"} Device */
 /** @typedef {{ at: string, pages: { id: string, first: string }[], tiles: { key: string, out: boolean, here: boolean }[], low: { now: boolean }[], mails: import("./wall-look-seats.js").PlacesNow["mail"] | null, asks: boolean }} PlacesUp */
 /** @typedef {"nothing that way" | "nothing to choose" | "still opening" | "hub said no" | "not drawn" | "not read" | "too late"} Why */
-/** @typedef {{ page: string, title: string, name?: string, tab: string | null, tabs: number, opening: boolean, open: boolean, starred?: boolean }} Place */
+/** @typedef {{ page: string, title: string, name?: string, tab: string | null, tabs: number, opening: boolean, open: boolean, starred?: boolean, lights?: boolean }} Place */
 /**
  * @typedef {{
  *   box: HTMLElement,
@@ -23,7 +23,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   place: () => Place,
  *   words: (target: Target) => { title: string, choose: string, now?: string, page?: string },
  *   tap: (target: Target) => string | null,
- *   more: () => string | null, beside?: (way: 1 | -1) => boolean, driven?: () => boolean,
+ *   more: () => string | null, beside?: (way: 1 | -1) => boolean, driven?: () => boolean, turnsIt?: () => boolean,
  *   tellMore: () => void,
  *   putBack: () => boolean, putsBack?: () => boolean, guest?: () => boolean,
  *   pageRun?: () => { title: string, run: string }[],
@@ -44,6 +44,8 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
 
 export const menuEveryMs = 60_000;
 export const nudgeMs = 160;
+export const longSaid = 34;
+export const longSayMs = 4_000;
 export const askGraceMs = 500;
 export const mostBeside = 44;
 export const ownLeadMs = 3_000;
@@ -404,7 +406,7 @@ export function createWallControls(parts) {
       parts.places?.go(tile.key, {});
       return;
     }
-    if (byNunchuk() && tile?.here === true && parts.place().page === "music") {
+    if (byNunchuk() && tile?.here === true && (parts.place().page === "music" || parts.place().lights === true || parts.turnsIt?.() === true)) {
       spot = null;
       return;
     }
@@ -705,7 +707,7 @@ export function createWallControls(parts) {
     if (from.here === true && parts.answer !== undefined && askShown !== "" && askShown === askNowIs()?.id && (what === "choose" || what === "back")) answer(askShown, what === "choose");
     else if (what === "used") {
       if (from.away === true) shut();
-      if (from.name !== undefined) say(from.name, "yes", 1_800);
+      if (from.name !== undefined) say(from.name, "yes", from.name.length > longSaid ? longSayMs : 1_800);
     } else if (what === "lb" || what === "rb") {
       shut();
       const up = placesUp();

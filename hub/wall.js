@@ -67,6 +67,7 @@ import { builtNote, builtView, isBuiltPage } from "./wall-built.js";
 import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, nameSpots, pageDome, paintCanvas, skyNote, skyPlan, skyView } from "./wall-sky.js";
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
+import { mazeKey, mazeLetGo } from "./wall-maze.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
 import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, gettingNote, isPicture, noDetailRetry, notBuiltNote, retryNote } from "./wall-retry.js";
 import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
@@ -2920,7 +2921,7 @@ function controlPlace() {
   const opened = pages.opened;
   const up = newLook.covers() ? newLook.show.now() : null;
   const id = opened === null ? (up?.page ?? "home") : (opened.page.asked ?? opened.page).id;
-  return { page: id, title: up?.title ?? opened?.page.title ?? "Home", ...(opened === null ? {} : { name: opened.page.title }), tab: up?.tab ?? null, tabs: up?.tabs.length ?? 0, opening: up !== null && newLook.show.opening(), open: opened !== null };
+  return { page: id, title: up?.title ?? opened?.page.title ?? "Home", ...(opened === null ? {} : { name: opened.page.title }), tab: up?.tab ?? null, tabs: up?.tabs.length ?? 0, opening: up !== null && newLook.show.opening(), open: opened !== null, ...(up !== null && newLook.show.lights() ? { lights: true } : {}) };
 }
 
 /**
@@ -2989,6 +2990,7 @@ const controls = createWallControls({
     draw: (within) => newLook.show.pictures(within),
   },
   driven: robotDriven,
+  turnsIt: () => newLook.held(),
   tellMore: () => void newLook.tap({ kind: "more", key: "more" }),
   putBack: controlPutBack,
   putsBack: () => newLook.putsBack(),
@@ -3005,6 +3007,7 @@ const controls = createWallControls({
     const now = Date.now();
     pages.movedAt = -Infinity;
     pages.opened = heldOpen(pages.opened, now + pageKeptMs, now);
+    newLook.show.feed.roomAgain();
     drawPointer(now);
     tellNow();
   },
@@ -6041,6 +6044,7 @@ const newLook = createWallLook({
   views: () => preactPages.viewsFor("wall-look-view"),
   missing: lookNeverBuilt,
   held: () => controls.holding(),
+  menu: () => controls.drawn(),
   failed: tellMissed,
   goes: (id, aside) => controls.goes(id, aside),
   mail: () => void newLook.show.go("inbox"),
@@ -6776,7 +6780,7 @@ const nudges = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
 window.addEventListener("keydown", (event) => {
   if (touching || !login.hidden) return;
   if (setup.hidden) {
-    if (pointerKey(event)) return;
+    if (mazeKey(event) || pointerKey(event)) return;
     if (event.key === "f" || event.key === "F") openSetup();
     else offerSetup();
     return;
@@ -6805,6 +6809,8 @@ window.addEventListener("keydown", (event) => {
   tryCorners(moveCorner(fitting.corners, fitting.picked, [x + step[0] * by, y + step[1] * by], window.innerWidth, window.innerHeight));
 });
 
+window.addEventListener("keyup", mazeKey);
+window.addEventListener("blur", mazeLetGo);
 document.addEventListener("visibilitychange", () => moreTold.again.abort());
 window.addEventListener("online", () => moreTold.again.abort());
 window.addEventListener("pointermove", (event) => {

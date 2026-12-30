@@ -231,6 +231,20 @@ test("the robots are drawn in a frame with no origin, no camera, no microphone a
   assert.equal(rig.frames.length, 2, "and made afresh next time");
 });
 
+test("where the Nunchuk has turned it is posted to the frame once it's up, and once for each new pose", () => {
+  const rig = holder();
+  rig.held.show(walkDraw, 1);
+  rig.held.turn({ yaw: 1, pitch: 0, zoom: 1 }, false);
+  assert.deepEqual(rig.told, []);
+  rig.say({ kind: "ready" });
+  assert.deepEqual(rig.told.at(-1)[0], { kind: "turn", yaw: 1, pitch: 0, zoom: 1, still: false });
+  const sent = rig.told.length;
+  rig.held.turn({ yaw: 1, pitch: 0, zoom: 1 }, false);
+  assert.equal(rig.told.length, sent);
+  rig.held.turn({ yaw: 1, pitch: 0, zoom: 1 }, true);
+  assert.equal(rig.told.at(-1)[0].still, true, "low power goes straight there");
+});
+
 test("a long pause between frames isn't taken for slow drawing", () => {
   const page = readFileSync(new URL("./src/robots-wall.ts", import.meta.url), "utf8");
   assert.match(page, /const real = last === 0 \? 16 : now - last;\s*const gap = Math\.min\(250, real\);/);

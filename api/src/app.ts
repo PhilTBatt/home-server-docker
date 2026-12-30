@@ -157,7 +157,12 @@ import type { WallVoice } from "./modules/wall/voice.js";
 import { loudness } from "./modules/wall/loudness-routes.js";
 import type { LoudnessStore } from "./modules/wall/loudness.js";
 import { createWand, type Wand } from "./modules/wand/wand.js";
+import { createKeptBest } from "./modules/maze/kept.js";
+import { createMaze, type Maze } from "./modules/maze/maze.js";
+import { mazeRoutes } from "./modules/maze/routes.js";
+import { gamePage } from "./modules/nunchuk/hand.js";
 import { setUpNunchuk } from "./modules/nunchuk/setup.js";
+import { createTurning } from "./modules/nunchuk/turning.js";
 import { createTrainSeen, trainPageMore } from "./modules/wall/page-data.js";
 import { guestServerMap, serverMapPage } from "./modules/wall/server-map.js";
 import { createJarvisSwitches, switchboardPage } from "./modules/wall/switchboard.js";
@@ -522,7 +527,7 @@ import { quietLogger, type QuietLogger } from "./request-logs.js";
 
 export const wallTokenRoutes = new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, ...controlsWallRoutes, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, ...driveModeWallReads, benchFrameRead]);
 
-export async function buildApp(options: { logger: boolean | QuietLogger; config: Config; routines?: Routines; routinesFile?: string; planes?: Planes; stationBoards?: StationBoards; stationFavourites?: StationFavourites; stationFavouritesFile?: string; pageFavourites?: PageFavourites; pageFavouritesFile?: string; wallMenuFile?: string; wallMissedFile?: string; bins?: Bins; emailParts?: EmailWiring["parts"]; emailDir?: string; deliveries?: Deliveries; deliveriesFile?: string; trainExplorer?: TrainExplorer; journeySearch?: JourneySearch; railStations?: RailStations; railRadar?: RailRadar; reach?: Reach; disruptions?: Disruptions; routeStations?: RailStations; parts?: Drawer; partsBoxDayFile?: string; dealWatcher?: DealWatcher; dealGuides?: GuideBook; dealStars?: StarBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; switchChanges?: SwitchChanges; restarts?: Restarts; downs?: Downs; restartDir?: string; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; tvs?: TvRemote[]; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; codeCounts?: () => Promise<CodeCounts | null>; monthTally?: MonthTally; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; mission?: Mission; loginSessions?: LoginSessions; sessionsFile?: string; proxyLookup?: ProxyLookup; proxyNow?: () => number; wallNow?: () => number; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; roomTwin?: RoomTwin; roomTwinFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; making?: MakingStore; makingFile?: string; roadmap?: RoadmapReader; patches?: Patches; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; phrases?: Phrases; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; opens?: Opens; opensFile?: string; speedFile?: string; circuits?: CircuitStore; circuitsFile?: string; jarvisWaitMs?: number; benchBuildsFile?: string; benchLooksFile?: string; pc?: PcStore; pcFile?: string; explanations?: ExplanationStore; gadgetStudio?: GadgetStudioStore; gadgetStudioFile?: string; explanationsFile?: string; explainerClipsFolder?: string; forge?: ForgeStore; forgeFile?: string; forgeIdeas?: IdeasDesk; forgeIdeasFile?: string; explainerFilmsFile?: string; robots?: RobotParts; driveFile?: string; driveHimselfFile?: string; nunchukFile?: string; driveLogsFolder?: string; driveFilmsFolder?: string; driveRaceFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; spaceStation?: SpaceStation; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; tramsBody?: () => Promise<unknown>; tramRadar?: TramRadar; tramTimetable?: TramTimetable; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: LeftoverFiles; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date; wrapped?: Wrapped; wrappedNow?: () => number; diagnostics?: Diagnostics; sounds?: SoundStore; notebook?: Notebook; notebookInbox?: string; party?: Party; partyEveryMs?: number; partyFile?: string; partyLights?: (on: boolean) => void; room?: Room; wakeLight?: WakeLight; scenes?: SceneStore; scenesFile?: string; door?: DoorParts; sensors?: SensorParts; wallPresence?: Pick<WallPresence, "view">; sensorsFiles?: { boards: string; readings: string | null }; gadgets?: GadgetParts; canvas?: Canvas; claudePages?: ClaudePages; claudePagesFolder?: string; countdowns?: Countdowns; phoneInbox?: Inbox; shared?: Shared; sharedFile?: string; lists?: Lists; listsFile?: string; printList?: PrintList; printListFile?: string; fiveASide?: FiveASide; fiveASideFile?: string; printer?: PrinterParts; printerDir?: string; filamentDir?: string; workshopLogDir?: string; filamentDealsDir?: string | null; modelParts?: ModelParts; modelsDir?: string; modelLibrary?: ModelLibrary; designParts?: DesignParts; pageReview?: PageReview; pageReviewFile?: string; phoneInboxFile?: string; phoneInboxBuzz?: (notification: Notification) => Promise<void>; reportPing?: (notification: Notification) => Promise<void>; cantDo?: CantDoCopy; cantDoFile?: string }) {
+export async function buildApp(options: { logger: boolean | QuietLogger; config: Config; routines?: Routines; routinesFile?: string; planes?: Planes; stationBoards?: StationBoards; stationFavourites?: StationFavourites; stationFavouritesFile?: string; pageFavourites?: PageFavourites; pageFavouritesFile?: string; wallMenuFile?: string; wallMissedFile?: string; bins?: Bins; emailParts?: EmailWiring["parts"]; emailDir?: string; deliveries?: Deliveries; deliveriesFile?: string; trainExplorer?: TrainExplorer; journeySearch?: JourneySearch; railStations?: RailStations; railRadar?: RailRadar; reach?: Reach; disruptions?: Disruptions; routeStations?: RailStations; parts?: Drawer; partsBoxDayFile?: string; dealWatcher?: DealWatcher; dealGuides?: GuideBook; dealStars?: StarBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; switchChanges?: SwitchChanges; restarts?: Restarts; downs?: Downs; restartDir?: string; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; tvs?: TvRemote[]; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; codeCounts?: () => Promise<CodeCounts | null>; monthTally?: MonthTally; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; mission?: Mission; loginSessions?: LoginSessions; sessionsFile?: string; proxyLookup?: ProxyLookup; proxyNow?: () => number; wallNow?: () => number; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; roomTwin?: RoomTwin; roomTwinFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; making?: MakingStore; makingFile?: string; roadmap?: RoadmapReader; patches?: Patches; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; phrases?: Phrases; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; opens?: Opens; opensFile?: string; speedFile?: string; circuits?: CircuitStore; circuitsFile?: string; jarvisWaitMs?: number; benchBuildsFile?: string; benchLooksFile?: string; pc?: PcStore; pcFile?: string; explanations?: ExplanationStore; gadgetStudio?: GadgetStudioStore; gadgetStudioFile?: string; explanationsFile?: string; explainerClipsFolder?: string; forge?: ForgeStore; forgeFile?: string; forgeIdeas?: IdeasDesk; forgeIdeasFile?: string; explainerFilmsFile?: string; robots?: RobotParts; driveFile?: string; driveHimselfFile?: string; nunchukFile?: string; mazeFile?: string; driveLogsFolder?: string; driveFilmsFolder?: string; driveRaceFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; spaceStation?: SpaceStation; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; tramsBody?: () => Promise<unknown>; tramRadar?: TramRadar; tramTimetable?: TramTimetable; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: LeftoverFiles; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date; wrapped?: Wrapped; wrappedNow?: () => number; diagnostics?: Diagnostics; sounds?: SoundStore; notebook?: Notebook; notebookInbox?: string; party?: Party; partyEveryMs?: number; partyFile?: string; partyLights?: (on: boolean) => void; room?: Room; wakeLight?: WakeLight; scenes?: SceneStore; scenesFile?: string; door?: DoorParts; sensors?: SensorParts; wallPresence?: Pick<WallPresence, "view">; sensorsFiles?: { boards: string; readings: string | null }; gadgets?: GadgetParts; canvas?: Canvas; claudePages?: ClaudePages; claudePagesFolder?: string; countdowns?: Countdowns; phoneInbox?: Inbox; shared?: Shared; sharedFile?: string; lists?: Lists; listsFile?: string; printList?: PrintList; printListFile?: string; fiveASide?: FiveASide; fiveASideFile?: string; printer?: PrinterParts; printerDir?: string; filamentDir?: string; workshopLogDir?: string; filamentDealsDir?: string | null; modelParts?: ModelParts; modelsDir?: string; modelLibrary?: ModelLibrary; designParts?: DesignParts; pageReview?: PageReview; pageReviewFile?: string; phoneInboxFile?: string; phoneInboxBuzz?: (notification: Notification) => Promise<void>; reportPing?: (notification: Notification) => Promise<void>; cantDo?: CantDoCopy; cantDoFile?: string }) {
   const proxy = options.config.trustedProxy === undefined ? undefined : createProxyTrust({ name: options.config.trustedProxy, lookup: options.proxyLookup, now: options.proxyNow, log: (level, facts, message) => app.log[level]({ proxy: facts }, message) });
   const app = Fastify({ logger: options.logger, trustProxy: proxy === undefined ? true : (address: string) => proxy.trusts(address), ajv: strictChecks });
   if (proxy !== undefined) {
@@ -1310,7 +1315,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       lights: () => options.config.room?.lights != null,
       scenes: async () => (await sceneStore?.list()) ?? [],
       timer: () => features.reminders && options.reminders !== undefined,
-      nunchuk: () => (nunchukSet.heard() ? { pin: nunchukSet.kept.now().pin, music: spotifyParts !== undefined, pointer: wallWand !== undefined } : null),
+      nunchuk: () => (nunchukSet.heard() ? { pin: nunchukSet.kept.now().pin, music: spotifyParts !== undefined, lights: nunchukSet.lights(), pointer: wallWand !== undefined } : null),
       jarvis: () => {
         const view = desk.view(Date.now());
         return view.running ? { muted: view.muted } : null;
@@ -1327,7 +1332,33 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     polled: () => robotSet.drive.look(),
   });
   const wallWand = features.wall && options.config.wall.wand ? (options.wand ?? createWand()) : undefined;
-  const nunchukSet = setUpNunchuk(app, { file: options.nunchukFile, gadgets: gadgetSet, controls: () => controlsSet, desk, music: spotifyParts?.client, wand: wallWand, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
+  const thingLook = createBenchLook(() => 0);
+  const turning: ReturnType<typeof createTurning> = createTurning({
+    open: () => {
+      const { page, opens } = desk.view(Date.now());
+      return page === null || page.ageMs >= shownMsOf(page) ? null : { id: page.id, tab: page.tab ?? null, opening: opens };
+    },
+    bench: { view: () => benchLook.view(), hold: (look) => benchLook.hold(look), reset: () => benchLook.reset() },
+    thing: thingLook,
+    keep: (page, at, until) => void desk.keepPage?.(page, at, until),
+  });
+  const mazeBest = createKeptBest({ file: options.mazeFile, note: (line) => app.log.warn({ maze: { event: "best time" } }, line) });
+  const maze: Maze | undefined = !features.wall || options.config.wall.look !== "new" ? undefined : createMaze({
+    best: mazeBest,
+    guest: () => guestNow(),
+    keep: (at, until) => void desk.keepPage?.(gamePage, at, until),
+    open(at) {
+      const open = desk.view(at).page;
+      return lockdownStore?.locked() === true || open === null || open.id !== gamePage || open.ageMs >= shownMsOf(open) ? null : at - open.ageMs;
+    },
+  });
+  if (maze !== undefined) {
+    app.addHook("onReady", () => mazeBest.load());
+    app.addHook("onClose", () => mazeBest.settled());
+    pageDetails[gamePage] = async () => ({ kind: gamePage });
+  }
+  app.register(mazeRoutes, { maze, locked: () => lockdownStore?.locked() === true });
+  const nunchukSet = setUpNunchuk(app, { game: maze, file: options.nunchukFile, gadgets: gadgetSet, controls: () => controlsSet, desk, music: spotifyParts?.client, room: () => room, wand: wallWand, turn: turning, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   tvSet.looking(jarvisMoves);
   gadgetSet.screen(controllerScreen({ shown: tvSet.shown, muted: () => desk.view(Date.now()).muted === true, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true }));
   gadgetSet.follow(followScreen({ shown: tvSet.shown, controls: controlsSet.controls, pressedAt: gadgetSet.pressedAt, playing: spotifyParts === undefined ? undefined : () => (musicNow as MusicReader).playing(), jarvis: () => desk.view(Date.now()), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, wallNow: options.wallNow, now: options.gadgets?.now }));
@@ -1409,7 +1440,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const driveFilms = createFilmStore({ folder: options.driveFilmsFolder, note: (event) => app.log.warn({ drive: { event } }, "a drive's video wasn't kept") });
   const driveLogs = createLogStore({ folder: options.driveLogsFolder, held: () => driveFilms.list(), note: (count) => app.log.warn({ drive: { event: "bad logs", count } }, "some saved drives couldn't be read, so they're left out") });
   const driveRaces = createRaceStore({ file: options.driveRaceFile, note: (line) => app.log.warn({ drive: { event: "race" } }, line) });
-  setUpDriveMode(app, { prefix: "/drive", on: options.config.driveMode?.on === true, file: options.driveFile, logs: driveLogs, films: driveFilms, races: driveRaces, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, held: () => controlsSet.over(), gadgets: gadgetSet, studio: robotSet.drive, wall: features.wall ? desk : undefined, hand: nunchukSet.hand, choose: (next) => nunchukSet.kept.set(next), himself: { on: options.config.jarvisDrives?.on === true, bedtime: () => wallMode?.() === "bedtime", partying: () => party?.on() === true, file: options.driveHimselfFile } });
+  setUpDriveMode(app, { prefix: "/drive", on: options.config.driveMode?.on === true, file: options.driveFile, logs: driveLogs, films: driveFilms, races: driveRaces, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, held: () => controlsSet.over(), gadgets: gadgetSet, studio: robotSet.drive, wall: features.wall ? desk : undefined, hand: nunchukSet.hand, choose: (next) => nunchukSet.kept.set(next), himself: { on: options.config.jarvisDrives?.on === true, bedtime: () => wallMode?.() === "bedtime", partying: () => party?.on() === true, file: options.driveHimselfFile }, chooseExtras: (next) => nunchukSet.extras.set(next) });
   const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, notebook, brain: notebookToBrain, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
   const printsKept = printerSet.parts?.prints;
   const thingReads: ThingReads = {
@@ -1471,12 +1502,23 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const up = await bench.view(guestNow());
     return (up.what === "circuit" || up.what === "pc" || up.what === "model") && up.id !== null ? { kind: up.what, id: up.id, name: up.title } : null;
   } });
-  app.register(benchRoutes, { prefix: "/bench", bench, look: benchLook, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), openWall: openBench, pageUp: benchUp, turnModel: async (step) => {
+  const benchTurned: BenchLook = {
+    ...benchLook,
+    turn(asked, at) {
+      turning.settle();
+      return benchLook.turn(asked, at);
+    },
+    step(step) {
+      turning.settle();
+      benchLook.step(step);
+    },
+  };
+  app.register(benchRoutes, { prefix: "/bench", bench, look: benchTurned, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), openWall: openBench, pageUp: benchUp, turnModel: async (step) => {
     const plates = await bench.modelPlates();
     modelViews.step(step, plates);
     return plates.length;
   } });
-  if (features.wall) app.register(benchLookRoute, { prefix: "/wall/bench/look", look: benchLook, locked: () => lockdownStore?.locked() === true });
+  if (features.wall) app.register(benchLookRoute, { prefix: "/wall/bench/look", look: benchLook, thing: thingLook, locked: () => lockdownStore?.locked() === true });
   const room = options.config.room?.lights === undefined || options.config.room.lights === null ? undefined : (options.room ?? roomParts(options.config).room);
   app.register(lightsRoutes, { prefix: "/lights", room });
   app.register(wakeRoutes, { prefix: "/wake-light", lights: room !== undefined, wake: options.config.room?.wake === undefined || options.config.room.wake === null ? undefined : options.wakeLight, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
@@ -1808,7 +1850,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     overnight: lookMorningParts,
     inbox: { notes: async (at) => (await homeKept.read({ guest: false, now: at })).notes, there: (id) => lookThere(resolvePage(id)?.page ?? id) },
-    myroom: { lights: roomLights === undefined ? undefined : () => roomLights.now(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at) },
+    myroom: { lights: roomLights === undefined ? undefined : () => roomLights.now(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at), picked: nunchukSet.pickedLight },
+    maze: { best: maze === undefined ? undefined : mazeBest.now },
   };
   if (features.wall && options.config.wall.look === "new") {
     pageDetails.inbox = async () => ({ kind: "inbox" });
@@ -1822,6 +1865,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     homeKept.heard(ask.guest, home, ask.now.getTime());
     return home;
   }, (facts, line) => app.log.warn(facts, line), (page, ask) => {
+    turning.heard(page);
     const body = page.tabs.find((tab) => tab.id === page.opens)?.body;
     if (body !== undefined && body !== null) leads.heard(page.id, ask.guest, body, ask.now.getTime());
   });

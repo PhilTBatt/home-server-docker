@@ -79,6 +79,7 @@ export const wallTabs: readonly WallTab[] = [
   { page: "inbox", id: "inbox", title: "Needs you", say: [], was: ["inbox"] },
   { page: "inbox", id: "goodtoknow", title: "Good to know", say: ["show me what's good to know"] },
   { page: "myroom", id: "myroom", title: "Right now", say: [], was: ["myroom"] },
+  { page: "maze", id: "maze", title: "Play", say: [], was: ["maze"] },
   { page: "settings", id: "settings", title: "Connections", say: [], was: ["connections"] },
   { page: "settings", id: "switches", title: "Switches", say: ["show me the switches", "show me the switchboard"], was: ["switches"] },
   { page: "settings", id: "wifi", title: "Join the Wi-Fi", say: ["show me the wi fi code", "show me the wifi code", "show me the wi fi", "show me the wifi", "show me the wi fi password", "show me the wifi password"], was: ["wifi"] },

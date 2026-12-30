@@ -31,6 +31,7 @@ export const lookFiles = {
   drive: "./wall-look-drive.js",
   inbox: "./wall-look-inbox.js",
   myroom: "./wall-look-room.js",
+  maze: "./wall-look-maze.js",
 };
 
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */

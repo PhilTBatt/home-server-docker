@@ -89,3 +89,10 @@ test("a tapped place on a long build's bar is the step it stands for, wherever t
   assert.deepEqual([stepPicked(bar(0, 3), id(0)), stepPicked(bar(0, 3), "bench"), stepPicked(bar(0, 0), id(40))], [0, 3, 40]);
   assert.deepEqual([stepPicked(bar(80, 100), id(80)), stepPicked(bar(80, 100), "bench"), stepPicked(bar(80, 100), id(120)), stepPicked(bar(80, 100), id(3)), stepPicked([], "bench")], [80, 100, 120, -1, -1]);
 });
+
+test("another page's thing has an address of its own, so turning a robot never turns the board", () => {
+  /** @type {string[]} */
+  const asks = [];
+  createBenchTurn({ ask: (address) => (asks.push(address), new Promise(() => undefined)), wait: () => undefined, turned: () => undefined, stepped: () => undefined, of: "thing" }).open(true);
+  assert.deepEqual(asks, ["/api/wall/bench/look?after=-1&of=thing"]);
+});

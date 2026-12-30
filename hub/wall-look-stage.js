@@ -1,5 +1,6 @@
 // @ts-check
 import { ease, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
+import { turningMs } from "./wall-turned.js";
 import { askingAgain, nothingThere } from "./wall-look-things.js";
 import { changeMs, paceAfter, startPace, stepKeptMs } from "./wall-look.js";
 
@@ -77,6 +78,7 @@ export function createStage(context, parts, firstStep = 0) {
   let mood = { still: false, dim: false, awake: true };
   let changedAt = -Infinity;
   let drawnAt = -Infinity;
+  let turnedAt = -Infinity;
   let cost = 0;
   let busy = 0;
   let waited = 0;
@@ -221,7 +223,7 @@ export function createStage(context, parts, firstStep = 0) {
   };
 
   /** @returns {number} */
-  const gapNow = () => (from !== null ? Math.max(changeGap, cost * 3) : Math.max(restGap, cost * 3, busy * 2));
+  const gapNow = () => (from !== null || parts.now() - turnedAt < turningMs ? Math.max(changeGap, cost * 3) : Math.max(restGap, cost * 3, busy * 2));
 
   const loop = () => {
     frame = 0;
@@ -307,6 +309,7 @@ export function createStage(context, parts, firstStep = 0) {
     /** @param {Mood} next */
     feel(next) {
       if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || next.orb !== mood.orb || !sameTurn(next.turn, mood.turn)) {
+        if (!sameTurn(next.turn, mood.turn)) turnedAt = parts.now();
         owed = true;
         mood = next;
         wake();

@@ -7,6 +7,7 @@ import { paint, type Picture } from "../paint.js";
 import { commandsFrom } from "../pico-bridge.js";
 import { coverOf, covered, cutDown, middleOf, type Cover } from "../rooms.js";
 import type { Pad } from "../store.js";
+import { turnWithNunchuk } from "../../studio/nunchuk.js";
 import { blockSolids, followed, framed, lift, orbit, overRoom, pickPad, pickPart, project, shownPads, solidsOf, startCamera, zoom, type Camera, type Solid } from "../view3d.js";
 
 export type Tap = { pad: Pad } | { part: string } | null;
@@ -50,6 +51,8 @@ function loadWorld(): Promise<World> {
   world.catch(() => (world = null));
   return world;
 }
+
+const degreesEach = (0.008 * 180) / Math.PI;
 
 export function Stage(props: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -303,8 +306,17 @@ export function Stage(props: StageProps) {
     view.addEventListener("pointercancel", onCancel);
     view.addEventListener("touchend", onTouchEnd, { passive: false });
     view.addEventListener("wheel", onWheel, { passive: false });
+    const letGo = turnWithNunchuk({
+      read: () => camera.current,
+      write: (next) => {
+        camera.current = next;
+        dirty.current = true;
+      },
+      turned: (from: Camera, by) => zoom(orbit(from, by.yaw / degreesEach, by.pitch / degreesEach), by.zoom),
+    });
     return () => {
       alive = false;
+      letGo();
       cancelAnimationFrame(raf);
       watcher.disconnect();
       view.removeEventListener("pointerdown", onDown);

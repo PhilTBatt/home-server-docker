@@ -4,8 +4,10 @@ import { createSession, type Session } from "../drive/session.js";
 import { bend, buttons, type SticksReply } from "../drive/shared.js";
 import { notInGuestSaid } from "../gadgets/house-moves.js";
 import type { RunDone } from "../gadgets/moves.js";
-import { againFirstMs, againMs, createHand, degreesOf, goneMs, heldGoneMs, pointerOff, tapMostMs, type HandDoes, type HandSticks } from "./hand.js";
-import { usualChoice, type Choice } from "./sets.js";
+import type { Look } from "../bench/look.js";
+import { freshThing } from "./turning.js";
+import { againFirstMs, againMs, createHand, degreesOf, goneMs, heldGoneMs, pointerOff, robotStopped, tapMostMs, usedLatelyMs, type HandDoes, type HandSticks } from "./hand.js";
+import { usualChoice, type Choice, type ExtraDo } from "./sets.js";
 
 const fine: RunDone = { ok: true, said: "Done" };
 const tilted = (degrees: number) => bend(degrees, 4, 35);
@@ -16,13 +18,13 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
   const did: string[] = [];
   const session: Session = createSession({ now: () => at });
   const heard: { go: boolean; drive: number; slide: number; spin: number; buttons: number }[] = [];
-  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wall: false, places: null as { lit: boolean } | null, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, answer: fine };
+  const state = { choice: { ...usualChoice, ...start.choice }, page: start.page ?? null, drawer: start.drawer === true, wall: false, places: null as { lit: boolean } | null, wand: start.wand !== false, guest: false, spot: { x: 0, y: 0 }, lights: true, rolled: { x: 0, y: 0 }, turns: false, look: { ...freshThing } as Look, opening: 1, extras: [] as ExtraDo[], answer: fine };
   const say = (what: string) => {
     did.push(what);
     return Promise.resolve(state.answer);
   };
   const does: HandDoes = {
-    session: { isOn: session.isOn, look: session.look, sticks: (who, name, { go, drive, slide, spin, buttons: down, ...rest }): SticksReply => (heard.push({ go, drive, slide, spin, buttons: down }), session.sticks(who, name, { go, drive, slide, spin, buttons: down, ...rest })) },
+    session: { isOn: session.isOn, look: session.look, stop: session.stop, sticks: (who, name, { go, drive, slide, spin, buttons: down, ...rest }): SticksReply => (heard.push({ go, drive, slide, spin, buttons: down }), session.sticks(who, name, { go, drive, slide, spin, buttons: down, ...rest })) },
     choice: () => state.choice,
     guest: () => state.guest,
     drawer: () => state.drawer,
@@ -35,6 +37,11 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
     run: (move) => say(move),
     volume: (steps) => say(`volume ${steps > 0 ? "+" : ""}${steps}`),
     like: () => say("like"),
+    lights: { on: () => state.lights, pick: async (steps) => (did.push(`light ${String(steps)}`), fine), dim: async (steps) => (did.push(`dim ${String(steps)}`), fine), swap: async () => (did.push("light switch"), fine) },
+    game: { hold: (_who, x, y) => void (state.rolled = { x, y }), tap: () => (did.push("game tap"), fine), leave: async () => (did.push("game leave"), fine) },
+    extras: () => state.extras,
+    extra: async (what) => (did.push(`extra ${what}`), fine),
+    turn: { on: () => state.turns, at: () => state.look, to: (look) => void (state.look = look), home: () => void (state.look = { ...freshThing }), opening: () => state.opening, say: () => void did.push("say") },
     pointer: { on: () => state.wand, at: () => state.spot, move: (x, y) => void (state.spot = { x, y }), tap: () => (did.push("click"), fine) },
     now: () => at,
   };
@@ -47,7 +54,8 @@ function rig(start: { choice?: Partial<Choice>; page?: string; drawer?: boolean;
   const all = () => did.splice(0);
   if (start.on === true) session.start("real");
   send();
-  return { hand, from, send, state, session, heard, all, pass: (ms: number) => (at += ms), last: () => heard.at(-1) };
+  const other = (more: Partial<HandSticks> = {}) => hand.take({ who: "nunchuk-2", id: "nunchuk-2", name: "Another" }, { v: 1, boot: "9f3a1c2f", n: (n += 1), kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0, ...more });
+  return { hand, did, from, send, other, state, session, heard, all, pass: (ms: number) => (at += ms), last: () => heard.at(-1) };
 }
 
 test("with nothing pinned it follows the screen, a pin holds whatever's on, and the wall's menu being up always wins so he can get out", () => {
@@ -368,4 +376,247 @@ test("on the look with places along the top, Z and a lean is the next place, and
   Object.assign(it.state, { page: "music", places: null });
   assert.equal(it.send().set, "music");
   assert.ok(!guide().includes("Back to the places"));
+});
+
+test("the lights set comes on by itself with your room up and nothing lit, picks a light, dims by the stick or a roll, and isn't there with no lights", () => {
+  const it = rig({ page: "myroom" });
+  assert.equal(it.send().set, "lights");
+  it.send({ spin: 1 });
+  it.send({ spin: 1 });
+  it.send();
+  it.send({ y: 1 });
+  it.send();
+  it.send({ go: true });
+  it.send({ go: true, slide: tilted(11) });
+  it.send();
+  it.send({ go: true });
+  it.send();
+  assert.deepEqual(it.did, ["light 1", "dim 1", "dim 2", "light switch"]);
+  it.state.places = { lit: true };
+  assert.equal(it.send().set, "menus", "passing it along the top goes on moving the highlight");
+  it.state.places = { lit: false };
+  assert.equal(it.send().set, "lights");
+  it.state.lights = false;
+  assert.equal(it.send().set, "menus");
+  it.state.choice.pin = "lights";
+  assert.equal(it.send().set, "menus", "one kept from when there were lights follows the screen");
+  it.state.lights = true;
+  assert.equal(it.send().set, "lights");
+});
+
+test("the game has the Nunchuk while it's open, by tilt or by stick, Z starts it, C leaves, and drive mode still comes first", () => {
+  const it = rig({ page: "maze" });
+  it.state.places = { lit: true };
+  assert.equal(it.send({ slide: 0.5, drive: -0.25 }).set, "game");
+  assert.deepEqual(it.state.rolled, { x: 0.5, y: -0.25 }, "a tilt needs no button");
+  it.send({ slide: 0.5, spin: -1, y: 0.5 });
+  assert.deepEqual(it.state.rolled, { x: -1, y: 0.5 }, "the stick wins over the tilt");
+  it.send({ slide: 0.5, drive: 0.25, spin: 0.1, y: -0.1 });
+  assert.deepEqual(it.state.rolled, { x: 0.5, y: 0.25 }, "a stick that's hardly moved doesn't");
+  it.send({ go: true, slide: 0.5, drive: 0.25, spin: 0.9 });
+  assert.deepEqual(it.state.rolled, { x: 0.5, y: 0.25 }, "with Z held the spin is the twist, not the stick");
+  it.send({ go: true, slide: 0.5, spin: 0.9, y: 0.6 });
+  assert.deepEqual(it.state.rolled, { x: 0, y: 0.6 });
+  it.send();
+  it.did.length = 0;
+  it.send({ go: true });
+  it.send();
+  it.send({ buttons: 1 });
+  assert.deepEqual(it.did, ["game tap", "game leave"]);
+});
+
+test("an extra button does what's chosen for it once a press, whatever the set, and nothing with guests here", () => {
+  const it = rig();
+  it.state.extras = ["next-set", "none", "stop"];
+  it.send();
+  it.send({ extra: 1 });
+  it.send({ extra: 1 });
+  it.send({ extra: 0 });
+  it.send({ extra: 7 });
+  assert.deepEqual(it.did, ["extra next-set", "extra next-set", "extra stop"]);
+  it.state.guest = true;
+  it.send();
+  it.send({ extra: 1 });
+  assert.equal(it.did.length, 3);
+});
+
+test("a page with something to turn takes the Nunchuk once nothing's lit, and drive mode, the menu and a pin still come first", () => {
+  const it = rig({ page: "bench" });
+  const set = (more: Partial<typeof it.state>) => (Object.assign(it.state, more), it.send().set);
+  assert.deepEqual([set({}), set({ turns: true }), set({ places: { lit: true } }), set({ places: { lit: false } }), set({ drawer: true })], ["menus", "turn", "menus", "turn", "menus"]);
+  assert.deepEqual(it.all(), [], "nobody has touched it, so the screen says nothing");
+  assert.equal(set({ drawer: false, choice: { pin: "music", steer: "tilt" } }), "music");
+  it.state.choice = { ...usualChoice };
+  it.session.start("real");
+  assert.equal(it.send().set, "robot");
+});
+
+test("turn it: tilts count from where it was when Z went down, it comes back when he does, and holds where he leaves it", () => {
+  const it = rig({ page: "bench" });
+  it.state.turns = true;
+  it.send();
+  it.all();
+  it.send({ slide: tilted(20), drive: tilted(10) });
+  assert.deepEqual(it.state.look, freshThing, "nothing without Z");
+  it.send({ go: true, slide: tilted(20), drive: tilted(10) });
+  assert.deepEqual(it.state.look, freshThing, "a lean it already had isn't a turn");
+  it.send({ go: true, slide: tilted(33), drive: tilted(10) });
+  assert.ok(Math.abs(it.state.look.yaw - 30) < 0.1 && Math.abs(it.state.look.pitch - 32) < 0.1, JSON.stringify(it.state.look));
+  it.send({ go: true, slide: tilted(20), drive: tilted(10) });
+  assert.ok(Math.abs(it.state.look.yaw) < 0.1 || it.state.look.yaw > 359.9);
+  it.send({ go: true, slide: tilted(20), drive: tilted(-13) });
+  assert.ok(Math.abs(it.state.look.pitch - 62) < 0.1, JSON.stringify(it.state.look));
+  const held = it.state.look;
+  it.send({ slide: tilted(-30), drive: tilted(-30) });
+  for (let n = 0; n < 40; n += 1) it.send({ slide: tilted(-30), drive: tilted(-30) });
+  assert.deepEqual(it.state.look, held);
+  it.send({ go: true, slide: tilted(-30), drive: tilted(-30) });
+  it.send({ go: true, slide: tilted(-10), drive: tilted(-30) });
+  assert.ok(Math.abs(it.state.look.yaw - 51) < 0.1 && Math.abs(it.state.look.pitch - 62) < 0.1, "a second go carries on from there");
+  it.send({}, 700);
+  assert.deepEqual([it.all().filter((one) => one !== "say"), it.heard.every((one) => !one.go && one.drive === 0 && one.slide === 0 && one.spin === 0)], [[], true], "and nothing of it is ever a push for the robot");
+});
+
+test("turn it: the stick zooms; a tap of Z puts it back, C goes back and the set stays while Z is held", () => {
+  const it = rig({ page: "bench" });
+  it.state.turns = true;
+  it.send();
+  it.all();
+  it.send({ y: 1 }, 100);
+  assert.ok(it.state.look.zoom > 1.1 && it.state.look.zoom < 1.2);
+  it.send();
+  it.all();
+  it.send({ go: true });
+  it.send({ go: true, spin: 1, y: 1 });
+  assert.equal(it.state.look.yaw, 0);
+  it.state.page = "music";
+  it.state.turns = false;
+  assert.equal(it.send({ go: true }).set, "turn");
+  Object.assign(it.state, { page: "bench", turns: true });
+  it.send();
+  assert.notEqual(it.state.look.zoom, 1, "zooming with Z held isn't a tap");
+  it.send({ go: true });
+  it.send();
+  assert.deepEqual(it.state.look, freshThing);
+  it.send({ buttons: buttons.swap });
+  it.send({ buttons: buttons.menu });
+  assert.deepEqual(it.all(), ["back", "menu"]);
+});
+
+test("turn it: on the TV a push left or right is one step to the tab beside, never a spin, and a stick still held from the menus does nothing", () => {
+  const it = rig({ page: "robots" });
+  it.state.turns = true;
+  it.send();
+  for (let n = 0; n < 20; n += 1) it.send({ spin: 1, y: 0.4 });
+  assert.deepEqual([it.all(), it.state.look], [["right"], freshThing]);
+  it.send();
+  it.send({ spin: -1 });
+  it.send();
+  assert.deepEqual(it.all(), ["left"]);
+  it.state.turns = false;
+  it.send({ y: -1 });
+  it.state.turns = true;
+  it.send({ y: -1 });
+  it.send({ y: -1 });
+  assert.deepEqual(it.state.look, freshThing);
+  it.all();
+  it.send({ at: "studio", spin: 1 });
+  assert.ok((it.send({ at: "studio", spin: 1 }).look?.yaw ?? 0) > 0, "a studio page still spins");
+  assert.deepEqual(it.all(), []);
+});
+
+test("turn it: the screen says how once an opening, to someone using the Nunchuk, however many Nunchuks there are", () => {
+  const it = rig({ page: "robots" });
+  it.state.turns = true;
+  for (let n = 0; n < 5; n += 1) it.send();
+  it.send({ buttons: buttons.swap });
+  it.send({ spin: 1 });
+  it.send();
+  assert.deepEqual(it.all(), ["back", "right"], "lying there, or on its way out, it says nothing");
+  it.send({ go: true });
+  it.send({ go: true, slide: 0.5 });
+  assert.deepEqual(it.all(), ["say"]);
+  for (let n = 0; n < 5; n += 1) {
+    it.state.choice = { ...usualChoice };
+    it.send({}, 700);
+    it.other({ at: "app" });
+    it.other({ go: true });
+    it.other();
+  }
+  assert.equal(it.all().filter((one) => one === "say").length, 0);
+  Object.assign(it.state, { turns: false, opening: 2 });
+  it.send({}, 9_000);
+  it.send({ go: true });
+  it.send();
+  it.all();
+  it.state.turns = true;
+  it.send();
+  assert.deepEqual(it.all(), ["say"], "he has just opened it");
+  Object.assign(it.state, { opening: 3 });
+  it.send({}, usedLatelyMs + 100);
+  assert.deepEqual(it.all(), []);
+});
+
+test("a studio page gets where its own thing is turned to, the TV's is left alone, and guests get nothing", () => {
+  const it = rig({ page: "bench" });
+  it.state.turns = true;
+  const at = "studio" as const;
+  assert.deepEqual([it.send({ at }).set, it.send({ at }).look], ["turn", freshThing]);
+  it.send({ at, go: true });
+  const got = it.send({ at, go: true, slide: tilted(13) });
+  assert.ok(Math.abs((got.look?.yaw ?? 0) - 30) < 0.1);
+  assert.ok(Math.abs((it.send({ at }).look?.yaw ?? 0) - 30) < 0.1);
+  assert.deepEqual([it.state.look, it.send({ at, buttons: buttons.swap }).app], [freshThing, ["back"]]);
+  it.send({ at, go: true });
+  assert.deepEqual(it.send({ at }).look, freshThing);
+  it.state.guest = true;
+  assert.equal(it.send({ at, go: true, slide: 1 }).look, undefined);
+  it.state.guest = false;
+  it.session.start("real");
+  assert.equal(it.send({ at }).set, "robot");
+});
+
+test("an extra button that stops everything stops the robot before the message it came in can drive it, with guests here too, and is heard from the first message", () => {
+  const it = rig({ on: true });
+  it.state.extras = ["none", "stop", "home", "none"];
+  it.send();
+  it.send({ go: true, drive: 1 });
+  assert.equal(it.session.order().go, true);
+  assert.equal(it.send({ go: true, drive: 1, extra: 2 }).on, false);
+  assert.deepEqual([it.session.isOn(), it.session.order().go, it.did], [false, false, ["extra stop"]]);
+  it.session.start("real");
+  it.state.guest = true;
+  it.send({ extra: 4 });
+  assert.deepEqual([it.session.isOn(), it.hand.view().said?.text], [true, notInGuestSaid]);
+  it.send({ extra: 2 });
+  assert.deepEqual([it.session.isOn(), it.hand.view().said, it.did], [false, { text: robotStopped, ok: true }, ["extra stop"]], "the robot and nothing else");
+  it.state.guest = false;
+  it.session.start("real");
+  it.hand.take({ who: "page-1", id: "nunchuk", name: "Nunchuk" }, { v: 1, boot: "aaaa0001", n: 1, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0, extra: 2 });
+  assert.equal(it.session.isOn(), false);
+});
+
+test("no other extra button moves the robot or stops it, and changing the set with Z held waits till Z is let go", () => {
+  const it = rig({ on: true });
+  it.state.extras = ["next-set", "home", "menu", "play-pause"];
+  it.send();
+  it.send({ go: true, drive: 1 });
+  it.state.choice = { pin: "menus", steer: "tilt" };
+  assert.equal(it.send({ go: true, drive: 1, extra: 15 }).set, "robot");
+  assert.deepEqual([it.session.isOn(), it.last()?.go, it.last()?.drive, it.did.length], [true, true, 1, 4]);
+  assert.equal(it.send({ drive: 1 }).set, "menus");
+  it.send({ go: true, drive: 1 });
+  assert.deepEqual([it.last()?.go, it.session.order().go], [false, false]);
+});
+
+test("the phone is told which extra button was pressed and how long ago, and the guide names the ones that do something", () => {
+  const it = rig();
+  it.state.extras = ["none", "menu", "none", "lights"];
+  assert.deepEqual(it.hand.view().extras, [{ gpio: 9, does: "none", pressedMs: null }, { gpio: 10, does: "menu", pressedMs: null }, { gpio: 13, does: "none", pressedMs: null }, { gpio: 14, does: "lights", pressedMs: null }]);
+  it.send({ extra: 1 });
+  it.pass(70);
+  assert.deepEqual(it.hand.view().extras.map((one) => one.pressedMs), [70, null, null, null], "even one that does nothing yet");
+  assert.deepEqual(it.hand.view().does.slice(-2), [{ on: "Extra button 2", does: "The menu" }, { on: "Extra button 4", does: "Lights on or off" }]);
+  it.send({ at: "app" });
+  assert.deepEqual([it.send({ at: "app", extra: 2 }).app, it.did], [["more"], []], "in the app the menu is the app's own");
 });
