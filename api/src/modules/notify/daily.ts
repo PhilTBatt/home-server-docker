@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { londonWall } from "../../london.js";
 import { switchedOff, type Features } from "../../config.js";
 import type { Problem, Status } from "../system/alerts.js";
 import { backupMissing, type BackupState } from "../system/backup.js";
@@ -23,6 +24,8 @@ const londonMoments = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function londonTime(now: Date): { day: string; hour: number } {
+  const wall = londonWall(now.getTime());
+  if (wall !== null) return { day: wall.toISOString().slice(0, 10), hour: wall.getUTCHours() };
   const parts = londonHours.formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return { day: `${part("year")}-${part("month")}-${part("day")}`, hour: Number(part("hour")) };

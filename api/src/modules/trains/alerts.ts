@@ -1,3 +1,4 @@
+import { londonWall } from "../../london.js";
 import { bankHolidayOn } from "../google/holidays.js";
 import { appLinks } from "../notify/app-links.js";
 import { sendToNtfy, type Notification } from "../notify/notifier.js";
@@ -69,7 +70,11 @@ const londonClock = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
 export function londonNow(now: Date): { day: string; weekday: string; minutes: number } {
+  const wall = londonWall(now.getTime());
+  if (wall !== null) return { day: wall.toISOString().slice(0, 10), weekday: weekdays[wall.getUTCDay()], minutes: wall.getUTCHours() * 60 + wall.getUTCMinutes() };
   const parts = londonClock.formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return { day: `${part("year")}-${part("month")}-${part("day")}`, weekday: part("weekday").toLowerCase(), minutes: Number(part("hour")) * 60 + Number(part("minute")) };
