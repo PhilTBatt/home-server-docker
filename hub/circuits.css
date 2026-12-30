@@ -483,6 +483,7 @@
 
 .cs-welcome-main {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 14px;
   min-height: 68px;

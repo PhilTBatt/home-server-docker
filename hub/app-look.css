@@ -641,6 +641,12 @@ html {
   margin: -8px -12px 0;
 }
 
+@media (max-height: 500px) {
+  [data-top] {
+    --high: 96px;
+  }
+}
+
 [data-top] .page-action {
   position: absolute;
   top: 8px;

@@ -158,6 +158,17 @@ function showList(list) {
 }
 
 /**
+ * @param {HTMLElement} status
+ * @param {string} text
+ * @returns {false}
+ */
+function notRead(status, text) {
+  part("inbox-empty").hidden = true;
+  sayLoad(status, text);
+  return false;
+}
+
+/**
  * @returns {Promise<boolean>}
  */
 export async function loadInbox() {
@@ -167,20 +178,17 @@ export async function loadInbox() {
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
-      sayLoad(status, `Couldn't load the inbox: ${errorText(reply, response.status)}.`);
-      return false;
+      return notRead(status, `Couldn't load the inbox: ${errorText(reply, response.status)}.`);
     }
     if (!isInboxList(reply)) {
-      sayLoad(status, "Couldn't read the API's reply.");
-      return false;
+      return notRead(status, "Couldn't read the API's reply.");
     }
     clearLoad(status);
     showList(reply);
     tileRead("inbox-card", reply);
     return true;
   } catch {
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    return notRead(status, "Couldn't reach the API.");
   }
 }
 

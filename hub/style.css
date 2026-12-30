@@ -5684,6 +5684,18 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+#countdowns-list > .row {
+  flex-wrap: wrap;
+}
+
+#countdowns-list .row-words {
+  flex-basis: 8rem;
+}
+
+#countdowns-list .row > button {
+  margin-left: auto;
+}
+
 .countdown-left {
   font-family: var(--mono);
   white-space: nowrap;
