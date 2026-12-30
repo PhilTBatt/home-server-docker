@@ -12,7 +12,7 @@ export const offlineWords = "the hub didn't answer";
 export const oddWords = "the hub's answer wasn't what this page expects";
 export const guestWords = "prices are hidden while the hub's in guest mode.";
 export const dealsOffWords = "the deal watcher is switched off (DEALS=off).";
-export const pageOffWords = "the deal watcher's page is switched off (DEALS_PAGE=off), and it's where the prices come from.";
+export const pageOffWords = "this hub doesn't have the deal watcher's page, and it's where the prices come from.";
 
 const searchIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const drawerIdPattern = /^[0-9a-f]{8}$/;

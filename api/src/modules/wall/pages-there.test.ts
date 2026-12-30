@@ -31,12 +31,12 @@ const whole: Record<string, string> = {
   LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
   PARTY: "on", MODELS: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab",
   FOOTBALL: "on", FOOTBALL_KEY: "0123456789abcdef0123456789abcdef", FOOTBALL_TEAM: "1234",
-  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",  PRINTER: "on", LOGIN_SESSIONS: "on",
+  DEALS: "on", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",  PRINTER: "on", LOGIN_SESSIONS: "on",
 };
 
 const noTrains = { RAIL_DATA_KEY: "", TRAIN_ALERTS: "off" };
 const noPlace = { FORECAST_LATITUDE: "", FORECAST_LONGITUDE: "" };
-const noTopic = { NTFY_TOPIC: "", TRAIN_ALERTS: "off", DEALS: "off", DEALS_PAGE: "off" };
+const noTopic = { NTFY_TOPIC: "", TRAIN_ALERTS: "off", DEALS: "off" };
 
 const behindSwitches: { id: string; without?: Record<string, string>; private?: true; stays?: true }[] = [
   { id: "train", without: noTrains, private: true, stays: true },
@@ -51,7 +51,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "library", without: { LIBRARY_JELLYFIN_TOKEN: "" }, stays: true },
   { id: "projects", without: { PROJECTS_GITHUB_TOKEN: "" } },
   { id: "football", without: { FOOTBALL: "off" } },
-  { id: "dealwatch", without: { DEALS_PAGE: "off" }, stays: true },
+  { id: "dealwatch", without: { DEALS: "off" }, stays: true },
   { id: "models", without: { MODELS: "off" }, private: true },
   { id: "goodnight", private: true },
   { id: "today", private: true },

@@ -9,7 +9,7 @@ import { lookNotForJarvis, lookPrivate } from "../routes.js";
 const env = {
   ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])),
   MODES: "on", NTFY_TOPIC: "test-topic", API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off",
-  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",
+  DEALS: "on", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",
 };
 const hub = { authorization: `Bearer ${env.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${env.JARVIS_API_TOKEN}` };

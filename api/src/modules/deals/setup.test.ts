@@ -139,7 +139,7 @@ test("nothing is ever sent anywhere but eBay's two addresses and ntfy, and nothi
   }
 });
 
-test("with DEALS_SEEN=memory the folder holds only the list and a state file with nothing from eBay in it", async () => {
+test("remembering in memory, as the hub always does, the folder holds only the list and a state file with nothing from eBay in it", async () => {
   const dir = await folder([optiplex]);
   let found = [item(1), item(2)];
   fakeInternet(() => found);
@@ -155,7 +155,7 @@ test("with DEALS_SEEN=memory the folder holds only the list and a state file wit
   assert.deepEqual(Object.keys(JSON.parse(state).callsToday), Object.keys(JSON.parse(state).searches));
 });
 
-test("with DEALS_SEEN=disk the state file also holds the ids of listings already seen, and still no titles or seller", async () => {
+test("a store told to keep ids: the state file also holds the ids of listings already seen, and still no titles or seller", async () => {
   const dir = await folder([optiplex]);
   fakeInternet(() => [item(1), item(2)]);
   await dealWatcherFor(settings({ seen: "disk" }), dir).run(noon);
@@ -226,12 +226,12 @@ test("refused keys show up as a problem without the keys in it", async () => {
   assert.ok(text.includes("eBay refused the keys"));
   assert.ok(!text.includes(clientId) && !text.includes(clientSecret));
 });
-test("with DEALS_PAGE on, each check notes my own guide prices in guides.json (mode 600), and nothing from eBay goes in it", async () => {
+test("with the page there, each check notes my own guide prices in guides.json (mode 600), and nothing from eBay goes in it", async () => {
   const dir = await folder([{ ...optiplex, guidePrice: 120, guideDate: "2026-11-10" }]);
   let found = [item(1), item(2)];
   fakeInternet(() => found);
   const config = { features: { deals: true }, ...settings() } as Pick<Config, "features" | "deals" | "ntfyTopic">;
-  assert.equal(dealGuidesFor({ ...config, deals: settings().deals }, dir), undefined, "off unless DEALS_PAGE is on");
+  assert.equal(dealGuidesFor({ ...config, deals: settings().deals }, dir), undefined, "only with the page");
   const guides = dealGuidesFor({ ...config, deals: { ...settings().deals, page: true } }, dir);
   assert.ok(guides !== undefined);
   const watcher = dealWatcherFor(settings(), dir, undefined, guides);
@@ -279,7 +279,7 @@ test("electronics' prices are guesses, so they aren't kept in the history of my 
   assert.deepEqual(Object.keys((await guides?.read()) ?? {}), ["optiplex"]);
 });
 
-test("with DEALS_PAGE off, the folder holds no guides.json", async () => {
+test("with no page, the folder holds no guides.json", async () => {
   const dir = await folder([{ ...optiplex, guidePrice: 120 }]);
   fakeInternet(() => [item(1)]);
   await dealWatcherFor(settings(), dir).run(noon);

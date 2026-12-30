@@ -3553,7 +3553,7 @@ test("with a train to leave for, the wall's picture gets the leave page and the 
   assert.deepEqual(without.page, page);
 });
 
-test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per search only while open, nothing in guest mode, and /deals/page is the hub's alone", async () => {
+test("with the deal watcher's page there, it's listed, gives one row per search only while open, nothing in guest mode, and /deals/page is the hub's alone", async () => {
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
   const { watcher } = fakeDealWatcher();

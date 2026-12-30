@@ -40,8 +40,8 @@ Once it's on, most days need nothing from you: alerts come to the phone and the 
 2. **A Production keyset**, at https://developer.ebay.com/my/keys. It starts disabled until the account-deletion step below is done.
 3. **The account-deletion step.** eBay makes every developer either receive "marketplace account deletion" notifications at a public HTTPS address, or declare that the app doesn't keep eBay data: https://developer.ebay.com/develop/guides/sell/marketplace-user-account-deletion
    - This server exposes nothing to the internet, so it can't receive those notifications.
-   - With `DEALS_SEEN=memory` the watcher writes nothing from eBay to disk, which is what the "Not persisting eBay data" declaration says. That's the setting this is built to run with.
-   - `DEALS_SEEN=disk` saves the ids of the listings each search has seen (every match from its first check on, not only the ones alerted). Whether that still fits the declaration is not something eBay has answered. Don't use it without asking eBay first, or setting up the notifications.
+   - The watcher writes nothing from eBay to disk, which is what the "Not persisting eBay data" declaration says. Which listings it has seen is kept in memory only.
+   - Saving the ids of seen listings was a setting once (`DEALS_SEEN=disk`). Whether that fits the declaration is not something eBay has answered, so it's gone, and a line left for it does nothing.
 4. **Put the keys in `api/.env`** (never anywhere else):
    ```
    EBAY_CLIENT_ID=your-app-id-here
@@ -59,14 +59,14 @@ Once it's on, most days need nothing from you: alerts come to the phone and the 
 | Line | Values | Needed |
 |---|---|---|
 | `DEALS` | `on` or `off` | always, like every switch |
-| `DEALS_SEEN` | `memory` or `disk` | while `DEALS=on` |
 | `EBAY_ENVIRONMENT` | `production` or `sandbox` | while `DEALS=on` |
 | `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET` | the keyset's App ID and Cert ID | while `DEALS=on` |
 | `NTFY_TOPIC` | the topic the alerts already use | while `DEALS=on` |
 | `DEALS_AI` | `on` or `off`: whether Claude's tools may read the listings | while `DEALS=on` |
-| `DEALS_PAGE` | `on` or `off` (off unless set): the deal watcher's page (below) | never; `on` needs `DEALS=on` |
 
 A missing switch, or a value that isn't one of those listed, stops the API starting and names the line.
+
+The deal watcher's page (below) is there whenever `DEALS=on`. Lines left for `DEALS_PAGE` and `DEALS_SEEN` do nothing.
 
 To switch on: set `DEALS=on`, then `docker compose up --build --wait api`. To switch off: `DEALS=off` and the same command.
 
@@ -157,13 +157,13 @@ A search with more than 200 results takes up to three calls a check, and hidden 
 ## What's kept where
 - **In memory only:** the listings from each search's last check (and HotUKDeals' feed, kept for five minutes): title, prices, link, condition, the seller's rating and whether they're a business, the town and postcode district eBay shows, and eBay's short summary. They're gone on restart and never shown once they're more than six hours old. Up to three titles of the listings each rule hid, from the same check, also only in memory. A listing read in full (description, item specifics, returns) is kept for half an hour, also only in memory. With `readOptions`, the options eBay lists for a listing (their details, prices and stock) are kept for up to six hours, for at most 1,000 listings, also only in memory. What the last look found is kept there for six hours. What happened to each listing's alert (when it alerted, or when and why it was held or counted as seen without one) is kept for up to 2,000 listings per search (the ones with the latest news), as ids and times, also only in memory, so "Why didn't this alert?" can say.
 - **`deals/state.json`:** each search's fingerprint, when it started, was last checked and last had a match, today's counts (overall, the looks' share of the calls, and each search's alerts and calls), how many of each search's alerts are held, the numbers of the HotUKDeals posts that buzzed in the last two days (at most 500), which searches are snoozed, and the day the digest last went. Nothing from eBay.
-- **With `DEALS_SEEN=disk` only:** the ids of the listings each search has seen (every match from its first check on, not only the ones alerted), with times, their price if the search uses `dropPercent`, and a mark once an auction's ending-soon alert has gone. Never titles, links or anything about the seller.
-- **`deals/guides.json`, with `DEALS_PAGE=on` only:** your own guide prices over time, up to 12 per search with the day each took effect. Nothing from eBay.
+- **In memory only, never saved:** the ids of the listings each search has seen. A state file that still holds some from an older hub loses them at the next save.
+- **`deals/guides.json`:** your own guide prices over time, up to 12 per search with the day each took effect. Nothing from eBay.
 - **`deals/starred-ideas.json`:** which ideas you've starred (see "Ideas"). Nothing from eBay.
 - **Never, anywhere:** seller names or ids. The watcher reads a seller's feedback numbers for the `sellerMin…` checks and the alert, and nothing else about them.
 - **Claude Code's transcripts, while `DEALS_AI=on`:** Claude Code saves every tool reply in its session files under `~/.claude/projects/` and keeps them for `cleanupPeriodDays` (30 days unless set, 1 at least). So listings Claude read are on disk there, outside this repo, until those files are cleaned up. That sits uneasily with "not persisting eBay data". Setting `cleanupPeriodDays` to 1 in `~/.claude/settings.json` shortens it; switching `DEALS_AI` off stops it.
 
-With `DEALS_SEEN=memory`, a restart doesn't lose much: the watcher knows when each search was last checked with nothing held back, so its first check after a restart alerts only listings created since then. If the gap is more than a day, the search starts fresh with a "now watching" message. If alerts were being held back when it restarted (quiet hours, a failed send, or the daily limit), the ones already sent from that check can come again: repeating one is better than losing one. Some held alerts can't come back by themselves, because the listing was there before that check: a price drop, an auction ending soon, or one eBay was slow to show. Only how many there were is kept, so one message says so once quiet hours are over ("3 deal alerts were held, and the hub restarted before they could be sent"), and what's still for sale is on the Deals page. A price that drops while the API is down is never alerted (record 0017).
+Since what it has seen is only in memory, a restart forgets it, but doesn't lose much: the watcher knows when each search was last checked with nothing held back, so its first check after a restart alerts only listings created since then. If the gap is more than a day, the search starts fresh with a "now watching" message. If alerts were being held back when it restarted (quiet hours, a failed send, or the daily limit), the ones already sent from that check can come again: repeating one is better than losing one. Some held alerts can't come back by themselves, because the listing was there before that check: a price drop, an auction ending soon, or one eBay was slow to show. Only how many there were is kept, so one message says so once quiet hours are over ("3 deal alerts were held, and the hub restarted before they could be sent"), and what's still for sale is on the Deals page. A price that drops while the API is down is never alerted (record 0017).
 
 Deleting `state.json` while the API is stopped is safe: every search starts fresh and the day's counts start again. While it's running, the watcher writes the file back at its next check.
 
@@ -334,7 +334,7 @@ Tap a listing for its details. Opening one from eBay reads it in full (one eBay 
 Sections you open stay open when the page reloads the deals (after Check now, Snooze or Wake), until the page itself is reloaded.
 
 ## The watcher's page
-With `DEALS_PAGE=on` (record 0155) the watcher has a page of its own, in three places: the wall's "The deal watcher" (say "show me the deal watcher" or "show me my deals"; it needs the Preact build too), the phone's "Worth it?" card under the Deals section, and `GET /deals/page` (Claude's and Jarvis's `get_deal_page`). Each switched-on search gets one row:
+With `DEALS=on` the watcher (record 0155) has a page of its own, in three places: the wall's "The deal watcher" (say "show me the deal watcher" or "show me my deals"; it needs the Preact build too), the phone's "Worth it?" card under the Deals section, and `GET /deals/page` (Claude's and Jarvis's `get_deal_page`). Each switched-on search gets one row:
 - **Best now**: the cheapest current match whose price is known, with postage. An auction's bid and a listing whose option isn't known are never the best price; a search with only those says "Check options".
 - **Normal**: the search's `guidePrice`, your own number.
 - **Worth it?**: great (at least `greatPercent` under, 20% unless set), under (at or under normal), over, no normal price, or nothing now. It's the same comparison the alerts, Best now and the digest make (record 0021).
@@ -342,7 +342,7 @@ With `DEALS_PAGE=on` (record 0155) the watcher has a page of its own, in three p
 
 The rows are sorted great deals first, then the furthest under, then the rest. The wall shows the first five and counts the rest; guests see nothing. The phone shows them all.
 
-Why the history is only of your own prices: eBay's agreement has clauses against using its data to suggest or model prices and against deriving average prices, and `DEALS_SEEN=memory` means nothing from eBay on disk (records 0017, 0019 and 0021). A record of your own guide prices uses none of eBay's data. Question 3 under "Questions for eBay" would settle whether a record of eBay's asking prices is allowed.
+Why the history is only of your own prices: eBay's agreement has clauses against using its data to suggest or model prices and against deriving average prices, and nothing from eBay is kept on disk (records 0017, 0019 and 0021). A record of your own guide prices uses none of eBay's data. Question 3 under "Questions for eBay" would settle whether a record of eBay's asking prices is allowed.
 
 For Claude and Jarvis, `get_deal_page` reads `GET /deals/ai/page`: while `DEALS_AI=off` it has the search names, counts, your guide prices and their history, and no price from eBay (`prices: false`), so eBay's prices reach an AI only under that switch, like listings.
 
@@ -363,7 +363,7 @@ bash host/hub-post.sh /deals/searches/optiplex-7070-sff/snooze '{"hours":72}'
 bash host/hub-post.sh /deals/searches/optiplex-7070-sff/snooze
 bash host/hub-post.sh /deals/searches/optiplex-7070-sff/wake
 ```
-When a snooze ends, listings that appeared meanwhile alert in the usual way, cheapest first. Snoozes are kept in `state.json`, so they survive a restart. With `DEALS_SEEN=memory`, a search that was snoozed for more than a day and restarted in between starts fresh with a "now watching" message instead. Snoozing a search also clears any problem it was showing.
+When a snooze ends, listings that appeared meanwhile alert in the usual way, cheapest first. Snoozes are kept in `state.json`, so they survive a restart. A search that was snoozed for more than a day and restarted in between starts fresh with a "now watching" message instead. Snoozing a search also clears any problem it was showing.
 
 ## The catalogue
 `api/src/modules/deals/catalogue.example.json` holds 115 searches, every one switched off, across all the groups: 28 whole PCs, workstations and small servers, 16 CPUs, 7 motherboards and 3 CPU-and-board bundles, 8 kinds of RAM, 9 kinds of storage, 8 graphics cards, 4 power supplies, 8 cases, 3 coolers and a fan pack, network cards, USB Wi-Fi, a gigabit powerline kit, storage cards, an M.2 NVMe to PCIe adapter, a UPS, and 12 HotUKDeals searches. With 300 searches at most, the catalogue leaves room for 185 more. To use it:
@@ -487,7 +487,7 @@ All behind the API token, and all 404 with "The deal watcher is switched off" wh
 - `GET /deals/searches/<id>/cuts`: how many listings eBay has for the search, and with each of its filters dropped (see "What each filter cuts").
 - `GET /deals/searches/<id>/hidden`: up to three titles for each reason the search's last check hid listings, to see what its rules catch. Titles only, from the last six hours, for the hub page. `GET /deals/ai/searches/<id>/hidden` gives the same for the MCP tools, only while `DEALS_AI=on`.
 - `GET /deals/matches`: the current listings for each search, cheapest first, up to 50 each, or fewer with `most=<1 to 50>`.
-- `GET /deals/page` and `GET /deals/ai/page`: the watcher's page (see "The watcher's page"), only with `DEALS_PAGE=on`, otherwise 404 with "The deal watcher's page is switched off". The second leaves out eBay's prices while `DEALS_AI=off`.
+- `GET /deals/page` and `GET /deals/ai/page`: the watcher's page (see "The watcher's page"), only with `DEALS=on`, otherwise 404 with "The deal watcher's page is switched off". The second leaves out eBay's prices while `DEALS_AI=off`.
 - `POST /deals/check`: check every switched-on search now, and say how many were checked, how many alerts went, and whether any couldn't be sent. Refused if asked twice within a minute.
 
 - `POST /deals/scan` with one of `{"kind": "robot parts"}`, `{"group": "electronics"}`, `{"words": "roombas"}` or `{"searches": ["<id>"]}`: have a look now (see "Having a look"). It answers straight away with a 202, and the look carries on. 404 when no search is for that, 409 while one is going, 429 when there are no calls to spare or eBay has asked for a wait.
@@ -513,7 +513,7 @@ The MCP server offers `get_deal_status`, `get_deal_searches` and `get_deal_page`
 Not legal advice, and the agreement changes, so read the live page: https://developer.ebay.com/join/api-license-agreement. What the watcher does about the parts that matter:
 - **Only the official API**, with an application token that has no buying, bidding or account scope.
 - **Reasonable volume**: its own daily cap, one page of 200 per search in the usual case, and it backs off for an hour when told too many requests (a check asked for by hand tries again at once).
-- **No seller names or ids stored**, and nothing from eBay on disk at all with `DEALS_SEEN=memory`, apart from Claude Code's own transcripts while `DEALS_AI=on` (see "What's kept where").
+- **No seller names or ids stored**, and nothing from eBay on disk at all, apart from Claude Code's own transcripts while `DEALS_AI=on` (see "What's kept where").
 - **Nothing stale shown**: matches older than six hours are dropped.
 - **No price history and no price modelling.** The agreement has a clause against using eBay's data to suggest or model prices, and another about deriving average prices, so the watcher keeps no record of prices over time.
 - **Listings go to an AI only when you switch that on.** `DEALS_AI` has to be written out as `on` or `off`, and listings reach Claude's tools only while it's `on`. The reasons are in "Letting Claude read the listings".
@@ -543,4 +543,4 @@ One ticket to eBay Developer Support would settle what's still open:
 4. Does showing a price per GB for one listing, or saying where a listing ranks among the current results, count as using eBay content to suggest or model prices?
 5. Does a personal app with one user need a public privacy policy?
 
-A yes to 1 makes `DEALS_SEEN=disk` safe to use, a yes to 2 settles the question behind `DEALS_AI`, and a yes to 3 opens price history.
+A yes to 1 would make it safe to save which listings were seen, a yes to 2 settles the question behind `DEALS_AI`, and a yes to 3 opens price history.

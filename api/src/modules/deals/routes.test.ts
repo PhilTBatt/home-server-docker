@@ -1215,7 +1215,7 @@ test("the AI's route for a search's hidden titles only answers while listings fo
   assert.deepEqual(seen.hiddenAsked.map(([id]) => id), ["optiplex", "ram"]);
 });
 
-test("the watcher's page is off unless DEALS_PAGE is on, and then gives one row per search with my own guide history and no listing", async () => {
+test("the watcher's page is off unless it's switched on, and then gives one row per search with my own guide history and no listing", async () => {
   const off = buildApp(fakeWatcher().watcher);
   for (const url of ["/deals/page", "/deals/ai/page"]) {
     const response = await off.app.inject({ method: "GET", url });

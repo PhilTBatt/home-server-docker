@@ -54,7 +54,7 @@ test("settings are found by name only, always after everything else, and only a 
   assert.deepEqual([places.filter((one) => one === "settings").length, places.slice(0, -mostSettings).includes("settings")], [mostSettings, false]);
   assert.equal(answer.more, items.filter((one) => `${one.title} ${one.words}`.toLowerCase().includes("trains")).length - mostSettings);
   assert.deepEqual((await searchEverything({ settings: async () => items }, "volume", at))?.results.map((one) => one.id), ["general:voice"]);
-  assert.deepEqual((await searchEverything({ settings: async () => items }, "deals page", at))?.results[0].id, "DEALS_PAGE");
+  assert.deepEqual((await searchEverything({ settings: async () => items }, "missing parts", at))?.results[0].id, "PARTS_DEALS");
 });
 
 test("the hub gives the settings' names to the search, and never what they're set to", async () => {
