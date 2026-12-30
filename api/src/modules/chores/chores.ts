@@ -188,6 +188,26 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
     return null;
   }
 
+  async function readFinished(): Promise<Omit<ChoreResult, "output">[]> {
+    const names = (await readdir(results).catch(() => [] as string[])).filter((name) => /^[0-9a-f]{16}\.json$/.test(name));
+    const read: Omit<ChoreResult, "output">[] = [];
+    for (const name of names) {
+      const text = await readFile(join(results, name), "utf8").catch(() => null);
+      const found = text === null ? null : readResult(name.slice(0, 16), text);
+      if (found !== null && found.state === "done" && found.endedAt !== null) read.push(found);
+    }
+    return read;
+  }
+
+  let notBegun: Promise<Omit<ChoreResult, "output">[]> | null = null;
+  function finished(): Promise<Omit<ChoreResult, "output">[]> {
+    notBegun ??= Promise.resolve().then(() => {
+      notBegun = null;
+      return readFinished();
+    });
+    return notBegun;
+  }
+
   async function queue(job: string, lines: readonly string[] | null, now: Date): Promise<Requested | { refused: string; status: 409 | 500 }> {
     if (paused?.() === true) {
       log?.info?.({ job }, "chore refused: the hub is locked down");
@@ -224,14 +244,8 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
     request: (job, now) => inTurn(() => queue(job, isJob(job) ? [] : null, now)),
     apply: (changes, now) => inTurn(() => queue(applyJob, options.apply === true ? applyLines(changes) : null, now)),
     async latest(job) {
-      const names = (await readdir(results).catch(() => [] as string[])).filter((name) => /^[0-9a-f]{16}\.json$/.test(name));
       let best: Omit<ChoreResult, "output"> | null = null;
-      for (const name of names) {
-        const text = await readFile(join(results, name), "utf8").catch(() => null);
-        const found = text === null ? null : readResult(name.slice(0, 16), text);
-        if (found === null || found.job !== job || found.state !== "done" || found.endedAt === null) continue;
-        if (best === null || Date.parse(found.endedAt) > Date.parse(best.endedAt ?? "")) best = found;
-      }
+      for (const found of await finished()) if (found.job === job && (best === null || Date.parse(found.endedAt ?? "") > Date.parse(best.endedAt ?? ""))) best = found;
       if (best === null) return null;
       const output = await readFile(join(results, `${best.id}.out`), "utf8").catch(() => "");
       return { ...best, output: outputLines(output) };
