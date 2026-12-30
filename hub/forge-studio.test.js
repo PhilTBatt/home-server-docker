@@ -6,9 +6,10 @@ import { build } from "esbuild";
 import { part } from "./forge-rig.js";
 import { Thing, kept, listens } from "./studio-dom.js";
 
-const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/forge/ui/studio.tsx"; export { NumberRow } from "./src/forge/ui/number-row.tsx"; export { SizesSheet } from "./src/forge/ui/sizes-sheet.tsx"; export { useIdeasWith } from "./src/forge/ui/ideas-panel.tsx"; export { lostWords, waitingWords } from "./src/forge/ideas.ts"; export { emptyDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
-const { render, h, Studio, NumberRow, SizesSheet, useIdeasWith, lostWords, waitingWords, emptyDesign } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
+const made = await build({ stdin: { contents: 'export { render, h } from "preact"; export { Studio } from "./src/forge/ui/studio.tsx"; export { NumberRow } from "./src/forge/ui/number-row.tsx"; export { Sizes } from "./src/forge/ui/sizes.tsx"; export { placeAt } from "./src/studio/place.ts"; export { tabIds } from "./src/forge/ui/door.tsx"; export { useIdeasWith } from "./src/forge/ui/ideas-panel.tsx"; export { lostWords, waitingWords } from "./src/forge/ideas.ts"; export { emptyDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent" });
+const { render, h, Studio, NumberRow, Sizes, placeAt, tabIds, useIdeasWith, lostWords, waitingWords, emptyDesign } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+Object.assign(globalThis, { ResizeObserver: class { observe() {} disconnect() {} } });
 const quiet = console.error;
 console.error = (...words) => (/WebGL/.test(String(words[0])) ? undefined : quiet(...words));
 
@@ -33,7 +34,7 @@ function hubWith(saved, more = {}) {
 async function studio(t, props) {
   kept.clear();
   const root = new Thing("main");
-  render(h(Studio, { forge: { build: () => new Promise(() => {}), check: async (/** @type {any} */ design) => ({ kind: "checked", checks: [{ id: "bed", group: "print", answer: "fine", say: `Checked ${design.parts[0].name}.`, parts: [], at: null }] }), stop() {} }, ...props }), root);
+  render(h(Studio, { start: placeAt(tabIds, { search: "", hash: "#build" }), forge: { build: () => new Promise(() => {}), check: async (/** @type {any} */ design) => ({ kind: "checked", checks: [{ id: "bed", group: "print", answer: "fine", say: `Checked ${design.parts[0].name}.`, parts: [], at: null }] }), stop() {} }, ...props }), root);
   t.after(() => render(null, root));
   await wait(30);
   return root;
@@ -45,6 +46,39 @@ function tap(root, wanted) {
   found.fire("click");
 }
 const classed = (/** @type {string} */ name) => (/** @type {Thing} */ one) => String(one.attributes.class ?? "").split(" ").includes(name);
+/** @param {Thing} root @param {string} maker */
+async function add(root, maker) {
+  const tile = (/** @type {Thing} */ one) => one.attributes["data-maker"] === maker;
+  if (root.find(tile) === null) {
+    tap(root, (one) => one.attributes["data-act"] === "add");
+    await wait(20);
+  }
+  tap(root, tile);
+}
+const words = (/** @type {string} */ what) => (/** @type {Thing} */ one) => one.localName === "button" && one.textContent === what;
+/** @param {Thing} root @param {string} what */
+async function fromMenu(root, what) {
+  tap(root, classed("stu-title-button"));
+  await wait(20);
+  tap(root, words(what));
+  await wait(20);
+}
+/** @param {Thing} root @param {string} name */
+async function toTab(root, name) {
+  tap(root, (one) => one.attributes.role === "tab" && one.textContent === name);
+  await wait(20);
+}
+/** @param {Thing} root */
+async function toDoor(root) {
+  tap(root, (one) => one.localName === "button" && classed("stu-back")(one));
+  await wait(20);
+}
+/** @param {Thing} root @param {string} card */
+async function fromDoor(root, card) {
+  if (root.find(classed("stu-door")) === null) await toDoor(root);
+  tap(root, (one) => classed("stu-card")(one) && one.textContent.startsWith(card));
+  await wait(20);
+}
 const says = (/** @type {Thing} */ root) => root.find(classed("fg-line-say"))?.textContent ?? null;
 
 test("shapes added one after another, before the engine has drawn any of them, each get a place of their own", async (t) => {
@@ -59,19 +93,24 @@ test("shapes added one after another, before the engine has drawn any of them, e
   assert.deepEqual(parts.map((/** @type {any} */ one) => [one.id, one.at]), [["box", [0, 0, 0]], ["box-2", [28, 0, 0]], ["cylinder", [-28, 0, 0]]]);
 });
 
-test("a case to print is a row in Saved designs: a tap opens it as a new design, says what to measure first, and More lists every size with its guess", async (t) => {
+test("a case to print is under Ready-made on the front door: a tap opens it as a new design on For real, says what to measure first, and lists every size there with its guess", async (t) => {
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
   const row = (/** @type {Thing} */ one) => one.attributes["data-case"] === "clip-on";
   const act = (/** @type {string} */ name) => (/** @type {Thing} */ one) => one.attributes["data-act"] === name;
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromDoor(root, "Ready-made");
   assert.match(root.find(row)?.textContent ?? "", /^Controller clip-on case.*Never printed: measure first\.$/);
   tap(root, row);
   await wait(100);
   const { design, doc } = JSON.parse(kept.get("fg-unsaved"));
   assert.deepEqual([doc.id, doc.name, design.parts.map((/** @type {any} */ one) => one.id), design.sure], [null, "Controller clip-on case", ["left-clip", "right-clip", "box", "lid"], "guess"]);
-  assert.equal(root.find(classed("fg-saved-list")), null, "the list has closed");
-  assert.match(says(root) ?? "", /^Nobody has printed this\. Measure these before you do: .*body_thick.*jumper_depth.*Then tap More/);
+  assert.equal(root.find(row), null, "the list has closed");
+  assert.match(says(root) ?? "", /^Nobody has printed this\. Measure these before you do: .*body_thick.*jumper_depth.*All 15 sizes are listed here/);
+  const listed = design.sizes.filter((/** @type {any} */ size) => root.find((one) => one.attributes["data-measure"] === size.name)?.textContent.startsWith(`${size.name}${size.value} mmA guess, `));
+  assert.equal(listed.length, 15);
+  tap(/** @type {Thing} */ (root.find((one) => one.attributes["data-measure"] === "body_thick")), classed("fg-numrow"));
+  await wait(20);
+  assert.ok(root.find((one) => one.attributes["data-measure"] === "body_thick")?.find(classed("fg-numrow-edit")), "and each is typed in right there");
+  await toTab(root, "Try it");
   assert.match(root.find(classed("fg-about-line"))?.textContent ?? "", /^Never printed, and its sizes are guesses until you measure them\./);
   assert.equal(root.find(act("apart"))?.textContent, "Assemble");
   tap(root, act("apart"));
@@ -79,20 +118,15 @@ test("a case to print is a row in Saved designs: a tap opens it as a new design,
   assert.equal(root.find(act("apart"))?.textContent, "Lay it out");
   tap(root, act("about"));
   await wait(20);
-  const listed = design.sizes.filter((/** @type {any} */ size) => root.find((one) => one.attributes["data-measure"] === size.name)?.textContent.startsWith(`${size.name}, ${size.value} mm, a guess (`));
-  assert.equal(listed.length, 15);
+  assert.match(root.find(classed("fg-sheet"))?.textContent ?? "", /What's simplified/);
   assert.doesNotMatch(root.find(classed("fg-sheet"))?.textContent ?? "", /Claude built this|guess at the insides/);
-  tap(root, act("sizes"));
-  await wait(20);
-  assert.ok(root.find((one) => one.attributes["data-number"] === "size-body_thick"), "and Open Sizes goes to where they're typed in");
 });
 
 test("a case doesn't open over changes that haven't saved: it stays on them and says so", async (t) => {
   const root = await studio(t, { hub: hubWith({}) });
-  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await add(root, "box");
   await wait(20);
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromDoor(root, "Ready-made");
   tap(root, (one) => one.attributes["data-case"] === "clip-on");
   await wait(250);
   assert.deepEqual(JSON.parse(kept.get("fg-unsaved")).design.parts.map((/** @type {any} */ one) => one.id), ["box"]);
@@ -103,8 +137,7 @@ test("the hub is only told what was found for the design it was found for, and a
   told.length = 0;
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") }, "0000000b": { name: "Second", design: box("two") }, "0000000c": { name: "Bare", design: emptyDesign() } }) });
   const open = async (/** @type {string} */ name) => {
-    tap(root, classed("fg-name"));
-    await wait(20);
+    await fromMenu(root, "Saved designs");
     tap(root, (one) => classed("fg-saved-card-open")(one) && one.textContent.startsWith(name));
     await wait(100);
   };
@@ -112,7 +145,8 @@ test("the hub is only told what was found for the design it was found for, and a
   assert.deepEqual(told, [{ id: "0000000a", rev: 1, says: ["Checked Example one."] }]);
   await open("Second");
   assert.equal(told.length, 1, "nothing yet: the second one hasn't been checked");
-  assert.equal(root.find(classed("fg-chip-short"))?.textContent, "…", "and the page doesn't show the first one's either");
+  await toTab(root, "Try it");
+  assert.equal(root.find(classed("stu-grip-words"))?.textContent, "Checking…", "and the page doesn't show the first one's either");
   await wait(500);
   assert.deepEqual(told.slice(1), [{ id: "0000000b", rev: 1, says: ["Checked Example two."] }]);
   await open("Bare");
@@ -128,7 +162,7 @@ test("a change that's saved before it's been checked again isn't sent with the l
   const save = async (/** @type {string} */ id, /** @type {number} */ rev) => ({ ok: true, value: { design: { id }, rev: rev + 1 } });
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }, { save }), forge: { build: () => new Promise(() => {}), check, stop() {} } });
   await wait(500);
-  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await add(root, "box");
   await wait(1100);
   assert.deepEqual([told, waiting.length], [[{ id: "0000000a", rev: 1, says: ["Checked 1."] }], 1], "it's saved as the next version, and nothing's been found for that yet");
   waiting[0]?.();
@@ -149,16 +183,15 @@ test("a design that was asked for and has gone is said to have gone, with the on
 });
 
 test("Back goes to the Studios page, and Log in to the Design studio's own card", async (t) => {
-  const root = await studio(t, { hub: hubWith({}, { list: async () => ({ ok: false, why: "login", words: "" }) }) });
-  const links = [classed("fg-back"), (/** @type {Thing} */ one) => one.nodeName === "a" && one.textContent === "Log in"].map((wanted) => root.find(wanted)?.attributes.href);
+  const root = await studio(t, { start: placeAt(tabIds, { search: "", hash: "" }), hub: hubWith({}, { list: async () => ({ ok: false, why: "login", words: "" }) }) });
+  const links = [classed("stu-back"), (/** @type {Thing} */ one) => one.nodeName === "a" && one.textContent === "Log in"].map((wanted) => root.find(wanted)?.attributes.href);
   assert.deepEqual(links, ["/#studios", "/#forge"]);
 });
 
 test("opening something off the shelf says to press Run only when it has something to run: a file to print doesn't", async (t) => {
   const opened = async (/** @type {string} */ id) => {
     const root = await studio(t, { hub: hubWith({}) });
-    tap(root, (one) => one.localName === "button" && one.textContent === "Take things apart");
-    await wait(20);
+    await fromDoor(root, "Take apart");
     tap(root, (one) => one.attributes["data-thing"] === id);
     await wait(20);
     return says(root);
@@ -213,15 +246,14 @@ test("a hub that was away as the studio opened is asked again, and the design th
   const good = hubWith(saved);
   const root = await studio(t, { open: "0000000b", hub: { ...good, list: async () => (away ? { ok: false, why: "offline", words: "the hub didn't answer" } : good.list()) } });
   assert.equal(bad(root), "Couldn't load your saved designs: the hub didn't answer. You can still build: it saves when the hub answers.");
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromMenu(root, "Saved designs");
   const sheet = () => root.find(classed("fg-sheet"))?.textContent ?? "";
   assert.match(sheet(), /Couldn't load your saved designs: the hub didn't answer\./);
   assert.doesNotMatch(sheet(), /Loading/, "it isn't loading: it's failed");
   away = false;
   happens("online");
   await wait(60);
-  assert.deepEqual([bad(root), root.find(classed("fg-name-only"))?.textContent], [null, "Second"]);
+  assert.deepEqual([bad(root), root.find(classed("stu-title-words"))?.textContent], [null, "Second"]);
   assert.match(sheet(), /Saved · 2/);
   assert.doesNotMatch(sheet(), /Couldn't load/);
 });
@@ -235,23 +267,21 @@ test("the saved designs offer a way to log in when that's what's wrong", async (
   before = false;
   happens("pageshow");
   await wait(40);
-  assert.deepEqual([bad(shut), shut.find(classed("fg-name-only"))?.textContent], [null, "First"], "a page the browser brings back asks again");
+  assert.deepEqual([bad(shut), shut.find(classed("stu-title-words"))?.textContent], [null, "First"], "a page the browser brings back asks again");
   const gone = await studio(t, { hub: { ...good, get: async () => ({ ok: false, why: "gone", words: "" }) } });
   assert.equal(bad(gone), null, "one that's been binned as it opened isn't the hub in trouble");
   let out = false;
   const root = await studio(t, { hub: { ...good, list: async () => (out ? { ok: false, why: "login", words: "" } : good.list()) } });
   out = true;
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromMenu(root, "Saved designs");
   const sheet = /** @type {Thing} */ (root.find(classed("fg-sheet")));
   assert.equal(sheet.find((one) => one.nodeName === "a" && one.textContent === "Log in")?.attributes.href, "/#forge");
-  assert.equal(root.find(classed("fg-status"))?.textContent, "Not logged in");
+  assert.equal(root.find(classed("stu-status"))?.textContent, "Not logged in");
   assert.equal(bad(root), "Log in on the hub's main page first, then come back.Log in");
   out = false;
   tap(sheet, (one) => one.attributes["aria-label"] === "Close");
-  tap(root, classed("fg-name"));
-  await wait(20);
-  assert.deepEqual([root.find(classed("fg-status"))?.textContent, bad(root)], ["Saved", null], "and it goes once he's back in");
+  await fromMenu(root, "Saved designs");
+  assert.deepEqual([root.find(classed("stu-status"))?.textContent, bad(root)], ["Saved", null], "and it goes once he's back in");
 });
 
 test("the saved list says at once that it couldn't be read, finds his last design once it can be, and isn't asked for again after that", async (t) => {
@@ -269,8 +299,7 @@ test("the saved list says at once that it couldn't be read, finds his last desig
   };
   const root = await studio(t, { hub: { ...good, list } });
   held = new Promise((done) => (come = /** @type {any} */ (done)));
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromMenu(root, "Saved designs");
   const sheet = () => /** @type {Thing} */ (root.find(classed("fg-sheet")));
   assert.match(sheet().textContent, /Couldn't load your saved designs: the hub didn't answer\./, "before the look it takes as it opens has come back");
   assert.doesNotMatch(sheet().textContent, /Loading/);
@@ -278,15 +307,14 @@ test("the saved list says at once that it couldn't be read, finds his last desig
   away = false;
   come();
   await wait(60);
-  assert.deepEqual([bad(root), root.find(classed("fg-name-only"))?.textContent, asked], [null, "First", 3]);
+  assert.deepEqual([bad(root), root.find(classed("stu-title-words"))?.textContent, asked], [null, "First", 3]);
   assert.doesNotMatch(sheet().textContent, /Couldn't load/);
   for (const event of ["online", "pageshow", "visibilitychange"]) happens(event);
   await wait(30);
   assert.equal(asked, 3);
   Object.assign(mine, { "0000000b": { name: "Second", design: box("two") } });
   tap(sheet(), (one) => one.attributes["aria-label"] === "Close");
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromMenu(root, "Saved designs");
   assert.match(sheet().textContent, /Saved · 2.*Second/, "one saved on another screen since is there when he looks");
 });
 
@@ -296,13 +324,10 @@ test("a list that comes late never swaps away what he's started since", async (t
   const good = hubWith({ "0000000a": { name: "Design 1", design: box("one") } });
   const root = await studio(t, { hub: { ...good, list: () => new Promise((done) => (come = done)) } });
   const late = come;
-  tap(root, (one) => one.attributes["aria-label"] === "More");
-  await wait(20);
-  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "New design");
-  await wait(20);
+  await fromMenu(root, "New design");
   late(await good.list());
   await wait(40);
-  assert.equal(root.find(classed("fg-name-only"))?.textContent, "Design 1 2", "and it's told apart from one saved with that name");
+  assert.equal(root.find(classed("stu-title-words"))?.textContent, "Design 1 2", "and it's told apart from one saved with that name");
   assert.equal(JSON.parse(kept.get("fg-unsaved")).design.parts.length, 0);
 });
 
@@ -311,12 +336,10 @@ test("a second new design has a name of its own, though the first was only just 
   const added = [];
   const root = await studio(t, { hub: hubWith({}, { add: async (/** @type {string} */ name, /** @type {any} */ design) => (added.push(name), { ok: true, value: { rev: 1, design: { id: `0000000${added.length}`, name, rev: 1, changed: "", by: "phone", parts: design.parts.length, joints: 0 } } }) }) });
   for (let turn = 0; turn < 3; turn += 1) {
-    tap(root, (one) => one.attributes["data-maker"] === "box");
+    await add(root, "box");
     await wait(20);
-    tap(root, (one) => one.attributes["aria-label"] === "More");
-    await wait(20);
-    tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "New design");
-    await wait(60);
+    await fromMenu(root, "New design");
+    await wait(40);
   }
   assert.deepEqual([added.length, new Set(added).size], [3, 3], added.join(", "));
 });
@@ -334,8 +357,7 @@ test("Claude's change to a design that isn't open is said to be waiting, and goe
   assert.deepEqual(landed, []);
   tap(root, (one) => one.attributes["aria-label"] === "Close");
   await wait(20);
-  tap(root, classed("fg-name"));
-  await wait(20);
+  await fromMenu(root, "Saved designs");
   tap(root, (one) => classed("fg-saved-card-open")(one) && one.textContent.startsWith("Second"));
   await wait(120);
   assert.deepEqual([landed, JSON.parse(kept.get("fg-unsaved")).design.parts[0].name], [["fedcba9876543210"], "Renamed by Claude"]);
@@ -356,26 +378,19 @@ test("a line that stays, like the hub being away, never covers Run or Pull it ap
   const good = hubWith({ "0000000a": { name: "First", design } }, { save: async () => ({ ok: false, why: "offline", words: "the hub didn't answer" }) });
   const root = await studio(t, { hub: good });
   const over = () => /** @type {Thing} */ (root.find(classed("fg-over")));
-  assert.equal(classed("fg-over-told")(over()), false);
-  tap(root, (one) => one.attributes["data-maker"] === "box");
+  assert.equal(bad(root), null);
+  await add(root, "box");
   await wait(900);
   assert.match(String(bad(root)), /^Couldn't save: the hub didn't answer/);
-  assert.equal(classed("fg-over-told")(over()), true);
   assert.deepEqual(over().childNodes.filter((one) => one.nodeType === 1).map((one) => one.attributes.class), ["fg-lines", "fg-bars"], "in one column, so the bars start below the line");
-  tap(root, (one) => one.attributes["aria-label"] === "More");
-  await wait(20);
-  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "Take things apart");
-  await wait(20);
+  await fromDoor(root, "Take apart");
   tap(root, (one) => one.attributes["data-thing"] === "lock" || one.attributes["data-thing"] !== undefined);
   await wait(200);
-  assert.equal(root.find(classed("fg-sheet"))?.textContent, undefined);
-  assert.equal(says(root), "This design hasn't saved yet, so it's staying open. Try again when it says Saved.");
+  assert.equal(root.find(classed("fg-sheet"))?.find((one) => one.attributes.role === "alert")?.textContent, "This design hasn't saved yet, so it's staying open. Try again when it says Saved.");
+  assert.equal(JSON.parse(kept.get("fg-unsaved")).design.note, "A thing.");
 });
 
-const chipOf = (/** @type {Thing} */ root) => {
-  const chip = /** @type {Thing} */ (root.find(classed("fg-chip-checks")));
-  return [root.find(classed("fg-chip-short"))?.textContent, String(chip.attributes.class).split(" ")[1], chip.attributes["aria-label"]];
-};
+const titled = (/** @type {Thing} */ root) => root.find(classed("stu-grip-words"))?.textContent;
 
 test("a changed design is never still called all fine while it's being checked again, nor when the checks couldn't run", { timeout: 20000 }, async (t) => {
   told.length = 0;
@@ -386,16 +401,18 @@ test("a changed design is never still called all fine while it's being checked a
   const save = async (/** @type {string} */ id, /** @type {number} */ rev) => ({ ok: true, value: { design: { id }, rev: rev + 1 } });
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }, { save }), forge: { build: () => new Promise(() => {}), check, stop() {} } });
   await wait(500);
-  assert.deepEqual(chipOf(root), ["All fine", "fg-tone-fits", "Checks: Everything checked is fine"]);
-  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await toTab(root, "Try it");
+  assert.equal(titled(root), "Everything checked is fine");
+  await toTab(root, "Build");
+  await add(root, "box");
   await wait(500);
-  assert.deepEqual(chipOf(root), ["…", "fg-tone-none", "Checks: Checking…"]);
+  assert.equal(titled(root), "2 parts");
+  await toTab(root, "Try it");
+  assert.equal(titled(root), "Checking…");
   done({ kind: "failed", words: "The shape engine stopped part way." });
   await wait(1000);
-  assert.deepEqual(chipOf(root), ["1 ?", "fg-tone-unknown", "Checks: 1 can't tell"]);
-  tap(root, classed("fg-chip-checks"));
-  await wait(20);
-  const sheet = root.find(classed("fg-sheet"))?.textContent ?? "";
+  assert.equal(titled(root), "1 can't tell");
+  const sheet = root.find(classed("stu-rest"))?.textContent ?? "";
   assert.match(sheet, /Not checked\. The shape engine stopped part way\./);
   assert.doesNotMatch(sheet, /It fits the bed|rest fine/);
   assert.equal(told.length, 1, "and the hub, and so Jarvis, isn't told this version has been checked");
@@ -415,10 +432,7 @@ async function asksClaude(t, ideas, props = {}, open = "Ideas from Claude") {
   });
   useIdeasWith({ tree: async () => null, ...ideas });
   const root = await studio(t, { hub: hubWith({}), ...props });
-  tap(root, (one) => one.attributes["aria-label"] === "More");
-  await wait(20);
-  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === open);
-  await wait(20);
+  if (open !== "") await fromMenu(root, open);
   return { root, sheet: () => /** @type {Thing} */ (root.find(classed("fg-ideas"))), look: async () => (tick?.(), await wait(10), tick !== null) };
 }
 
@@ -444,14 +458,14 @@ test("ideas from Claude, and the ones from before, turn up by themselves when th
   /** @type {any} */
   let now = null;
   const tree = { request: "A hook", nodes: [{ id: "n1", parent: null, name: "Take one", why: "Because", design: box("two") }] };
-  const { root, look } = await asksClaude(t, { view: async () => now, tree: async () => (now === null ? undefined : tree) }, {}, "Parts");
+  const { root, look } = await asksClaude(t, { view: async () => now, tree: async () => (now === null ? undefined : tree) }, {}, "");
   const item = async () => {
-    tap(root, (one) => one.attributes["aria-label"] === "More");
+    tap(root, classed("stu-title-button"));
     await wait(20);
-    return root.find((one) => one.attributes.role === "menuitem" && one.textContent === "Ideas from Claude");
+    return root.find(words("Ideas from Claude"));
   };
   assert.equal((await item())?.textContent, undefined);
-  tap(root, (one) => one.attributes["aria-label"] === "More");
+  tap(root, classed("stu-title-button"));
   assert.equal(await look(), true, "it goes on asking till it knows");
   now = { ...takesView, work: null };
   assert.equal(await look(), false);
@@ -464,7 +478,7 @@ test("ideas from Claude are asked about once at a time, however long the hub tak
   let asked = 0;
   /** @type {(value: any) => void} */
   let answer = () => undefined;
-  const { look } = await asksClaude(t, { view: () => new Promise((done) => ((asked += 1), (answer = done))) }, {}, "Parts");
+  const { look } = await asksClaude(t, { view: () => new Promise((done) => ((asked += 1), (answer = done))) }, {}, "");
   for (let turn = 0; turn < 5; turn += 1) await look();
   assert.equal(asked, 1);
   answer(null);
@@ -476,7 +490,7 @@ test("ideas from Claude are asked about once at a time, however long the hub tak
 test("ideas that are switched off aren't asked about again, even when the hub was away first", async (t) => {
   /** @type {any} */
   let now = null;
-  const { look } = await asksClaude(t, { view: async () => now }, {}, "Parts");
+  const { look } = await asksClaude(t, { view: async () => now }, {}, "");
   for (let turn = 0; turn < 3; turn += 1) assert.equal(await look(), true);
   now = "off";
   assert.equal(await look(), false);
@@ -512,7 +526,7 @@ test("a request the hub took but can't be asked about says so and keeps looking,
 test("opening one of Claude's takes over a design that can't save shuts the sheet, so why it's staying open can be read", async (t) => {
   const tree = { request: "A hook", nodes: [{ id: "a1", parent: null, name: "Take one", why: "Because", design: box("two") }] };
   const { root, sheet } = await asksClaude(t, { view: async () => ({ ...takesView, work: null }), tree: async () => tree }, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }, { save: async () => ({ ok: false, why: "offline", words: "the hub didn't answer" }) }) });
-  tap(root, (one) => one.attributes["data-maker"] === "box");
+  await add(root, "box");
   await wait(20);
   tap(sheet(), (one) => one.nodeName === "button" && one.textContent === "Open");
   await wait(200);
@@ -521,9 +535,10 @@ test("opening one of Claude's takes over a design that can't save shuts the shee
 });
 
 test("the words on an empty bed don't say the shapes are below, since they're beside it on a phone turned round", async (t) => {
-  const { root } = await asksClaude(t, { view: async () => "off" }, {}, "Parts");
+  const { root } = await asksClaude(t, { view: async () => "off" }, {}, "");
   assert.equal(root.find(classed("fg-line-start"))?.textContent, "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom.");
-  assert.match(String(root.find(classed("fg-sheet"))?.textContent), /Nothing on the bed yet\. Tap a shape in the tray to add one\./);
+  assert.equal(root.find(classed("stu-grip-words"))?.textContent, "Add a shape");
+  assert.doesNotMatch(root.textContent, /below|tray/);
 });
 
 test("what Claude's doing isn't said for good when the hub stops answering or he's logged out, and comes back by itself", { timeout: 20000 }, async (t) => {
@@ -562,13 +577,11 @@ test("words and a photo for Claude that didn't go are still there to send again,
   let ok = false;
   const answer = async () => (ok ? { ok: true } : { ok: false, words: "The hub didn't answer." });
   useIdeasWith({ view: async () => view, tree: async () => null, thing: answer, change: answer, photo: answer });
-  const open = async () => {
+  const open = async (then = "normal") => {
     const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
     await wait(100);
-    tap(root, (one) => one.attributes["aria-label"] === "More");
-    await wait(20);
-    tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "Ideas from Claude");
-    await wait(20);
+    mode = then;
+    await fromMenu(root, "Ideas from Claude");
     return /** @type {Thing} */ (root.find(classed("fg-sheet")));
   };
   const sheet = await open();
@@ -597,26 +610,26 @@ test("words and a photo for Claude that didn't go are still there to send again,
   await send();
   assert.equal(canvas.width, 1);
   assert.deepEqual([await ask("fg-ideas-thing", "A stapler"), await ask("fg-ideas-change", "Make it thicker")], ["", ""], "and what did go is cleared");
-  mode = "guest";
-  const shut = await open();
+  const shut = await open("guest");
   assert.match(shut.textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
   assert.equal(shut.find((one) => one.nodeName === "button" && one.textContent === "Or photograph one")?.attributes.disabled, true);
+  const guest = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design: box("one") } }) });
+  await wait(100);
+  assert.equal(guest.find(words("Ideas from Claude")), null, "and once the page knows guests are here there's no way in at all");
 });
 
-test("the top bar gives a long name the room to be read whole, and a new design just says New", async (t) => {
-  const bar = async (/** @type {string} */ name) => String((await studio(t, { hub: hubWith({ "0000000a": { name, design: box("one") } }) })).find(classed("fg-name"))?.attributes.class);
-  assert.deepEqual([await bar("Hook"), await bar("Gear and rack"), await bar("A hook for the coats in the hall")], ["fg-name", "fg-name fg-name-long", "fg-name fg-name-long fg-name-wide"]);
-  assert.equal((await studio(t, { hub: hubWith({}) })).find(classed("fg-status"))?.textContent, "New");
+test("the whole name is on the bar and in its own words for a screen reader, however long, and a new design just says New", async (t) => {
+  const bar = async (/** @type {string} */ name) => (await studio(t, { hub: hubWith({ "0000000a": { name, design: box("one") } }) })).find(classed("stu-title-button"))?.textContent;
+  for (const name of ["Hook", "Gear and rack", "A hook for the coats in the hall"]) assert.equal(await bar(name), name);
+  assert.equal((await studio(t, { hub: hubWith({}) })).find(classed("stu-status"))?.textContent, "New");
 });
 
-test("a size that's refused says why in the sheet it was typed in, with what was typed still there, and so does a sum where only a number goes", async (t) => {
+test("a size that's refused says why right where it was typed in, with what was typed still there, and so does a sum where only a number goes", async (t) => {
   const shell = { ...emptyDesign(), sizes: [{ name: "wall", value: 2 }], parts: [part("one", { kind: "box", size: ["40-2*wall", 40, 30] })] };
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "Shell", design: shell } }) });
-  tap(root, (one) => one.attributes["aria-label"] === "More");
+  tap(root, (one) => one.attributes["data-act"] === "sizes");
   await wait(20);
-  tap(root, (one) => one.attributes.role === "menuitem" && one.textContent === "Sizes");
-  await wait(20);
-  const sheet = () => /** @type {Thing} */ (root.find(classed("fg-sheet")));
+  const sheet = () => /** @type {Thing} */ (root.find(classed("fg-sizes")));
   const type = async (/** @type {string} */ text) => {
     /** @type {any} */ (sheet().find((one) => one.nodeName === "input")).fire("input", { value: text });
     await wait(10);
@@ -639,7 +652,7 @@ test("a new size, taking one away and the gap each say why when they're refused,
   let no = "Example refusal.";
   const root = new Thing("main");
   t.after(() => render(null, root));
-  render(h(SizesSheet, { design: { ...emptyDesign(), sizes: [{ name: "spare", value: 3 }] }, onOps: (/** @type {any[]} */ ops) => (asked.push(ops[0]), no), onClose() {} }), root);
+  render(h(Sizes, { design: { ...emptyDesign(), sizes: [{ name: "spare", value: 3 }] }, onOps: (/** @type {any[]} */ ops) => (asked.push(ops[0]), no) }), root);
   await wait(10);
   const why = () => root.find(classed("fg-rename-problem"))?.textContent ?? null;
   const name = () => /** @type {Thing} */ (root.find((one) => one.attributes["aria-label"] === "The new size's name"));
@@ -683,6 +696,7 @@ test("a run paused on its way back carries on back, and one started again or mov
   const frames = Array.from({ length: 10 }, (_, at) => [at]);
   const run = async () => ({ kind: "ran", tape: { joints: ["slide"], frames, seconds: frames.map(() => 0.04), stop: null, notes: [] } });
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design } }), forge: { build: () => new Promise(() => {}), check: () => new Promise(() => {}), run, stop() {} } });
+  await toTab(root, "Try it");
   const go = (/** @type {Thing} */ one) => one.attributes["data-act"] === "run";
   const step = () => Number(/^Step (\d+) of 10$/.exec(root.find(classed("fg-run-words"))?.textContent ?? "")?.[1]);
   const until = async (/** @type {() => boolean} */ done) => {

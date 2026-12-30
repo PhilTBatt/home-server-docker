@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { FileKind } from "../export.js";
 import { createOut, type Kept, type Out } from "../out.js";
-import type { FgContext, FgSheet } from "./studio.js";
+import type { FgContext } from "./studio.js";
 
 let givenOut: Out | null = null;
 
@@ -13,7 +13,7 @@ export function outShown(design: { parts: readonly unknown[] }): boolean {
   return design.parts.length > 0;
 }
 
-function OutBody(props: FgContext & { onClose: () => void }) {
+export function OutBody(props: FgContext) {
   const out = useMemo(() => givenOut ?? createOut(), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -78,28 +78,24 @@ function OutBody(props: FgContext & { onClose: () => void }) {
     });
 
   return (
-    <props.Sheet title="Print it or show it" onClose={props.onClose}>
-      <p class="fg-muted">The phone makes the model file from the design as it is now, with every part where it sits on the bed. It goes into your models marked Designed.</p>
-      <div class="fg-out-row">
+    <section class="fg-block">
+      <button type="button" class="fg-pill fg-main fg-wide" data-act="to-print" disabled={busy !== null} onClick={() => void print()}>
+        Add to the print list
+      </button>
+      <div class="fg-trio">
         <button type="button" class="fg-pill" data-act="keep-3mf" disabled={busy !== null} onClick={() => void save("3mf")}>
-          Save as 3MF
+          Save 3MF
         </button>
         <button type="button" class="fg-pill" data-act="keep-stl" disabled={busy !== null} onClick={() => void save("stl")}>
-          Save as STL
-        </button>
-        <button type="button" class="fg-pill" data-act="to-print" disabled={busy !== null} onClick={() => void print()}>
-          Add to the print list
+          Save STL
         </button>
         <button type="button" class="fg-pill" data-act="on-wall" disabled={busy !== null} onClick={() => void wall()}>
-          Show it on the wall
+          On the wall
         </button>
       </div>
       <p class="fg-out-said" role="status" aria-live="polite">
-        {busy ?? said ?? ""}
+        {busy ?? said ?? "Your phone makes the file and puts it in your models, marked Designed, just as the design is now. A 3MF keeps each part separate, which the wall can pull apart. An STL is one lump."}
       </p>
-      <p class="fg-muted">A 3MF keeps each part as its own object, which is what the wall pulls apart. An STL is one solid lump. Look at the checks before printing: this saves it as it is, floating parts and all.</p>
-    </props.Sheet>
+    </section>
   );
 }
-
-export const outSheet: FgSheet = { id: "out", name: "Print it or show it", shown: outShown, render: (props) => <OutBody {...props} /> };

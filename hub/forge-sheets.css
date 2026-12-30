@@ -1,67 +1,9 @@
-.fg-sheets-first {
-  margin-top: 6px;
-}
-
 .fg-new-row .fg-tall {
   min-height: 52px;
 }
 
-.fg-starters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fg-starters li {
-  display: flex;
-  min-width: 0;
-}
-
-.fg-starter {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 9px 11px 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-  color: var(--text);
-  text-align: left;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: manipulation;
-}
-
-.fg-starter strong {
-  font-size: 0.95rem;
-  line-height: 1.25;
-}
-
-.fg-starter-about {
-  color: var(--muted);
-  font-size: 0.8rem;
-  line-height: 1.3;
-}
-
-.fg-starter-go {
-  margin-top: auto;
-  padding-top: 4px;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.fg-starter:active, .fg-saved-card-open:active::after {
-  background: rgba(95, 212, 244, 0.08);
+.fg-saved-card-open:active::after {
+  background: var(--chosen);
 }
 
 .fg-saved-card {
@@ -135,7 +77,9 @@
   color: var(--accent);
 }
 
-.fg-saved-card-acts, .fg-saved-card .fg-rename, .fg-bin-ask {
+.fg-saved-card-acts,
+.fg-saved-card .fg-rename,
+.fg-bin-ask {
   position: relative;
   z-index: 1;
 }
@@ -188,11 +132,13 @@
   font-size: 0.9rem;
 }
 
-.fg-rename, .fg-bin-ask {
+.fg-rename,
+.fg-bin-ask {
   scroll-margin: 16px 0 28px;
 }
 
-.fg-saved-card .fg-rename, .fg-saved-card .fg-bin-ask {
+.fg-saved-card .fg-rename,
+.fg-saved-card .fg-bin-ask {
   margin-top: 0;
 }
 
@@ -204,96 +150,11 @@
   margin: 10px 0;
 }
 
-.fg-check-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fg-see-more {
-  width: 100%;
-  margin-top: 8px;
-}
-
-.fg-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.88rem;
-}
-
-.fg-field > span {
-  color: var(--muted);
-}
-
-.fg-field .fg-number {
-  width: 100%;
-}
-
-.fg-checks-summary {
-  margin: 0 0 6px;
-  font-weight: 600;
-}
-
-.fg-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-}
-
-.fg-check-words {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.fg-check-words strong {
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.fg-check-look {
-  color: var(--yellow);
-  font-size: 0.84rem;
-}
-
-.fg-check-why {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.fg-check-show {
-  align-self: flex-start;
-}
-
-.fg-starters[hidden], .fg-starter[hidden], .fg-starter-about[hidden], .fg-saved-card-open[hidden], .fg-saved-card-words[hidden], .fg-saved-card-go[hidden], .fg-bin-ask[hidden], .fg-load-bad[hidden], .fg-check-list[hidden], .fg-field[hidden], .fg-check[hidden], .fg-check-words[hidden] {
-  display: none;
-}
-
-.fg-wall-pad {
-  display: grid;
-  place-items: center;
-  height: 180px;
-  margin: 0 0 10px;
-  border: 1px dashed var(--line);
-  border-radius: 16px;
-  color: var(--muted);
-  font-size: 0.9rem;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  overscroll-behavior: contain;
-}
-
-.fg-wall-pad[hidden] {
+.fg-saved-card-open[hidden],
+.fg-saved-card-words[hidden],
+.fg-saved-card-go[hidden],
+.fg-bin-ask[hidden],
+.fg-load-bad[hidden] {
   display: none;
 }
 
@@ -325,7 +186,7 @@
 }
 
 .fg-ideas-strip {
-  margin: 0 10px 6px;
+  pointer-events: auto;
 }
 
 .fg-ideas-ask {
@@ -439,10 +300,6 @@
   overflow: hidden;
 }
 
-.fg-turning-wide {
-  aspect-ratio: 4 / 3;
-}
-
 .fg-turning-canvas {
   display: block;
   width: 100%;
@@ -470,19 +327,14 @@
   min-width: 0;
 }
 
-.fg-ideas[hidden], .fg-ideas-ask[hidden], .fg-crumbs[hidden], .fg-takes[hidden], .fg-take[hidden], .fg-take-row[hidden], .fg-turning-canvas[hidden] {
+.fg-ideas[hidden],
+.fg-ideas-ask[hidden],
+.fg-crumbs[hidden],
+.fg-takes[hidden],
+.fg-take[hidden],
+.fg-take-row[hidden],
+.fg-turning-canvas[hidden] {
   display: none;
-}
-
-.fg-about {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 10px 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .fg-about-line {
@@ -491,16 +343,6 @@
   overflow-y: auto;
   font-size: 0.86rem;
   line-height: 1.35;
-}
-
-.fg-about-step {
-  color: var(--muted);
-}
-
-.fg-about-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .fg-about-sure {
@@ -536,7 +378,7 @@
   overflow-wrap: anywhere;
 }
 
-.fg-about[hidden], .fg-about-row[hidden], .fg-about-link[hidden] {
+.fg-about-link[hidden] {
   display: none;
 }
 
@@ -563,25 +405,17 @@
   border-radius: 10px;
 }
 
-.fg-ideas-photo[hidden], .fg-ideas-shot[hidden] {
+.fg-ideas-photo[hidden],
+.fg-ideas-shot[hidden] {
   display: none;
-}
-
-.fg-out-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0;
 }
 
 .fg-out-said {
-  min-height: 2.8em;
-  margin: 0 0 10px;
+  min-height: 5.6em;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
   line-height: 1.4;
-}
-
-.fg-out-row[hidden] {
-  display: none;
 }
 
 .fg-offer {
@@ -596,27 +430,9 @@
   font-size: 0.9rem;
 }
 
-.fg-check-list + .fg-offer {
-  margin-top: 8px;
-}
-
 .fg-snap {
   gap: 10px;
-  max-height: max(54%, min(100%, 320px));
-}
-
-.fg-snap-low {
-  max-height: max(34%, min(100%, 240px));
-}
-
-.fg-snap .fg-inspector-top {
-  position: sticky;
-  top: -6px;
-  z-index: 1;
-  flex: 0 0 auto;
-  margin: 0 -14px;
-  padding: 2px 6px 2px 14px;
-  background: #0f1828;
+  display: grid;
 }
 
 .fg-snap-never {
@@ -773,7 +589,7 @@
 }
 
 .fg-grip-held {
-  border-left-color: var(--accent);
+  border-left-color: #5fd4f4;
 }
 
 .fg-grip-push {
@@ -790,10 +606,6 @@
   margin: 0;
   color: var(--muted);
   font-size: 0.78rem;
-}
-
-.fg-snap-block .fg-sheet-head {
-  margin: 8px 0 8px;
 }
 
 .fg-snap-block .fg-muted,
@@ -862,6 +674,7 @@
   margin: 10px 0 6px;
 }
 
+.fg-snap[hidden],
 .fg-offer[hidden],
 .fg-snap-picking[hidden],
 .fg-verdict[hidden],
@@ -875,11 +688,4 @@
 .fg-way[hidden],
 .fg-way-picture[hidden] {
   display: none;
-}
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .fg-snap,
-  .fg-snap-low {
-    max-height: none;
-  }
 }

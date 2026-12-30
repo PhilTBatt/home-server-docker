@@ -1,44 +1,54 @@
 import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useBack } from "../../studio/back.js";
+import { useGuests, type Guests } from "../../studio/guests.js";
+import { placeAt, usePlace, type Place } from "../../studio/place.js";
+import { savedOrder } from "../../studio/saved.js";
+import { Shelf, useShelf } from "../../studio/shelf.js";
+import { StudioTabs } from "../../studio/tabs.js";
+import { Thumb, useThumbs, type Thumbs } from "../../studio/thumb.js";
 import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 import { useKeysRoom } from "../../studio/keys.js";
 import { useLeaving } from "../../studio/leaving.js";
 import { newSaveKey } from "../../../save-key.js";
 import { createHub, damaged as damagedLine, loginWords, type Failure, type Hub, type Summary } from "../api.js";
-import type { Case } from "../cases.js";
+import { caseFor, cases, type Case } from "../cases.js";
 import { madeChecks, summaryOf, type Check, type Group } from "../checks.js";
 import { holeOps, hollowOps, lidOps, newPartOps, nextColour, type MakerId } from "../makers.js";
-import { emptyDesign, freeId, freeName as freePartName, type Design, type Num, type Op } from "../model.js";
+import { applyOps, emptyDesign, freeId, freeName as freePartName, type Design, type Num, type Op } from "../model.js";
+import { assemblyOps, machines } from "../machines.js";
 import type { Mat, V3 } from "../pose.js";
 import type { BuildReply } from "../protocol.js";
+import { things, type Thing } from "../shelf.js";
 import { binnedElsewhere, namedNew, sending as sendingNow, applied, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openDesign, outside, pickTool, quiet, redo, refuse, renamed, restored, retryDelay, savedAs, select, tapPart, toKeep, undo, type StudioState } from "../store.js";
+import type { Drawn } from "../engine.js";
 import type { Lit, Strain } from "../view3d.js";
 import { createForge, type Forge } from "../worker-client.js";
 import { breakPanel } from "./break-panel.js";
 import { checksPanel } from "./checks-panel.js";
-import { ChecksSheet } from "./checks-sheet.js";
+import { BuildShelf, partsWords, type BuildView } from "./build-shelf.js";
 import { DesignsSheet } from "./designs-sheet.js";
+import { ApartSheet, Door, ReadySheet, Strip, studioTabs, tabIds, type Machine, type TabId } from "./door.js";
 import { CloseIcon, FitIcon } from "./icons.js";
 import { ideasPanel, ideasSheet } from "./ideas-panel.js";
-import { Inspector, type InspectorActions } from "./inspector.js";
-import { machinesPanel, machinesSheet } from "./machines-panel.js";
-import { outSheet } from "./out-panel.js";
-import { PartsSheet } from "./parts-sheet.js";
+import type { InspectorActions } from "./inspector.js";
+import { machinesPanel } from "./machines-panel.js";
+import { createPainter, markNumber, alone, type Drawing } from "./pictures.js";
+import { RealShelf, realTitle } from "./real-shelf.js";
 import { Sheet } from "./sheet.js";
-import { aboutSheet, shelfPanel, shelfSheet } from "./shelf-panel.js";
-import { SizesSheet } from "./sizes-sheet.js";
+import { aboutSheet, shelfPanel } from "./shelf-panel.js";
 import { SketchSheet } from "./sketch-sheet.js";
 import { Stage, type Boxes } from "./stage.js";
-import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
-import { Tray } from "./tray.js";
+import { TopBar, type SaveStatus } from "./top-bar.js";
+import { TryShelf } from "./try-shelf.js";
 
-export type FgContext = { state: StudioState; design: Design; boxes: Boxes; built: BuildReply | null; forge: Forge; apply: (ops: readonly Op[], label?: string) => string | null; edit: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; prefix: "fg"; show: (lit: readonly Lit[], parts: readonly string[]) => void; say: (words: string) => void; checks: readonly Check[]; tried: Check[]; openSheet: (id: string | null) => void; hub: Hub; unsaved: boolean; settle: () => Promise<boolean>; replace: (design: Design, name: string | null) => void; Sheet: typeof Sheet };
-export type FgSheet = { id: string; name: string; shown?: (design: Design) => boolean; render: (props: FgContext & { onClose: () => void }) => ComponentChildren };
-export type FgPanel = { id: string; use?: (props: FgContext) => unknown; checks?: (props: FgContext, mine: unknown) => readonly Check[]; busy?: (props: FgContext, mine: unknown) => boolean; poses?: (props: FgContext, mine: unknown) => Readonly<Record<string, Mat>> | null; faded?: (props: FgContext, mine: unknown) => readonly string[]; bar?: (props: FgContext, mine: unknown) => ComponentChildren; tray?: (props: FgContext, mine: unknown) => ComponentChildren; actions?: (props: FgContext, partId: string, mine: unknown) => ComponentChildren; tapped?: (props: FgContext, tool: { id: string; data: string }, partId: string | null, mine: unknown, where: { at: V3; facing: V3 } | null) => void; dock?: (props: FgContext, mine: unknown, onSize: (element: HTMLElement | null) => void) => ComponentChildren; strain?: (props: FgContext, mine: unknown) => Strain | null; replay?: (props: FgContext, mine: unknown) => number; offer?: (props: FgContext, mine: unknown) => Offer | null; welcome?: (props: FgContext, mine: unknown) => ComponentChildren };
+export type FgContext = { state: StudioState; design: Design; boxes: Boxes; built: BuildReply | null; forge: Forge; apply: (ops: readonly Op[], label?: string) => string | null; edit: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; prefix: "fg"; show: (lit: readonly Lit[], parts: readonly string[]) => void; say: (words: string) => void; checks: readonly Check[]; tried: Check[]; openSheet: (id: string | null) => void; hub: Hub; unsaved: boolean; thumbs: Thumbs; guests: Guests; go: (tab: TabId) => void; settle: () => Promise<boolean>; replace: (design: Design, name: string | null) => void; Sheet: typeof Sheet };
+export type FgSheet = { id: string; name: string; shown?: (design: Design) => boolean; place?: "real"; render: (props: FgContext & { onClose: () => void }) => ComponentChildren };
+export type FgPanel = { id: string; use?: (props: FgContext) => unknown; checks?: (props: FgContext, mine: unknown) => readonly Check[]; busy?: (props: FgContext, mine: unknown) => boolean; poses?: (props: FgContext, mine: unknown) => Readonly<Record<string, Mat>> | null; faded?: (props: FgContext, mine: unknown) => readonly string[]; bar?: (props: FgContext, mine: unknown) => ComponentChildren; lead?: (props: FgContext, mine: unknown) => ComponentChildren; trying?: (props: FgContext, mine: unknown) => ComponentChildren; adding?: (props: FgContext, mine: unknown) => ComponentChildren; leave?: (props: FgContext, mine: unknown) => void; actions?: (props: FgContext, partId: string, mine: unknown) => ComponentChildren; tapped?: (props: FgContext, tool: { id: string; data: string }, partId: string | null, mine: unknown, where: { at: V3; facing: V3 } | null) => void; dock?: (props: FgContext, mine: unknown) => ComponentChildren; strain?: (props: FgContext, mine: unknown) => Strain | null; replay?: (props: FgContext, mine: unknown) => number; offer?: (props: FgContext, mine: unknown) => Offer | null };
 export type Offer = { group: Group; say: string; go: string; run: () => void };
-export type StudioProps = { open?: string | null; hub?: Hub; forge?: Forge; sheets?: readonly FgSheet[]; panels?: readonly FgPanel[]; readOnly?: boolean };
+export type StudioProps = { open?: string | null; start?: Place<TabId>; hub?: Hub; forge?: Forge; sheets?: readonly FgSheet[]; panels?: readonly FgPanel[]; readOnly?: boolean };
 
-export const sheets: FgSheet[] = [machinesSheet, outSheet, shelfSheet, aboutSheet, ideasSheet];
+export const sheets: FgSheet[] = [ideasSheet, aboutSheet];
 export const panels: FgPanel[] = [breakPanel, checksPanel, shelfPanel, machinesPanel, ideasPanel];
 
 const keepKey = "fg-unsaved";
@@ -66,17 +76,48 @@ function failWords(failure: Failure): string {
   return `Couldn't save: ${failure.words}. Still trying.`;
 }
 
-function chipOf(checks: readonly Check[], busy: boolean): Chip {
+export function tryTitle(checks: readonly Check[], busy: boolean): string {
   const summary = summaryOf(checks);
-  const judged = summary.problems + summary.unknown + summary.fine;
-  const short = [summary.problems > 0 ? `${summary.problems} ✕` : "", summary.unknown > 0 ? `${summary.unknown} ?` : ""].filter((one) => one !== "").join(" ") || (judged === 0 ? "Checks" : "All fine");
-  const waiting = busy && summary.problems + summary.unknown === 0;
-  return { words: busy ? "Checking…" : summary.words, short: waiting ? "…" : short, tone: summary.problems > 0 ? "no" : summary.unknown > 0 ? "unknown" : waiting || judged === 0 ? "none" : "fits" };
+  return busy ? "Checking…" : summary.words;
 }
 
-export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge, sheets: givenSheets = sheets, panels: givenPanels = panels, readOnly = false }: StudioProps) {
+export function buildTitle(count: number, checks: readonly Check[], busy: boolean): string {
+  const wrong = busy ? 0 : summaryOf(checks).problems;
+  return count === 0 ? "Add a shape" : `${partsWords(count)}${wrong > 0 ? `, ${wrong} problem${wrong === 1 ? "" : "s"}` : ""}`;
+}
+
+export function machineDesign(machine: Machine): Design {
+  const empty = emptyDesign();
+  const made = applyOps(empty, assemblyOps(empty, machine.make(), [0, 0, 0]));
+  return "problem" in made ? empty : made.design;
+}
+
+export function readyDrawing(id: string): Drawing | null {
+  if (id.startsWith("low:")) {
+    const made = readyDrawing(id.slice(4));
+    return made === null ? null : { ...made, low: true };
+  }
+  const [kind, name] = id.split(":");
+  const machine = kind === "machine" ? machines.find((one) => one.id === name) : undefined;
+  if (machine !== undefined) return { design: machineDesign(machine) };
+  const thing = kind === "thing" ? things.find((one) => one.id === name) : undefined;
+  if (thing !== undefined) return { design: thing.make() };
+  const one = kind === "case" ? cases.find((each) => each.id === name) : undefined;
+  if (one === undefined) return null;
+  const design = one.make();
+  return { design, poses: one.together(design) };
+}
+
+const pickSheets: readonly (string | null)[] = ["designs", "rename", "ready", "apart"];
+
+export function Studio({ open: wantedId = null, start = placeAt(tabIds, { search: wantedId === null ? "" : `?open=${wantedId}`, hash: "" }), hub: givenHub, forge: givenForge, sheets: givenSheets = sheets, panels: givenPanels = panels, readOnly = false }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
   const forge = useMemo(() => givenForge ?? createForge(), [givenForge]);
+  const place = usePlace<TabId>(start);
+  const guests = useGuests();
+  const shelf = useShelf();
+  const [view, setView] = useState<BuildView>("list");
+  const guestMade = useRef(-1);
   const [state, setState] = useState<StudioState>(() => kept() ?? initialState());
   const [loaded, setLoaded] = useState(false);
   const [failing, setFailing] = useState<string | null>(null);
@@ -98,7 +139,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const [boxes, setBoxes] = useState<Boxes>({});
   const [engineNote, setEngineNote] = useState<string | null>(null);
   const [lit, setLit] = useState<{ lit: readonly Lit[]; key: number }>({ lit: [], key: 0 });
-  const [cover, setCover] = useState({ low: 0, side: 0 });
   const now = useRef(state);
   now.current = state;
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -109,7 +149,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   const failingNow = useRef(false);
   const studio = useRef<HTMLDivElement>(null);
   const typing = useKeysRoom(studio);
-  const inspector = useRef<HTMLElement | null>(null);
   const [polite, setPolite] = useState({ words: "", count: 0 });
   const announce = useCallback((words: string) => setPolite((before) => ({ words, count: before.count + 1 })), []);
 
@@ -327,11 +366,11 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typed = target !== null && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
-      if (readOnly || sheet !== null) return;
+      if (readOnly || sheet !== null || !place.inside) return;
       if (event.key === "Escape") {
         setMenu(false);
         setState(cancel);
-      } else if ((event.key === "Delete" || event.key === "Backspace") && !typed && now.current.selected !== null) {
+      } else if ((event.key === "Delete" || event.key === "Backspace") && !typed && place.tab === "build" && now.current.selected !== null) {
         event.preventDefault();
         const chosen = now.current.selected;
         setState((before) => applied(before, [{ op: "remove", id: chosen }], { selected: null }));
@@ -345,7 +384,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [readOnly, sheet]);
+  }, [readOnly, sheet, place.inside, place.tab]);
 
   const refresh = useCallback(async () => {
     const list = await hub.list();
@@ -359,10 +398,19 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   }, [hub, heard]);
 
   useEffect(() => {
-    if (sheetNote === null || sheet === "designs") return;
+    if (place.inside) return;
+    const look = () => {
+      if (document.visibilityState === "visible" && !unread.current) void refresh();
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [place.inside, refresh]);
+
+  useEffect(() => {
+    if (sheetNote === null || pickSheets.includes(sheet) || !place.inside) return;
     setSheetNote(null);
     setState((before) => ({ ...before, say: sheetNote }));
-  }, [sheetNote, sheet]);
+  }, [sheetNote, sheet, place.inside]);
 
   const settled = async (): Promise<boolean> => {
     for (let turnOf = 0; turnOf < 4 && isDirty(stateNow()); turnOf += 1) {
@@ -379,8 +427,14 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   };
 
   const names = (): string[] => [...(listing ?? []).map((one) => one.name), ...(stateNow().doc.id === null ? [] : [stateNow().doc.name])];
-  const showDesign = (doc: { id: string | null; name: string; rev: number }, design: Design, unsaved: boolean) => {
+  const showDesign = (doc: { id: string | null; name: string; rev: number }, design: Design, unsaved: boolean, tab?: TabId) => {
+    if (doc.id === null && guests === "here") {
+      guestMade.current = stateNow().opened + 1;
+      setPolite({ words: "", count: 0 });
+    }
     setState((state) => openDesign(state, doc, design, unsaved));
+    setView("list");
+    if (tab !== undefined || !place.inside) place.enter(tab);
     setFitKey((key) => key + 1);
     setSheet(null);
     setSheetNote(null);
@@ -395,25 +449,41 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     }
   };
 
-  const onOpen = (id: string) =>
+  const onOpen = (id: string, tab?: TabId) =>
     during(async () => {
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(couldnt("open it", got));
+      if (!got.ok) {
+        if (got.why === "gone") void refresh();
+        return setSheetNote(couldnt("open it", got));
+      }
       if (!(await settle())) return;
-      showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false);
+      showDesign({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.design, false, tab);
       void hub.open(id);
     });
   const onNew = () =>
     during(async () => {
       if (!(await settle())) return;
-      showDesign({ id: null, name: newName(names()), rev: 0 }, emptyDesign(), false);
+      showDesign({ id: null, name: newName(names()), rev: 0 }, emptyDesign(), false, "build");
+    });
+  const onThing = (thing: Thing) =>
+    during(async () => {
+      if (!(await settle())) return;
+      const made = thing.make();
+      showDesign({ id: null, name: freeName(thing.name, names()), rev: 0 }, made, true, "try");
+      setState((state) => ({ ...state, say: made.drive.length > 0 ? `${thing.watch} Press Run.` : thing.watch }));
+    });
+  const onMachine = (machine: Machine) =>
+    during(async () => {
+      if (!(await settle())) return;
+      showDesign({ id: null, name: freeName(machine.name, names()), rev: 0 }, machineDesign(machine), true, "try");
+      setState((state) => ({ ...state, say: machine.make().say }));
     });
   const onCase = (one: Case) =>
     during(async () => {
       if (!(await settle())) return;
-      showDesign({ id: null, name: freeName(one.name, names()), rev: 0 }, one.make(), true);
-      setState((state) => ({ ...state, say: `${one.first} Then tap More: it lists all ${one.measure.length} and how to measure each.` }));
+      showDesign({ id: null, name: freeName(one.name, names()), rev: 0 }, one.make(), true, "real");
+      setState((state) => ({ ...state, say: `${one.first} All ${one.measure.length} sizes are listed here, with how to measure each.` }));
     });
   const onCopy = (id: string) =>
     during(async () => {
@@ -485,17 +555,34 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
   }, []);
 
   const baseChecks = useMemo(() => madeChecks(built?.problems ?? []), [built]);
-  const context: FgContext = { state, design: state.design, boxes, built, forge, apply, edit: setState, readOnly, prefix: "fg", show, say: (words) => setState((before) => ({ ...before, say: words })), checks: baseChecks, tried: [], openSheet: setSheet, hub, unsaved: dirty, settle, replace: (design, name) => showDesign({ id: null, name: freeName(name ?? newName(names()), names()), rev: 0 }, design, true), Sheet };
+  const meshes = useMemo(() => new Map<string, Drawn>(), [forge]);
+  const painter = useMemo(() => createPainter(forge), [forge]);
+  useEffect(() => painter.stop, [painter]);
+  const thumbs = useThumbs<Drawing>(
+    async (id) => {
+      const ready = readyDrawing(id);
+      if (ready !== null) return ready;
+      const mine = now.current;
+      if (id.startsWith("part:")) {
+        const one = mine.design.parts.find((each) => `part:${each.id}` === id);
+        return one === undefined ? null : { design: alone(mine.design, one) };
+      }
+      if (id === "now" || id === mine.doc.id) return { design: mine.design };
+      const got = await hub.get(id);
+      return got.ok ? { design: got.value.design } : null;
+    },
+    (drawing, room) => painter.paint(drawing, room),
+  );
+  const context: FgContext = { state, design: state.design, boxes, built, forge, apply, edit: setState, readOnly, prefix: "fg", show, say: (words) => setState((before) => ({ ...before, say: words })), checks: baseChecks, tried: [], openSheet: setSheet, hub, unsaved: dirty, thumbs, guests, go: place.enter, settle, replace: (design, name) => showDesign({ id: null, name: freeName(name ?? newName(names()), names()), rev: 0 }, design, true), Sheet };
   const used = givenPanels.map((panel) => panel.use?.(context));
   const checks = [...baseChecks, ...givenPanels.flatMap((panel, at) => panel.checks?.(context, used[at]) ?? [])];
   const checking = givenPanels.some((panel, at) => panel.busy?.(context, used[at]) === true);
   context.checks = checks;
-  const chip = chipOf(checks, checking);
-  const poses = givenPanels.map((panel, at) => panel.poses?.(context, used[at]) ?? null).find((one) => one !== null) ?? null;
   const faded = givenPanels.flatMap((panel, at) => panel.faded?.(context, used[at]) ?? []);
 
-  const docks = givenPanels.map((panel, at) => panel.dock?.(context, used[at], (element) => (inspector.current = element)) ?? null);
+  const docks = givenPanels.map((panel, at) => panel.dock?.(context, used[at]) ?? null);
   const docked = docks.some((one) => one !== null);
+  const poses = docked ? null : (givenPanels.map((panel, at) => panel.poses?.(context, used[at]) ?? null).find((one) => one !== null) ?? null);
   const strain = givenPanels.map((panel, at) => panel.strain?.(context, used[at]) ?? null).find((one) => one !== null) ?? null;
   const playKey = givenPanels.reduce((sum, panel, at) => sum + (panel.replay?.(context, used[at]) ?? 0), 0);
   const offers = givenPanels.flatMap((panel, at) => panel.offer?.(context, used[at]) ?? []);
@@ -509,7 +596,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     hollow: () => {
       if (part === null) return;
       const made = hollowOps(state.design, part);
-      setState((before) => ("problem" in made ? refuse(before, made.problem) : applied(before, made.ops, { label: `hollowed ${part.name}`, say: `Hollowed ${part.name} with ${state.design.sizes.find((one) => one.name === "wall")?.value ?? 2} mm walls. Sizes in the ⋯ menu changes the wall.` })));
+      setState((before) => ("problem" in made ? refuse(before, made.problem) : applied(before, made.ops, { label: `hollowed ${part.name}`, say: `Hollowed ${part.name} with ${state.design.sizes.find((one) => one.name === "wall")?.value ?? 2} mm walls. Named sizes changes the wall.` })));
     },
     lid: () => {
       const box = part === null ? undefined : boxes[part.id];
@@ -527,36 +614,44 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     },
     sketch: () => setSheet("sketch"),
     remove: () => setState((before) => (before.selected === null ? before : applied(before, [{ op: "remove", id: before.selected }], { selected: null }))),
-    close: () => setState((before) => select(before, null)),
+    close: () => {
+      stepped.current = true;
+      setState((before) => select(before, null));
+    },
     more: part === null ? null : givenPanels.map((panel, at) => panel.actions?.(context, part.id, used[at]) ?? null),
   };
 
+  const stepped = useRef(false);
+  const wasOn = useRef({ docked, part: state.selected });
   const onAdd = (id: MakerId) => {
     const made = newPartOps(now.current.design, id, boxes);
     const after = applied(now.current, made.ops, { selected: made.id });
     now.current = after;
     setState(after);
+    setView("add");
   };
 
-  useEffect(() => {
-    const measure = () => {
-      const panel = inspector.current;
-      const within = panel !== null && panel.isConnected ? panel.parentElement : null;
-      const beside = panel !== null && within !== null && panel.offsetWidth < within.offsetWidth * 0.8;
-      setCover({ low: panel === null || within === null || beside ? 0 : panel.offsetHeight, side: beside ? panel.offsetWidth : 0 });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [state.selected, state.design, typing, docked]);
+  useLayoutEffect(() => {
+    const rest = studio.current?.querySelector(".stu-rest") ?? null;
+    if (rest !== null) rest.scrollTop = 0;
+    const from = wasOn.current;
+    const moved = stepped.current || from.docked !== docked;
+    stepped.current = false;
+    wasOn.current = { docked, part: state.selected };
+    if (!moved || rest === null || (document.activeElement !== null && document.activeElement !== document.body)) return;
+    (rest.querySelector<HTMLElement>(".fg-step-back") ?? rest.querySelector<HTMLElement>(from.docked ? "[data-offer]" : `[data-part="${from.part}"]`) ?? rest.querySelector<HTMLElement>("[data-act=add]"))?.focus({ preventScroll: true });
+  }, [docked, view, state.selected]);
 
+  const wasDocked = useRef(false);
   useEffect(() => {
-    if (docked) setFitKey((key) => key + 1);
-  }, [docked, strain?.id, strain?.yaw, cover.side]);
+    if (docked || wasDocked.current) setFitKey((key) => key + 1);
+    wasDocked.current = docked;
+  }, [docked, strain?.id, strain?.yaw]);
 
   const hint = readOnly ? null : hintOf(state) || null;
   const blank = state.design.parts.length === 0;
-  const start = !readOnly && hint === null && state.selected === null && state.say === null && blank && loaded ? "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom." : null;
+  const { inside, tab } = place;
+  const opening = !readOnly && tab === "build" && hint === null && state.say === null && blank && loaded ? "Tap a shape to put it on the bed. Drag empty space to look round, pinch to zoom." : null;
   const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, damaged: damaged ? damagedLine : null, failing, dirty, sending, fresh: state.doc.id === null });
   useSaveNews(saveNews, announce);
 
@@ -574,160 +669,296 @@ export function Studio({ open: wantedId = null, hub: givenHub, forge: givenForge
     if (news.length > 0) announce(news.join(". "));
   }, [state.edits, state.say, hint]);
 
-  const allSheets = givenSheets.filter((one) => one.shown === undefined || one.shown(state.design));
-  const openList = () => {
+  const trying = inside && tab === "try";
+  const wasTrying = useRef(trying);
+  useEffect(() => {
+    if (wasTrying.current && !trying) for (const [at, panel] of givenPanels.entries()) panel.leave?.(latest.current.context, latest.current.used[at]);
+    wasTrying.current = trying;
+  }, [trying]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (!first.current) setState((before) => (before.tool === null ? before : pickTool(before, null)));
+    first.current = false;
+    if (inside) return;
+    if (place.moved) void Promise.resolve(inFlight.current).then(refresh);
     setMenu(false);
-    setSheet("designs");
+    setView("list");
+    setState((before) => (before.selected === null && before.say === null ? before : { ...before, selected: null, say: null }));
+  }, [inside, tab]);
+
+  useEffect(() => {
+    if (shelf.step === 2 && (state.tool !== null || lit.lit.length > 0)) shelf.set(1);
+  }, [state.tool, lit.key]);
+
+  const deeper = inside && tab === "build" && (view === "sizes" || (!blank && (view === "add" || part !== null)));
+  useBack(deeper, () => {
+    setView("list");
+    setState((before) => select(before, null));
+  });
+
+  const his = state.opened !== guestMade.current && (state.doc.id !== null || !blank);
+  const hushed = his && guests !== "none";
+  useEffect(() => {
+    if (guests === "none") guestMade.current = -1;
+    if (guests !== "here") return;
+    if (his) place.toDoor();
+    else if (state.doc.id === null && state.past.length === 0 && state.future.length === 0) guestMade.current = state.opened;
+    if (his || sheet === "designs" || sheet === "rename" || sheet === "extra:ideas") setSheet(null);
+  }, [guests, his, sheet]);
+
+  const openSheets = givenSheets.filter((one) => one.shown === undefined || one.shown(state.design));
+  const openList = (which: "designs" | "rename") => {
+    setMenu(false);
+    setSheet(which);
     setSheetNote(null);
     void refresh();
   };
-  const bars = givenPanels.map((panel, at) => panel.bar?.(context, used[at]) ?? null);
-  const welcome = blank && loaded && !readOnly ? givenPanels.map((panel, at) => panel.welcome?.(context, used[at]) ?? null) : [];
+  const each = <K extends "bar" | "lead" | "trying" | "adding">(what: K) => givenPanels.map((panel, at) => panel[what]?.(context, used[at]) ?? null);
+  const onTab = (next: TabId) => place.enter(next);
+  const saved = savedOrder(listing ?? []);
+  const newest = saved[0];
+  const mark = useMemo(() => markNumber(state.design), [state.design]);
+  const last = !loaded ? { id: "", name: "", picture: null } : state.doc.id !== null || !blank ? { id: "now", name: state.doc.name, picture: <Thumb thumbs={thumbs} id="now" rev={mark} big /> } : newest === undefined ? null : { id: newest.id, name: newest.name, picture: <Thumb thumbs={thumbs} id={newest.id} rev={newest.rev} big /> };
+  const yours = saved.map((one) => ({ id: one.id, name: one.id === state.doc.id ? state.doc.name : one.name, picture: <Thumb thumbs={thumbs} id={one.id} rev={one.id === state.doc.id ? mark : one.rev} /> }));
+  const trouble = (
+    <>
+      <span>{line}</span>
+      {loggedOut ? (
+        <a class="fg-pill" href="/#forge">
+          Log in
+        </a>
+      ) : null}
+    </>
+  );
+  const count = state.design.parts.length;
+  const leads = each("lead").filter((one) => one !== null);
+  const onShow = (check: Check) => {
+    const tone = check.answer === "problem" ? "problem" : check.answer === "unknown" ? "unknown" : "show";
+    show(check.at === null ? check.parts.flatMap((id) => (boxes[id] === undefined ? [] : [{ box: boxes[id] as Boxes[string], tone } as const])) : [{ box: check.at, tone }], check.parts);
+  };
+  const nothing = (words: string) => (
+    <div class="fg-nothing">
+      <p>{words}</p>
+      <button type="button" class="fg-pill fg-main" onClick={() => onTab("build")}>
+        Add a shape
+      </button>
+    </div>
+  );
+  const carryOn = (tab?: TabId) => {
+    setSheetNote(null);
+    place.enter(tab);
+  };
+  const atTop = line !== null && !loggedOut && listing !== null;
+  const wrong = (pickSheets.includes(sheet) ? null : sheetNote) ?? (atTop ? line : null);
+  const pick = (id: string) => (id === state.doc.id ? carryOn() : void onOpen(id, place.inside ? undefined : "build"));
+
+  const stage = (
+    <div class="fg-stage">
+      <Stage
+        design={state.design}
+        selected={docked || tab === "real" ? null : state.selected}
+        strain={strain}
+        playKey={playKey}
+        fitOn={docked && strain !== null ? { id: strain.id, yaw: strain.yaw } : null}
+        picking={state.tool !== null}
+        readOnly={readOnly || tab !== "build"}
+        forge={forge}
+        meshes={meshes}
+        lit={lit.lit}
+        faded={faded}
+        fitKey={fitKey}
+        poses={poses}
+        onTapPart={(id, at, facing) => {
+          if (state.tool === null) {
+            shelf.raise();
+            setView("list");
+          }
+          setState((before) => {
+            const tool = before.tool;
+            if (tool !== null && tool.kind === "panel") {
+              const where = at === null || facing === null ? null : { at, facing };
+              const panelAt = givenPanels.findIndex((panel) => panel.id === tool.panel);
+              window.setTimeout(() => givenPanels[panelAt]?.tapped?.(latest.current.context, tool, id, latest.current.used[panelAt], where), 0);
+              return { ...before, tool: null };
+            }
+            const target = before.design.parts.find((one) => one.id === id);
+            const box = boxes[id];
+            if (tool === null || tool.kind !== "hole" || tool.id !== id || target === undefined || box === undefined) return tapPart(before, id);
+            const made = holeOps(before.design, target, box, tool.r, at, facing);
+            return "problem" in made ? refuse({ ...before, tool: null }, made.problem) : applied(before, made.ops, { selected: id, label: `put a hole in ${target.name}`, say: `${tool.name} hole ${made.along === 2 ? "down" : "sideways"} through ${target.name}. Undo takes it out.` });
+          });
+        }}
+        onTapEmpty={() =>
+          setState((before) => {
+            const tool = before.tool;
+            if (tool !== null && tool.kind === "panel") {
+              const at = givenPanels.findIndex((panel) => panel.id === tool.panel);
+              window.setTimeout(() => givenPanels[at]?.tapped?.(latest.current.context, tool, null, latest.current.used[at], null), 0);
+              return { ...before, tool: null };
+            }
+            return cancel(before);
+          })
+        }
+        onOps={(ops, more) => setState((before) => applied(before, ops, more))}
+        onSay={(words) => setState((before) => (before.say === words ? before : { ...before, say: words }))}
+        onBuilt={(reply, made) => {
+          setBuilt(reply);
+          setBoxes(made);
+          setEngineNote(null);
+        }}
+        onFailed={setEngineNote}
+      />
+      <button type="button" class="fg-round fg-fit" aria-label="Fit it all in view" onClick={() => setFitKey((key) => key + 1)}>
+        <FitIcon />
+      </button>
+      <div class="fg-over">
+        <div class="fg-lines">
+          {line !== null ? (
+            <p class="fg-line fg-line-bad" role="alert">
+              {trouble}
+            </p>
+          ) : null}
+          {!loaded ? <p class="fg-line">Loading your designs…</p> : null}
+          {hint !== null ? (
+            <p class="fg-line fg-line-hint">
+              <span>{hint}</span>
+              <button type="button" class="fg-round" aria-label="Cancel" onClick={() => setState(cancel)}>
+                <CloseIcon />
+              </button>
+            </p>
+          ) : null}
+          {opening !== null ? <p class="fg-line fg-line-start">{opening}</p> : null}
+          {state.say !== null ? <p class="fg-line fg-line-say">{state.say}</p> : null}
+        </div>
+        <div class="fg-bars">{each("bar")}</div>
+      </div>
+    </div>
+  );
+
   return (
     <div ref={studio} class={`fg-studio${typing ? " fg-typing" : ""}`}>
-      <TopBar
-        name={state.doc.name}
-        status={saveNews}
-        chip={chip}
-        canUndo={!readOnly && canUndo(state)}
-        canRedo={!readOnly && canRedo(state)}
-        menuOpen={menu}
-        onUndo={() => setState(undo)}
-        onRedo={() => setState(redo)}
-        onName={openList}
-        onChecks={() => {
-          setMenu(false);
-          setSheet("checks");
-        }}
-        onSizes={() => {
-          setMenu(false);
-          setSheet("sizes");
-        }}
-        onParts={() => {
-          setMenu(false);
-          setSheet("parts");
-        }}
-        onNew={() => {
-          setMenu(false);
-          void onNew();
-        }}
-        onMenu={setMenu}
-        extras={allSheets.map((one) => ({ id: one.id, name: one.name }))}
-        onExtra={(id) => {
-          setMenu(false);
-          setSheet(`extra:${id}`);
-        }}
-      />
-      <div class="fg-stage">
-        <Stage
-          design={state.design}
-          selected={docked ? null : state.selected}
-          strain={strain}
-          playKey={playKey}
-          fitOn={docked && strain !== null ? { id: strain.id, yaw: strain.yaw } : null}
-          picking={state.tool !== null}
-          readOnly={readOnly}
-          forge={forge}
-          lit={lit.lit}
-          faded={faded}
-          fitKey={fitKey}
-          cover={cover.low}
-          side={cover.side}
-          poses={poses}
-          onTapPart={(id, at, facing) =>
-            setState((before) => {
-              const tool = before.tool;
-              if (tool !== null && tool.kind === "panel") {
-                const where = at === null || facing === null ? null : { at, facing };
-                const panelAt = givenPanels.findIndex((panel) => panel.id === tool.panel);
-                window.setTimeout(() => givenPanels[panelAt]?.tapped?.(latest.current.context, tool, id, latest.current.used[panelAt], where), 0);
-                return { ...before, tool: null };
-              }
-              const target = before.design.parts.find((one) => one.id === id);
-              const box = boxes[id];
-              if (tool === null || tool.kind !== "hole" || tool.id !== id || target === undefined || box === undefined) return tapPart(before, id);
-              const made = holeOps(before.design, target, box, tool.r, at, facing);
-              return "problem" in made ? refuse({ ...before, tool: null }, made.problem) : applied(before, made.ops, { selected: id, label: `put a hole in ${target.name}`, say: `${tool.name} hole ${made.along === 2 ? "down" : "sideways"} through ${target.name}. Undo takes it out.` });
-            })
-          }
-          onTapEmpty={() =>
-            setState((before) => {
-              const tool = before.tool;
-              if (tool !== null && tool.kind === "panel") {
-                const at = givenPanels.findIndex((panel) => panel.id === tool.panel);
-                window.setTimeout(() => givenPanels[at]?.tapped?.(latest.current.context, tool, null, latest.current.used[at], null), 0);
-                return { ...before, tool: null };
-              }
-              return cancel(before);
-            })
-          }
-          onOps={(ops, more) => setState((before) => applied(before, ops, more))}
-          onSay={(words) => setState((before) => (before.say === words ? before : { ...before, say: words }))}
-          onBuilt={(reply, made) => {
-            setBuilt(reply);
-            setBoxes(made);
-            setEngineNote(null);
-          }}
-          onFailed={setEngineNote}
+      {!inside ? (
+        <Door
+          thumbs={thumbs}
+          guests={loaded || guests === "here" ? guests : "unknown"}
+          last={last}
+          yours={yours}
+          wrong={wrong}
+          note={line !== null && !atTop ? trouble : guests === "none" && wrong === null ? state.say : null}
+          focused={place.moved}
+          onCarry={(next) => (last === null || last.id === "" || last.id === "now" ? carryOn(next) : void onOpen(last.id, next ?? tab))}
+          onYours={pick}
+          onAll={() => openList("designs")}
+          onReady={() => setSheet("ready")}
+          onApart={() => setSheet("apart")}
+          onEmpty={() => void onNew()}
         />
-        <button type="button" class="fg-round fg-fit" aria-label="Fit it all in view" onClick={() => setFitKey((key) => key + 1)}>
-          <FitIcon />
-        </button>
-        <div class={line === null ? "fg-over" : "fg-over fg-over-told"}>
-          <div class="fg-lines" hidden={line === null && hint === null && start === null && state.say === null && loaded}>
-            {line !== null ? (
-              <p class="fg-line fg-line-bad" role="alert">
-                <span>{line}</span>
-                {loggedOut ? (
-                  <a class="fg-pill" href="/#forge">
-                    Log in
-                  </a>
-                ) : null}
-              </p>
-            ) : null}
-            {!loaded ? <p class="fg-line">Loading your designs…</p> : null}
-            {hint !== null ? (
-              <p class="fg-line fg-line-hint">
-                <span>{hint}</span>
-                <button type="button" class="fg-round fg-small" aria-label="Cancel" onClick={() => setState(cancel)}>
-                  <CloseIcon />
-                </button>
-              </p>
-            ) : null}
-            {start !== null ? (
-              <p class="fg-line fg-line-start">
-                <span>{start}</span>
-              </p>
-            ) : null}
-            {state.say !== null ? <p class="fg-line fg-line-say">{state.say}</p> : null}
-          </div>
-          <div class="fg-bars">{bars}</div>
+      ) : hushed ? (
+        <div class="stu-work">
+          <p class="fg-line">Loading your designs…</p>
         </div>
-        {welcome.some((one) => one !== null) && state.say === null ? <div class="fg-welcome-row">{welcome}</div> : null}
-        {!readOnly && part !== null && state.tool === null && poses === null && !docked ? <Inspector design={state.design} part={part} box={boxes[part.id]} actions={actions} onSize={(element) => (inspector.current = element)} /> : null}
-        {docks}
-        {menu ? <button type="button" class="fg-menu-back" aria-label="Close the menu" onClick={() => setMenu(false)}></button> : null}
-      </div>
-      {!readOnly && !typing && !docked ? <Tray onAdd={onAdd} extra={givenPanels.map((panel, at) => panel.tray?.(context, used[at]) ?? null)} /> : null}
-      {sheet === "designs" ? <DesignsSheet current={state.doc} designs={listing} note={sheetNote ?? listNote} unread={listNote !== null && listing === null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={() => void onNew()} onCase={(one) => void onCase(one)} /> : null}
-      {sheet === "checks" ? <ChecksSheet checks={checks} offers={offers} busy={checking} onClose={() => setSheet(null)} onShow={(check) => show(check.at === null ? check.parts.flatMap((id) => (boxes[id] === undefined ? [] : [{ box: boxes[id] as Boxes[string], tone: check.answer === "problem" ? ("problem" as const) : check.answer === "unknown" ? ("unknown" as const) : ("show" as const) }])) : [{ box: check.at, tone: check.answer === "problem" ? "problem" : check.answer === "unknown" ? "unknown" : "show" }], check.parts)} /> : null}
-      {sheet === "sizes" ? <SizesSheet design={state.design} onOps={(ops) => apply(ops)} onClose={() => setSheet(null)} /> : null}
-      {sheet === "parts" ? (
-        <PartsSheet
-          design={state.design}
-          boxes={boxes}
-          selected={state.selected}
-          onClose={() => setSheet(null)}
-          onPick={(id) => {
-            setSheet(null);
-            setState((before) => select(before, id));
-          }}
-        />
-      ) : null}
+      ) : (
+        <div class="stu-work">
+          <TopBar
+            name={state.doc.name}
+            status={saveNews}
+            canUndo={!readOnly && canUndo(state)}
+            canRedo={!readOnly && canRedo(state)}
+            menuOpen={menu}
+            guests={guests}
+            yours={yours.slice(0, 6)}
+            on={state.doc.id}
+            strip={<Strip onHere={place.toDoor} />}
+            focused={place.moved}
+            onDoor={place.toDoor}
+            onUndo={() => setState(undo)}
+            onRedo={() => setState(redo)}
+            onMenu={setMenu}
+            onPick={pick}
+          >
+            <div class="fg-menu">
+              <button
+                type="button"
+                class="stu-button"
+                onClick={() => {
+                  setMenu(false);
+                  void onNew();
+                }}
+              >
+                New design
+              </button>
+              {guests === "none" ? (
+                <>
+                  <button type="button" class="stu-button" onClick={() => openList("rename")}>
+                    Rename
+                  </button>
+                  <button type="button" class="stu-button" onClick={() => openList("designs")}>
+                    Saved designs
+                  </button>
+                </>
+              ) : null}
+              {openSheets
+                .filter((one) => one.place === undefined && (one.id !== "ideas" || guests === "none"))
+                .map((one) => (
+                  <button
+                    type="button"
+                    key={one.id}
+                    class="stu-button"
+                    onClick={() => {
+                      setMenu(false);
+                      setSheet(`extra:${one.id}`);
+                    }}
+                  >
+                    {one.name}
+                  </button>
+                ))}
+            </div>
+          </TopBar>
+          <StudioTabs label="Design studio" tabs={studioTabs} on={tab} onTab={onTab} />
+          <Shelf shelf={shelf} tab={tab} title={tab === "build" ? buildTitle(count, checks, checking) : tab === "try" ? (blank ? "Nothing to try yet" : tryTitle(checks, checking)) : realTitle(context)} stage={stage} lead={tab === "try" && !docked && leads.length > 0 ? <div class="fg-lead">{leads}</div> : null}>
+            {tab === "build" ? (
+              readOnly ? null : (
+                <BuildShelf
+                  context={context}
+                  view={view}
+                  loaded={loaded}
+                  actions={actions}
+                  adding={each("adding")}
+                  onView={(next) => {
+                    stepped.current = true;
+                    setView(next);
+                  }}
+                  onAdd={onAdd}
+                  onPick={(id) => {
+                    stepped.current = true;
+                    setView("list");
+                    setState((before) => select(before, id));
+                  }}
+                />
+              )
+            ) : blank ? (
+              nothing(tab === "try" ? "Add a shape in Build, then try it out here." : "Add a shape in Build, then print it from here.")
+            ) : tab === "try" ? (
+              docked ? (
+                docks
+              ) : (
+                <TryShelf checks={checks} offers={offers} busy={checking} onShow={onShow}>
+                  {each("trying")}
+                </TryShelf>
+              )
+            ) : (
+              <RealShelf context={context} sheets={openSheets.filter((one) => one.place === "real")} />
+            )}
+          </Shelf>
+        </div>
+      )}
+      {sheet === "designs" || sheet === "rename" ? <DesignsSheet first={sheet === "rename" ? "rename" : null} current={state.doc} designs={listing} note={sheetNote ?? listNote} unread={listNote !== null && listing === null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={(id) => void onOpen(id)} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={() => void onNew()} /> : null}
+      {sheet === "ready" ? <ReadySheet thumbs={thumbs} busy={busy} note={sheetNote} onClose={() => setSheet(null)} onMachine={(one) => void onMachine(one)} onCase={(one) => void onCase(one)} /> : null}
+      {sheet === "apart" ? <ApartSheet thumbs={thumbs} busy={busy} note={sheetNote} onClose={() => setSheet(null)} onThing={(one) => void onThing(one)} /> : null}
       {sheet === "sketch" && part !== null ? <SketchSheet design={state.design} part={part} onOps={(ops, label) => void apply(ops, label)} onClose={() => setSheet(null)} /> : null}
-      {sheet !== null && sheet.startsWith("extra:") ? (allSheets.find((one) => `extra:${one.id}` === sheet)?.render({ ...context, onClose: () => setSheet(null) }) ?? null) : null}
+      {sheet !== null && sheet.startsWith("extra:") ? (openSheets.find((one) => `extra:${one.id}` === sheet)?.render({ ...context, onClose: () => setSheet(null) }) ?? null) : null}
       <p class="fg-sr" aria-live="polite">
-        {polite.words === "" ? "" : `${polite.words}${polite.count % 2 === 0 ? "" : "\u00a0"}`}
+        {polite.words === "" || hushed ? "" : `${polite.words}${polite.count % 2 === 0 ? "" : "\u00a0"}`}
       </p>
     </div>
   );

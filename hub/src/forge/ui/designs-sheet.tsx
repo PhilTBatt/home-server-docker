@@ -1,7 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
 import { damaged, loginWords, type Summary } from "../api.js";
-import { cases, type Case } from "../cases.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
 import { DownIcon } from "./icons.js";
@@ -28,7 +27,7 @@ export type DesignsSheetProps = {
   onCopy: (id: string) => void;
   onBin: (id: string) => void;
   onNew: () => void;
-  onCase: (one: Case) => void;
+  first?: "rename" | null;
 };
 
 function counted(count: number, word: string): string {
@@ -47,7 +46,7 @@ export function ago(when: string, now: number): string {
 }
 
 export function DesignsSheet(props: DesignsSheetProps) {
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(props.first === "rename" ? (props.current.id ?? "new") : null);
   const [binning, setBinning] = useState<string | null>(null);
   const [binned, setBinned] = useState<{ id: string; name: string; wasOpen: boolean } | null>(null);
   const unsaved = props.current.id === null;
@@ -148,29 +147,13 @@ export function DesignsSheet(props: DesignsSheetProps) {
           ) : null}
         </p>
       ) : null}
-      <div class="fg-row fg-new-row fg-sheets-first">
+      <div class="fg-row fg-new-row">
         <button type="button" class="fg-pill fg-tall" disabled={props.busy} onClick={props.onNew}>
           <strong>New design</strong>
           <span>An empty bed to build on.</span>
         </button>
       </div>
-      <h3 class="fg-sheet-head">Cases to print</h3>
-      <ul class="fg-saved-list">
-        {cases.map((one) => (
-          <li key={one.id} class="fg-saved fg-saved-card">
-            <button type="button" class="fg-saved-card-open" data-case={one.id} disabled={props.busy} onClick={() => props.onCase(one)}>
-              <span class="fg-saved-card-words">
-                <strong>{one.name}</strong>
-                <span>{one.about}</span>
-              </span>
-              <span class="fg-saved-card-go" aria-hidden="true">
-                <DownIcon />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <h3 class="fg-sheet-head">Saved{props.designs !== null && props.designs.length > 0 ? ` · ${props.designs.length}` : ""}</h3>
+      <h3 class="fg-head">Saved{props.designs !== null && props.designs.length > 0 ? ` · ${props.designs.length}` : ""}</h3>
       {binned !== null && !props.busy && props.designs !== null && !props.designs.some((one) => one.id === binned.id) ? (
         <p class="fg-binned" role="status">
           Binned '{binned.name}'.{binned.wasOpen ? " A new, empty design is open instead." : ""}

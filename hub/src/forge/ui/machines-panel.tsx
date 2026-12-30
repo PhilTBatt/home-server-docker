@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Check } from "../checks.js";
-import { assemblyOps, endsOps, jointOps, machines, meshOps, toothed, type MachineId } from "../machines.js";
+import { assemblyOps, endsOps, jointOps, machines, meshOps, toothed } from "../machines.js";
 import type { Axis, Design } from "../model.js";
 import { posesOf, ratioWords, restOf, type Values } from "../motion.js";
 import type { Mat, V3 } from "../pose.js";
 import { takenBoxes } from "../roughly.js";
 import type { Tape } from "../running.js";
 import { applied, pickTool, refuse } from "../store.js";
+import { Shot, Tile } from "./bits.js";
 import { PlayIcon } from "./icons.js";
 import { NumberRow } from "./number-row.js";
-import type { FgContext, FgPanel, FgSheet } from "./studio.js";
+import type { FgContext, FgPanel } from "./studio.js";
 
 type Run = { tape: Tape | null; frame: number; playing: boolean; busy: boolean; note: string | null; play: () => void; pause: () => void; seek: (frame: number) => void; reset: () => void; pick: string | null; setPick: (id: string | null) => void };
 
@@ -111,6 +112,8 @@ function useRun(context: FgContext): Run {
     setPlaying(false);
     setFrame(next);
   }, reset: () => {
+    turn.current += 1;
+    setBusy(false);
     setPlaying(false);
     setFrame(0);
   }, pick, setPick };
@@ -129,7 +132,8 @@ export const machinesPanel: FgPanel = {
     const poses = posesOf(context.design, valuesAt(run.tape, run.frame), restOf(context.design));
     return poses as Readonly<Record<string, Mat>>;
   },
-  bar: (context, mine) => {
+  leave: (_context, mine) => (mine as Run).reset(),
+  lead: (context, mine) => {
     const run = mine as Run;
     if (context.design.drive.length === 0) return null;
     const last = run.tape === null ? 0 : run.tape.frames.length - 1;
@@ -138,7 +142,7 @@ export const machinesPanel: FgPanel = {
     return (
       <div class="fg-run" role="group" aria-label="Run it">
         <button type="button" class="fg-pill fg-main fg-run-go" data-act="run" disabled={run.busy} onClick={() => (run.playing ? run.pause() : run.play())}>
-          <PlayIcon />
+          {run.playing ? null : <PlayIcon />}
           <span>{run.playing ? "Pause" : run.frame > 0 && !stopped && run.frame < last ? "Carry on" : "Run"}</span>
         </button>
         {run.tape !== null && last > 0 ? <input class="fg-run-scrub" type="range" min={0} max={last} step={1} value={run.frame} aria-label="Where it is in its run" onInput={(event) => run.seek(Number((event.target as HTMLInputElement).value))} /> : null}
@@ -158,12 +162,8 @@ export const machinesPanel: FgPanel = {
       </div>
     );
   },
-  tray: (context) => (
-    <button type="button" class="fg-chip fg-chip-machine" data-maker="machines" aria-label="Machines: ready-made moving parts" onClick={() => context.openSheet("extra:machines")}>
-      <PlayIcon />
-      <span class="fg-chip-name">Machines</span>
-    </button>
-  ),
+  adding: (context) => <MachineTiles {...context} />,
+  trying: (context) => (context.design.joints.length === 0 ? null : <Moving {...context} />),
   actions: (context, partId, mine) => {
     const run = mine as Run;
     const part = context.design.parts.find((one) => one.id === partId);
@@ -218,74 +218,72 @@ export const machinesPanel: FgPanel = {
   },
 };
 
-function MachinesBody(props: FgContext & { onClose: () => void }) {
-  const { design } = props;
-  const add = (id: MachineId) => {
-    const machine = machines.find((one) => one.id === id);
-    if (machine === undefined) return;
+function MachineTiles(props: FgContext) {
+  const add = (machine: (typeof machines)[number]) => {
     const made = machine.make();
-    const boxes = takenBoxes(design, props.boxes);
+    const boxes = takenBoxes(props.design, props.boxes);
     const right = boxes.length === 0 ? 0 : Math.max(...boxes.map((box) => box.max[0] as number)) + 45;
-    const ops = assemblyOps(design, made, [Math.round(right), 0, 0]);
-    props.edit((before) => applied(before, ops, { label: `added a ${machine.name.toLowerCase()}`, say: made.say }));
-    props.onClose();
+    const ops = assemblyOps(props.design, made, [Math.round(right), 0, 0]);
+    props.edit((before) => applied(before, ops, { label: `added a ${machine.name.toLowerCase()}`, say: made.say, selected: null }));
   };
-  const partName = (id: string) => design.parts.find((one) => one.id === id)?.name ?? id;
-  const driven = design.drive[0];
   return (
-    <props.Sheet title="Machines" onClose={props.onClose}>
-      <p class="fg-muted">Parts that move, ready made. Each goes on the bed working, and every piece of it is an ordinary part you can change.</p>
-      <ul class="fg-starters fg-sheets-first">
+    <>
+      <h3 class="fg-head">Parts that move, ready made</h3>
+      <div class="fg-tiles">
         {machines.map((machine) => (
-          <li key={machine.id}>
-            <button type="button" class="fg-starter" data-machine={machine.id} onClick={() => add(machine.id)}>
-              <strong>{machine.name}</strong>
-              <span class="fg-starter-about">{machine.about}</span>
-              <span class="fg-starter-go">Put it on the bed</span>
-            </button>
-          </li>
+          <Tile key={machine.id} name={machine.name} data-machine={machine.id} aria-label={`Add a ${machine.name.toLowerCase()}. ${machine.about}`} onClick={() => add(machine)}>
+            <Shot thumbs={props.thumbs} id={`machine:${machine.id}`} />
+          </Tile>
         ))}
-      </ul>
-      {design.joints.length > 0 ? (
-        <>
-          <h3 class="fg-sheet-head">What moves in this design</h3>
-          <ul class="fg-check-list">
-            {design.joints.map((joint) => (
-              <li key={joint.id} class="fg-check">
-                <span class="fg-check-words">
-                  <strong>{partName(joint.part)}</strong>
-                  <span>
-                    {joint.kind === "turn" ? `turns about ${joint.axis}` : joint.kind === "slide" ? `slides along ${joint.axis}` : "is fixed"} on {joint.on === null ? "the bed" : partName(joint.on)}
-                    {joint.spring !== "none" && !joint.free ? ", held by a spring" : joint.free ? ", pushed by what touches it" : ""}
-                    {driven?.joint === joint.id ? `, driven by ${driven.by === "motor" ? "a motor" : "hand"}` : ""}
-                  </span>
-                </span>
-                <span class="fg-row">
-                  <button type="button" class="fg-pill" onClick={() => props.apply([...endsOps(design), { op: "drive", drive: [{ joint: joint.id, by: "motor", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 720, rpm: 30 }], back: joint.kind === "slide" }], "drove it with a motor")}>
-                    Motor
-                  </button>
-                  <button type="button" class="fg-pill" onClick={() => props.apply([...endsOps(design), { op: "drive", drive: [{ joint: joint.id, by: "hand", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 360, rpm: 15 }], back: joint.kind === "slide" }], "drove it by hand")}>
-                    By hand
-                  </button>
-                  <button type="button" class="fg-pill fg-danger" aria-label={`Take away the joint on ${partName(joint.part)}`} onClick={() => props.apply([{ op: "unjoint", id: joint.id }])}>
-                    Remove
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {driven !== undefined ? (
-            <div class="fg-numrows">
-              <NumberRow name="rpm" label="Turns a minute" unit="rpm" value={driven.rpm} env={{}} onSet={(value) => props.apply([{ op: "drive", drive: design.drive.map((phase, at) => (at === 0 ? { ...phase, rpm: value } : phase)), back: design.back }], "changed its speed")} />
-            </div>
-          ) : null}
-          {ratioWords(design).map((line) => (
-            <p class="fg-muted">{line}</p>
-          ))}
-        </>
-      ) : null}
-    </props.Sheet>
+      </div>
+    </>
   );
 }
 
-export const machinesSheet: FgSheet = { id: "machines", name: "Machines", render: (props) => <MachinesBody {...props} /> };
+function Moving(props: FgContext) {
+  const { design } = props;
+  const partName = (id: string) => design.parts.find((one) => one.id === id)?.name ?? id;
+  const driven = design.drive[0];
+  const drive = (joint: Design["joints"][number], by: "motor" | "hand") => {
+    const slides = joint.kind === "slide";
+    return props.apply([...endsOps(design), { op: "drive", drive: [{ joint: joint.id, by, from: slides ? -20 : 0, to: slides ? 20 : by === "motor" ? 720 : 360, rpm: by === "motor" ? 30 : 15 }], back: slides }], by === "motor" ? "drove it with a motor" : "drove it by hand");
+  };
+  return (
+    <section class="fg-block">
+      <h3 class="fg-head">What moves</h3>
+      {ratioWords(design).map((line) => (
+        <p class="fg-muted">{line}</p>
+      ))}
+      <ul class="fg-lines-list">
+        {design.joints.map((joint) => (
+          <li key={joint.id} class="fg-joint">
+            <span class="fg-row-words">
+              <span class="fg-row-name">{partName(joint.part)}</span>
+              <span class="fg-row-line">
+                {joint.kind === "turn" ? `Turns about ${joint.axis}` : joint.kind === "slide" ? `Slides along ${joint.axis}` : "Is fixed"} on {joint.on === null ? "the bed" : partName(joint.on)}
+                {joint.spring !== "none" && !joint.free ? ", held by a spring" : joint.free ? ", pushed by what touches it" : ""}
+                {driven?.joint === joint.id ? `, driven by ${driven.by === "motor" ? "a motor" : "hand"}` : ""}
+              </span>
+            </span>
+            <span class="fg-trio">
+              <button type="button" class="fg-pill" onClick={() => drive(joint, "motor")}>
+                Motor
+              </button>
+              <button type="button" class="fg-pill" onClick={() => drive(joint, "hand")}>
+                By hand
+              </button>
+              <button type="button" class="fg-pill fg-danger" aria-label={`Take away the joint on ${partName(joint.part)}`} onClick={() => props.apply([{ op: "unjoint", id: joint.id }])}>
+                Remove
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {driven !== undefined ? (
+        <div class="fg-numrows">
+          <NumberRow name="rpm" label="Turns a minute" unit="rpm" value={driven.rpm} env={{}} onSet={(value) => props.apply([{ op: "drive", drive: design.drive.map((phase, at) => (at === 0 ? { ...phase, rpm: value } : phase)), back: design.back }], "changed its speed")} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
