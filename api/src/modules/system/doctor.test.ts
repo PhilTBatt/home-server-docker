@@ -100,10 +100,10 @@ test("low disk is the alert's problem, with its words; under a fifth free is a w
   const low = checkOf({ ...healthy(), status: { ...status, diskAvailableGB: 9 }, problems: [problem("disk-low", "Disk is low: 9 of 100 GB free.")] }, "Disk");
   assert.equal(low.state, "problem");
   assert.equal(low.detail, "Disk is low: 9 of 100 GB free.");
-  assert.match(low.next ?? "", /docker system df/);
+  assert.equal(low.next, null, "the fact is enough");
   const under = checkOf({ ...healthy(), status: { ...status, diskAvailableGB: 19 } }, "Disk");
   assert.deepEqual([under.state, under.detail], ["warn", "19 of 100 GB free, under a fifth."]);
-  assert.match(under.next ?? "", /docker system df/);
+  assert.equal(under.next, null);
   assert.equal(checkOf({ ...healthy(), status: { ...status, diskAvailableGB: 20 } }, "Disk").state, "ok");
 });
 

@@ -343,7 +343,7 @@ test("near misses of the server check go to Claude as usual", () => {
 const report: DoctorReport = {
   summary: "1 problem: Heartbeat. 2 things to look at: Disk and Wi-Fi.",
   checks: [
-    { name: "Disk", state: "warn", detail: "15 of 100 GB free, under a fifth.", next: "docker system df shows what Docker uses." },
+    { name: "Disk", state: "warn", detail: "15 of 100 GB free, under a fifth.", next: null },
     { name: "Memory", state: "ok", detail: "4.0 of 8.0 GB available.", next: null },
     { name: "Wi-Fi", state: "warn", detail: "Wi-Fi reconnected 1 time in the last 24 hours.", next: null },
     { name: "Heartbeat", state: "problem", detail: "The last ping to Healthchecks.io, 26 Nov at 11:55, failed.", next: "docker compose logs --tail 20 api shows why." },
@@ -354,7 +354,7 @@ const report: DoctorReport = {
 test("the server check says the summary, then problems before things to look at, and puts what to try on screen only", () => {
   assert.deepEqual(spokenDoctor(report), {
     say: "1 problem: Heartbeat. 2 things to look at: Disk and Wi-Fi. Heartbeat: The last ping to Healthchecks.io, 26 Nov at 11:55, failed. Disk: 15 of 100 GB free, under a fifth. Wi-Fi: Wi-Fi reconnected 1 time in the last 24 hours.",
-    note: "Heartbeat: docker compose logs --tail 20 api shows why; Disk: docker system df shows what Docker uses",
+    note: "Heartbeat: docker compose logs --tail 20 api shows why",
   });
   assert.deepEqual(spokenDoctor({ summary: "Everything's OK: 3 checks fine, 1 switched off.", checks: [{ name: "Disk", state: "ok", detail: "40 of 100 GB free.", next: null }, { name: "Train times", state: "off", detail: "Switched off (TRAINS).", next: null }] }), { say: "Everything's OK: 3 checks fine, 1 switched off." });
 });

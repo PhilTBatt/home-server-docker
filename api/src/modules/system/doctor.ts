@@ -166,8 +166,8 @@ function diskCheck(seen: Seen): Check {
   const name = "Disk";
   const { diskAvailableGB: free, diskTotalGB: total } = seen.status;
   const low = found(seen.problems, "disk-low");
-  if (low !== undefined) return { name, state: "problem", detail: low.message, next: "docker system df shows how much Docker's images, containers and build cache use, which is often the easiest space to free." };
-  if (free < total * diskWarnFraction) return { name, state: "warn", detail: `${free} of ${total} GB free, under a fifth.`, next: "Free some space before it falls under a tenth, when it becomes an alert. docker system df shows what Docker uses." };
+  if (low !== undefined) return { name, state: "problem", detail: low.message, next: null };
+  if (free < total * diskWarnFraction) return { name, state: "warn", detail: `${free} of ${total} GB free, under a fifth.`, next: null };
   return { name, state: "ok", detail: `${free} of ${total} GB free.`, next: null };
 }
 
