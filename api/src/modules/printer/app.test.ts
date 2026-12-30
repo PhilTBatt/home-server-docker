@@ -271,6 +271,7 @@ test("the first time the hub meets the printer it sends nothing, least of all th
     clock.now += 6 * 60_000;
     parts.tick();
     await new Promise((resolve) => setTimeout(resolve, 30));
+    await untilTrue(rig, () => parts.link?.view().phase === "waiting");
   }
   await untilTrue(rig, () => parts.link?.view().problem === notTrustedYet);
   assert.deepEqual([parts.link?.view().problem, printer.got.length], [notTrustedYet, 0], "tried again and again, and still not a byte sent");

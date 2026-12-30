@@ -55,7 +55,10 @@ test("the oldest files go first when there are too many, but never the one that'
   assert.deepEqual(files.lastRunning()?.id, "00000001");
   assert.equal(await files.remove("00000001"), true);
   assert.deepEqual([files.lastRunning(), [...files.keep()], await files.running(), await files.remove("00000001")], [null, [], null, false]);
-  await writeFile(join(dir, filesFolder, "stray.gcode.3mf"), "left by something else");
+  const stray = join(dir, filesFolder, "stray.gcode.3mf");
+  await writeFile(stray, "left by something else");
+  const old = new Date(Date.parse("2026-12-30T10:00:00.000Z") - unlistedLeftMs);
+  await utimes(stray, old, old);
   assert.deepEqual((await files.list()).length, 2);
   assert.deepEqual((await readdir(join(dir, filesFolder))).sort(), ["00000003.gcode.3mf", "00000004.gcode.3mf"], "a file the list doesn't know is cleared away");
 });

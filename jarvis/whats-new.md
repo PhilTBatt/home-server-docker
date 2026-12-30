@@ -129,16 +129,13 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The wall's Games page stacks up each day of your week by game, says how it compares with this point last week, and while you're playing shows how long you've been at it and how long till bed.
 - 2026-12-23 JARVIS_HUB_ACTIONS: The wall's Now playing page has the real album cover, and Up next has the next six songs and when they finish. Say next song to skip, or play something after this.
 - 2026-12-23: Say show me how you work, and the wall follows your voice through me a step at a time, with how long each one really takes. The last step is what I know, drawn from your notes.
-- 2026-12-24: A game controller plugged into the server now works the wall: left and right change the page, the bumpers change the tab, B goes back and Y goes home. Plug it in with a cable and join it once from the server.
 - 2026-12-23: Say show me what you can do, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 - 2026-12-23: Say show me my connections, the switches or every page, and they're tabs of one Settings page on the wall. With guests in, it's only the Wi-Fi code.
 - 2026-12-23: Say show me my day and the wall walks through it a step at a time: your train in, the office, lunch, whatever was on, on your own map. Then your commute this month, what happened around the hub, and goodnight.
 - 2026-12-23: The wall's main page is yours now: what's next, outside, your train, the server and your print, one tab each. It opens on whatever's soonest or needs you, and up to two notes under it say what else does.
-- 2026-12-24: On the controller, up or down opens the wall's map of pages with a bright ring on it. Move the ring, press A to open what it's on, and B closes it. Your starred pages come first.
 - 2026-12-23: Good morning stays on the wall for twenty minutes after you say I'm up: today on the hills, your train and how far away it is, and what happened while you slept. Say back when you've seen it.
 - 2026-12-23: When something in your calendar is at a place you've saved, the wall counts you down to leaving for it, and draws the way you walked there last time.
 - 2026-12-23: When nothing else is up on the wall you see me listen, think and talk, with a ring for each thing I'm really looking at. When I've answered, the page it came from comes up for a moment.
-- 2026-12-24 HUB: X on the controller is Tell me more. In the wall's new look it presses the page's own button, and in the old look I tell you what's on the wall, as if you'd asked what am I looking at.
 - 2026-12-23: The wall counts down a timer's last minute, big, and when you've asked me to find your phone it shows how long it'll keep ringing.
 - 2026-12-23 HUB: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 - 2026-12-23: You can keep up to four stations as tabs on the wall's departures. On your phone, show a station's board and press the star under it, and the magnifying glass has the list, to reorder or remove.
@@ -148,6 +145,17 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 HUB: With something on the workbench, say take it apart, put it back together, turn it left or zoom in.
 - 2026-12-23: Drag on your phone to turn what's on the workbench, and pinch to zoom. Your phone stays on the page it's on.
 - 2026-12-23: The wall has a new look: a drawing on each page, tabs along the bottom, and left and right on the TV's remote go along them. If you'd rather have the old one back, ask Claude Code.
+- 2026-12-23 JARVIS_VOICE: I say times, dates, money and part names the way a person would: the eighteen oh five, not eighteen colon zero five. The words on the wall and your phone stay as written.
+- 2026-12-23 JARVIS_VOICE: If I say a word wrong, tell me: it's pronounced chumley, or Cholmondeley is pronounced chumley. I say it back your way and keep to it. Say undo that and it goes back.
+- 2026-12-23 JARVIS_VOICE: I can speak in a voice you've designed yourself, made online, once you've given me a key for it. If it can't be reached I carry on in my usual spare one, and tell you why just the once.
+- 2026-12-23: On your phone, Settings has a card for my voice. With the online voice on, you can play each one and pick it there. If I say a word wrong, type how it sounds, hear it first, and I'll say it that way.
+- 2026-12-23: Once reading your email is switched on, open Email on your phone and press Look through my email. I go through two years of it for what you've missed, and your phone hears when something new looks worth reading.
+- 2026-12-23 EMAIL_READER: Ask me what's important in your email, to look something up in it, or to write a reply. Replies wait on your phone, and only you can send them.
+- 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
+- 2026-12-23: There's a tiny AI to watch on your phone. Open Workshop and tap The tiny AI at the bottom: it writes a little dinosaur story and shows what it's thinking at every word, with ten short lessons.
+- 2026-12-24: A game controller plugged into the server now works the wall: left and right change the page, the bumpers change the tab, B goes back and Y goes home. Plug it in with a cable and join it once from the server.
+- 2026-12-24: On the controller, up or down opens the wall's map of pages with a bright ring on it. Move the ring, press A to open what it's on, and B closes it. Your starred pages come first.
+- 2026-12-24 HUB: X on the controller is Tell me more. In the wall's new look it presses the page's own button, and in the old look I tell you what's on the wall, as if you'd asked what am I looking at.
 - 2026-12-24: Everything you make with is in the Workshop on your phone now: the studios, the parts drawer, printing and your log. It opens with what you last worked on, and a tap takes you straight back into it.
 - 2026-12-24: The Lab notebook and the workshop log are one Log in the Workshop on your phone: every print and board that logged itself and everything you logged by hand, in one list you can search. Any of it can go to the brain.
 - 2026-12-24: Your models look right in 3D: crisp edges, smooth curves, in the colour you last printed them, on the printer's bed at its real size. On your phone, tap two points to measure in millimetres, and it says when one won't fit the printer.
@@ -162,14 +170,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: With ideas from Claude on, name a real thing in the Design studio and get a working model of how it works inside, marked well known or a best guess. There's a separate switch for doing it from a photo.
 - 2026-12-24: A design can leave the Design studio: under the three dots, Print it or show it saves it to your models, adds it to the print list, or puts it on the wall's workbench.
 - 2026-12-24 HUB: Once a design has been saved to your models from the Design studio, say show me my design and I'll put it on the wall.
-- 2026-12-23 JARVIS_VOICE: I say times, dates, money and part names the way a person would: the eighteen oh five, not eighteen colon zero five. The words on the wall and your phone stay as written.
-- 2026-12-23 JARVIS_VOICE: If I say a word wrong, tell me: it's pronounced chumley, or Cholmondeley is pronounced chumley. I say it back your way and keep to it. Say undo that and it goes back.
-- 2026-12-23 JARVIS_VOICE: I can speak in a voice you've designed yourself, made online, once you've given me a key for it. If it can't be reached I carry on in my usual spare one, and tell you why just the once.
-- 2026-12-23: On your phone, Settings has a card for my voice. With the online voice on, you can play each one and pick it there. If I say a word wrong, type how it sounds, hear it first, and I'll say it that way.
-- 2026-12-23: Once reading your email is switched on, open Email on your phone and press Look through my email. I go through two years of it for what you've missed, and your phone hears when something new looks worth reading.
-- 2026-12-23 EMAIL_READER: Ask me what's important in your email, to look something up in it, or to write a reply. Replies wait on your phone, and only you can send them.
-- 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
-- 2026-12-23: There's a tiny AI to watch on your phone. Open Workshop and tap The tiny AI at the bottom: it writes a little dinosaur story and shows what it's thinking at every word, with ten short lessons.
 - 2026-12-24 HUB: With a page on the wall, say make this a favourite and it comes first on the map of pages. Take this off my favourites undoes it. On your phone, tap the star by a page under Wall, then Wand.
 - 2026-12-24 HUB: Once hold to talk is switched on, hold the right trigger on your controller, speak, and let go to send. It uses the room's microphone and does nothing while I'm muted. Whoever is holding the pad can use it.
 - 2026-12-24 HUB: A button on a gadget can stop me talking, mute me, or turn me up or down a step. Nothing on a button unmutes me: that's still done on the server.
@@ -255,6 +255,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-27 DRIVE_MODE: Race your own ghost. In drive mode pick Menu, Race yourself, Start line here, and drive a lap: the next one races a see-through copy of your best on the little map, with the times at the top. It works with the pretend robot too.
 - 2026-12-27: You can teach a robot to explore rooms. Open the Three-wheeled rover in the Robotics studio and evolve it for Explore a room. Then say show me the robots, and watch it get better on the wall.
 - 2026-12-27: I can have a face: the light grid from your electronics kit, with eyes that blink, squint while I think and shut at bedtime. Add Jarvis's face on your phone's Gadgets page.
+- 2026-12-27: Bank holidays are days off now. I don't wake you, the lights don't come up and your trains aren't watched. If you're working one, say I'm going in tomorrow, or cancel my day off tomorrow if you're working from home.
+- 2026-12-27: Drive mode can move a phone back and forth on a thread, with the starter kit's stepper motor. Say walk me through the trolley board and I'll take you through building it. It stops by itself at each end, and if it loses the hub.
 - 2026-12-28: Pause the music from the bar on your phone and the bar stays, with Play on it to start it again.
 - 2026-12-28 TALK: When I ask you something, your phone shows what I asked over the answers you can tap.
 - 2026-12-28: In the Robotics studio, a run on the page carries on while you look at the other tabs, and a very long run keeps every new best it finds.
@@ -303,6 +305,12 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 HUB: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
 - 2026-12-28: If an update stops anything on the server coming back up, me included, it notices by itself now and the last lot of patches is taken back out.
 - 2026-12-28: When the disk's filling up, you can clear what old builds left behind, from the server's terminal. It only says what would go and how much that frees until you tell it to clear.
+- 2026-12-28: When a replacement bus goes before the next train, Leave now picks whichever gets in first and says why.
+- 2026-12-28: On an office day the train home goes from the wall once your phone's back on the Wi-Fi. If I can't tell, it stays.
+- 2026-12-28: A on the controller clip-on can say yes when I ask you something, for the same short list as the Bluetooth controller.
+- 2026-12-28: There's a Gadget studio on your phone, under More, then Workshop. Pick the parts and it makes the case, the wiring and the build steps to match. Your shortcut pad's in there already.
+- 2026-12-28 JARVIS_HUB_ACTIONS: Tell me what you want to make, like a gadget with a screen and a dial, and I start it in the Gadget studio from those parts, with its case, wiring and build steps.
+- 2026-12-28 DRIVE_MODE: Plug your Nunchuk into your phone and it moves round the hub app. The stick moves a highlight, Z opens it, C goes back and holding C opens More. On the Wall tab it still works the wall.
 - 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
 - 2026-12-29: There's an Android app of your own for the hub, to put on your phone from the laptop with Android Studio. It opens the hub full screen, with a login of its own that you can end from Security on your phone's page.
 - 2026-12-29: The app has a widget for your home screen: your next train with its platform and when to leave, then what's on today. It hides everything while guests are here, and it never wakes your phone to ask.
@@ -332,8 +340,35 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 DOG_LOG: Tell me I've fed the dogs, or we took the dogs out, and I note it. Then ask, has anyone fed the dogs?
 - 2026-12-29: The build list on the wall shows what's planned as well as what's waiting. Ask me what's next on the build list and I read you the next one.
 - 2026-12-29 JARVIS_VOICE: Ask me out loud to change something, and two quick rising notes mean it worked and two lower ones mean it didn't, as well as my words. Ask from your phone and the room stays quiet.
+- 2026-12-29: You can set up a Pico by plugging it into your phone. No laptop. The Gadgets page puts everything on it, MicroPython included.
+- 2026-12-29: Say show me what needs me, and the TV shows your inbox. Say show me my bedroom, and it shows your room with the lamps as they are now.
+- 2026-12-29: The TV has a new look. Your places are along the top, with four picture tiles and the page's own tabs along the bottom. The left and right bumpers change place, and Y opens your inbox.
+- 2026-12-29: The hub app has a new look. Nine places are along the top, and you swipe between them. At the bottom are Home, your inbox, me, and a Menu with every page in it.
+- 2026-12-29: The top of each place in the hub app is a picture with the one thing to know. Tap it to open it up. On Travel you can drag your train along the line and see when you'd be where.
+- 2026-12-29: The hub app's Home has one line of what needs you, and your lamp and what's playing are there to tap. I only listen while you hold my button.
+- 2026-12-29 DRIVE_MODE: Your Nunchuk works the new TV look by itself. Hold Z and lean for the next place along the top. The places light up under a mouse or the Nunchuk's pointer too, and a click opens one.
+- 2026-12-29: One command on the server tries a whole backup: it brings everything back into a private folder, checks it and deletes it. Another gets a new machine ready if this one ever dies.
+- 2026-12-29: An old phone or tablet can be a little hub screen, with the time, what's on and six big buttons you choose. On your phone, open Gadgets, tap Add a gadget, and type its code on the old one. Its switch is off to begin with.
+- 2026-12-29: The hub app fills a tablet's or a laptop's screen now, with all nine places along the top and two columns, instead of a strip down the middle.
+- 2026-12-29 DRIVE_MODE: Your robot can go round a room by itself. On the drive screen open the menu and pick Let it drive itself. It turns away from what its distance sensor hears, and stops after three minutes or when you touch anything.
+- 2026-12-29: With the bench camera on, I can find your breadboard with a Pico and wires on it more often, and find it again after it's moved on a messy table. One end of the board has to be in view.
+- 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
+- 2026-12-29 HUB: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
+- 2026-12-29 JARVIS_HUB_ACTIONS: The Gadget studio can draw a two-wheeled robot now, with a holder for a spare phone as its eyes. Say "make me a robot" and I'll start it. No body has been printed yet.
+- 2026-12-29 HUB: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out. Then say make it 5 millimetres taller.
+- 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.
+- 2026-12-29 DRIVE_MODE: If the robot's camera phone slips onto its side, tap Turn picture on the drive screen until it's the right way up. It works from wherever you're driving.
+- 2026-12-29: The hub app's Security page starts with a small picture of whether the hub's locked down, how many devices are logged in and what expires first. Lockdown is the last line on it: tap it for the button.
+- 2026-12-29: You can see a train on the map on your phone now. On the hub app's Travel page, tap Map for your next train or your last journey, or look one up in Any train and tap On the map. It shows its stops, where it is and how late it was.
+- 2026-12-29: Signing in to Spotify is a small popup on the hub app now, under Watch and play, then Listen. It says Signed in with a tick, or shows one clear button to sign in, and the old sign-in page is gone.
+- 2026-12-29: The Switches and Settings pages on the hub app are tiles now, so nearly all of each fits on one screen. Tap a tile to open it, and each switch you can change has a real toggle beside it.
 - 2026-12-30 DRIVE_MODE: Drive mode has its own tile in Workshop on the wall.
 - 2026-12-30 HUB: Open the wall on your phone or tablet with Touch the wall, and its screen stays on.
+- 2026-12-30 DRIVE_MODE: With the robot's picture on the TV and the Nunchuk on your phone, the phone shows a small copy at the top. Tap it for full screen.
+- 2026-12-30: Find anything is at the top of the hub app's Menu, so you can search for a page, a reminder or a setting from wherever you are.
+- 2026-12-30: The Gadgets page on the hub app is tidier. Each gadget is one row with its picture and whether it's on; tap it to open its buttons, and tap a button to change it right there. The plus adds a gadget.
+- 2026-12-30: The hub app's Workshop page is tidier. The six studios are behind one wide Studios tile, with what you last worked on at the top of that page, and there's a tile for the Nunchuk. The tiny AI is hidden for now.
+- 2026-12-30: The night sky on the wall is one picture now, with the constellation, the moon, the planets and the space station all in it. The moon keeps its own close-up tab, and asking for the planets or the space station opens the one picture.
 
 ## Already told
 
@@ -421,38 +456,3 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-14: bash host/jarvis-logs.sh gathers my hearing settings, the wake report, ears's log and a summary of my answers log into one file for a chat with Claude, without your words unless you add --words, and prints how to download it. With MCP_HEARING=on in api/.env, Claude Code can read the numbers-only part itself.
 - 2026-12-15 JARVIS_EARS: When I ask before doing something, you can say yes, go ahead, out loud instead of typing it. It only counts in your voice, so I need voice ID on in ears.
 - 2026-12-15: The phone app's rebuilt. The bar is Home, Media, Wall and More, with me in the middle, and Home is live tiles: your next train, reminders, the weather, the bins and more. Tap one for its page. The old Server tab is More, the wand and trackpad are under Wall, and tapping a notification opens the page it's about. It counts which parts you open, never what's on them, so you can ask me what you actually use. The Deck, Dogs, Football and Party cards are gone.
-- 2026-12-27: Bank holidays are days off now. I don't wake you, the lights don't come up and your trains aren't watched. If you're working one, say I'm going in tomorrow, or cancel my day off tomorrow if you're working from home.
-- 2026-12-27: Drive mode can move a phone back and forth on a thread, with the starter kit's stepper motor. Say walk me through the trolley board and I'll take you through building it. It stops by itself at each end, and if it loses the hub.
-- 2026-12-28: When a replacement bus goes before the next train, Leave now picks whichever gets in first and says why.
-- 2026-12-28: On an office day the train home goes from the wall once your phone's back on the Wi-Fi. If I can't tell, it stays.
-- 2026-12-28: A on the controller clip-on can say yes when I ask you something, for the same short list as the Bluetooth controller.
-- 2026-12-28: There's a Gadget studio on your phone, under More, then Workshop. Pick the parts and it makes the case, the wiring and the build steps to match. Your shortcut pad's in there already.
-- 2026-12-28 JARVIS_HUB_ACTIONS: Tell me what you want to make, like a gadget with a screen and a dial, and I start it in the Gadget studio from those parts, with its case, wiring and build steps.
-- 2026-12-28 DRIVE_MODE: Plug your Nunchuk into your phone and it moves round the hub app. The stick moves a highlight, Z opens it, C goes back and holding C opens More. On the Wall tab it still works the wall.
-- 2026-12-29: You can set up a Pico by plugging it into your phone. No laptop. The Gadgets page puts everything on it, MicroPython included.
-- 2026-12-29: Say show me what needs me, and the TV shows your inbox. Say show me my bedroom, and it shows your room with the lamps as they are now.
-- 2026-12-29: The TV has a new look. Your places are along the top, with four picture tiles and the page's own tabs along the bottom. The left and right bumpers change place, and Y opens your inbox.
-- 2026-12-29: The hub app has a new look. Nine places are along the top, and you swipe between them. At the bottom are Home, your inbox, me, and a Menu with every page in it.
-- 2026-12-29: The top of each place in the hub app is a picture with the one thing to know. Tap it to open it up. On Travel you can drag your train along the line and see when you'd be where.
-- 2026-12-29: The hub app's Home has one line of what needs you, and your lamp and what's playing are there to tap. I only listen while you hold my button.
-- 2026-12-29 DRIVE_MODE: Your Nunchuk works the new TV look by itself. Hold Z and lean for the next place along the top. The places light up under a mouse or the Nunchuk's pointer too, and a click opens one.
-- 2026-12-29: One command on the server tries a whole backup: it brings everything back into a private folder, checks it and deletes it. Another gets a new machine ready if this one ever dies.
-- 2026-12-29: An old phone or tablet can be a little hub screen, with the time, what's on and six big buttons you choose. On your phone, open Gadgets, tap Add a gadget, and type the code it gives you on the old one. It has a switch of its own, off to begin with.
-- 2026-12-29: The hub app fills a tablet's or a laptop's screen now, with all nine places along the top and two columns, instead of a strip down the middle.
-- 2026-12-29 DRIVE_MODE: Your robot can go round a room by itself. On the drive screen open the menu and pick Let it drive itself. It turns away from what its distance sensor hears, and stops after three minutes or when you touch anything.
-- 2026-12-29: With the bench camera on, I can find your breadboard with a Pico and wires on it more often, and find it again after it's moved on a messy table. One end of the board has to be in view.
-- 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
-- 2026-12-29 HUB: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
-- 2026-12-29 JARVIS_HUB_ACTIONS: The Gadget studio can draw a two-wheeled robot now, with a holder for a spare phone as its eyes. Say "make me a robot" and I'll start it. No body has been printed yet.
-- 2026-12-29 HUB: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out, and you can say make it 5 millimetres taller.
-- 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.
-- 2026-12-29 DRIVE_MODE: If the robot's camera phone slips onto its side, tap Turn picture on the drive screen until it's the right way up. It works from wherever you're driving.
-- 2026-12-30 DRIVE_MODE: With the robot's picture on the TV and the Nunchuk on your phone, the phone shows a small copy at the top. Tap it for full screen.
-- 2026-12-29: The hub app's Security page starts with a small picture of whether the hub's locked down, how many devices are logged in and what expires first. Lockdown is the last line on it: tap it for the button.
-- 2026-12-29: You can see a train on the map on your phone now. On the hub app's Travel page, tap Map for your next train or your last journey, or look one up in Any train and tap On the map. It shows its stops, where it is and as of when, and for your last journey when it got in and how late.
-- 2026-12-29: Signing in to Spotify is a small popup on the hub app now, under Watch and play, then Listen. It says Signed in with a tick, or shows one clear button to sign in, and the old sign-in page is gone.
-- 2026-12-29: The Switches and Settings pages on the hub app are tiles now, so nearly all of each fits on one screen. Tap a tile to open it, and each switch you can change has a real toggle beside it.
-- 2026-12-30: Find anything is at the top of the hub app's Menu, so you can search for a page, a reminder or a setting from wherever you are.
-- 2026-12-30: The Gadgets page on the hub app is tidier. Each gadget is one row with its picture and whether it's on; tap it to open its buttons, and tap a button to change it right there. Each has its own key cap, and a stick or D-pad is one button that opens to its ways. Bluetooth controllers and the wall's menu are two small dropdowns at the top, and the plus adds a gadget.
-- 2026-12-30: The hub app's Workshop page is tidier. The six studios are behind one wide Studios tile, with what you last worked on at the top of that page, and there's a tile for the Nunchuk. A small button by the title starts a project, Print says what's printing in a line, your models are picture tiles, and Add a note is at the top of the Log. The tiny AI is hidden in the app for now.
-- 2026-12-30: The night sky on the wall is one picture now, with the constellation, the moon, the planets and the space station all in it. The moon keeps its own close-up tab, and asking for the planets or the space station opens the one picture.
