@@ -59,7 +59,7 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   jarvisLight: "off",
   room: "off",
   door: "off",
-  sensors: "off", picoGadgets: "off", driveMode: "off",
+  sensors: "off", picoGadgets: "off", driveMode: "off", jarvisDrives: "off",
   dogLog: "kept",
   deckbuilder: "kept",
   houseSounds: "off",
