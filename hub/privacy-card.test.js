@@ -60,6 +60,8 @@ test("the yes names the store and what goes, and Jarvis's says he does it at his
   assert.equal(forgetAnswer(500, "<html>"), "Couldn't forget it: the API replied 500.");
 });
 
+const inside = (/** @type {any} */ row) => row.children[0];
+
 function fakeDom() {
   /** @type {any[]} */
   const made = [];
@@ -92,7 +94,7 @@ test("a Forget button shows only where the API says yes; it asks first, and only
   });
   await showPrivacy(section, true, { fetch: fetcher, confirm: (text) => (questions.push(text), answer), dayOf });
   assert.equal(section.hidden, false);
-  const rows = parts[".privacy-list"].children;
+  const rows = parts[".privacy-list"].children.map(inside);
   assert.equal(rows.length, 3);
   const buttons = rows.map((/** @type {any} */ row) => row.children.find((/** @type {any} */ kid) => kid.className === "privacy-forget"));
   assert.deepEqual(buttons.map((/** @type {any} */ one) => one !== undefined), [true, false, false]);
@@ -103,7 +105,7 @@ test("a Forget button shows only where the API says yes; it asks first, and only
   await buttons[0].handlers.click();
   assert.equal(questions.length, 2);
   assert.deepEqual(asked.slice(1), ['POST /api/privacy/dogs/forget {"yes":"dogs"} {"content-type":"application/json"}', "GET /api/privacy"]);
-  const after = parts[".privacy-list"].children;
+  const after = parts[".privacy-list"].children.map(inside);
   assert.deepEqual([after[0].children.at(-1).textContent, after[1].children.some((/** @type {any} */ kid) => kid.textContent === "Forgotten."), parts[".privacy-status"].textContent], ["Forgotten.", false, ""], "under the row he pressed, not at the foot of a long list");
 });
 
@@ -127,7 +129,7 @@ test("the card has a page inside Security, hidden until the features list says p
   for (const name of ["wall.css", "style.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const own = (css.match(/\.privacy-[a-z]+/g) ?? []).filter((one, i, all) => all.indexOf(one) === i).sort();
-    assert.deepEqual(own, name === "wall.css" ? [] : [".privacy-forget", ".privacy-list", ".privacy-row", ".privacy-why"]);
+    assert.deepEqual(own, name === "wall.css" ? [] : [".privacy-list", ".privacy-much", ".privacy-row", ".privacy-why"]);
   }
 });
 
@@ -159,7 +161,7 @@ test("the phone's own copy only says Forgotten once it's gone", async () => {
   let routes = ["/api/trains"];
   const phone = { held: async () => ({ routes, oldest: null }), forget: async () => void (clears ? (routes = []) : null) };
   const fetcher = /** @type {typeof fetch} */ (async () => new Response(JSON.stringify(fixture), { status: 200 }));
-  const last = () => parts[".privacy-list"].children.at(-1);
+  const last = () => inside(parts[".privacy-list"].children.at(-1));
   const press = () => last().children.find((/** @type {any} */ kid) => kid.className === "privacy-forget").handlers.click();
   await showPrivacy(section, true, { fetch: fetcher, confirm: () => true, dayOf, phone });
   await press();
@@ -174,8 +176,8 @@ test("the phone's own copy only says Forgotten once it's gone", async () => {
     let looks = 0;
     const odd = { held: async () => (part === "held" && looks++ > 0 ? broken() : { routes: ["/api/trains"], oldest: null }), forget: part === "forget" ? broken : async () => undefined };
     await showPrivacy(other.section, true, { fetch: fetcher, confirm: () => true, dayOf, phone: odd });
-    await other.parts[".privacy-list"].children.at(-1).children.find((/** @type {any} */ kid) => kid.className === "privacy-forget").handlers.click();
-    assert.match(other.parts[".privacy-list"].children.at(-1).children.at(-1).textContent, /^Couldn't forget it: /, `a browser whose ${part} fails`);
+    await inside(other.parts[".privacy-list"].children.at(-1)).children.find((/** @type {any} */ kid) => kid.className === "privacy-forget").handlers.click();
+    assert.match(inside(other.parts[".privacy-list"].children.at(-1)).children.at(-1).textContent, /^Couldn't forget it: /, `a browser whose ${part} fails`);
   }
 });
 
@@ -191,4 +193,14 @@ test("what came of a Forget stays under its row when the list is read again by i
   assert.match(row().textContent, /Couldn't forget it: The file couldn't be removed\.$/);
   await page.pass(310_000, 10_000);
   assert.doesNotMatch(row().textContent, /Couldn't forget it/);
+});
+
+test("each store is one closed line with its name and how many, and one he opened stays open when the list is read again", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#privacy" });
+  const folds = () => page.byId("privacy").querySelectorAll("details");
+  assert.deepEqual(folds().slice(0, 3).map((/** @type {any} */ one) => [one.querySelector("summary").textContent, one.open]), [["The dog log2 entries", false], ["The diaryNot counted", false], ["Jarvis's answer logNot counted", false]]);
+  assert.match(folds()[0].textContent, /When the dogs were fed.*Kept: 8 days/);
+  folds()[0].open = true;
+  await page.pass(301_000, 10_000);
+  assert.deepEqual(folds().slice(0, 2).map((/** @type {any} */ one) => one.open), [true, false]);
 });
