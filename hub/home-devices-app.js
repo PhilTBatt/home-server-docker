@@ -5,6 +5,8 @@ import { daySpans, guestName, hoursWords, isFresh, londonNow, nowPercent } from 
 import { useWords } from "./wall-explorer.js";
 
 export const hereShown = 7;
+export const noneSeenWords = "No devices seen yet. The scout, a small script on the server, looks every 5 minutes.";
+export const noneFoundWords = "No devices yet. The scout, a small script on the server, finds them: it looks every 5 minutes once its timer is on. To start it, follow \"Installing it\" under \"Every device\" in the README.";
 export const offersNote = "Found by the explorer. None of these are wired up yet.";
 
 /**
@@ -60,7 +62,7 @@ export function devicesAppView(page, options) {
   const hereMore = here.slice(hereShown);
   const awayCount = Math.max(0, page.counts.known - page.counts.online);
   return {
-    counts: page.scout.state === "ok" ? `${page.counts.online} here now · ${awayCount} away` : `${page.counts.known} known · here now not known`,
+    counts: page.counts.known === 0 ? "" : page.scout.state === "ok" ? `${page.counts.online} here now · ${awayCount} away` : `${page.counts.known} known · here now not known`,
     fresh: fresh.map((device) => ({
       id: device.id,
       name: device.name,
@@ -74,7 +76,7 @@ export function devicesAppView(page, options) {
     moreLabel: hereMore.length === 0 ? "" : `Show ${hereMore.length} more: ${hereMore.slice(0, 3).map((one) => one.name).join(", ")}${hereMore.length > 3 ? " and others" : ""}`,
     away,
     unknown,
-    empty: page.devices.length === 0 ? (page.scout.state === "failed" ? "No devices yet: the scout hasn't looked." : "No devices seen yet.") : "",
+    empty: page.devices.length > 0 ? "" : page.scout.state === "ok" ? noneSeenWords : page.scout.why === null || page.scout.why.startsWith("The scout hasn't run yet") ? noneFoundWords : `No devices yet. ${page.scout.why}.`,
   };
 }
 

@@ -189,3 +189,28 @@ test("on a wide screen the house map, the day's map and Jarvis's sheet are never
   assert.match(ruleOf("  .daymap-map", across), /max-height: calc\(100dvh - 330px\);/);
   assert.match(ruleOf("  .bottom > #talk-sheet", across), /max-width: 40rem;/);
 });
+
+test("an empty status line in a card takes no room and stays there for a screen reader", () => {
+  assert.match(ruleOf("\n.card"), /gap: 4px;/);
+  assert.match(ruleOf(".card > .small:empty"), /margin: 0 0 -4px;/);
+  assert.doesNotMatch(ruleOf(".card > .small:empty"), /display|visibility/);
+});
+
+test("the wand's line sits just over Open with room for two lines, so nothing jumps", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="wand-pointing"[^\n]*\n\s*<p id="wand-status"[^\n]*\n\s*<button id="wand-open"/);
+  assert.match(ruleOf("#wand-status"), /min-height: 3em;/);
+});
+
+test("a card that repeats its page's name says it to a screen reader only", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const id of ["gadgets-heading", "privacy-heading"]) assert.match(html, new RegExp(`id="${id}" class="lib-hidden-label"`));
+});
+
+test("the parts drawer's gaps are even, the log's Show lines up, and the wake-up light's state stands apart", () => {
+  assert.match(ruleOf("\n.parts-find"), /margin-bottom: 8px;/);
+  assert.match(ruleOf(".parts-form > .small:not(:empty)"), /margin: 0 0 12px;/);
+  assert.match(ruleOf(".parts-form > .small:empty"), /margin: 0;/);
+  assert.match(ruleOf(".worklog-tools > select"), /margin: 0;/);
+  assert.match(ruleOf("#wake-state:not(:empty)::before"), /content: "\\00b7 ";/);
+});

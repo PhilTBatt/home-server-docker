@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { damagedWords, filtered, isPart, isPartsView, partBody, partDetail, pickCode, summaryText, unreadWords } from "./parts-card.js";
+import { damagedWords, filtered, isPart, isPartsView, noneFitsWords, partBody, partDetail, pickCode, summaryText, unreadWords } from "./parts-card.js";
 
 const fixture = {"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500};
 
@@ -141,4 +141,26 @@ test("Scan tapped twice opens one camera", async () => {
   page.byId("parts-scan").click();
   await page.settle();
   assert.equal(cameras, 1);
+});
+
+test("a search nothing fits says so, and typing clears what was said before but never why the drawer couldn't be read", async () => {
+  const { offline, openPage } = await import("./page-rig.js");
+  const { pageEvent } = await import("./page-dom.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("parts");
+  const type = (/** @type {string} */ words) => {
+    /** @type {any} */ (page.byId("parts-filter")).value = words;
+    page.byId("parts-filter").dispatchEvent(pageEvent("input", {}));
+  };
+  page.byId("parts-status").textContent = "Couldn't look it up: it's busy.";
+  type("zzzz");
+  assert.deepEqual([page.text("parts-none"), page.text("parts-status"), page.byId("parts-list").children.length], [noneFitsWords, "", 0]);
+  type("");
+  assert.equal(page.text("parts-none"), "");
+  assert.ok(page.byId("parts-list").children.length > 0);
+  page.replies["/api/parts"] = offline;
+  await page.pass(6 * 60_000, 60_000);
+  type("zzzz");
+  assert.deepEqual([page.text("parts-none"), page.text("parts-status")], [noneFitsWords, "Couldn't reach the API."]);
 });

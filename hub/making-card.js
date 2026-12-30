@@ -23,6 +23,18 @@ export const offWords = "Those can't be read just now, or that part of the hub i
 export const deleteWords = "Delete this project";
 export const unsavedWords = halfTypedWords;
 /** @type {Readonly<Partial<Record<ThingKind, string>>>} */
+/** @type {Readonly<Record<ThingKind, string>>} */
+export const noneYetWords = {
+  "design": "No designs yet. Make one in the Design studio, in Workshop.",
+  "robot": "No robots yet. Make one in the Robotics studio, in Workshop.",
+  "circuit": "No circuits yet. Make one in the Circuit studio, in Workshop.",
+  "pc": "No PC builds yet. Make one in the PC studio, in Workshop.",
+  "model": "No models yet. Add one in Workshop, under Models.",
+  "print": "No past prints yet. One shows here once the printer has finished it.",
+  "to-print": "Nothing to print yet. Add something in Workshop, under Print.",
+  "log": "No log entries yet. Add one in Workshop, under Log.",
+  "repo": "No code of yours found on GitHub yet. Make a repo there first.",
+};
 const whichWords = { "pc": "Which PC build?", "to-print": "Which thing to print?", "repo": "Which project of yours on GitHub?" };
 
 /** @type {Deps | null} */
@@ -367,7 +379,7 @@ async function pickThing(kind) {
   }
   const left = things.filter((one) => !holds(project, one));
   if (left.length === 0) {
-    status.textContent = things.length > 0 ? "They're all in this project already." : isOff(answer.reply) ? offWords : "There's none of those yet.";
+    status.textContent = things.length > 0 ? "They're all in this project already." : isOff(answer.reply) ? offWords : noneYetWords[kind];
     return;
   }
   const now = Date.now();

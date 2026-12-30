@@ -821,13 +821,14 @@ const places = createPlaces({ flags: () => knownFeatures, gone: () => levels.all
 const turns = createTurns({ area: dashboard, levels, row: places, drawn: pageDrawn });
 /** @type {import("./app-home.js").Playing | null} */
 let playingNow = null;
+const cardShows = (/** @type {string} */ card) => knownFeatures !== null && cardOn(card, knownFeatures, levels.allGone());
 /** @type {number | null} */
 let inboxCount = null;
-const tops = createTops({ leads: () => leads.now(), view: () => levels.now().view, seen: tileSeen, playing: () => playingNow, messages: () => (knownFeatures?.phoneInbox === true ? inboxCount : 0) });
+const tops = createTops({ leads: () => leads.now(), view: () => levels.now().view, seen: tileSeen, playing: () => playingNow, messages: () => (knownFeatures?.phoneInbox === true ? inboxCount : 0), on: cardShows });
 const home = createHome({
   leads: () => leads.now(),
   seen: tileSeen,
-  on: (card) => knownFeatures !== null && cardOn(card, knownFeatures, levels.allGone()),
+  on: cardShows,
   playing: () => playingNow,
   go: goTo,
   open: openTile,
@@ -1414,7 +1415,7 @@ function drawDevicesApp() {
   devicesApp.screen = { kind: "list" };
   const view = devicesAppView(page, { now, later: devicesApp.later });
   /** @type {HTMLElement[]} */
-  const parts = [dvaMade("p", "dva-counts", view.counts)];
+  const parts = view.counts === "" ? [] : [dvaMade("p", "dva-counts", view.counts)];
   for (const fresh of view.fresh) {
     const card = dvaMade("article", "dva-new");
     card.setAttribute("aria-label", "New device");
