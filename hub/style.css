@@ -6819,6 +6819,30 @@ dialog::backdrop {
   padding: 0;
 }
 
+#known-list:empty,
+.cpg-list:empty + .fold {
+  display: none;
+}
+
+.shared-row:last-child {
+  border-bottom: none;
+}
+
+.card.shared-none {
+  padding: 0 2px;
+  border: none;
+  background: none;
+}
+
+.shared-none > .card-label {
+  display: none;
+}
+
+.shared-row > .when {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .shared-row {
   padding: 8px 0;
   border-bottom: 1px solid var(--line);

@@ -4,7 +4,10 @@ import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { openPage, replied } from "./page-rig.js";
+import { inboxFirst } from "./phone-inbox-card.js";
 import { phrasesFirst } from "./phrases-card.js";
+import { routinesFirst } from "./routines-card.js";
+import { sharedFirst } from "./shared-card.js";
 
 const options = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => page.byId("pick-options").children;
 
@@ -137,4 +140,32 @@ test("with nothing shared yet the card says how to share, and one that can't be 
   assert.equal(broken.shown("shared-card"), true);
   assert.ok(!broken.shown("shared-empty") || broken.text("shared-empty") !== empty);
   assert.match(broken.text("shared-status"), /^Couldn't load the shared things: /);
+});
+
+test("a full inbox, a lot of shared things and a lot of routines each show their first few with See all, and shut again", async () => {
+  const good = pageReplies();
+  const id = (/** @type {number} */ at) => at.toString(16).padStart(8, "0");
+  const many = (/** @type {string} */ path, /** @type {string} */ list, /** @type {number} */ count) => ({ ...good[path], [list]: Array.from({ length: count }, (_, at) => ({ ...good[path][list][0], id: id(at) })) });
+  const page = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/inbox": many("/api/inbox", "items", 20), "/api/shared": many("/api/shared", "items", 12), "/api/routines": many("/api/routines", "routines", 9) } });
+  for (const [where, name, first, all] of /** @type {const} */ ([["inbox", "inbox", inboxFirst, 20], ["inbox", "shared", sharedFirst, 12], ["routines", "routines", routinesFirst, 9]])) {
+    await page.open(`jarvis/${where}`);
+    const rows = () => page.byId(`${name}-list`).children.length;
+    assert.deepEqual([rows(), page.text(`${name}-all`)], [first, `See all ${all}`], name);
+    await page.click(`${name}-all`);
+    await page.pass(61_000);
+    assert.deepEqual([rows(), page.text(`${name}-all`)], [all, "Show fewer"], `${name}: a refresh leaves it open`);
+    await page.click(`${name}-all`);
+    assert.equal(rows(), first, name);
+  }
+});
+
+test("with nothing shared the card is one plain line, and it's a card again once there's something", async () => {
+  const good = pageReplies();
+  const page = await openPage({ features: { shared: true }, replies: { ...good, "/api/shared": { ...good["/api/shared"], items: [] } } });
+  await page.open("jarvis/inbox");
+  const bare = () => page.byId("shared-card").classList.contains("shared-none");
+  assert.equal(bare(), true);
+  page.replies["/api/shared"] = good["/api/shared"];
+  await page.pass(61_000);
+  assert.equal(bare(), false);
 });

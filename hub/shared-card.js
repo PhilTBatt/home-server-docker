@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad, sayWrong } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
 
 export const sharedTitleMost = 120;
 export const sharedTextMost = 500;
@@ -116,7 +117,7 @@ export function sharedLine(item) {
  * @returns {string}
  */
 export function sharedEmptyWords(list) {
-  return list.guest === true ? "Hidden while the hub's in guest mode." : "Nothing shared yet. In any app, tap Share and pick Home Hub: a link or some words land here, and on the wall if you like.";
+  return list.guest === true ? "Hidden while the hub's in guest mode." : "Nothing shared yet: tap Share and pick Home Hub.";
 }
 
 /**
@@ -290,11 +291,19 @@ function rowOf(item) {
   return row;
 }
 
+export const sharedFirst = 3;
+/** @type {SharedList | null} */
+let latest = null;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+
 /**
  * @param {SharedList} list
  */
 function showList(list) {
-  part("shared-list").replaceChildren(...list.items.map(rowOf));
+  latest = list;
+  part("shared-list").replaceChildren(...(seeAll?.shown(list.items) ?? list.items).map(rowOf));
+  part("shared-card").classList.toggle("shared-none", list.items.length === 0);
   const empty = part("shared-empty");
   empty.textContent = sharedEmptyWords(list);
   empty.hidden = list.items.length > 0;
@@ -347,6 +356,7 @@ export function showSharedCard(on) {
   part("shared-card").hidden = !on;
   if (!on || wired) return;
   wired = true;
+  seeAll = createSeeAll(part("shared-all"), { most: sharedFirst, all: (total) => `See all ${total}`, redraw: () => latest !== null && showList(latest) });
   part("shared-wall").addEventListener("click", async () => {
     part("shared-status").textContent = await showSharedOnWall();
   });

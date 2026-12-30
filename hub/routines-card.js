@@ -1,6 +1,7 @@
 // @ts-check
 import { createHalfTyped, halfTypedWords } from "./half-typed.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -224,7 +225,7 @@ export function routineLines(routine) {
 export function routinesNote(view) {
   if (view.damaged === true) return damagedWords;
   if (view.routines.length === 0) return `No routines yet. Ask Jarvis to make one, like "when I say I'm heading out, end the morning and keep the trains up". Up to ${view.most}.`;
-  return `${view.routines.length} of ${view.most}. Say a routine's name in the room and Jarvis does its steps in turn, or set a time and he starts it himself. Ask him to change or remove one.`;
+  return `${view.routines.length} of ${view.most}. Say its name, or ask Jarvis to change it.`;
 }
 
 /**
@@ -366,15 +367,22 @@ function showNext(view) {
   );
 }
 
+export const routinesFirst = 6;
+/** @type {RoutinesView | null} */
+let latest = null;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+
 /**
  * @param {RoutinesView} view
  */
 function showView(view) {
+  latest = view;
   part("routines-status").textContent = routinesNote(view);
   part("routines-said").textContent = "";
   showNext(view);
   part("routines-list").replaceChildren(
-    ...view.routines.map((routine) => {
+    ...(seeAll?.shown(view.routines) ?? view.routines).map((routine) => {
       const lines = routineLines(routine);
       const item = document.createElement("li");
       item.className = "row";
@@ -417,6 +425,7 @@ export async function loadRoutines() {
       if (response.status === 403) {
         part("routines-said").textContent = "";
         for (const list of ["routines-next", "routines-list"]) part(list).replaceChildren();
+        seeAll?.shown([]);
       }
       return response.status === 403;
     }
@@ -444,6 +453,7 @@ export function showRoutines(on, sheets) {
   if (!on || wired) return;
   wired = true;
   opener = sheets;
+  seeAll = createSeeAll(part("routines-all"), { most: routinesFirst, all: (total) => `See all ${total}`, redraw: () => latest !== null && showView(latest) });
   part("routines-days").addEventListener("change", () => {
     part("routines-at-row").hidden = !timed(/** @type {HTMLSelectElement} */ (part("routines-days")).value);
   });

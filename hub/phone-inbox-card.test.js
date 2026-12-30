@@ -42,7 +42,7 @@ test("the words go in only as text, clearing asks first, and the card is wired i
 });
 
 test("clearing the inbox says whether it worked, why not, or that the API couldn't be reached, and a read straight after doesn't wipe that", async () => {
-  const element = () => ({ hidden: false, textContent: "", press: () => {}, replaceChildren() {}, append() {}, addEventListener(/** @type {string} */ _name, /** @type {() => void} */ run) { this.press = run; } });
+  const element = () => ({ hidden: false, textContent: "", press: () => {}, setAttribute() {}, replaceChildren() {}, append() {}, addEventListener(/** @type {string} */ _name, /** @type {() => void} */ run) { this.press = run; } });
   /** @type {Record<string, ReturnType<typeof element>>} */
   const page = {};
   const was = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch };
