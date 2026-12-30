@@ -81,7 +81,6 @@ test("every tool's answer goes through that one cleaner: no file writes an answe
     ["get_station_board", { station: "GGG" }],
     ["get_tram_radar", {}],
     ["get_rail_radar", {}],
-    ["get_reach_map", {}],
     ["get_disruptions", {}],
     ["get_train_lines", { view: "map" }],
     ["get_train_share_link", {}],

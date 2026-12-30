@@ -55,7 +55,6 @@ const night = (more: Partial<GoodnightPage> = {}): GoodnightPage => ({ kind: "go
 
 const full = (now: string | null, more: DaymapParts = {}): DaymapParts => ({
   map: async () => wholeOf(officeDay, now),
-  work: "work",
   calendar: async () => calendarOf(standUp, review, football),
   commute: async (_now, month) => commuteOf([journey("2026-05-11"), journey("2026-05-08"), journey(day)], month),
   stations: async () => ({ from: "Elmfield", to: "City station" }),
@@ -177,7 +176,7 @@ test("a phone that's gone quiet is said to have, and he's never said to be still
     const whole = wholeOf(stops, now, []);
     return { ...whole, view: { ...whole.view, drawing: last === null ? [] : [{ m: 0, x: 1, y: 1, k: "walk" as const }, { m: minute(last), x: 1, y: 1, k: "walk" as const }] } };
   };
-  const sub = async (stops: Stop[], now: string, last: string | null, name: string) => plain(said(await read({ map: async () => quietSince(stops, now, last), work: "work" }, now), name))?.[2];
+  const sub = async (stops: Stop[], now: string, last: string | null, name: string) => plain(said(await read({ map: async () => quietSince(stops, now, last) }, now), name))?.[2];
   const office: Stop[] = [["home", "Home", "00:00", "07:32"], ["work", "The office", "08:32", null]];
   assert.equal(await sub(office, "13:00", "11:00", "The office"), "You\u2019re still there.");
   assert.equal(await sub(office, "13:01", "11:00", "The office"), "Your phone last said so at 11:00.");
@@ -217,16 +216,16 @@ test("another place he went is a bit of its own, and only the four that matter m
 });
 
 test("hours away in the middle of an office day aren't counted as hours there, and a lunch is", async () => {
-  const split: Stop[] = [["home", "Home", "00:00", "08:00"], ["work", "The office", "09:20", "10:00"], ["shop", "The Old Mill", "10:50", "15:30"], ["work", "The office", "16:10", "17:00"], ["home", "Home", "18:00", null]];
-  assert.equal(plain(said(await read(full("21:40", { map: async () => wholeOf(split, "21:40", []) }), "21:40"), "The office"))?.[1], "1 h 30");
-  assert.equal(plain(said(await read(full("16:20", { map: async () => wholeOf(split, "16:20", []) }), "16:20"), "The office"))?.[1], "50 min so far");
+  const split: Stop[] = [["home", "Home", "00:00", "08:00"], ["work", "The office", "09:00", "12:10"], ["shop", "The Old Mill", "12:50", "14:30"], ["work", "The office", "15:10", "17:00"], ["home", "Home", "18:00", null]];
+  assert.equal(plain(said(await read(full("21:40", { map: async () => wholeOf(split, "21:40", []) }), "21:40"), "The office"))?.[1], "5 hours");
+  assert.equal(plain(said(await read(full("16:20", { map: async () => wholeOf(split, "16:20", []) }), "16:20"), "The office"))?.[1], "4 h 20 so far");
   assert.equal(plain(said(await read(full("21:40"), "21:40"), "The office"))?.[1], "9 hours");
 });
 
-test("the office is his longest weekday stay when no work place is set, and never at a weekend or for a short one", async () => {
-  assert.equal((await read(full("21:40", { work: null }), "21:40")).tabs[1].name, "The office");
+test("the office is his longest weekday stay, and never at a weekend or for a short one", async () => {
+  assert.equal((await read(full("21:40"), "21:40")).tabs[1].name, "The office");
   const short: Stop[] = [["home", "Home", "00:00", "10:00"], ["shop", "The Old Mill", "10:20", "11:00"], ["home", "Home", "11:20", null]];
-  const page = await read(full("21:40", { work: null, map: async () => wholeOf(short, "21:40", []), calendar: async () => calendarOf(), commute: async () => commuteOf([]) }), "21:40");
+  const page = await read(full("21:40", { map: async () => wholeOf(short, "21:40", []), calendar: async () => calendarOf(), commute: async () => commuteOf([]) }), "21:40");
   assert.deepEqual(page.tabs[0].body?.rows.map((row) => row[0]), ["Got there", "Left"]);
 });
 
@@ -256,7 +255,7 @@ test("with no trail the day is beads on a line; a trail that can't be read says 
 
 test("each tab is there only with something behind it, and one failing source takes its own tab and no other", async () => {
   assert.equal(daymapLook({}), undefined);
-  assert.equal(daymapLook({ work: "work", past: () => [] }), undefined);
+  assert.equal(daymapLook({ past: () => [] }), undefined);
   const only = await read({ goodnight: async () => night() }, "21:40");
   assert.deepEqual(only.tabs.map((tab) => tab.id), ["goodnight"]);
   const broken = await read(full("21:40", { commute: async () => { throw new Error("bad file"); }, events: () => { throw new Error("no"); }, goodnight: async () => { throw new Error("no"); } }), "21:40");
@@ -361,7 +360,7 @@ test("a day with nothing seen by the afternoon says what isn't known, and a cale
   assert.match(plain(said(await read(full("14:00", { calendar: async () => null }), "14:00"), "Train in"))?.[2], /I couldn\u2019t read your calendar\.$/);
 });
 
-test("with no work place set, an evening out isn't taken for the office", async () => {
+test("an evening out isn't taken for the office", async () => {
   const out: Stop[] = [["home", "Home", "00:00", "19:30"], ["arms", "Lakeside Arms", "19:45", null]];
   const page = await read({ map: async () => wholeOf(out, null, []), calendar: async () => calendarOf(event("Party", "20:00", "23:30")) }, "01:30", "2026-05-13");
   assert.deepEqual(page.tabs.map((tab) => tab.name), ["Party"]);

@@ -12,7 +12,6 @@ import { researchEnv } from "./research-claude.js";
 import { pageEnv } from "./wall-page-claude.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
-import { reachReadTools } from "./reach-tools.js";
 import { trainLinesReadTools, trainLinesWallTools } from "./train-lines-tools.js";
 
 test("the hub's MCP server is the built one mounted from mcp/, run with this Node, and its tools are named mcp__hub__ on the Agent SDK", () => {
@@ -38,7 +37,7 @@ test("an MCP server started by Jarvis himself gets the token and the actions set
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
   assert.equal(new Set(hubReadTools).size, hubReadTools.length, "each read tool once");
   for (const tool of hubReadTools) assert.match(tool, /^(?:(?:get|search)_[a-z_]+|bench_ask)$/, "a read tool only gets or searches, or looks through the bench's camera");
-  for (const tool of [...hubMusicReadTools, ...trainReadTools, ...railRadarReadTools, ...reachReadTools, ...trainLinesReadTools]) assert.ok(hubReadTools.includes(tool), tool);
+  for (const tool of [...hubMusicReadTools, ...trainReadTools, ...railRadarReadTools, ...trainLinesReadTools]) assert.ok(hubReadTools.includes(tool), tool);
   assert.ok(hubReadTools.every((tool) => !isHubAction(tool) && !hubNoYesTools.includes(tool)), "no read tool is an action or changes anything");
   assert.deepEqual(hubMusicReadTools, ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"]);
   assert.deepEqual(hubMusicControls, ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "party_skip_vote"]);
@@ -919,14 +918,6 @@ test("the train lines' tools come from their own list: get_train_lines is a read
 test("the rail radar's tools come from their own list and are read tools Jarvis may use with nothing asked, never actions", () => {
   assert.deepEqual(railRadarReadTools, ["get_rail_radar", "get_rail_stations"]);
   for (const tool of railRadarReadTools) {
-    assert.ok(hubReadTools.includes(tool), tool);
-    assert.ok(!hubActionTools.includes(tool) && !hubNoYesTools.includes(tool) && !hubWallTools.includes(tool), tool);
-  }
-});
-
-test("how far in an hour's tool comes from its own list and is a read tool Jarvis may use with nothing asked, never an action or a wall tool", () => {
-  assert.deepEqual(reachReadTools, ["get_reach_map"]);
-  for (const tool of reachReadTools) {
     assert.ok(hubReadTools.includes(tool), tool);
     assert.ok(!hubActionTools.includes(tool) && !hubNoYesTools.includes(tool) && !hubWallTools.includes(tool), tool);
   }

@@ -20,7 +20,6 @@ export type BitsFrom = {
   minute: number;
   over: boolean;
   whole: DayMapWhole | null;
-  work: string | null;
   calendar: CalendarDay | null;
   morning: CommuteJourney | null;
   evening: CommuteJourney | null;
@@ -76,8 +75,7 @@ function staysOf(whole: DayMapWhole | null): Stay[] {
   return whole === null ? [] : whole.view.stops.map((stop, index) => ({ id: whole.places[index] ?? "", name: stop.name, home: stop.home, from: stop.from, to: stop.to })).sort((a, b) => a.from - b.from);
 }
 
-function workStays(stays: Stay[], work: string | null, minute: number, day: string): Stay[] {
-  if (work !== null) return stays.filter((stay) => stay.id === work);
+function workStays(stays: Stay[], minute: number, day: string): Stay[] {
   if ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) return [];
   const totals = new Map<string, number>();
   for (const stay of stays) if (!stay.home && stay.from < workBefore) totals.set(stay.id, (totals.get(stay.id) ?? 0) + (stay.to ?? minute) - stay.from);
@@ -235,7 +233,7 @@ function homeBit(from: BitsFrom, stays: Stay[]): DayBit | null {
 export function bitsOf(from: BitsFrom): DayBit[] {
   const stays = staysOf(from.whole);
   const legs = from.whole?.legs ?? [];
-  const work = workStays(stays, from.work, from.minute, from.day);
+  const work = workStays(stays, from.minute, from.day);
   const office = officeBit(from, work);
   const lunch = lunchBit(from, work, stays, legs);
   const insideWork = (event: CalendarEvent) => {

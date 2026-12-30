@@ -4,7 +4,6 @@ import { diagnosticsEveryMs, diagnosticsRunning } from "./wall-diagnostics.js";
 import { circuitEveryMs, circuitGuided, circuitRunning } from "./wall-circuit.js";
 import { printerBusy, printerEveryMs, printerIdleEveryMs } from "./wall-printer.js";
 import { lapseEveryMs } from "./wall-lapse.js";
-import { reachWorking } from "./wall-reach.js";
 
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
@@ -292,7 +291,7 @@ export function framesASecond(frames, now) {
   return frames.filter((at) => now - at < 1000).length;
 }
 
-export const detailPages = ["train", "inbox", "myroom", "maze", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "model", "sensors", "timelapse"];
+export const detailPages = ["train", "inbox", "myroom", "maze", "server", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "today", "phone", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "departures", "map", "trams", "trainrun", "railradar", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "model", "sensors", "timelapse"];
 export const phoneEveryMs = 3_000;
 export const detailEveryMs = 30_000;
 export const trainRowsShown = 4;
@@ -305,7 +304,6 @@ export const detailKeptMs = 2 * detailEveryMs;
  */
 export function detailEvery(id, details) {
   if (id === "diagnostics" && diagnosticsRunning(details)) return diagnosticsEveryMs;
-  if (id === "reach" && reachWorking(details)) return phoneEveryMs;
   if (id === "circuit") return circuitRunning(details) || circuitGuided(details) ? circuitEveryMs : phoneEveryMs;
   if (id === "printer") return printerBusy(details) ? printerEveryMs : printerIdleEveryMs;
   if (id === "timelapse") return lapseEveryMs;

@@ -75,7 +75,6 @@ const builtPages = {
   trams: { from: ["wall-tram-radar", "page"], shows: "tmr-shown" },
   trainrun: { from: ["wall-trainrun", "samplePage"], shows: "tx-shown" },
   railradar: { from: ["wall-railradar", "page"], shows: "rr-shown" },
-  reach: { from: ["wall-reach", "page"], shows: "rch-shown" },
   traindiagram: { from: ["wall-trainlines", "diagram"], shows: "tln-shown" },
 };
 

@@ -166,7 +166,6 @@ const whoMayUse = {
     PUT /projects/:owner/:repo/next
     GET /rail-radar
     GET /rail-stations
-    GET /reach
     GET /recap /recap/sunday
     GET /reminders /reminders/due
     POST /reminders /reminders/:id/done /reminders/:id/snooze

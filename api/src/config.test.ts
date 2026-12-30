@@ -1604,17 +1604,6 @@ test("the station places come with the explorer and its box, and RAIL_RADAR is l
   for (const name of ["RAIL_RADAR", "RAIL_STATIONS"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
 
-test("REACH_MAP is left out unless set to on, isn't a switch chore, needs the journey search, and has TRAM_TIMETABLE keep the tram network for its tram legs", () => {
-  assert.ok(!("reach" in readConfig(complete)), "left out, the config is as it was");
-  const on = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", REACH_MAP: "on" };
-  assert.deepEqual(readConfig({ ...complete, ...on }).reach, { time: "08:00", from: "home", work: null, standIn: true });
-  assert.equal(readConfig({ ...complete, ...on, TRAM_TIMETABLE: "on" }).tramTimetable?.network, true);
-  assert.equal(readConfig({ ...complete, TRAM_TIMETABLE: "on" }).tramTimetable?.network, undefined, "without it the kept file is as it was");
-  assert.throws(() => readConfig({ ...complete, REACH_MAP: "on" }), /REACH_MAP \(on needs TRAIN_EXPLORER=on too/);
-  assert.throws(() => readConfig({ ...complete, ...on, REACH_TIME: "8am" }), /REACH_TIME/);
-  for (const name of ["REACH_MAP"]) assert.ok(!Object.values(switchKeys).includes(name), name);
-});
-
 test("the leave planner is left out until the nudge, the explorer, the tram timetable and LEAVE_PLACES are all there, gives the tram timetable its places' stops, and never stops a start", () => {
   const needs = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
   const off = readConfig({ ...complete, ...needs });

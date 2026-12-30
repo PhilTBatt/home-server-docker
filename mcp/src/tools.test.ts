@@ -10,7 +10,6 @@ import { tramRadarReadTools } from "./tram-radar-tools.js";
 import { trainShareTools } from "./train-share-tools.js";
 import { trainReadTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
-import { reachPath, reachReadTools } from "./reach-tools.js";
 import { leavePlanActionTools, leavePlanReadTools } from "./leave-plan-tools.js";
 import { listActionTools, listReadTools } from "./list-tools.js";
 import { printListActionTools, printListReadTools } from "./print-list-tools.js";
@@ -241,7 +240,7 @@ test("offers each tool once, the read tools first and in readPaths' order, every
   assert.ok(firstAction > 0);
   for (const name of names.filter((one) => /^(?:get|search)_/.test(one))) assert.ok(names.indexOf(name) < firstAction, `${name} is a read tool, so it comes before the actions`);
   assert.deepEqual(names.slice(firstAction, firstAction + Object.keys(actions).length), Object.keys(actions), "the hub's actions together, in order");
-  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...modelsReadTools, ...designReadTools, ...printListActionTools, ...printerReadTools, ...printerActionTools, ...designActionTools, ...circuitReadTools, ...circuitActionTools, ...pcReadTools, ...pcActionTools, ...forgeReadTools, ...forgeActionTools, ...lightReadTools, ...lightActionTools, ...sceneReadTools, ...sceneActionTools, ...doorReadTools, ...restartReadTools, ...doorActionTools, ...restartActionTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools, ...robotsReadTools, ...driveReadTools, ...robotsActionTools, ...driveActionTools]) assert.ok(names.includes(name), name);
+  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...modelsReadTools, ...designReadTools, ...printListActionTools, ...printerReadTools, ...printerActionTools, ...designActionTools, ...circuitReadTools, ...circuitActionTools, ...pcReadTools, ...pcActionTools, ...forgeReadTools, ...forgeActionTools, ...lightReadTools, ...lightActionTools, ...sceneReadTools, ...sceneActionTools, ...doorReadTools, ...restartReadTools, ...doorActionTools, ...restartActionTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools, ...robotsReadTools, ...driveReadTools, ...robotsActionTools, ...driveActionTools]) assert.ok(names.includes(name), name);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -377,7 +376,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, "get_five_a_side", ...modelsReadTools, ...printerReadTools, ...designReadTools, ...circuitReadTools, ...pcReadTools, ...forgeReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...makingReadTools, ...trainLinesReadTools, ...robotsReadTools, ...driveReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, "get_five_a_side", ...modelsReadTools, ...printerReadTools, ...designReadTools, ...circuitReadTools, ...pcReadTools, ...forgeReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...makingReadTools, ...trainLinesReadTools, ...robotsReadTools, ...driveReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
@@ -2216,20 +2215,6 @@ test("get_rail_radar and get_rail_stations ask GET /rail-radar and /rail-station
   assert.deepEqual(api.calls, ["GET /rail-radar", "GET /rail-stations"]);
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
   for (const name of railRadarReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
-});
-
-test("get_reach_map asks GET /reach, from home or work only, says it never gives a position, that names are untrusted, what it can miss and its switch, and is allowed ahead for Claude Code", async () => {
-  const api = fakeApi({ state: "ready" });
-  const { listTools, callTool } = await connect(api, false);
-  const tools = await listTools();
-  const reach = tools.find((one) => one.name === "get_reach_map");
-  for (const words of [/never gives a position/, /untrusted text/, /REACH_MAP is off/, /standIn is true: say they're made up/, /working/, /quicker than shown/, /guest: true/]) assert.match(reach?.description ?? "", words);
-  await callTool("get_reach_map", {});
-  await callTool("get_reach_map", { from: "work" });
-  assert.deepEqual(api.calls, ["GET /reach", "GET /reach?from=work"]);
-  assert.equal(reachPath({ from: "home" }), "/reach?from=home");
-  const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { allow: string[] } };
-  for (const name of reachReadTools) assert.ok(settings.permissions.allow.includes(`mcp__hub__${name}`), name);
 });
 
 test("get_disruptions asks GET /disruptions for today or tomorrow, says what the sources and the way round mean, that summaries are untrusted and its switch, and is allowed ahead for Claude Code", async () => {

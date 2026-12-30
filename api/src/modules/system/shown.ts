@@ -64,7 +64,6 @@ const shownSources = {
   trainJourneys: (config: Config) => config.trainExplorer?.journeys === true,
   trainShare: (config: Config) => config.trainExplorer !== undefined && config.trainShare !== undefined,
   railRadar: (config: Config) => config.railRadar !== undefined,
-  reach: (config: Config) => config.reach !== undefined,
   leavePlan: (config: Config) => config.leavePlan !== undefined && config.leave?.nudge === true,
   disruptions: (config: Config) => config.disruptions !== undefined,
   search: (config: Config) => config.search?.on === true,

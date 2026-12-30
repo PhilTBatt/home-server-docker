@@ -14,7 +14,6 @@ import { registerTrainShareReads } from "./train-share-tools.js";
 import { registerTrainReads, registerTrainWall } from "./train-tools.js";
 import { registerTrainWatch } from "./train-watch-tools.js";
 import { registerRailRadarReads } from "./rail-radar-tools.js";
-import { registerReachReads } from "./reach-tools.js";
 import { registerLeavePlanActions, registerLeavePlanReads } from "./leave-plan-tools.js";
 import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerPrintListActions, registerPrintListReads } from "./print-list-tools.js";
@@ -1238,7 +1237,6 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerTrainReads(server, get);
   registerTrainShareReads(server, get);
   registerRailRadarReads(server, get);
-  registerReachReads(server, get);
   registerLeavePlanReads(server, get);
   registerListReads(server, get);
   registerPrintListReads(server, get);

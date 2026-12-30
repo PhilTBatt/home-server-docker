@@ -11,7 +11,7 @@ import type { OpenWall } from "../trainexplorer/routes.js";
 import { connectionsOf, createGatherer, type SeenStop, type TrainConnection } from "./gather.js";
 import { createTrainPage, journeysRereadMs, journeysWall, refreshJourneys, trainPageDetails, wallPicks } from "./page.js";
 import { journeyRoutes, journeysOff, journeysPrivate, journeysWallOff, readJourneyBody } from "./routes.js";
-import { changeCheck, createJourneySearch, marked, defaultChangeMinutes, journeyMisses, planJourneys, planJourneysVia, reachFrom, readJourneyAsk, readSoonAsk, windowOf, type JourneyAsk } from "./search.js";
+import { changeCheck, createJourneySearch, marked, defaultChangeMinutes, journeyMisses, planJourneys, planJourneysVia, readJourneyAsk, readSoonAsk, windowOf, type JourneyAsk } from "./search.js";
 
 const day = "2026-03-10";
 const at = (minutes: number) => londonLocalMs(day, minutes);
@@ -198,18 +198,6 @@ test("what else calls there soon: trains leaving after you get in, nearest first
   for (const train of soon.trains) assert.equal(train.ok, train.gap >= 5);
   assert.ok(soon.trains.some((one) => !one.ok), "one leaving too soon to change is shown and marked");
   assert.ok(soon.trains.some((one) => one.destination === "Echo Bridge"));
-});
-
-test("everywhere reachable from one station, for the map of how far in an hour", async () => {
-  const time = clock(at(7 * 60));
-  const gatherer = createGatherer(standInClient(time.now), { now: time.now });
-  const gathered = await gatherer.gather({ from: "XAC", to: "XGL", window: { from: at(480), to: at(660) }, via: null });
-  const reach = reachFrom(gathered, "XAC", at(480), 5);
-  assert.ok(reach.has("XGL") && reach.has("XBJ"));
-  assert.equal(reach.get("XBJ")?.trips, 1);
-  assert.equal(reach.get("XGL")?.trips, 2);
-  assert.equal(reach.get("XBJ")?.name, "Bravo Junction");
-  assert.ok(!reach.has("XAC"));
 });
 
 test("on the wall: up to three options still to come, names, times and change checks only; the most recent thing put up wins", async () => {

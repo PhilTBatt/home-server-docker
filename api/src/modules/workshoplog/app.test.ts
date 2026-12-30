@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
-import { plainLogger, type QuietLogger } from "../../request-logs.js";
+import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { guideById } from "../guides/guides.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { binaryStl } from "../modellibrary/fixtures.js";
@@ -40,7 +40,7 @@ async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: 
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
   const lines = more.lines;
-  const app = await buildApp({ logger: lines === undefined ? false : ({ ...plainLogger, stream: { write: (line: string) => void lines.push(line) } } as QuietLogger), loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: lines === undefined ? false : ({ ...quietLogger, stream: { write: (line: string) => void lines.push(line) } } as QuietLogger), loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), benchBuildsFile: join(dir, "bench-builds.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   const tap = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) => app.inject({ method, url, headers: own, cookies: phone, ...(payload === undefined ? {} : { payload }) });
   const photo = (id: string, bytes: Buffer, headers: Record<string, string> = own, cookies: Record<string, string> | undefined = phone) => app.inject({ method: "POST", url: `/workshop-log/${id}/photos`, headers: { ...headers, "content-type": "image/jpeg" }, ...(cookies === undefined ? {} : { cookies }), payload: bytes });
   const read = async (url = "/workshop-log") => (await app.inject({ url, cookies: phone })).json();

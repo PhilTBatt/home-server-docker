@@ -17,7 +17,6 @@ import type { LookAsk, LookBody, LookReader, LookTab } from "../types.js";
 
 export type DaymapParts = {
   map?: (choice: "today" | "yesterday") => Promise<DayMapWhole>;
-  work?: string | null;
   calendar?: (day: string, now: Date) => Promise<CalendarDay | null>;
   commute?: (now: Date, month?: string) => Promise<CommuteView>;
   leave?: (now: Date) => LeaveView;
@@ -100,7 +99,7 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
     const journey = (way: CommuteJourney["way"]) => commuteNow?.journeys.find((one) => one.day === day && one.way === way) ?? null;
     const past = parts.past?.(ask.now) ?? [];
     const lastSeen = whole === null || whole.view.stops.length === 0 ? null : (whole.view.drawing.at(-1)?.m ?? -1);
-    const bits = bitsOf({ day, midnight, minute, over, whole, work: parts.work ?? null, calendar, morning: journey("morning"), evening: journey("evening"), leave: over ? null : (parts.leave?.(ask.now) ?? null), stations, past, score, football: parts.football ?? (() => false), leaveBy: (event) => leaves?.get(startKey(event)) ?? null, lastSeen });
+    const bits = bitsOf({ day, midnight, minute, over, whole, calendar, morning: journey("morning"), evening: journey("evening"), leave: over ? null : (parts.leave?.(ask.now) ?? null), stations, past, score, football: parts.football ?? (() => false), leaveBy: (event) => leaves?.get(startKey(event)) ?? null, lastSeen });
     const mapFailed = parts.map !== undefined && whole === null;
     const map = whole === null ? null : trailOf(whole.view, bits.flatMap((bit) => bit.place ?? []));
     const names = map?.places.map((place) => place.name) ?? [];
