@@ -617,12 +617,9 @@ function readSettings(env: Record<string, string | undefined>): Config {
     if (!roomTwinOn || !features.wall) notAllowed.push("WALL_ROOM_TWIN (on needs ROOM_TWIN=on and WALL_TOKEN set too)");
     else wall.roomTwin = true;
   }
-  if (readChoice("WALL_MAP", ["off", "on"] as const, false) === "on") {
-    if (!features.wall) notAllowed.push("WALL_MAP (on needs WALL_TOKEN set too)");
-    else wall.map = true;
-  }
+  if (features.wall) wall.map = true;
   if (readChoice("WALL_MAP_MARKS", ["off", "on"] as const, false) === "on") {
-    if (wall.map !== true) notAllowed.push("WALL_MAP_MARKS (on needs WALL_MAP=on too)");
+    if (wall.map !== true) notAllowed.push("WALL_MAP_MARKS (on needs WALL_TOKEN set too)");
     else wall.mapMarks = true;
   }
   if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;

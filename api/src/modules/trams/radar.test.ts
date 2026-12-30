@@ -270,7 +270,7 @@ test("with TRAM_RADAR off GET /trams/radar is a 404 and the trams page isn't lis
 test("the trams page has gone from the wall: no words open it, by name or otherwise, though the radar itself is still read", async () => {
   assert.equal(wallPages.find((page) => page.id === "trams"), undefined);
   const timetable = await sample();
-  const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", WALL_MAP: "on", TRAM_TIMETABLE: "on", TRAM_RADAR: "timetable" }), tramTimetable: fakeTimetable(timetable) });
+  const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", TRAM_TIMETABLE: "on", TRAM_RADAR: "timetable" }), tramTimetable: fakeTimetable(timetable) });
   assert.ok(!(await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("tram"));
   assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "trams", by: "jarvis" } })).statusCode, 404);
   assert.equal((await on.inject({ method: "GET", url: "/wall/pages/trams", cookies: { wall_token: wallToken } })).statusCode, 404);

@@ -346,9 +346,11 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
   assert.deepEqual([second.statusCode, second.json()], [409, { error: "A chore is already waiting for the runner to pick it up" }]);
   await app.close();
   const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", KUMA_STATUS_PAGE: "home", BESZEL_USER: "hub@example.com", BESZEL_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key" };
-  const most = await hubWith(ready);
   const set = { ...fewest, ...ready };
-  const twenty = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost).map((key) => ({ key, on: true }));
+  const on = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost).map((key) => ({ key, on: true }));
+  const off = phoneKeys("off-only").filter((key) => startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost - on.length).map((key) => ({ key, on: false }));
+  const twenty = [...on, ...off];
+  const most = await hubWith({ ...ready, ...Object.fromEntries(off.map(({ key }) => [key, "on"])) });
   assert.equal(twenty.length, applyMost);
   assert.equal(startCheck(set, twenty).ok, true);
   const full = await most.flip({ changes: twenty });
@@ -503,8 +505,8 @@ test("the chores queue writes a list only when it's told it may, only as NAME=on
   pauseChoresWith(() => true);
   assert.deepEqual(await on.apply?.([{ key: "DAILY_SUMMARY", on: true }], now), { refused: choresLockedWhy, status: 409 });
   pauseChoresWith(undefined);
-  assert.deepEqual(await on.apply?.([{ key: "DAILY_SUMMARY", on: true }, { key: "WALL_MAP", on: false }], now), { id: "0123456789abcdef", job: applyJob, requestedAt: now.toISOString() });
-  assert.equal(await readFile(join(dir, "requests", "0123456789abcdef.job"), "utf8"), "switches-apply\nDAILY_SUMMARY=on\nWALL_MAP=off\n");
+  assert.deepEqual(await on.apply?.([{ key: "DAILY_SUMMARY", on: true }, { key: "WALL_CITY_STANDBY", on: false }], now), { id: "0123456789abcdef", job: applyJob, requestedAt: now.toISOString() });
+  assert.equal(await readFile(join(dir, "requests", "0123456789abcdef.job"), "utf8"), "switches-apply\nDAILY_SUMMARY=on\nWALL_CITY_STANDBY=off\n");
   assert.deepEqual(await on.apply?.([{ key: "RECAP", on: true }], now), { refused: "A chore is already waiting for the runner to pick it up", status: 409 });
   assert.deepEqual(await on.request("run-tests", now), { refused: "A chore is already waiting for the runner to pick it up", status: 409 }, "a list waits its turn with every other chore");
   assert.equal((await on.result("0123456789abcdef", now))?.state, "waiting");

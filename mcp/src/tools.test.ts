@@ -2281,7 +2281,7 @@ test("show_train_lines is Jarvis's, offered only with MCP_WALL_PAGES on, posts t
     const api = fakeApi({ shown: true, view: "diagram", asked: "shown", seconds: 120 });
     const on = await connect(api, actions, true);
     const tool = (await on.listTools()).find((one) => one.name === "show_train_lines");
-    for (const words of [/two minutes/, /guests included/, /It only shows/, /403/, /up to three journeys/, /WALL_MAP/]) assert.match(tool?.description ?? "", words);
+    for (const words of [/two minutes/, /guests included/, /It only shows/, /403/, /up to three journeys/, /WALL_TOKEN/]) assert.match(tool?.description ?? "", words);
     await on.callTool("show_train_lines", { view: "diagram" });
     await on.callTool("show_train_lines", { view: "map", train: { from: "TQA", at: "08:33" } });
     await on.callTool("show_train_lines", { view: "diagram", journeys: { from: "TQA", to: "TQB", arrive: "07:00", change: 6 } });

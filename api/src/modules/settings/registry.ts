@@ -61,7 +61,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "MUSIC_BARS", name: "music bars that follow the room", category: "media", phone: "off-only" },
   { key: "WALL_WEATHER_TOP", name: "the weather along the top", category: "pages", phone: "desk" },
   { key: "WALL_PROJECTS_BRAIN", name: "brain notes on the wall's project page", category: "pages", phone: "off-only" },
-  { key: "WALL_MAP", name: "the map of the UK on the wall", category: "scenes", phone: "both" },
   { key: "WALL_MAP_MARKS", name: "pins and routes put on the map for you", category: "scenes", phone: "off-only" },
   { key: "WALL_ROOM_TWIN", name: "your room in 3D on the wall", category: "scenes", phone: "both" },
   { key: "WALL_GAME_CARD", name: "what you're playing, on the wall", category: "games", phone: "both" },

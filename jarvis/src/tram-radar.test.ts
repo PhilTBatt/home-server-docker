@@ -10,7 +10,7 @@ test("his live facts tell him to read get_tram_radar and say the places are esti
   assert.match(tramRadarFact({ hubTools: true }, ["server", mapPageId]) ?? "", /get_tram_radar/);
   assert.match(tramRadarFact({ hubTools: true }, [mapPageId]) ?? "", /estimated/);
   assert.equal(tramRadarFact({ hubTools: false }, [mapPageId]), null);
-  assert.equal(tramRadarFact({ hubTools: true }, ["server"]), null, "with WALL_MAP off the hub doesn't list the map, so nothing is said");
+  assert.equal(tramRadarFact({ hubTools: true }, ["server"]), null, "with no map on the wall the hub doesn't list the map, so nothing is said");
   assert.match(liveFacts({ ...all, wallPages: "on", wallPageIds: ["server", mapPageId] }), /never a real position/);
   assert.ok(!liveFacts({ ...all, wallPages: "on", wallPageIds: ["server"] }).includes("tram_radar"), "with it off his instructions are as before");
 });

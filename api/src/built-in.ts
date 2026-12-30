@@ -10,6 +10,7 @@ export const builtInHub = [
   "WATCHERS_ACT",
   "DISRUPTIONS",
   "DEVICES", "EXPLORER",
+  "WALL_MAP",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
