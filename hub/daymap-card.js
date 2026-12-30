@@ -210,6 +210,12 @@ export function createDayMapCard(sheets) {
     state.play = scrubbedTo(state.page, Number(scrub.value), Date.now());
     run();
   });
+  const replay = byId("daymap-replay");
+  replay.addEventListener("click", () => {
+    const speeds = byId("daymap-speeds");
+    speeds.hidden = !speeds.hidden;
+    replay.setAttribute("aria-expanded", String(!speeds.hidden));
+  });
   const dayPick = byId("daymap-day");
   dayPick.addEventListener("click", () => sheets.pick(dayPick, {
     title: "Which day",
