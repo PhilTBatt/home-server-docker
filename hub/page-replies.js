@@ -38,7 +38,7 @@ export function away(ms) {
 
 const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
 const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
-const others = ["lights", "driveMode", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
+const others = ["lights", "driveMode", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
 const rest = ["libraryPhone", "libraryPlay", "libraryWall"];
 
 /**
@@ -243,7 +243,6 @@ function eachReply() {
     "/api/projector/tvs": fixture("tvs-card", "view"),
     "/api/library": { kind: "library", source: { state: "ok", why: null }, counts: { films: 412, shows: 63 }, shelves: [{ id: "continue", name: "Continue watching", kind: "continue", total: null, items: ["Ocean Documentary", "A Space Film", "Quiz Night"].map((title, at) => film(title, at, { minutesLeft: 18 + at })) }, { id: "new", name: "New in the library", kind: "newest", total: null, items: ["Northern Lights", "Kitchen Show", "Mountain Week"].map((title, at) => film(title, at + 4)) }], sessions: [], youtube: { state: "ok", why: null } },
     "/api/library/youtube": { source: { state: "ok", why: null }, videos: [] },
-    "/api/nfc": fixture("nfc", "fixture"),
     "/api/leave-plan": { places: [], chosen: [] },
   };
 }

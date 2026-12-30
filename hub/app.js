@@ -31,7 +31,6 @@ import { createTops } from "./app-tops.js";
 import { createTurns } from "./app-turn.js";
 import { createHomeTiles } from "./home-tiles.js";
 import { healthFace, newRing, ringPicture, servicesWords, worstFirst } from "./ring.js";
-import { nfcCard } from "./nfc-card.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
@@ -198,7 +197,6 @@ import { dropWifi } from "./wifi-kept.js";
  * @property {boolean} [imageUpdates]
  * @property {boolean} heartbeat
  * @property {boolean} dailySummary
- * @property {boolean} [nfc]
  * @property {boolean} memoryInbox
  * @property {boolean} memoryUpload
  * @property {boolean} deals
@@ -2084,7 +2082,7 @@ function hush(card) {
 }
 
 function readAllAgain() {
-  for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
+  for (const card of [...loadedAt.keys()]) if (card !== "mode") loadedAt.delete(card);
 }
 
 function guestsChanged() {
@@ -3235,8 +3233,6 @@ function showHome(features) {
   todayCard.hidden = features.events !== true;
   commuteCard.hidden = features.commute !== true;
   if (features.morning !== true) morningCard.hidden = true;
-  if (features.nfc === true) void loadCard("nfc-card");
-  else nfcTags.show(false);
   talkButton.hidden = features.talk !== true;
   wandAsk.hidden = features.talk !== true;
   byId("touch-wall").hidden = features.touch !== true;
@@ -3262,7 +3258,7 @@ async function loadImageUpdates() {
 
 /** @type {Record<string, string[]>} */
 const alsoNeeds = {
-  home: [...tiles.flatMap((tile) => tile.cards), "nfc-card", "lights-card"],
+  home: [...tiles.flatMap((tile) => tile.cards), "lights-card"],
   day: ["calendar-card"],
   room: ["home-devices"],
   media: ["downloads-card"],
@@ -3277,7 +3273,6 @@ const alsoNeeds = {
 const cardLoads = {
   "ring": { every: 0, load: () => loadCards(healthCards) },
   "morning-card": { every: 0, load: () => loadMorning() },
-  "nfc-card": { every: Number.POSITIVE_INFINITY, load: () => nfcTags.show(true) },
   "mode": { every: 0, load: () => loadMode(), host: "mode-sheet" },
   "train-card": { every: trainEveryMs, load: () => loadTrain() },
   "board-card": { every: slowEveryMs, load: async () => (await loadCard("mode"), loadBoardNames(modeSeen === "guest")) },
@@ -5190,25 +5185,6 @@ for (const button of [talkButton, /** @type {HTMLButtonElement} */ (byId("talk-h
     letTalkGo();
   });
 }
-const nfcTags = nfcCard({
-  modeOf: (reply) => (isModeNow(reply) ? reply.mode : null),
-  trainLine: (reply) => {
-    const read = trainLegs(reply);
-    const leg = read?.legs[0];
-    if (read === null) return "Couldn't read the trains.";
-    if (leg === undefined) return "No trains listed right now.";
-    return `Next train ${leg.leaves}${leg.platform === null ? "" : `, platform ${leg.platform}`}: ${trainStateText(leg).text}.`;
-  },
-  morningShown: (reply) => {
-    if (isMorningView(reply)) showMorning(reply);
-  },
-  modeChanged: () => {
-    if (knownFeatures?.modes === true) loadMode();
-  },
-  morningOn: () => knownFeatures?.morning === true,
-  trainsOn: () => knownFeatures?.trains === true,
-  said: sayHome,
-});
 morningUp.addEventListener("click", () => morningSay("up"));
 leaveGo.addEventListener("click", () => sayOnMyWay());
 morningSnooze.addEventListener("click", () => morningSay("snooze"));

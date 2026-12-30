@@ -64,17 +64,6 @@ test("the log's filter chips and Log something's kind and brain choices are at l
   assert.match(readFileSync(new URL("./worklog-card.js", import.meta.url), "utf8"), /made\("button", "nb-chip", /);
 });
 
-test("the Tags card's Write a tag summary is at least 44px tall", () => {
-  for (const name of ["nfc-more"]) {
-    const rule = ruleOf(`.${name} summary`);
-    assert.ok(pxOf(rule, "min-height") >= least, name);
-    assert.match(valueOf(rule, "padding"), /^\d+px 0$/, name);
-    assert.match(html, new RegExp(`<details class="${name}">\\n\\s*<summary>`), name);
-  }
-  assert.equal(html.match(/<summary>Write a tag<\/summary>/g)?.length, 1);
-  assert.match(html, /<details class="nfc-more">\n\s*<summary>Write a tag<\/summary>/);
-});
-
 test("the Open the room in 3D link's box is at least 44px tall and takes no more room on the page than its words did", () => {
   assert.match(html, /<section id="room-twin-card"[^>]*>(?:\n(?!\s*<\/section>).*)*\n\s*<p><a href="room\.html">Open the room in 3D<\/a><\/p>\n\s*<\/section>/);
   const rule = ruleOf("#room-twin-card a");

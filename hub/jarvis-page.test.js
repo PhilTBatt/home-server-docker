@@ -8,18 +8,17 @@ import { phrasesFirst } from "./phrases-card.js";
 
 const options = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => page.byId("pick-options").children;
 
-test("Jarvis has a view for each thing that's on: his inbox with the shared things, what to say, routines with the tags under them, and what Claude sent", async () => {
+test("Jarvis has a view for each thing that's on: his inbox with the shared things, what to say, his routines, and what Claude sent", async () => {
   const of = async (/** @type {Record<string, boolean>} */ features) => {
     const page = await openPage({ features, replies: pageReplies() });
     await page.open("jarvis");
     return page.shown("segments-jarvis") ? page.byId("segments-jarvis").children.map((/** @type {any} */ one) => one.textContent) : [];
   };
   assert.deepEqual(await of({ shared: true }), []);
-  assert.deepEqual(await of({ nfc: true }), []);
-  assert.deepEqual(await of({ phoneInbox: true, nfc: true }), ["Inbox 3", "Routines"]);
+  assert.deepEqual(await of({ phoneInbox: true, nfc: true }), [], "a hub that still says it has tags adds nothing");
   assert.deepEqual(await of(featuresOf("all")), ["Say", "Inbox 3", "Routines", "Claude"]);
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#jarvis/routines" });
-  assert.deepEqual([page.shown("routines-card"), page.shown("nfc-card"), page.shown("inbox-card")], [true, true, false]);
+  assert.deepEqual([page.shown("routines-card"), page.shown("inbox-card")], [true, false]);
 });
 
 test("the From dropdown is there only with both the inbox and the shared things on, and hides the one that wasn't asked for without taking its card away", async () => {

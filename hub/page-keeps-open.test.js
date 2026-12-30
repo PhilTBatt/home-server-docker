@@ -67,68 +67,6 @@ test("an app opened by the On my way notification says when it didn't go, and ke
   assert.deepEqual([page.text("on-my-way-late"), page.text("switches-late")], [failed, ""]);
 });
 
-test("tags are listened for from Home, as soon as the app knows they're on, when the phone has already said yes", async () => {
-  const off = await openPage({ features: {}, replies: pageReplies() });
-  assert.equal(off.asked("/api/nfc"), 0, "not with tags off");
-  let scans = 0;
-  /** @type {((reply: unknown) => void) | undefined} */
-  let give;
-  const page = await openPage({ replies: { ...pageReplies(), "/api/system/features": () => new Promise((done) => (give = done)) } });
-  Object.assign(globalThis.navigator, { permissions: { query: async () => ({ state: "granted" }) } });
-  Object.assign(page.view, { isSecureContext: true, NDEFReader: class extends EventTarget { scan = async () => void (scans += 1); } });
-  give?.({ nfc: true });
-  await page.settle();
-  assert.deepEqual([page.asked("/api/nfc"), scans], [1, 1]);
-  await page.pass(5 * 60_000, 30_000);
-  assert.deepEqual([page.asked("/api/nfc"), scans], [1, 1], "once is enough");
-  const linked = await openPage({ features: { nfc: true, trains: true }, replies: pageReplies(), hash: "#travel" });
-  assert.equal(linked.asked("/api/nfc"), 1, "opened on another page by a notification");
-  Reflect.deleteProperty(globalThis.navigator, "permissions");
-});
-
-test("what a tag did is said on Home too, and tags that couldn't be read at the start are asked for again", async () => {
-  /** @type {((event: unknown) => void) | undefined} */
-  let touch;
-  /** @type {((reply: unknown) => void) | undefined} */
-  let give;
-  const page = await openPage({ replies: { ...pageReplies(), "/api/nfc": offline, "/api/system/features": () => new Promise((done) => (give = done)) } });
-  Object.assign(globalThis.navigator, { permissions: { query: async () => ({ state: "granted" }) } });
-  Object.assign(page.view, {
-    isSecureContext: true,
-    NDEFReader: class extends EventTarget {
-      scan = async () => {
-        touch = (record) => this.dispatchEvent(Object.assign(new Event("reading"), { message: { records: [record] } }));
-      };
-    },
-  });
-  give?.({ nfc: true, modes: true, trains: true });
-  await page.settle();
-  assert.equal(touch, undefined);
-  page.replies["/api/nfc"] = pageReplies()["/api/nfc"];
-  await page.pass(31_000, 10_000);
-  assert.ok(touch !== undefined, "asked again from Home");
-  page.forget();
-  touch({ recordType: "text", data: new DataView(new TextEncoder().encode("nothing of the hub's").buffer) });
-  await page.settle();
-  assert.equal(page.text("home-status"), "That tag isn't one of the hub's.");
-  await page.pass(90_000, 10_000);
-  assert.equal(page.text("home-status"), "That tag isn't one of the hub's.");
-  await page.pass(31_000, 10_000);
-  assert.equal(page.text("home-status"), "", "an old train time there would be taken for a new one");
-  assert.deepEqual(page.asks.filter((one) => one.method === "POST" && one.path !== "/api/opens"), []);
-  Reflect.deleteProperty(globalThis.navigator, "permissions");
-});
-
-test("a tags card that couldn't be read at first says nothing about it once it has been", async () => {
-  const page = await openPage({ features: { nfc: true }, replies: { ...pageReplies(), "/api/nfc": offline }, hash: "#jarvis" });
-  const before = "Couldn't read the tags.";
-  assert.deepEqual([page.text("nfc-line"), page.byId("nfc-card").querySelector(".try-again") !== null], [before, true]);
-  page.replies["/api/nfc"] = pageReplies()["/api/nfc"];
-  await page.pass(31_000, 10_000);
-  assert.notEqual(page.text("nfc-line"), before);
-  assert.equal(page.byId("nfc-card").querySelector(".try-again"), null);
-});
-
 test("a trial hub says it's one above every tab, and the real hub says nothing", async () => {
   const page = await openPage({ features: { trial: true }, replies: pageReplies() });
   for (const tab of ["more", "travel", "media", "home"]) {

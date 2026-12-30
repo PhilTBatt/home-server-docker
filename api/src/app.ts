@@ -371,7 +371,6 @@ import { createRestarts, isRestartJob, restartApps, restartJobOf, type Restarts 
 import { slowestConnection } from "./modules/connections/answer-times.js";
 import type { SwitchChanges } from "./modules/settings/switch-changes.js";
 import { restartRoutes } from "./modules/chores/restart-routes.js";
-import { nfc } from "./modules/nfc/routes.js";
 import { createDogLog, type DogLog } from "./modules/dogs/log.js";
 import { dogRoutes } from "./modules/dogs/routes.js";
 import { createPrivacyStores, type PersonalStore } from "./modules/privacy/stores.js";
@@ -1527,7 +1526,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(doorRoutes, { prefix: "/door", door: options.config.door === undefined ? undefined : options.door?.door, homeNet: options.door?.homeNet, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, awayMode: () => wallMode?.() === "away", phoneLogin, origins: ownOrigins(options.config.hubHostname) });
   app.register(sensorsRoutes, { prefix: "/sensors", parts: sensorsKept, testBoard: options.config.picoGadgets?.on === true ? (minutes) => gadgetSet.testReadings(minutes) : undefined, rules: options.config.sensors, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   app.register(pcPhotoRoutes, { prefix: "/pc/photo-check", store: pcBuilds, on: options.config.pcPhotoCheck?.on === true, waitMs: options.jarvisWaitMs, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
-  app.register(nfc, { prefix: "/nfc", on: options.config.nfc?.on === true });
   const dogLog = options.config.dogLog?.on === true ? (options.dogLog ?? createDogLog({ note: (facts, line) => app.log.warn({ dogs: facts }, line) })) : undefined;
   app.register(soundRoutes, { prefix: "/sounds", on: options.config.houseSounds?.on === true, store: options.sounds, events: feed, mode: wallMode, muted: () => desk.view(Date.now()).muted });
   app.register(dogRoutes, { prefix: "/dogs", log: dogLog, events: feed });

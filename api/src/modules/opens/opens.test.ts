@@ -7,7 +7,7 @@ import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
-import { movedOpens, openCards, openIds, openPlaces, openSheets } from "./ids.js";
+import { movedOpens, goneOpens, openCards, openIds, openPlaces, openSheets } from "./ids.js";
 import { createOpens, mostEach, mostInBatch, mostInDay, opensStore, opensView, readBatch, readOpensFile, type OpenCounts } from "./opens.js";
 import { opensGuest, opensPhoneOnly, opensReaders, opensRoutes, opensShape, opensUnread } from "./routes.js";
 
@@ -185,7 +185,7 @@ test("last30 is the last 30 days with today, and the rows go by it first", () =>
   const view = opensView(days, "2026-12-14");
   assert.deepEqual(view.opened.map((row) => [row.id, row.last30, row.total, row.last]), [["home", 2, 2, "2026-12-14"], ["deals", 1, 1, "2026-11-15"], ["bins", 0, 50, "2026-11-14"]]);
   assert.equal(view.never.length, openPlaces.length - 3);
-  assert.equal(openIds.size, openPlaces.length + openSheets.length + openCards.length, "no id stands for two things");
+  assert.equal(openIds.size, openPlaces.length + openSheets.length + openCards.length + goneOpens.length, "no id stands for two things");
 });
 
 test("half a year of days is added up once for the pages that ask, again after a press or midnight, and what one page was given is its own", async () => {

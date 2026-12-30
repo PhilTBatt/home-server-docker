@@ -24,7 +24,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | trains, stations, office, disruptions, commute | `trains.md` |
 | rtt, trainexplorer, journeys, railstations, railradar, reach, leaveplan, trainlines, trainshare | `train-explorer.md` |
 | trams, planes | `trams-and-planes.md` |
-| morning, modes, reminders, bins, forecast, sky, countdowns, goodnight, recap, wrapped, diary, dogs, nfc | `your-day.md` |
+| morning, modes, reminders, bins, forecast, sky, countdowns, goodnight, recap, wrapped, diary, dogs | `your-day.md` |
 | google (calendar, mail, YouTube), email, deliveries | `google.md` |
 | lists, routines, watchers, search, patterns | `lists-and-watchers.md` |
 | talk, phone, inbox, shared, changes, recent, cantdo | `phone.md` |

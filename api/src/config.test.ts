@@ -580,7 +580,6 @@ test("the rail key must be printable with no spaces, said without its value, and
   assert.throws(() => readConfig({ ...complete, TRAINS_TO: "AAA" }), { message: "Settings in api/.env with a value that isn't allowed: TRAINS_TO (a different station from TRAINS_FROM)" });
 });
 
-
 const alertsOff = { ...complete, TRAIN_ALERTS: "off", TRAIN_ALERT_DAYS: undefined, TRAIN_ALERT_WINDOW: undefined, TRAIN_ALERT_REMINDER: undefined };
 
 const journey = { TRAINS_CHANGE_AT: "CCC", TRAINS_CHANGE_MINUTES: "3", RAIL_ARRIVALS_KEY: "test-arrivals-key", TRAINS_ARRIVALS_URL: "https://api1.raildata.org.uk/test-arrivals/GetArrBoardWithDetails", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/test-board/GetDepartureBoard" };
@@ -1128,14 +1127,6 @@ test("NOTIFY_BATCH is left out unless set to on, and NOTIFY_BATCH_MINUTES isn't 
   assert.deepEqual(readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: "5" }).notifyBatch, { on: true, minutes: 5 });
   assert.deepEqual(readConfig({ ...complete, NOTIFY_BATCH: "on", NOTIFY_BATCH_MINUTES: "240" }).notifyBatch, { on: true, minutes: 240 });
   assert.equal(Object.keys(readConfig({ ...complete, NOTIFY_BATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
-});
-
-test("NFC is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {
-  assert.ok(!("nfc" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("nfc" in readConfig({ ...complete, NFC: "off" })));
-  assert.deepEqual(readConfig({ ...complete, NFC: "on" }).nfc, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, NFC: value }), { message: "Settings in api/.env with a value that isn't allowed: NFC (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, featureCount);
 });
 
 test("goodnight is there with nothing set, whatever a leftover GOODNIGHT says, and isn't a switch chore", () => {

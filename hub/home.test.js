@@ -335,7 +335,7 @@ test("Home asks for what its tiles and the top of the page need, and for nothing
   assert.deepEqual(asked(none), [...top].sort());
   const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/email", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/lights", "/api/phrases", "/api/events/today", "/api/playtime"];
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  assert.deepEqual(asked(all), [...top, ...wanted, "/api/nfc"].sort(), "the tags are listened for from the start");
+  assert.deepEqual(asked(all), [...top, ...wanted].sort());
   all.forget();
   await all.pass(6 * minute, 30_000);
   assert.deepEqual(asked(all), [...top, ...wanted].sort());
