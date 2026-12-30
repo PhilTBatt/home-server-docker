@@ -98,3 +98,11 @@ On 26 December 2026, in Chrome 159 in a cloud workspace with two processors and 
 - After 20 minutes of driving Chrome's page process was at 226 MB, the same as at 8 minutes, with never more than two pictures open.
 
 Not measured: a real phone, TV, camera, robot, or your own Wi-Fi.
+
+## While Jarvis drives himself
+Only with `JARVIS_DRIVES` on, and only during a go (`drive-himself.md`). The screen says **Jarvis is driving**, with the picture he decided from, the move he's about to make, what you asked, what he said and what he saw, what's left of the go, and how many pictures have gone today with about what they've cost. When he's done it says why for 20 seconds. Guests, a party or a lockdown clear it at once. If the hub goes quiet it says **Jarvis was driving**, and that it can't tell what he's doing.
+
+- **Stop** is a big button for as long as he's going. It ends his go and leaves drive mode on. On a touch screen it takes the place of the two sticks, so press it first if you want to drive with your thumbs. A controller or the keyboard takes over straight away.
+- **On the TV** there's nothing to tap, so it says "Say stop, or pick up a controller".
+- **On an upright phone** the map and the race step aside for it, and a small one leaves out what you asked.
+- **Record** can't be turned on while he drives.

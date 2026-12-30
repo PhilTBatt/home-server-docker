@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiGet, ApiPost } from "./api.js";
@@ -64,6 +64,14 @@ test("what's told is whether it's on, who's driving and why it's still, and neve
   assert.deepEqual(calls, ["GET /drive"]);
 });
 
+test("when it's Jarvis driving himself that's said, not a controller called Jarvis, and nothing he's looking at or means to do comes with it", () => {
+  const himself = { ...look, driver: { id: "jarvis", name: "Jarvis", kind: "controller", go: true, drive: 0.4, slide: 0, spin: 0 }, plan: { say: "a chair", saw: "a sofa" }, picture: 7 };
+  assert.deepEqual((driveTold(himself) as { driver: object }).driver, { name: "Jarvis", kind: "Jarvis himself", holding: true });
+  assert.doesNotMatch(JSON.stringify(driveTold(himself)), /chair|sofa|picture|saw|plan/);
+  assert.deepEqual((driveTold({ ...look, driver: { ...himself.driver, id: "controller-1" } }) as { driver: object }).driver, { name: "Jarvis", kind: "controller", holding: true });
+  assert.match(getDriveModeTool.description, /"Jarvis himself"/);
+});
+
 test("each reason for standing still is said in words, an empty look says so plainly, and an odd answer is a problem and not a guess", () => {
   for (const [stopped, why] of Object.entries(whyStopped)) assert.deepEqual([(driveTold({ ...look, stopped }) as { why: string }).why, (driveTold({ ...look, stopped }) as { stopped: string }).stopped], [why, stopped]);
   assert.deepEqual(Object.keys(whyStopped), ["off", "no-robot", "quiet", "near", "tipped", "low", "menu", "let-go"]);
@@ -80,6 +88,10 @@ test("Claude Code can stop it and nothing it has starts it, drives it or sees th
   assert.deepEqual(reading.names.filter((name) => /drive/.test(name)), driveReadTools);
   const source = ["tools.ts", "drive-tools.ts", "robots-tools.ts"].map((name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8")).join("\n");
   assert.deepEqual([...new Set([...source.matchAll(/["'`](\/drive[^"'`]*)["'`]/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/logs", "/drive/stop"]);
+  const all = readdirSync(new URL("../src/", import.meta.url)).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts")).map((name) => readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8")).join("\n");
+  assert.deepEqual([...new Set([...all.matchAll(/["'`](\/drive[^"'`]*)["'`]/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/logs", "/drive/stop"]);
+  assert.doesNotMatch(all, /\/himself|x-jarvis/i, "Jarvis's own way to drive is his alone");
+  assert.deepEqual(acting.names.filter((name) => /himself/.test(name)), []);
   for (const { description } of [getDriveModeTool, stopDriveModeTool]) assert.ok(description.length < 1500);
   assert.ok(getDrivesTool.description.length < 2100);
 });
@@ -91,11 +103,17 @@ test("past drives are told as numbers, with what was only counted kept apart, an
     kept: 1,
     drives: [{
       started: past.started, seconds: 96, robot: "Robot", pretend: false, wheels: "two", top: 60, why: "asked",
-      measured: { ...past.measured, back: { usual: 50, worst: 90 } }, workedOut: past.guessed, wallCheck: { share: 0.979, runs: 6 },
+      measured: { ...past.measured, back: { usual: 50, worst: 90 }, himselfMs: 0 }, workedOut: past.guessed, wallCheck: { share: 0.979, runs: 6 },
     }],
   });
   assert.doesNotMatch(text, /0000abcd|456|bedroom/);
   assert.deepEqual(calls, ["GET /drive/logs"]);
+});
+
+test("past drives: how much of one was Jarvis is told, and an odd answer about it is nought", async () => {
+  const his = (himselfMs?: unknown) => (pastDrivesTold({ logs: [{ ...past, measured: { ...past.measured, ...(himselfMs === undefined ? {} : { himselfMs }) } }] }) as { drives: Array<{ measured: { himselfMs: number } }> }).drives[0].measured.himselfMs;
+  assert.deepEqual([his(4000), his(), his("all")], [4000, 0, 0]);
+  assert.match(getDrivesTool.description, /himselfMs/);
 });
 
 test("past drives: only the newest are told with how many there are, one with no wall run says so, and an odd answer is a problem", () => {

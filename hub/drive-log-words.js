@@ -3,7 +3,7 @@ import { stopWords } from "./drive-shared.js";
 
 /** @typedef {import("./drive-shared.js").Stopped} Stopped */
 /** @typedef {{ usual: number, worst: number, count: number }} Spread */
-/** @typedef {{ heldMs: number, movingMs: number, reportsASecond: number | null, back: Spread | null, gapMs: number, lost: number, picturesASecond: number | null, sight: Spread | null, lateMs: number, nearestMm: number | null, nearStops: number, echoesHeard: number | null, starting: Spread | null, stopping: Spread | null, batteryLeast: number | null }} Measured */
+/** @typedef {{ heldMs: number, movingMs: number, himselfMs?: number, reportsASecond: number | null, back: Spread | null, gapMs: number, lost: number, picturesASecond: number | null, sight: Spread | null, lateMs: number, nearestMm: number | null, nearStops: number, echoesHeard: number | null, starting: Spread | null, stopping: Spread | null, batteryLeast: number | null }} Measured */
 /** @typedef {{ distanceMm: number, topMmS: number | null, meanMmS: number | null, turned: number }} Guessed */
 /** @typedef {{ v: 1, id: string, started: string, lengthMs: number, robot: string, pretend: boolean, wheels: "two" | "three", top: number, why: string, measured: Measured, guessed: Guessed, wall: { share: number, runs: number } | null }} Head */
 /** @typedef {[t: number, x: number | null, y: number | null, turn: number | null, speed: number | null, drive: number, slide: number, spin: number, stopped: Stopped | null, backMs: number | null, sightMs: number | null]} Row */
@@ -46,14 +46,25 @@ export function whenWords(started) {
 export const sizeWords = (bytes) => (bytes < 1e9 ? `${Math.max(1, Math.round(bytes / 1e6))} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 
 /** @param {Head} head */
-export const leadWords = (head) => `${head.robot}, ${head.wheels} wheels, starting at top speed ${head.top}%. It ended because ${whyWords[head.why] ?? "it was stopped"}.`;
+export const hisMs = ({ measured }) => measured.himselfMs ?? 0;
 
-/** @param {Head} head @returns {Fact[]} */
-export function measuredFacts({ measured }) {
+/** @param {Head} head */
+export const hisWords = (head) => (hisMs(head) === 0 ? "" : hisMs(head) >= head.measured.movingMs ? "Jarvis drove" : "Jarvis drove some of it");
+
+/** @param {Head} head @param {readonly Happened[]} events @param {number} t */
+export const hisAt = (head, events, t) => hisMs(head) > 0 && events.findLast((one) => one.kind === "driver" && one.t <= t)?.value === "Jarvis";
+
+/** @param {Head} head */
+export const leadWords = (head) => `${head.robot}, ${head.wheels} wheels, starting at top speed ${head.top}%. ${hisMs(head) === 0 ? "" : `${hisWords(head)}. `}It ended because ${whyWords[head.why] ?? "it was stopped"}.`;
+
+/** @param {Head} head @param {boolean} [his] @returns {Fact[]} */
+export function measuredFacts(head, his = hisMs(head) > 0) {
+  const { measured } = head;
   const { heldMs, movingMs, reportsASecond, back, gapMs, lost, picturesASecond, sight, lateMs, nearestMm, nearStops, echoesHeard, starting, stopping, batteryLeast } = measured;
   return [
     { name: "Time you were holding to drive", says: lengthWords(heldMs) },
     { name: "Time it was told to move", says: lengthWords(movingMs) },
+    ...(his ? [{ name: "Time Jarvis was driving", says: lengthWords(hisMs(head)) }] : []),
     { name: "Hub to robot and back", says: spreadWords(back) },
     { name: "Messages from the robot", says: reportsASecond === null ? notKnown : `${reportsASecond} a second` },
     { name: "Longest it went quiet", says: `${gapMs} ms` },
@@ -81,10 +92,10 @@ export function guessedFacts({ guessed, wall }) {
   ];
 }
 
-/** @param {Happened} one */
-export function eventWords({ kind, value }) {
+/** @param {Happened} one @param {boolean} [his] */
+export function eventWords({ kind, value }, his = false) {
   if (kind === "go") return "Set off";
-  if (kind === "stop") return value === "let-go" ? "Let go" : (stopWords[/** @type {Stopped} */ (value)] ?? "Stopped");
+  if (kind === "stop") return value === "let-go" ? (his ? "Stopped" : "Let go") : (stopWords[/** @type {Stopped} */ (value)] ?? "Stopped");
   if (kind === "top") return `Top speed ${value}%`;
   if (kind === "wheels") return `Changed to ${value} wheels`;
   if (kind === "view") return value === null ? "No camera" : `Looking through ${value}`;
@@ -125,10 +136,10 @@ export function fitted(spots, wide, high, edge) {
   return { scale, put };
 }
 
-/** @param {Row | undefined} row */
-export function nowWords(row) {
+/** @param {Row | undefined} row @param {boolean} [his] */
+export function nowWords(row, his = false) {
   if (row === undefined) return "";
   const [t, , , , speed, , , , stopped, backMs, sightMs] = row;
-  const doing = stopped === null ? (speed === null ? "Moving" : `About ${speedWords(speed)}`) : stopped === "let-go" ? "Not held" : stopWords[stopped];
-  return [clockWords(t), doing, ...(backMs === null ? [] : [`robot ${backMs} ms`]), ...(sightMs === null ? [] : [`picture ${sightMs} ms`])].join(" · ");
+  const doing = stopped === null ? (speed === null ? "Moving" : `About ${speedWords(speed)}`) : stopped === "let-go" ? (his ? "Standing still" : "Not held") : stopWords[stopped];
+  return [clockWords(t), ...(his && stopped === null ? ["Jarvis driving"] : []), doing, ...(backMs === null ? [] : [`robot ${backMs} ms`]), ...(sightMs === null ? [] : [`picture ${sightMs} ms`])].join(" · ");
 }

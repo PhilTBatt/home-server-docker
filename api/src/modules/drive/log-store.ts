@@ -29,11 +29,15 @@ const guessedKeys = "distanceMm,meanMmS,topMmS,turned";
 const bodyKeys = "echoes,events,eventsLeftOut,everyMs,rows";
 const keysOf = (value: object): string => Object.keys(value).sort().join(",");
 
+function measuredReads({ himselfMs = 0, ...always }: Record<string, unknown>): boolean {
+  return typeof himselfMs === "number" && keysOf(always) === measuredKeys;
+}
+
 export function readHead(value: unknown): LogHead | null {
   if (!isObject(value) || keysOf(value) !== headKeys || value.v !== 1) return null;
   if (typeof value.id !== "string" || !logIdPattern.test(value.id) || typeof value.started !== "string" || !Number.isFinite(Date.parse(value.started))) return null;
   if (typeof value.lengthMs !== "number" || typeof value.robot !== "string" || typeof value.pretend !== "boolean" || typeof value.why !== "string") return null;
-  if (!isObject(value.measured) || keysOf(value.measured) !== measuredKeys || !isObject(value.guessed) || keysOf(value.guessed) !== guessedKeys) return null;
+  if (!isObject(value.measured) || !measuredReads(value.measured) || !isObject(value.guessed) || keysOf(value.guessed) !== guessedKeys) return null;
   return value as unknown as LogHead;
 }
 

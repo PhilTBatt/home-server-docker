@@ -180,6 +180,34 @@ static void check_look(void) {
   assert(!answer_read(&a, plain_look, size));
 }
 
+static int says_up_top(const scene *s, colour with, const char *words) {
+  static uint32_t dots[2][TOP_WIDE * SCREEN_TALL];
+  canvas drawn = canvas_of(dots[0], TOP_WIDE, SCREEN_TALL, TOP_WIDE), want = canvas_of(dots[1], TOP_WIDE, SCREEN_TALL, TOP_WIDE);
+  scene nobody = *s;
+  nobody.look.driver = nobody.yours = 0;
+  screens_top(&drawn, s, 0);
+  screens_top(&want, &nobody, 0);
+  paint_box(&want, 0, 0, 260, 34, 0, COLOUR(8, 12, 19), 255);
+  int wide = words_wide(small_words, words) + 16;
+  paint_box(&want, 6, 6, wide, 22, 6, COLOUR(8, 12, 19), 200);
+  paint_words(&want, small_words, 14, 10, wide - 16, to_left, with, words);
+  return memcmp(dots[0], dots[1], TOP_WIDE * 34 * sizeof dots[0][0]) == 0;
+}
+
+static void check_jarvis(void) {
+  static scene s;
+  char text[2000];
+  const char *was = "{\"id\":\"nunchuk-1\",\"name\":\"Nunchuk\",\"kind\":\"nunchuk\"", *at = strstr(plain_look, was);
+  assert(at != NULL);
+  snprintf(text, sizeof text, "%.*s{\"id\":\"jarvis\",\"name\":\"Jarvis\",\"kind\":\"controller\"%s", (int)(at - plain_look), plain_look, at + strlen(was));
+  memset(&s, 0, sizeof s);
+  assert(look_read(&s.look, text, (int)strlen(text)));
+  assert(s.look.driver && s.look.driver_go && strcmp(s.look.driver_id, "jarvis") == 0 && strcmp(s.look.driver_name, "Jarvis") == 0);
+  assert(says_up_top(&s, COLOUR(228, 236, 245), "Jarvis is driving") && !says_up_top(&s, COLOUR(228, 236, 245), "Nunchuk is driving"));
+  s.yours = s.go = 1;
+  assert(says_up_top(&s, COLOUR(94, 227, 176), "You're driving"));
+}
+
 static look one_echo(double i, float x, float y, float turn, float a, float mm) {
   look l = { .on = 1, .robot = 1, .robot_there = 1, .at = { 1, x, y, turn }, .echo_count = 1 };
   l.echoes[0] = (echo){ .i = i, .a = a, .mm = mm, .heard = 1, .at = l.at };
@@ -528,6 +556,7 @@ int main(int count, char **words) {
   check_buttons();
   check_tilt();
   check_look();
+  check_jarvis();
   check_map();
   check_picture();
   check_key(folder, words[2]);

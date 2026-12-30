@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
-import { againMs, awakeSays, boxBetween, busySays, cameraTrouble, createEye, dimAfterMs, drawEye, eyeIdOf, hiddenPart, hiddenSays, lensNames, linesUp, liveSays, mostBoxes, mostName, nameSays, nameTrouble, newEye, pickSays, planOf, pretendSays, promptMs, readKept, readTold, readyMs, readySays, restMs, sendMs, stoppedSays, storeKey, stuckMs, troubleSays, unlinedSays } from "./drive-camera.js";
+import { againMs, awakeSays, boxBetween, busySays, cameraTrouble, createEye, dimAfterMs, drawEye, eyeIdOf, hiddenPart, hiddenSays, lensNames, linesUp, liveSays, mostBoxes, mostName, nameSays, nameTrouble, newEye, pickSays, planOf, pretendSays, promptMs, readKept, readTold, readyMs, readySays, restMs, sendMs, stoppedSays, storeKey, stuckMs, troubleSays, unlinedSays, signMs } from "./drive-camera.js";
 import { limits } from "./drive-shared.js";
 import { PageElement, pageEvent } from "./page-dom.js";
 import { openPage, replied } from "./page-rig.js";
@@ -114,7 +114,7 @@ function rig(given = {}) {
   const eye = createEye({
     async ask(path, init) {
       const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
-      asks.push({ path, body, at: Date.now(), live: eye.now().live, aborted: () => init.signal?.aborted === true });
+      asks.push({ path, body, headers: init.headers, at: Date.now(), live: eye.now().live, aborted: () => init.signal?.aborted === true });
       state.going += 1;
       state.most = Math.max(state.most, state.going);
       try {
@@ -225,6 +225,7 @@ test("it says it's ready in the contract's words, and sends nothing until the hu
   const good = examples.ready.find((/** @type {any} */ each) => each.ok).body;
   assert.deepEqual(one.asks[0].body, { v: 1, boot: "9f3a1c2e", name: "My désk", kind: "phone", after: -1 });
   assert.deepEqual(Object.keys(one.asks[0].body).sort(), Object.keys(good).sort());
+  assert.equal(one.asks[0].headers["x-sign"], "0", "and that it can show Jarvis is looking but isn't showing it now, or he's never given its pictures");
   assert.deepEqual(one.asks.map((ask) => ask.path), Array(2).fill("/api/drive/cameras/my-desk/ready"));
   assert.equal(one.asks[1].body.after, 4, "and then the number it was last given");
   await pass(20_000, 1_000);
@@ -373,6 +374,89 @@ test("a hub that's started again is told it's ready again, an answer that isn't 
   three.eye.start("Robot");
   await pass(100);
   assert.equal(three.word(), "signal");
+});
+
+const looked = (/** @type {number} */ status, /** @type {unknown} */ body, looking = true) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...(looking ? { "x-jarvis": "1" } : {}) } });
+
+test("told that Jarvis is looking, by a ready or by a picture, the sign is up before the next picture leaves", async () => {
+  /** @type {boolean[]} */
+  const signs = [];
+  let looking = true;
+  const one = rig({ answer: ({ path }) => {
+    if (path.includes("/frame")) signs.push(one.eye.now().jarvis && one.views.at(-1).jarvis);
+    return looked(200, told(1, true), looking);
+  } });
+  one.eye.start("Robot");
+  await pass(1_000);
+  assert.ok(signs.length > 5 && signs.every(Boolean), "a ready told it");
+  one.eye.stop();
+  assert.equal(one.eye.now().jarvis, false, "nothing's sent once it's stopped");
+  looking = false;
+  signs.length = 0;
+  one.eye.start("Robot");
+  await pass(500);
+  const before = signs.length;
+  assert.ok(before > 2 && !signs.includes(true));
+  looking = true;
+  await pass(1_000);
+  assert.ok(signs.length > before + 5);
+  assert.ok(signs.indexOf(true) <= before + 1 && signs.slice(before + 1).every(Boolean), "a picture's answer told it, and every one after that had the sign up");
+  looking = false;
+  await pass(400);
+  assert.equal(one.eye.now().jarvis, false, "an answer without it takes it down");
+  assert.equal(one.eye.now().live, true);
+});
+
+test("the first picture after the sign comes on is taken a moment later, so the sign's been drawn first however slow the signal", async () => {
+  let looking = false;
+  /** @type {number[]} */
+  const at = [];
+  let toldAt = 0;
+  const one = rig({ answer: ({ path }) => {
+    if (path.includes("/frame")) {
+      at.push(Date.now());
+      if (at.length === 5) {
+        looking = true;
+        toldAt = Date.now();
+      }
+    }
+    return looked(200, told(1, true), looking);
+  } });
+  one.eye.start("Robot");
+  await pass(3_000, 10);
+  assert.ok(at.length > 8 && toldAt > 0);
+  assert.ok(at[5] - toldAt >= signMs, `${at[5] - toldAt} ms after it was told`);
+  assert.ok(at[7] - at[6] < signMs, "and only the first one waits");
+});
+
+test("the sign that Jarvis is looking stays through no answer, a login gone and a hub that's starting, and goes on the hub's own word that he isn't", async () => {
+  /** @type {() => unknown} */
+  let answer = () => looked(200, told(1, true));
+  const one = rig({ answer: () => answer() });
+  one.eye.start("Robot");
+  await pass(500);
+  for (const [name, gone] of /** @type {[string, () => unknown][]} */ ([["no answer", () => Promise.reject(new TypeError("away"))], ["starting", () => looked(502, "", false)], ["the login", () => looked(401, {}, false)], ["a refusal of his own", () => looked(409, {})]])) {
+    answer = gone;
+    await pass(20_000);
+    assert.equal(one.eye.now().jarvis, true, name);
+    assert.equal(one.readies().at(-1)?.headers["x-sign"], "1", `${name}: the hub's told that the sign's up`);
+  }
+  answer = () => looked(409, {}, false);
+  await pass(6_000);
+  assert.deepEqual([one.eye.now().jarvis, one.word()], [false, "guests"], "the hub answers for itself, and he isn't looking");
+  answer = () => looked(200, told(1, true));
+  await pass(6_000);
+  assert.equal(one.eye.now().jarvis, true);
+  answer = () => looked(410, {});
+  await pass(500);
+  assert.deepEqual([one.eye.now().jarvis, one.eye.now().stage], [false, "taken"], "another device is the robot's camera now");
+});
+
+test("only the robot's own camera has the sign, since he never looks through another", async () => {
+  const one = rig({ answer: () => looked(200, told(1, true)) });
+  one.eye.start("Room");
+  await pass(1_000);
+  assert.deepEqual([one.word(), one.views.some((view) => view.jarvis)], ["live", false]);
 });
 
 test("a hub that takes a picture and never answers is given up on, and so is one that never answers a ready", async () => {
@@ -726,6 +810,39 @@ test("on the robot it asks for the back camera, goes as wide as it can, hides th
   assert.ok(page.classes().includes("dc-dim"));
   await touch("dc-stop");
   assert.deepEqual([page.text("dc-line"), page.tracks.every((track) => track.stopped), page.locks.off, page.classes(), page.shown("dc-on")], [stoppedSays, true, 2, [], false], "but Stop always works first time");
+});
+
+test("while Jarvis is looking the robot's screen is lit with the sign, wakes by itself if it was dark, and goes dark again once he's done", async () => {
+  let looking = false;
+  const page = await camera({ search: "?as=robot", answer: () => looked(200, told(1, true), looking) });
+  const sign = () => [page.shown("dc-looks"), page.classes()];
+  await page.click("dc-go");
+  await page.pass(200);
+  assert.equal(page.shown("dc-looks"), false);
+  await page.click("dc-go");
+  await page.pass(dimAfterMs + 1_000, 50);
+  assert.deepEqual(sign(), [false, ["dc-dim", "dc-live"]]);
+  looking = true;
+  await page.pass(400, 50);
+  assert.deepEqual(sign(), [true, ["dc-jarvis", "dc-live"]], "it lit up by itself");
+  assert.deepEqual([page.text("dc-looks").replace(/\s+/g, " ").trim(), page.shown("dc-stop"), page.text("dc-word")], ["Jarvis is looking He's driving the robot himself.", true, "Live"]);
+  await page.pass(dimAfterMs * 3, 50);
+  assert.deepEqual(sign(), [true, ["dc-jarvis", "dc-live"]], "and stays lit the whole time");
+  page.byId("dc-page").dispatchEvent(pageEvent("pointerdown", { bubbles: true }));
+  await page.pass(dimAfterMs * 2, 50);
+  assert.deepEqual(sign(), [true, ["dc-jarvis", "dc-live"]], "a touch doesn't start it dimming either");
+  looking = false;
+  await page.pass(400, 50);
+  assert.deepEqual(sign(), [false, ["dc-live"]]);
+  await page.pass(dimAfterMs + 1_000, 50);
+  assert.deepEqual(sign(), [false, ["dc-dim", "dc-live"]]);
+});
+
+test("the sign can be read from across the room: a fifth of the phone's width upright, a tenth on its side, and Stop stays on the screen", () => {
+  assert.match(css, /\.dc-looks-says \{[^}]*font-size: clamp\(3\.4rem, 19\.5vw, 9rem\);/);
+  const sideways = css.slice(css.indexOf("@media (orientation: landscape) and (max-height: 520px)"));
+  assert.match(sideways, /\.dc-looks-says \{[^}]*font-size: clamp\(3\.4rem, 11vw, 9rem\);[^}]*white-space: nowrap;/);
+  assert.match(css, /\.dc-jarvis \.dc-on \.small \{\n {2}display: none;/);
 });
 
 test("the room's camera hides what he drags over, in the bytes that leave, keeps it on this device, and stays bright", async () => {

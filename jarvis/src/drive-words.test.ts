@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
@@ -100,4 +100,14 @@ test("he has the tool that reads how it stands and none that starts, stops, stee
   for (const name of ["get_drive_mode", "get_drives"]) assert.ok(hubReadTools.includes(name));
   const source = readFileSync(new URL("../src/drive-words.ts", import.meta.url), "utf8");
   assert.deepEqual([...new Set([...source.matchAll(/"(\/[a-z/]+)"/g)].map((one) => one[1]))].sort(), ["/drive", "/drive/start", "/drive/stop"]);
+});
+
+test("driving himself is never a tool: nothing that makes or lists his tools names it or reaches its address", () => {
+  const folder = new URL("../src/", import.meta.url);
+  const sources = readdirSync(folder).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts")).map((name) => [name, readFileSync(new URL(name, folder), "utf8")] as const);
+  const makers = sources.filter(([name, text]) => /-(tools|sdk)\.ts$/.test(name) || /createSdkMcpServer|registerTool/.test(text));
+  assert.ok(makers.length >= 20 && makers.some(([name]) => name === "hub-tools.ts") && makers.some(([name]) => name === "look-up-sdk.ts"), String(makers.length));
+  assert.deepEqual(makers.filter(([, text]) => /drive[/-]himself|jarvisDrives/i.test(text)).map(([name]) => name), []);
+  const everything = { token: "t", actions: true } as unknown as Parameters<typeof allowedHubTools>[0];
+  assert.deepEqual([...hubReadTools, ...hubActionTools, ...hubNoYesTools, ...hubWallTools, ...allowedHubTools(everything)].filter((name) => /himself/.test(name)), []);
 });

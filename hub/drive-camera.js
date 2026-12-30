@@ -12,7 +12,7 @@ import { cameraChoices, cantStartWords } from "./hands-page.js";
  * @typedef {"none" | "refused" | "busy" | "stuck" | "moved" | "swapped"} CameraTrouble
  * @typedef {"hidden" | "signal" | "hub" | "login" | "address" | "off" | "guests" | "locked" | "odd"} HubTrouble
  * @typedef {CameraTrouble | HubTrouble} Trouble
- * @typedef {{ stage: "set" | "on" | "taken", id: string, name: string, live: boolean, trouble: Trouble | null }} View
+ * @typedef {{ stage: "set" | "on" | "taken", id: string, name: string, live: boolean, jarvis: boolean, trouble: Trouble | null }} View
  * @typedef {{ wide: number, high: number, at: [number, number, number, number, number, number] }} Plan
  * @typedef {{ image: CanvasImageSource, frame: () => Frame, fresh: (signal: AbortSignal, ms: number) => Promise<boolean>, lenses: { id: string, label: string }[], close: () => void }} Camera
  * @typedef {{ ask: (path: string, init: RequestInit) => Promise<Response>, open: (lens: string, robot: boolean, gone: () => void) => Promise<Camera | CameraTrouble>, context: () => CanvasRenderingContext2D, encode: (quality: number) => Promise<Blob | null>, hidden: () => boolean, online: () => boolean, now: () => number, show: (view: View) => void, boot: string }} Parts
@@ -33,6 +33,7 @@ export const dimAfterMs = 8_000;
 export const previewMs = 70;
 export const askGapMs = 250;
 export const heldMs = 1_000;
+export const signMs = 200;
 export const againMs = Object.freeze([300, 1_000, 2_000, 5_000]);
 
 export const readySays = "Nothing's being sent. It starts when drive mode's on and somebody's looking.";
@@ -66,6 +67,9 @@ export const troubleSays = Object.freeze({
 const cameraTroubles = ["none", "refused", "busy", "stuck", "moved", "swapped"];
 /** @type {Readonly<Record<number, HubTrouble>>} */
 const statusTroubles = Object.freeze({ 401: "login", 403: "address", 404: "off", 409: "guests", 423: "locked", 502: "hub", 503: "hub", 504: "hub" });
+
+/** @type {readonly number[]} */
+const hubsOwn = [404, 409, 410, 423];
 
 /**
  * @param {string} name
@@ -301,11 +305,12 @@ export function createEye(parts) {
   let openedAs = "";
   let late = false;
   let nudged = false;
+  let signedAt = -Infinity;
   let eye = newEye();
   /** @type {string | null} */
   let using = null;
   /** @type {View} */
-  let view = { stage: "set", id: "", name: "", live: false, trouble: null };
+  let view = { stage: "set", id: "", name: "", live: false, jarvis: false, trouble: null };
 
   /** @param {Partial<View>} more */
   function change(more) {
@@ -378,6 +383,17 @@ export function createEye(parts) {
   }
 
   /**
+   * @param {Response} reply
+   * @param {AbortSignal} signal
+   */
+  function heard(reply, signal) {
+    if (signal.aborted) return;
+    const jarvis = view.id === "robot" && reply.headers.get("x-jarvis") === "1";
+    if (jarvis && !view.jarvis) signedAt = parts.now();
+    if (jarvis !== view.jarvis && (jarvis || reply.ok || hubsOwn.includes(reply.status))) change({ jarvis });
+  }
+
+  /**
    * @param {string} path
    * @param {RequestInit} init
    * @param {number} ms
@@ -392,6 +408,7 @@ export function createEye(parts) {
     if (signal.aborted) cut();
     try {
       const reply = await parts.ask(`/api/drive/cameras/${view.id}/${path}`, { method: "POST", cache: "no-store", signal: own.signal, ...init });
+      heard(reply, signal);
       if (reply.status === 410) return "taken";
       if (reply.status === 409 && path !== "ready") return "unready";
       if (!reply.ok) return statusTroubles[reply.status] ?? "odd";
@@ -412,6 +429,7 @@ export function createEye(parts) {
   async function take(told, signal) {
     const cannot = await reopen();
     if (cannot !== null) return cannot;
+    await rest(signedAt + signMs - parts.now(), signal);
     const mine = camera;
     if (mine === null || !(await mine.fresh(signal, stuckMs))) return "stuck";
     const frame = mine.frame();
@@ -495,7 +513,7 @@ export function createEye(parts) {
         const answered = new AbortController();
         if (!signal.aborted) {
           if (view.trouble !== null && !cameraTroubles.includes(view.trouble)) void checkHeld(signal, answered.signal);
-          answer = await ask("ready", { headers: { "content-type": "application/json" }, body }, readyMs, signal);
+          answer = await ask("ready", { headers: { "content-type": "application/json", "x-sign": view.jarvis ? "1" : "0" }, body }, readyMs, signal);
         }
         answered.abort();
       }
@@ -517,7 +535,7 @@ export function createEye(parts) {
       told = { ...told, want: false };
       if (answer === "taken") {
         shut();
-        return change({ stage: "taken", live: false, trouble: null });
+        return change({ stage: "taken", live: false, jarvis: false, trouble: null });
       }
       if (answer === "stuck" || answer === "swapped") shut();
       change({ live: false, trouble: answer === "unready" ? view.trouble : answer });
@@ -551,7 +569,7 @@ export function createEye(parts) {
       run += 1;
       turn.abort();
       woken();
-      change({ stage: "on", id: eyeIdOf(name), name, live: false, trouble: null });
+      change({ stage: "on", id: eyeIdOf(name), name, live: false, jarvis: false, trouble: null });
       void carry(run);
     },
     stop() {
@@ -559,13 +577,13 @@ export function createEye(parts) {
       turn.abort();
       woken();
       shut();
-      change({ stage: "set", live: false, trouble: null });
+      change({ stage: "set", live: false, jarvis: false, trouble: null });
     },
     back() {
       run += 1;
       turn.abort();
       woken();
-      change({ stage: "set", live: false, trouble: null });
+      change({ stage: "set", live: false, jarvis: false, trouble: null });
     },
     hide() {
       shut();
@@ -784,7 +802,7 @@ function startPage() {
   function show(now) {
     if (now.stage === "on") void stayAwake();
     else letSleep();
-    const state = `${now.stage} ${now.live} ${now.trouble}`;
+    const state = `${now.stage} ${now.live} ${now.jarvis} ${now.trouble}`;
     if (state !== shown) brighten();
     shown = state;
     draw();
@@ -797,6 +815,8 @@ function startPage() {
     const eye = eyeNow();
     const robot = (set ? idNow() : now.id) === "robot";
     page.classList.toggle("dc-live", now.live);
+    page.classList.toggle("dc-jarvis", now.jarvis);
+    byId("dc-looks").hidden = !now.jarvis;
     page.classList.toggle("dc-paused", now.stage === "taken" || now.trouble !== null);
     byId("dc-head").hidden = !set;
     byId("dc-from").hidden = !set;
@@ -869,7 +889,7 @@ function startPage() {
     clearTimeout(dimming);
     page.classList.remove("dc-dim");
     const now = view.now();
-    if (now.stage !== "on" || now.id !== "robot") return;
+    if (now.stage !== "on" || now.id !== "robot" || now.jarvis) return;
     dimming = setTimeout(() => page.classList.add("dc-dim"), dimAfterMs);
   }
 

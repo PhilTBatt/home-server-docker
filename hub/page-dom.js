@@ -458,6 +458,12 @@ export class PageElement extends PageTarget {
     this.attributes.set("class", value);
   }
 
+  /** @returns {PageElement | null} */
+  get nextElementSibling() {
+    const beside = this.parentElement?.children ?? [];
+    return beside[beside.indexOf(this) + 1] ?? null;
+  }
+
   get children() {
     return /** @type {PageElement[]} */ (this.childNodes.filter((one) => one instanceof PageElement));
   }
@@ -832,12 +838,14 @@ export class PageElement extends PageTarget {
     /** @type {PageElement | null} */
     this.focusedBefore = this.ownerDocument.activeElement;
     this.attributes.set("open", "");
+    for (const one of this.ownerDocument.watchers) one.attributed(this, "open");
     (this.querySelector("[autofocus]") ?? this.querySelector("button, input, select, textarea, a") ?? this).focus();
   }
 
   close() {
     if (!this.open) return;
     this.attributes.delete("open");
+    for (const one of this.ownerDocument.watchers) one.attributed(this, "open");
     this.focusedBefore?.focus();
     queueMicrotask(() => this.dispatchEvent(pageEvent("close", { bubbles: false })));
   }
@@ -972,16 +980,26 @@ export class PageWatcher {
     this.run = run;
     /** @type {PageElement[]} */
     this.watched = [];
+    /** @type {{ childList?: boolean, attributes?: boolean, attributeFilter?: string[] }} */
+    this.how = {};
   }
 
-  /** @param {PageElement} target */
-  observe(target) {
+  /** @param {PageElement} target @param {{ childList?: boolean, attributes?: boolean, attributeFilter?: string[] }} [how] */
+  observe(target, how = {}) {
+    this.how = how;
     this.watched.push(target);
     target.ownerDocument.watchers.add(this);
   }
 
   /** @param {PageElement} target */
   changed(target) {
+    if (this.how.attributes === true && this.how.childList !== true) return;
+    if (this.watched.some((one) => one.contains(target))) queueMicrotask(() => this.run([{ target }]));
+  }
+
+  /** @param {PageElement} target @param {string} name */
+  attributed(target, name) {
+    if (this.how.attributes !== true || this.how.attributeFilter?.includes(name) === false) return;
     if (this.watched.some((one) => one.contains(target))) queueMicrotask(() => this.run([{ target }]));
   }
 }

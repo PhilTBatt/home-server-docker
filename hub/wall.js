@@ -121,6 +121,7 @@ import { padHere } from "./pad-sticks.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
 import { showPin } from "./wall-pin-show.js";
+import { showRobotSign } from "./wall-robot-sign.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { askingNow } from "./wall-look-talk.js";
@@ -5904,6 +5905,7 @@ async function followPicture(signal) {
       if (!isPicture(sent)) throw new Error("the hub's reply wasn't a picture");
       const picture = calmPicture(sent, profileFor(sent, screenId));
       newLook.took(picture);
+      showRobotSign(picture);
       keepLook(() => window.localStorage, picture);
       const look = modeLook(picture);
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
