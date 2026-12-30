@@ -30,6 +30,7 @@ install=("${base[@]}" -v "$PWD/hub/node_modules:/hub/node_modules")
 build=("${base[@]}" --network none -v "$PWD/hub/node_modules:/hub/node_modules:ro")
 
 installed=hub/node_modules/.installed
+older_seconds=$((14 * 24 * 60 * 60))
 
 packages_now() {
   [ -s hub/package-lock.json ] && [ ! -L hub/node_modules ] && [ -n "$(find hub/node_modules -mindepth 1 -maxdepth 1 ! -name .installed -print -quit)" ] || return 1
@@ -88,6 +89,28 @@ fi
 if ! { rm -rf hub/dist.next hub/dist.old && mkdir hub/dist.next && cp -R --preserve=timestamps "$out/." hub/dist.next/; }; then
   rm -rf hub/dist.next
   echo "The new pages couldn't be copied in (is the disk full?), so hub/dist wasn't changed." >&2
+  exit 1
+fi
+kept_from_before() {
+  local file name now since
+  local -A replaced=()
+  now=$(date +%s)
+  if [ -f hub/dist/.older ] && [ ! -L hub/dist/.older ]; then
+    while read -r since name; do
+      if [[ "$since" =~ ^[0-9]{1,12}$ && -n "$name" ]]; then replaced[$name]=$since; fi
+    done < hub/dist/.older
+  fi
+  while IFS= read -r -d '' file; do
+    name=${file##*/}
+    [ -e "hub/dist.next/$name" ] && continue
+    since=${replaced[$name]:-$now}
+    [ $((now - since)) -lt "$older_seconds" ] || continue
+    { cp --preserve=timestamps "$file" "hub/dist.next/$name" && echo "$since $name" >> hub/dist.next/.older; } || return 1
+  done < <(find hub/dist -maxdepth 1 -type f -name 'chunk-*.js' -print0 2> /dev/null)
+}
+if ! kept_from_before; then
+  rm -rf hub/dist.next
+  echo "The old pages' files couldn't be copied across (is the disk full?), so hub/dist wasn't changed." >&2
   exit 1
 fi
 if { [ ! -e hub/dist ] || mv hub/dist hub/dist.old; } && mv hub/dist.next hub/dist; then
