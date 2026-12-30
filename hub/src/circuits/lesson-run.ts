@@ -1,11 +1,13 @@
 import { readCircuit, type Circuit } from "./model.js";
 import { eventsBetween, lessonById, lessons, parseModeLine, parsePadLine, parseWandLine, stepNow, textKeep, wandKeep } from "./lessons.js";
+import { doneMost, readDone } from "./lessons-done.js";
 import type { Lesson, LessonEvent, PadSignal, PicoSeen, Seen, WandSignal } from "./lessons.js";
 import type { PinReport } from "./pico-protocol.js";
 import type { RunFrame } from "./runner.js";
 
+export { doneMost, readDone };
+
 export const eventsKeep = 4000;
-export const doneMost = 100;
 export const wallTauMs = 70;
 export const padKeys = 4;
 
@@ -145,13 +147,6 @@ export function ticked(lesson: Lesson, run: LessonRun, circuit: Circuit, frame: 
 
 export function isFinished(lesson: Lesson, reached: number): boolean {
   return reached >= lesson.steps.length;
-}
-
-export function readDone(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const done: string[] = [];
-  for (const one of value as unknown[]) if (typeof one === "string" && /^[a-z0-9-]{1,32}$/.test(one) && !done.includes(one)) done.push(one);
-  return done.slice(0, doneMost);
 }
 
 export type DoneChanges = Readonly<Record<string, boolean>>;

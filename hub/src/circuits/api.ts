@@ -1,6 +1,6 @@
 import { readCircuit, type Circuit } from "./model.js";
 import { readDrawer, cleaned, type DrawerPart } from "./owned.js";
-import { readDone as readLessonsDone } from "./lesson-run.js";
+import { readDone as readLessonsDone } from "./lessons-done.js";
 import { damagedWords, savingInit } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; by: string; parts: number; wires: number };
