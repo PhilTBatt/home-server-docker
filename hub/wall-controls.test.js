@@ -171,3 +171,14 @@ test("nothing in the drawer's own look brings it back once it's shut", () => {
   assert.ok(shows.includes(".ct-drawer"));
   assert.deepEqual(shows.filter((name) => /\.ct-(?:drawer|ring|shade|strip)(?:[.:[][^ ]*)$/.test(name) && !name.includes(":not([hidden])")), []);
 });
+
+test("the mouse's click reaches the drawing only on the wall's own screen, never on the phone's copy or while a hold there talks, and leaves the page's buttons to their own", () => {
+  const from = wallJs.indexOf('byId("look").addEventListener("click"');
+  const listener = wallJs.slice(from, wallJs.indexOf("\n});", from));
+  assert.ok(from > 0);
+  assert.match(listener, /if \(touching \|\| document\.body\.classList\.contains\("wcast-talk"\)\) return;/);
+  assert.match(listener, /event\.target\.closest\("button"\) !== null\) return;/);
+  assert.match(listener, /controls\.click\(/);
+  assert.doesNotMatch(listener, /fetch|newLook\.tap/);
+  assert.match(wallJs, /function controlTargets\(\) \{\n {2}if \(!login\.hidden \|\| !setup\.hidden\) return \[\];/);
+});

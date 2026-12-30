@@ -1,5 +1,5 @@
 // @ts-check
-import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
+import { fitKey, letterbox, matrixFor, moveCorner, readFit, stageAt, writeFit } from "./wall-fit.js";
 import { byFitButton, calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
 import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, lookFitChip, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainView, wordsRoom } from "./wall-cards.js";
 import { morningPage, morningView } from "./wall-morning.js";
@@ -6811,6 +6811,15 @@ window.addEventListener("pointermove", (event) => {
   if (byFitButton(event.clientX, event.clientY, window.innerWidth, window.innerHeight)) offerSetup();
 });
 fitOpen.addEventListener("click", openSetup);
+byId("look").addEventListener("click", (event) => {
+  if (touching || document.body.classList.contains("wcast-talk")) return;
+  if (!(event.target instanceof Element) || event.target.closest("button") !== null) return;
+  const corners = usesCorners(profileNow()) ? cornersNow() : letterbox(window.innerWidth, window.innerHeight, width, height);
+  const at = stageAt(corners, [event.clientX, event.clientY], width, height);
+  if (at === null) return;
+  const { x, y } = new DOMMatrix(getComputedStyle(byId("look")).transform).inverse().transformPoint({ x: at[0], y: at[1] });
+  controls.click({ x, y });
+});
 byId("fit-save").addEventListener("click", () => {
   commitSurface();
   if (matrixFor(surfacing.main, width, height) === null) return setText(byId("setup-message"), "The main wall's shape folds over itself or is too small, so nothing's saved: move its corners back.");

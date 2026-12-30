@@ -1,4 +1,5 @@
 // @ts-check
+import { bubbleFor } from "./wall-cards.js";
 import { lookColours } from "./wall-look-pen.js";
 import { panelBeside, panelRows } from "./wall-panel.js";
 import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, freshSteps, hintsFor, isControls, isMenu, litMs, litQuery, menuRows, mostRemembered, nearest, rememberMs, rowBeside, sameSpot, saidShort, sayMs, scrolledTo, stripMs, targetOf, usualBy, ways } from "./wall-controls.js";
@@ -917,6 +918,20 @@ export function createWallControls(parts) {
       return steps.length > 0;
     },
     press,
+    /** @param {{ x: number, y: number }} point @returns {boolean} */
+    click(point) {
+      if (open !== null || parts.locked?.() === true || parts.place().opening) return false;
+      const spots = inPicture();
+      const under = bubbleFor(point, spots.map((one) => one.box), 0);
+      if (under === null) return false;
+      const { now: already } = parts.words(spots[under]);
+      const page = already === undefined ? parts.tap(spots[under]) : null;
+      if (already !== undefined) say(already);
+      else if (page !== null) askHub({ press: null, open: page }, placesUp() === null ? "Opening" : "");
+      parts.used();
+      paint();
+      return true;
+    },
     /** @param {string} id @param {boolean} aside */
     goes(id, aside) {
       const failed = () => parts.places?.refused();

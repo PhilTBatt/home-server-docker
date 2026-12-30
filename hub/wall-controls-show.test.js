@@ -820,3 +820,56 @@ test("a wall whose places go away steers as it did before", async () => {
   assert.notEqual(ring(), null);
   assert.equal(controls.tells().places, false);
 });
+
+test("a click in the drawing chooses the spot under it as the highlight's A does, and nothing where there's none", async () => {
+  const it = placed();
+  assert.equal(it.controls.click({ x: 750, y: 320 }), true);
+  assert.deepEqual([it.tapped, it.asked, it.ring()], [["one"], [], null], "a closer look stays on this screen, with nothing lit");
+  for (const point of [{ x: 850, y: 320 }, { x: 750, y: 360 }, { x: 80, y: 660 }, { x: 50, y: 370 }]) assert.equal(it.controls.click(point), false, "beside a spot, under one, on a tab and on a tile, which have their own click");
+  assert.deepEqual([it.tapped, it.went, it.missed], [["one"], [], []]);
+  it.on.opens = "server";
+  it.controls.click({ x: 950, y: 320 });
+  await it.settle();
+  assert.deepEqual([it.tapped, it.asked], [["one", "two"], [{ press: null, open: "server" }]], "a page is only ever asked of the hub, as a tile's is");
+  it.on.ask = { status: 403, body: { error: "That page is private while guests are here" } };
+  it.controls.click({ x: 950, y: 320 });
+  await it.settle();
+  assert.match(it.strip(), /^That page is private while guests are here/);
+});
+
+test("where two spots overlap a click takes the one whose middle is nearer", () => {
+  const it = placed();
+  it.on.things = [at("spot", "one", 700, 300), at("spot", "two", 760, 300)];
+  it.controls.click({ x: 765, y: 320 });
+  it.controls.click({ x: 795, y: 320 });
+  assert.deepEqual(it.tapped, ["one", "two"]);
+});
+
+test("a click in the drawing does nothing with the menu open, in a lockdown, while a page is on its way or with nothing there to choose", async () => {
+  const it = placed();
+  const click = () => it.controls.click({ x: 750, y: 320 });
+  await it.press("menu");
+  assert.notEqual(it.drawer(), null);
+  assert.equal(click(), false);
+  assert.notEqual(it.drawer(), null, "and the menu stays up");
+  it.controls.shut();
+  it.on.locked = true;
+  assert.equal(click(), false);
+  it.on.locked = false;
+  it.on.place.opening = true;
+  assert.equal(click(), false);
+  it.on.place.opening = false;
+  const { things } = it.on;
+  it.on.things = [];
+  assert.equal(click(), false);
+  it.on.things = things;
+  assert.deepEqual([it.tapped, it.asked], [[], []]);
+  assert.equal(click(), true);
+});
+
+test("a click on a spot for what's showing already says so and chooses nothing", () => {
+  const said = wall({ parts: { words: () => ({ title: "Trains", choose: "Open", now: "Your phone moves the steps" }) } });
+  said.controls.click({ x: 950, y: 320 });
+  assert.match(said.strip(), /^Your phone moves the steps/);
+  assert.deepEqual(said.tapped, []);
+});
