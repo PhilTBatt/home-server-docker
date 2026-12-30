@@ -1,0 +1,497 @@
+# pieces-this
+= help me put it together
+right give us a hand putting this together
+I've got all the bits here, help me build it up
+ta, now walk me through putting it together
+= how does it go together
+how's it all go together then
+= how do i put it together
+how do I, like, how do I put this together
+what's the way to put it together
+- I put it together last night it was dead easy
+- Sam can you help me put this wardrobe together at the weekend
+- I'll put it together tomorrow when the glue's here
+
+# pieces-named
+= help me put the phone stand together
+give us a hand putting the phone stand together
+= let's put the hinge box together
+= how do i put the lamp together
+how the heck do I put the lamp together
+I'm stuck on this lamp, how do I put it together
+- I put the phone stand together yesterday
+- Jo said the hinge box took her ages to put together
+- put the phone stand and the lamp together on that shelf Alex
+
+# model-turn
+= turn it round
+spin it round a bit
+can you turn that round so I can see the back
+= turn it left
+go on turn it left a bit
+= zoom in
+= zoom out
+zoom back out
+= tip it down
+tip it down a bit would you
+- I turned left at the lights and got lost
+- Sam turn it round you've got it upside down
+- pass us the next plate I'm drying up
+
+# model-show
+= show me the model for the hook
+show us the model for the hook
+let's have a look at the hook model
+I want to see the hook model
+= show me the model for the cable clip
+show us the cable clip model
+can I see the, the cable clip model
+stick the cable clip model up on the screen
+- I showed Priya the model for the hook she liked it
+- I'll do a model for the cable clip next week
+- did I ever make a model for the cable clip
+
+# look-up
+= look up how tall giraffes are
+look up how tall a giraffe is
+google how tall giraffes are will you
+= search the web for the best pizza dough
+google the best pizza dough
+= google when the clocks change
+- I looked up how tall giraffes are the other day
+- look up there's a spider on the ceiling
+- I'll look it up on the train tomorrow
+
+# research-findings
+= what did you find
+what did you find then
+= what did you find out
+= what have you found
+what have you found then
+- what did you find so funny about that Sam
+- I found out what Jo got me for my birthday
+- where did you find them shoes Priya
+
+# email-important
+= anything important in my email
+is there anything important in my email
+anything in my email I should actually care about
+= any important emails
+have I got any important emails
+got any, um, any important emails
+= what's important in my email
+= check my email for anything important
+have a look through my email for anything important
+- I sent an important email this morning
+- email isn't that important to me Sam
+- Jo gets loads of important emails at work
+
+# email-question
+= check my email for my order number
+have a look in my email for my order number
+= ask my email when's my mot
+= what did the letting agent say in their email
+= is there an email about my parcel
+= has the garage emailed me
+- I emailed the garage yesterday
+- the letting agent said something daft on the phone
+- Sam have you emailed about your parcel
+
+# email-reply
+= reply to the letting agent saying thursday's fine
+email the letting agent back and say Thursday's fine
+write back to the letting agent saying, um, Thursday's fine
+= write an email back to the garage asking when it'll be ready
+email the garage back and ask when it'll be ready
+= email the landlord back saying thanks
+write back to our landlord saying thank you
+- I replied to the letting agent and said Thursday's fine
+- the garage still haven't replied to me
+- Priya said Thursday's fine
+
+# email-send
+= send the email
+go on send the email
+= send my reply
+= send it
+- don't send the email yet
+- I sent the email this morning
+- Sam send it me on your phone
+
+# email-gone
+= note that
+make a note of that
+= save that
+save that for me
+= tell me more
+= remember that
+remember that for me
+- remember that time we got lost in the woods Sam
+- I noted that down yesterday
+- I'll save that for later I'm full
+
+# see-screen
+= i can see the screen for the next hour
+= i can see the screen until 9
+I can see the screen till nine
+= i can see the screen
+yeah I can see the screen
+I can, um, I can see the screen alright
+= i can see the projector
+yep I can see the projector from here
+= i can see the tv
+I can see the TV now
+- can you see the screen from there Sam
+- I could see the screen fine yesterday
+- I can't see the wall from here > cant-see-screen
+
+# cant-see-screen
+= i can't see the screen
+I cant see the screen from here
+I'm in bed facing the other way, can't see the screen
+= i can't see the wall
+can't see the wall now
+= i can't see the projector
+I cant see the projector mate
+= i can't see the tv
+can't see the TV from over here
+= i'm not looking at the screen
+I'm not even looking at the screen
+- I couldn't see the screen at the cinema for this tall bloke
+- Priya says she can't see the TV from the sofa
+- I can't see the point in a bigger screen
+
+# dogs-fed
+= i've fed the dogs
+I've just fed the dogs
+right that's me fed the dogs
+I've gone and fed the dogs
+= the dogs have been fed
+the dogs are fed
+dogs have been fed by the way
+= the dogs have had their dinner
+dogs have had their dinner now
+- I've not fed the dogs yet
+- I'll feed the dogs in a bit
+- I fed the ducks at the park
+
+# dogs-walked
+= i've walked the dogs
+I've just walked the dogs
+I've, um, I've walked the dogs
+I'm knackered, just walked the dogs
+= we took the dogs out
+we've just had the dogs out for a walk
+= the dogs have been walked
+the dogs have had their walk
+the dogs are walked
+- I need to walk the dogs
+- I'll take the dogs out after this
+- can you walk the dogs for us Jo
+
+# dogs-fed-asked
+= has anyone fed the dogs?
+has anybody fed the dogs
+did anyone feed the dogs
+= when were the dogs last fed?
+when did the dogs last get fed
+when was the last time the dogs were fed
+= have the dogs been fed today?
+have the dogs had any food today
+were the dogs fed today
+- I've fed the dogs > dogs-fed
+- what do you feed your dogs Alex
+- the dogs were fed up all day yesterday
+
+# dogs-walked-asked
+= have the dogs been walked?
+have the dogs been walked yet
+have them dogs been walked
+= has anyone taken the dogs out today?
+has anybody took the dogs out today
+did anyone take the dogs out today
+= when were the dogs last walked?
+when did the dogs last get walked
+when did the dogs last go for a walk
+- the dogs have been walked > dogs-walked
+- I'm walking the dogs later
+- we walked for miles with the dogs last summer
+
+# page-mode
+= let's make a page about the solar system
+let's do a page about the solar system
+= lets build a page about volcanoes
+= can we make a page about how a capacitor works
+can we do a page on how a capacitor works
+= let's make a page
+- I made a page about volcanoes last week
+- Sam's reading a book about volcanoes, he's on page ten
+- who made that page about the solar system
+
+# page-mode-done
+= done
+yep done
+= i'm done
+yeah I'm done now
+= we're done
+I think we're done
+yep we're done
+= all done
+= that's it
+
+# page-mode-cancel
+= stop
+stop stop
+stop will you
+= cancel
+cancel please
+= cancel that
+actually cancel that
+= cancel it
+cancel it Travis
+= stop that
+stop that now
+
+# page-mode-keep
+= keep this page
+keep this page will you
+yeah keep, keep this page
+= keep that page
+I want to keep that page
+= keep the page
+keep the page ta
+= keep this one
+= save this page
+save this page for us
+
+# review-start
+= review the pages
+let's review the pages
+can we review them pages
+go on let's go through and review the pages
+= start the page review
+let's get the page review started
+start that page review
+= start reviewing the pages
+start going through the pages to review them
+- I reviewed the pages last night
+- we'll review the pages tomorrow
+- Priya's reviewing pages for her course
+
+# review-next
+= next page to review
+what's the next page to review
+go to the next page to review
+on to the next page for review
+= next one to review
+show me the next one to review
+let's have the next one to review
+= the next page to review
+bring up the next page to review
+- the next page is the best bit of this book
+- I'll review the next one tomorrow
+- who's reviewing next, you or Sam
+
+# review-finished
+= this one's finished
+yeah this one's finished
+right, this one's all finished
+= this one is finished
+this one is, um, finished
+= this page is finished
+I'm happy with it, this page is finished
+= this page's finished
+this page's finished now
+- this page isn't finished > review-needs-work
+- is this page finished
+- this milk's finished Jo can you get some
+
+# review-needs-work
+= this one needs work
+this one needs a bit of work
+nah this one needs work
+it's a bit rough, this one needs work
+= this page needs work
+this page needs more work
+mark this page as needs work
+hmm this page could do with some work
+- this one doesn't need any work > review-finished
+- I need to leave for work
+- does this page need work do you think
+
+# review-bin
+= bin this page
+= bin this one
+- don't bin this page
+- I binned that page last week
+- I might bin this one later if it doesn't get better
+
+# review-unbin
+= bring that page back
+bring that page back out the bin
+oh no bring that page back
+= un-bin that page
+un-bin that page will you
+get that page out the bin
+= unbin that page
+can you unbin that page
+- bin that page > review-bin
+- I brought that book back to the library
+- if I change my mind tomorrow I'll bring that page back
+
+# claude:weather-ask
+= will it rain tomorrow?
+is it gonna rain tomorrow
+will I get rained on tomorrow
+= what's the temperature outside right now?
+what temperature is it out there now
+= what's the weather doing this weekend?
+what's the weather like this weekend
+= do I need a coat today?
+will I need a coat today
+= is it going to snow tonight?
+is it gonna snow tonight
+- it rained all day yesterday
+- Sam you'll need a coat it's freezing
+- it's raining crumbs over here Alex use a plate
+
+# claude:calendar-ask
+= what have I got on tomorrow?
+what am I doing tomorrow
+what's in my calendar for tomorrow
+= when's my dentist appointment?
+what day's my, um, dentist appointment
+= am I free on Friday night?
+am I doing owt Friday night
+= what's my next meeting?
+when's my next meeting and what is it
+= what have I got on this weekend?
+have I got plans this weekend
+- the dentist was horrible last time
+- what have you got on Sam, is that my jumper
+- my next meeting's going to be a nightmare
+
+# claude:bins
+= which bins are out this week?
+what bins is it this week
+which bins do I need to put out this week
+= which bin goes out tomorrow?
+which bin is it tomorrow
+= when does the recycling go out next?
+when do I next put the recycling out
+= is it the brown bin this week?
+is it the brown one this week, the bin
+= when's bin day?
+when do the bins get done
+- I've put the bins out
+- Jo can you take the bin out
+- have you been out this week Sam
+
+# claude:deliveries
+= any deliveries today?
+have I got any deliveries today
+is anything coming in the post today
+= when's my parcel coming?
+when's my parcel getting here
+where's my parcel, when's it coming
+= has my filament been delivered yet?
+has that filament come yet
+= what have I got being delivered this week?
+what's being delivered this week
+- my parcel came this morning
+- Sam did you take a parcel in for next door
+- he had a great delivery that comedian
+
+# claude:countdown
+= how long until my holiday?
+how long till my holiday
+I'm sick of work, how long until my holiday
+= how many days until Christmas?
+how many sleeps till Christmas
+= how long is it until my birthday?
+how far off is my birthday
+= how many weeks until the camping trip?
+how many weeks till we go camping
+= how long until payday?
+how long till payday
+- my holiday was a disaster last year
+- how long was your holiday Priya
+- Christmas felt dead long this year
+
+# claude:film-get
+= can you get The Paper Lighthouse?
+can you get us The Paper Lighthouse
+I want to watch the paper lighthouse, can you download it
+= download season two of Copper Harbour
+download copper harbour season 2
+= get Dust and Thunder in 4K
+download dust and thunder in four K
+I want dust and thunder in 4k, get it
+= add The Salt Road to my downloads
+stick The Salt Road on my downloads
+- I downloaded The Paper Lighthouse ages ago
+- Sam said Copper Harbour goes downhill in season two
+- has The Paper Lighthouse finished downloading
+
+# claude:film-play
+= play The Paper Lighthouse
+put The Paper Lighthouse on
+= play the next episode of Copper Harbour
+put the next copper harbour on
+play the, the next episode of Copper Harbour
+= play Dust and Thunder on the spare room TV
+stick Dust and Thunder on in the spare room on the TV
+= play season one episode three of The Salt Road
+play the salt road season 1 episode 3
+= carry on The Paper Lighthouse where I left off
+pick The Paper Lighthouse back up where I left off
+- we watched The Paper Lighthouse last night
+- Alex wants to play football on Copper Road
+- we'll put The Salt Road on when Jo gets here
+
+# claude:football
+= who's playing tonight?
+who's playing tonight in the football
+any matches tonight, who's playing
+= did Fernbridge win?
+did Fern Bridge win their match
+= what time's the Oakley match on Saturday?
+when's kick off for oakley Saturday
+= where are Fernbridge in the table?
+what position are Fernbridge in the table
+= who have Oakley got next?
+who've oakley got in their next match
+- I'm playing five a side tonight
+- Fernbridge were awful last season
+- I'm going to the Oakley match on Saturday
+
+# claude:friends-on
+= who's online?
+who's online right now
+which of my mates are online
+= is Sam online?
+is Sam on
+has Sam come online
+= what's Alex playing?
+what is Alex on, what's he playing
+= is anyone playing anything?
+are any of my mates playing anything
+- Sam was online till three in the morning
+- I ordered it online
+- I'll be online after tea
+
+# claude:filament
+= how much black filament have I got?
+how much black filament have I got left
+have we got much black filament, how much
+= how much white PLA is left?
+what's left of the white PLA
+= have I got enough grey filament for the octopus?
+will the grey filament stretch to the octopus
+= what colours of filament have I got?
+what filament colours have we got in
+= which filament's running low?
+am I running low on any filament, which one
+- I've just put the black filament in
+- I need to order grey filament next week
+- the octopus came out dead good in grey

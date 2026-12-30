@@ -1,0 +1,456 @@
+# lockdown
+= lock the hub down
+- lock the hub down, actually no don't bother
+- what happens if I lock the hub down
+- take the hub out of lockdown > lockdown-undo
+
+# lockdown-undo
+= undo the lockdown
+can you lift the lockdown
+- undo the lockdown, no wait leave it on
+- how do I undo the lockdown if I'm not at home
+- lock the hub down again > lockdown
+
+# lockdown-yes
+= yes
+yeah
+yes please
+yes do it
+
+# routine
+= I'm heading out
+= film night
+= tidy up
+- film night, actually no we can't be arsed
+- Alex can you tidy up your plates
+- skip film night today > routine-skip
+
+# routine-next
+= what's my next routine
+what's the next routine
+what routine have I got next
+whats my next routine then
+when's my next routine and what is it
+next routine, what is it
+Jervis what's me next routine
+- what's my next routine, oh never mind I can see it
+- skip my next routine > routine-skip
+- what was the last routine you ran
+
+# routines-due
+= what routines are due
+which routines are due
+are there any routines due
+what routines are do
+routines, which ones are due
+tell me what routines are due
+what routines are, like, due
+- what routines are due, no forget it
+- the rent's due
+- what's my next routine > routine-next
+
+# routine-skip
+= skip my next routine
+skip the next routine will you
+= skip my routine today
+I'm knackered, skip my routine today
+= skip film night today
+give film night a miss today
+= skip tidy up tomorrow
+can you skip tidy up tomorrow, I'm not in
+- skip film night today, actually no keep it on
+- skip this song > music-next
+- don't skip film night > routine-run-after-all
+
+# routine-run-after-all
+= do run it
+do run it after all
+no, do run it
+= don't skip film night
+actually don't skip film night
+= don't skip tidy up
+- do run it, no, sorry, don't
+- I didn't skip film night, I fell asleep
+- does it run on its own next week
+
+# page:football
+= show me the football
+show us the football
+bring up the football page
+= show me the fixtures
+show us the fixtures will you
+get the fixtures up on screen
+= show me the league table
+show us the league table
+let's have a look at the league table
+- show me the football, nah don't, it'll depress me
+- did Fernbridge win > claude:football
+- the football's gone flat, have you got a pump Jo
+
+# page:mission
+= show me mission control
+show us mission control
+bring up mission control
+open mission control Travis
+let's see mission control
+= show me the lab
+bring the lab up
+take me to the lab
+- show me mission control, actually leave it as it is
+- Jo works in a lab doing blood tests
+- when Sam gets here show him mission control
+
+# page:mail
+= show me my email
+show me my emails
+bring my email up
+open my email
+um can I see my email
+show me me email
+pull my emails up Jarvis
+- show me my email, no don't, Priya's sat here
+- any important emails > email-important
+- send the email > email-send
+
+# page:window
+= show me the window over the city
+bring up the window over the city
+put the window over the city on
+= show me the city at night
+put the city at night up
+can you show me the, the city at night
+= show me the city under the stars
+show us the city under the stars
+bring up the city under the stars Jervis
+- show me the city at night, no actually leave this on
+- we went into the city at night and it was heaving
+- the window's open and it's freezing
+
+# page:room
+= show me my room
+show me the page of my room
+= show me the room twin
+bring up the room twin
+um the room twin, show me that
+get the room twin up will you
+= show me the room layout
+bring the room layout up
+can I see the room layout
+- show me the room layout, oh forget it
+- Jo's got a twin
+
+# page:map
+= show me the map
+show us the map
+bring the map up on the wall
+open the map
+um map please, on the screen
+= show me the big map
+put the big map up
+get the big map on the wall
+- show me the map, no, leave it
+- show me the map of my day > page:daymap
+- show me the train on the map > page:trainmap
+
+# page:traindiagram
+= show me the train diagram
+show us the train diagram
+put the train diagram up
+can you show me the, um, train diagram
+let's see that train diagram
+= show me the diagram
+show us the diagram
+bring the diagram up
+- show me the train diagram, nah I'm running late
+- show me my train > page:train
+- I'll look at the train diagram in the morning
+
+# page:trainmap
+= show me the train on the map
+show us the train on the map
+can you get the train up on the map
+= show me where the train is
+it's late again, show me where the train is
+show me where that train's got to
+= show me the train route
+show us the train route
+put the route the train takes on screen
+- show me where the train is, oh it's here, never mind
+- show me the train diagram > page:traindiagram
+- show me the map > page:map
+
+# page:showoff
+= show off
+go on show off
+go on then, show off for us
+= show him what you can do
+Sam's here, show him what you can do
+= show her what you can do
+= show everyone what you can do
+come on show everyone what you can do
+= show them what you can do
+- show him what you can do, no wait he's gone
+- you showed off last time and it crashed
+- when Jo gets here show her what you can do
+
+# page:diagnostics
+= run diagnostics
+run your diagnostics
+can you run diagnostics
+start the diagnostics
+Jervis run diagnostics on yourself
+= run a full diagnostic
+do a full diagnostic
+I want a full diagnostic running
+- run diagnostics, actually don't, I'm watching this
+- how long does a full diagnostic take
+- I ran the diagnostics already and it was fine
+
+# page:explorer
+= show me what's out there
+show us what's out there
+= show me the explorer
+bring up the explorer
+put the explorer up on the wall
+um explorer please, on screen
+= show me what you found
+show me what you've found Travis
+- show me what's out there, no actually don't bother
+- my old laptop's file explorer kept crashing
+- Sam show me what you found in the loft
+
+# page:projects
+= show me my projects
+show us my projects
+get my projects up
+can I see my projects
+let's have a look at my projects
+= show me the projects
+show us the projects
+put the projects page up
+- show me my projects, no, too depressing, leave it
+- Priya's showing me her projects tonight
+- how many projects did I finish last year
+
+# page:roadmap
+= show me the build list
+show us the build list
+can I see the build list
+get the, um, build list on screen
+let's have a look at the build list
+= show me the roadmap
+bring the road map up
+show me the road map
+- show me the build list, actually no, never mind
+- we used a road map when the satnav died
+- my boss went on about the roadmap for an hour
+
+# page:shared
+= show me what I shared
+show us what I shared
+bring up what I shared
+show me the stuff I shared
+= show me the shared things
+bring up the shared things
+get the shared things up Jervis
+= show me the things to print
+bring up the things to print
+- show me what I shared, no don't
+- what's on the print list > print-read
+- did Alex share the photos with you
+
+# page:sensors
+= show me the sensors
+show us the sensors
+put the sensors on the wall
+get the, um, the sensors up
+show me the censors
+= show me the sensor boards
+show us the sensor boards
+put the sensor boards on screen
+- show me the sensors, nah actually leave it
+- how does a motion sensor work > claude:chat
+- the sensor on my car's gone again
+
+# page:built
+= show me the page you made
+show us the page you made
+can I see that page you made
+um show me the, the page you made
+let's see the page you made
+= show me that page again
+show us that page again
+- show me the page you made, no it's alright
+- bin that page > review-bin
+- how did you make that page
+
+# page:overnight
+= show me what happened while I slept
+show us what happened while I slept
+morning, show me what happened while I slept
+bring up what happened while I slept
+show me what I slept through
+show me the overnight page
+show me what you did while I was asleep
+- show me what happened while I slept, no, coffee first
+- I slept like a log last night
+- Sam rang while I was asleep
+
+# page:robots
+= show me the robots
+show us the robots
+put the robots on the wall
+get the, the robots up
+um robots please, on the screen
+= show me the evolution
+bring up the evolution
+open the evolution page
+- show me the robots, no wait, don't
+- I'll build another robot when the motors come
+
+# page:drive
+= show me the drive page
+show us the drive page
+open the drive page
+um the drive page, put it up
+= show me what the robot sees
+show us what the robot sees
+let me see what the robot sees
+bring up what the robot's seeing
+- show me what the robot sees, nah leave it parked
+- turn drive mode on > drive-on
+- the robot saw the dog yesterday and legged it
+
+# page-for
+= show me the weather for a minute
+show us the weather for a minute
+weather on the screen for 60 seconds then back
+= show me the printer for two minutes
+show us the printer for 2 minutes
+= show me the departure board for five minutes
+get the departure board up for five minutes
+= show me the map for 20 seconds
+show us the map for twenty seconds
+= show me the night sky for ten minutes
+stick the night sky on for ten minutes
+- show me the weather for a minute, actually no, leave this on
+- show me the weather > page:weather
+- the printer ran for two minutes then jammed
+
+# back
+= go back
+go back will you
+back please Jarvis
+= close the page
+close this page
+close that page will you
+= go back to the main page
+back to the main page
+take us back to the main page
+- go back, no stay there
+- I go back to work on Monday
+- go back a tab > previous-tab
+
+# up-a-level
+= go up a level
+up a level
+can you go up a level
+take us up a level
+up one level please
+= back to the folder
+go back to the folder
+take me back to the folder
+- go up a level, no hang on, stay here
+- turn it up a bit
+- put it back in the folder Jo
+
+# next-tab
+= next tab
+next tab please
+on to the next tab
+um next tab
+move to the next tab
+next tab along
+flick to the next tab
+- next tab, no go on leave it
+- next song > music-next
+
+# previous-tab
+= previous tab
+previous tab please
+can you do the previous tab
+= go back a tab
+back one tab
+go back a, a tab
+= go to the tab before
+go to the tab before this one
+= go to the previous tab
+to the previous tab Jervis
+- go back a tab, no, this is fine
+- next tab > next-tab
+- previous song > music-previous
+
+# open-that
+= open that
+open that will you
+um open that please
+= open this
+open this please
+= open that one
+open that one there
+open that one for us
+= open that page
+can you open, open that page
+- open that, no don't
+- open the door > claude:door-open
+- we'll open that one at Christmas
+
+# page:myroom
+= show me my bedroom
+show us my bedroom
+bring up my bedroom
+get my, um, bedroom page up
+= show me how my room is
+show us how my room is
+let's see how my room is
+bring up how my room is
+- show me my bedroom, oh don't bother
+- turn on the bedroom tv > tv-power
+- Sam your bedroom stinks
+
+# page:inbox
+= show me what needs me
+show us what needs me
+let's see what needs me
+show me what's waiting on me
+put what needs me on the screen
+show me anything that needs me
+I've got ten minutes, show me what needs me
+- show me what needs me, no, not tonight
+- show me my email > page:mail
+- show me what needs printing
+
+# music-pause
+= pause the music
+pause the music a sec
+can you pause the, the tunes
+music on pause please
+= stop the music
+stop the music please
+I can't think, stop the music
+stop the tunes
+- pause the music, no leave it, I like this one
+- stop the music when the film starts
+- Alex, did your neighbours ever stop the music
+
+# music-play
+= resume the music
+resume the music please
+carry on with the music
+um un-pause the music will you
+right phone's done, resume the music
+get the music going again
+back to the music please Jervis
+- resume the music, no, leave it off
+- stop the music > music-pause
+- play some jazz > claude:play-something

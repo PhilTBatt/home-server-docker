@@ -429,3 +429,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29 DRIVE_MODE: Your robot can go round a room by itself. On the drive screen open the menu and pick Let it drive itself. It turns away from what its distance sensor hears, and stops after three minutes or when you touch anything.
 - 2026-12-29 BENCH_CAMERA: I can find your breadboard with a Pico and wires on it more often, and find it again after it's moved on a messy table. One end of the board has to be in view.
 - 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
+- 2026-12-29 JARVIS_HUB_TOOLS: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.

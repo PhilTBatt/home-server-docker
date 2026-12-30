@@ -1,0 +1,432 @@
+# favourite-add
+= make this a favourite
+- make this a favourite, no actually don't bother
+- take this one out of my favourites > favourite-remove
+- is this one a favourite already
+
+# favourite-remove
+= take this off my favourites
+- take this off my favourites, oh no wait leave it on
+- I took a load off my favourites last week
+- why did you take this off my favourites
+
+# favourite-read
+= what are my favourite pages
+which pages have I got as favourites
+what have I got in my favourites, pages I mean
+um what, what pages did I favourite
+tell me my favorite pages Jervis
+give us a list of my favourite pages
+- what are my favourite pages, actually never mind
+- I was telling Jo what my favourite pages are
+- what are my favourite films
+
+# tab:commute
+= show me my commute
+get my commute up
+let's see my commute
+pull up my commute will you
+I want to see my commute Travis
+whack my commute up
+- show me my commute, no leave it I'm off today
+- Sam was showing me his commute on his phone
+- how long did my commute take yesterday
+
+# tab:today
+= show me today
+put today up
+can you get today up on the wall
+bring up today will you
+= show me what happened today
+what's gone on today, show me
+put up what happened today
+= show me today's events
+let's have a look at today's events
+- show me today, no hang on not yet
+- I'll show you today's events when I'm back Priya
+- show me what happened yesterday
+
+# tab:goodnight
+= goodnight
+night night Jarvis
+good night mate
+goodnight Travis see you in the morning
+= show me tomorrow
+let's see tomorrow on the wall
+bring tomorrow up will you
+= show me goodnight
+get the good night screen up
+- goodnight, oh no wait I'm not going yet
+- I said goodnight to the dogs already
+- I'll say goodnight when the film's done
+
+# tab:month
+= show me the month
+put the month up
+let's have the month on the wall
+show us this month
+I need to see the full month, stick it up
+pull the month up Jarvis
+show me the month as a whole
+- show me the month, no actually don't
+- last month was dead expensive
+- what month is it
+
+# tab:reminder
+= show me my reminders
+get my reminders up
+um can you show, show my reminders
+bring the reminders up will you
+reminders up on the wall please
+= what do I need to remember
+is there owt I need to remember
+what is it I've got to remember
+- show me my reminders, nah forget it
+- Jo's always sending me reminders about rent
+- do you remember what I said yesterday
+
+# tab:monday
+= what's on Monday
+what have I got on Monday
+um what's, what's happening on Monday
+what am I doing Monday
+= show me Monday
+put Monday up
+bring up Monday will you
+get Monday up Jarvis
+- what's on Monday, actually no don't tell me
+- Sam what are you doing Monday
+- show me Saturday not Monday > tab:saturday
+
+# tab:saturday
+= what's on Saturday
+what have I got on Saturday
+like what's, what's happening Saturday
+what am I up to on Saturday
+= show me Saturday
+put Saturday up
+let's have a look at Saturday
+Saturday on the screen please Travis
+- show me Saturday, oh no never mind
+- Alex, are you free on Saturday
+- show me Monday not Saturday > tab:monday
+
+# tab:tonight
+= show me tonight's weather
+put tonight's weather up
+let's see the weather for tonight
+get the weather up for tonight
+I'm walking the dogs later tonight, show me the weather for it
+pull up tonight's forecast
+can I see tonight's whether
+- show me tonight's weather, no scrap that I'm stopping in
+- show me the weather for tomorrow not tonight > tab:tomorrow
+- show me what's on telly tonight
+
+# tab:tomorrow
+= show me tomorrow's weather
+put tomorrow's weather up
+get the weather up for tomorrow will you
+bring up tomorrows weather
+stick tomorrow's forecast on the wall
+weather for tomorrow up please Travis
+- show me tomorrow's weather, actually don't worry about it
+- Jo reckons the weather's nice tomorrow
+- show me tonight's weather not tomorrow's > tab:tonight
+
+# tab:week
+= show me the week's weather
+put the weather up for the week
+show us this week's weather
+get the weekly forecast up
+what's the weather like this week, stick it on the wall
+weeks weather on the screen please
+give us the weather for the week up there
+- show me the week's weather, no hang on leave it
+- what a week that was
+- show me tonight's weather not the week > tab:tonight
+
+# tab:nexttrains
+= show me the trains after that
+I'm not making that one, show me the trains after
+show us the ones after that, the trains
+let's see the trains after that
+bring up the trains after this one
+put the following trains up
+show me the next few trains after that Travis
+- show me the trains after that, no it's fine I'll make it
+- show me the trains, then after that turn the lights off > two-at-once
+- after that I'm never getting the train again
+
+# tab:stationtwo
+= show me my second station
+put my second station up
+get the second station on the wall
+let's see my second station
+pull up my second station Jarvis
+can I see my second station
+no not the first one, show me my second station
+- show me my second station, no wait not that
+- show me my third station not the second > tab:stationthree
+- what's my second station called
+
+# tab:stationthree
+= show me my third station
+put my third station up
+get station three on the wall
+let's have a look at my third station
+pull my third station up Travis
+can I see the third station of mine
+- show me my third station, oh never mind
+- show me my fourth station not the third > tab:stationfour
+- is my third station even set up
+
+# tab:stationfour
+= show me my fourth station
+put my fourth station up
+get station four on the wall
+let's see my fourth station
+pull up my forth station
+can I see my fourth station
+- show me my fourth station, no don't
+- show me my second station not the fourth > tab:stationtwo
+- did I ever pick a fourth station
+
+# tab:anystation
+= show me another station
+I want to see a different station
+let's look at another station
+bring up another station will you
+can I look at a different station
+- show me another station, no this one's fine
+- we had to walk to another station last night
+- Priya's at another station, she's lost
+
+# tab:health
+= show me the server's health
+put the server health up
+um show me the, the server health
+bring up the servers health
+pull up the health page for the server
+can I see the server's health
+stick the server's health up will you
+- show me the server's health, no leave it
+- my own health's not great to be honest
+- Sam's server is in a right state
+
+# tab:memory
+= show me the memory
+put the memory up
+um show me, show me the memory page
+bring up the memory will you
+show us the memory
+memory up on the screen please
+whack the memory page up
+- show me the memory, no actually don't
+- that brings back memories that
+- I put new memory in Alex's laptop yesterday
+
+# tab:network
+= show me the network
+put the network up
+um bring up the, the network
+show us the network Travis
+= what's on the network
+what have I got on the network
+what's on our network at the moment
+- show me the network, oh no don't bother
+- Jo works in networking
+- my phone's got no network
+
+# tab:growth
+= show me how the city was built
+show me the city being built
+put up how the city was built
+I want to watch how the city was built
+bring up the city getting built
+get the one up with how the city was built
+show me the city going up from the start Jarvis
+- show me how the city was built, no hang on
+- show me the city > page:server
+- I'll show you how the city was built when Sam gets here
+
+# tab:code
+= show me the code
+put the code up
+um can you show, show us the code
+bring the code up will you
+can I see the code
+stick the code up there
+I want to look at the code
+- show me the code, nah leave it
+- what's the code for the door
+- I've been writing code all day
+
+# tab:blocked
+= what's blocked
+what's been blocked
+um what, what stuff is blocked
+which things are blocked
+= show me what's blocked
+put up what's blocked
+bring up the blocked stuff
+show us what's blocked Jarvis
+- show me what's blocked, no never mind
+- my nose is well blocked
+- block that website for me
+
+# tab:frontdoor
+= show me the front door
+put the front door up
+um show the, show me the front door
+bring the front door up will you
+can I see the front door
+stick the front door up there
+whack the front door page up
+- show me the front door, no it's alright
+- someone was at the front door earlier
+- did I lock the front door
+
+# tab:keys
+= show me the passwords and keys
+put the passwords and keys up
+um show me the, the keys and passwords
+bring up passwords and keys will you
+can I see the passwords and keys
+stick the passwords and keys up Jarvis
+give us a look at the passwords and keys
+- show me the passwords and keys, no don't Sam's here
+- I forgot my password again this morning
+- I'll change all the passwords and keys at the weekend
+
+# tab:guests
+= show me what guests see
+what do guests see, show me
+put up what guests can see
+bring up what guests get to see
+show us what a guest can see
+pull up what guests see Travis
+show me the page for what guests see
+- show me what guests see, no leave it
+- we had guests round last night
+- did the guests see the dogs
+
+# tab:backup
+= show me the backups
+put the backups up
+um show me, show me the back ups
+bring up the backups will you
+can I see the backups
+stick the backups up there
+give us a look at the backups
+- show me the backups, no don't worry
+- when was the last backup > claude:backup-ask
+- I'll do the backups tomorrow
+
+# tab:listens
+= show me how you listen
+how do you listen, show me
+put up how you listen
+show us how you listen
+I want to see how you listen
+can I see how you do your listening
+Sam wants to know how you hear us, show us how you listen
+- show me how you listen, actually forget it
+- you never listen to me
+- show me how you think not how you listen > tab:thinks
+
+# tab:thinks
+= show me how you think
+how do you think, show me
+put up how you think
+show us how you think
+I want to see how you think
+can I see how you do your thinking
+stick how you think on the wall
+- show me how you think, no wait don't
+- show me how you answer not how you think > tab:answers
+- I was thinking about how you work yesterday
+
+# tab:answers
+= show me how you answer
+how do you answer, show me
+put up how you answer
+show us how you answer
+I want to see how you answer
+can I see how you do your answers
+stick how you answer on the wall
+- show me how you answer, no never mind
+- you didn't answer me before
+- show me how you listen not how you answer > tab:listens
+
+# tab:brain
+= show me my brain
+put my brain up
+um show me, show me me brain
+bring up my brain will you
+can I see my brain
+stick my brain up there
+give us a look at my brain
+- show me my brain, no actually don't
+- save that to the brain > that-brain
+- Alex has got no brain honestly
+
+# tab:tiny
+= show me the tiny AI
+put the tiny AI up
+um show me the, the tiny AI one
+bring up the tiny AI will you
+can I see the tiny AI
+stick the tiny A I up there
+give us a look at that tiny AI
+- show me the tiny AI, no leave it
+- how tiny can an AI be
+- I'll show you the tiny AI later on Sam
+
+# tab:doit
+= show me what you can get done
+what can you get done, show me
+put up what you can get done
+show us what you can get done
+I want to see what you can get done
+can I see what you can get done
+stick what you can get done on the wall
+- show me what you can get done, nah forget it
+- show me what you can make > tab:makeme
+- what did you get done last night
+
+# tab:findout
+= show me what you can find out
+what can you find out, show me
+put up what you can find out
+show us what you can find out
+I want to see what you can find out
+can I see what you can find out
+stick what you can find out on the wall
+- show me what you can find out, no hang on
+- see what you can find out about heat pumps
+- Alex, see what you can find out for me will you
+
+# tab:makeme
+= show me what you can make
+what can you make, show me
+put up what you can make
+show us what you can make
+I want to see what you can make
+can I see what you can make
+stick what you can make on the wall
+- show me what you can make, actually no don't
+- can you make it on Friday Sam
+- show me what you made
+
+# tab:media
+= what's new to watch
+is there owt new to watch
+I'm bored, what's new to watch
+= show me what's new to watch
+put up what's new to watch
+bring up the new stuff to watch
+show us the new things to watch Travis
+- show me what's new to watch, no I'll go to bed
+- what's new > whats-new
+- when we've finished this one we'll find something new to watch

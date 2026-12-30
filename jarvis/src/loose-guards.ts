@@ -45,6 +45,76 @@ export function takenBack(said: string): boolean {
   return withdrawn.test(flat(said)) && !/^\W*(?:no|nah|don't|forget|scrap|scratch|cancel|leave|never|not)\b/i.test(said);
 }
 
+const turning = /^(?:(?:no|nah|nope|oh|ah|wait|hang on|hold on|actually|sorry|yeah|er|um|you know what|on second thoughts?|mate|jarvis)\b[\s,.!]*)+/i;
+const saysNo = /\b(?:no|nah|nope|wait|hang on|hold on|actually|second thoughts?)\b/i;
+const letBe = /^(?:(?:just|please) )?(?:(?:don't|do not)(?! (?:just|only|forget)\b)|(?:leave|keep) (?:it|them|that|this|those|these|things|the|my|on|off|how|as)\b|(?:let|carry|keep) (?:it|him|on|them|going)\b|not (?:yet|now|tonight|today|that|this|for me)\b|i'm (?:all right|alright|okay|ok|fine|good)\b|(?:it's|that's|you're|this is|this one's|we're|he's|she's) (?:all |quite |just )?(?:fine|all right|alright|right|okay|ok|good|sorted|enough)\b|(?:that'll|that will) do\b)/i;
+const dropped = /^(?:(?:just|please|yeah) )*(?:(?:forget|scrap|scratch|ignore|cancel) (?:it|that|me|this|all (?:of )?(?:that|it)|the whole)\b|never ?mind\b|ignore me\b|don't (?:bother|worry)\b)/i;
+const remark = /^(?:i|it|we|he|she|they|there|that|you)(?:'(?:m|s|ve|re|ll|d)|n't)?\b(?! (?:just |only |really )?(?:mean|meant|said|say|want|wanted|need it|need the|need a|prefer|rather|like it|should be|was supposed)\b)/i;
+
+const isNot = "(?:is not|isn't|'s not|was not|wasn't)";
+const undone = new RegExp(`^(?:(?:but|and|just|well|er|eh|i mean) )*(?:${[
+  "not (?:yet|now|right now|just yet|today|tonight|this minute|this second)(?: (?:though|please|mate|actually|jarvis))*(?:,.*)?$",
+  "(?:i've|i have|i) (?:just )?changed my mind\\b",
+  "i take (?:that|it) back\\b",
+  "i (?:did not|didn't) (?:mean (?:that|it|to say (?:that|it)|you|to)|say that|want that)\\b",
+  `(?:that|this|it)${isNot} (?:what|the one|how) i (?:meant|wanted|asked for|said)\\b`,
+  "(?:that's|that is|that was|it's|it was) (?:just |only )?(?:a joke|a lie|a slip|a mistake|an accident|by mistake|by accident)\\b",
+  "(?:(?:that|this) (?:was|were|is)|that's) (?:just |only |meant )?(?:for|to|aimed at) (?!me\\b|us\\b|the (?:film|night|best)\\b)[a-z]+$",
+  "(?:i was|i were|i'm|i am|we were|was|were) (?:just |only )?(?:talking|speaking|chatting|saying(?: that| it)?)(?: (?:to|with) (?!you\\b)[a-z' ]+)?$",
+  "(?:i was|i were) (?:just |only )?on (?:the phone|a call|the call)\\b",
+  "(?:i was|i were|i'm|i am) (?:just |only )?(?:thinking out loud|joking|kidding|messing(?: about| around)?|having you on|reading (?:that |it )?out(?: loud)?)\\b",
+  "(?:that|this) (?:wasn't|was not|isn't|is not) (?:for|to|aimed at) (?:you|him|jarvis)\\b",
+  "i wish$",
+  "(?:it's|that's|they're) not (?:(?:that|so|too|even|really) )?(?:dark|bright|loud|quiet|late|early|cold|bad)(?: (?:actually|really|yet|though|in here))*$",
+  "(?:i've|i have) (?:already )?got (?:it|that|one|them) (?:here|already|open|up|on my phone)\\b",
+  "i (?:can't|cannot|can not|couldn't) be (?:bothered|arsed)\\b",
+  "(?:it|that) (?:doesn't|does not|don't) matter\\b",
+  "(?:or )?(?:would|is|was) (?:that|it) (?:be )?(?:daft|silly|stupid|a bad idea|too (?:early|late|soon|much|dark|bright))$",
+  "or (?:should|shall|do) (?:i|we)\\b.*$",
+  "or (?:not|maybe not)$",
+  "maybe$",
+  "(?:they're|they are|it's|it is|that's) (?:already (?:done|up)|done already)$",
+  "give (?:us|me) (?:a|one|two|five) (?:minutes?|mins?|secs?|seconds?|moment|mo)$",
+].join("|")})`, "i");
+const other = /^(?!(?:[Ii]t|[Tt]hat|[Tt]his|[Tt]here|[Ww]hat|[Ll]et|[Hh]ere|[Hh]e|[Ss]he|[Ww]ho|[Ww]here|[Hh]ow)'s\b)(?:[A-Z][a-z]+|mum|dad|the (?:dogs?|baby|cat)|everyone|someone|somebody)(?:'s| is| has| hates?| needs?| wants?| likes?| did) (?!(?:it|them) (?:on|off|up|down)\b)[a-z]/;
+const already = /^(?:[A-Z][a-z]+|mum|dad|someone|somebody|he|she)(?:'s| has) (?:just |already )?(?:done|got|sorted|seen to) (?:it|that|them)\b/;
+const stillAt = /^(?:we're|we are|i'm|i am|he's|she's|they're) still (?:watching|using|reading|working|playing|up)(?: (?:it|this|that|them|on it))?$/i;
+const soAlready = /^(?:they're|they are|it's|it is|that's) (?:already (on|off)|(on|off) already)$/i;
+const wayOf = (order: string): string => /\b(on|off)\b(?!.*\b(?:on|off)\b)/i.exec(order)?.[1].toLowerCase() ?? "";
+
+function needless(order: string, after: string): boolean {
+  const so = soAlready.exec(after);
+  return so !== null ? (so[1] ?? so[2]).toLowerCase() === wayOf(order) : stillAt.test(after) && wayOf(order) === "off";
+}
+
+const noting = /\b(?:note|remember)\b/i;
+
+const ordered = "(?:turn|switch|put|set|dim|brighten|make|show|open|close|pause|play|skip|start|change|move|go and|go|get|text|email|send|order|buy|add|delete|clear|lock|unlock|restart|print|drive|stick)";
+const oneself = new RegExp(`^(?:(?:right|okay|ok|so|well|oh|um|er|and|hey|jarvis|hang on)[\\s,]+)*(?:(?:shall|should) (?:i|we) (?:just )?(?!(?:have|see|get|take|wear|bring)\\b)(?:${ordered}|[a-z]+ (?:mode|scene))\\b|(?:let me(?! add\\b)|i'll|i will|i'd better|i had better|i'm going to|i'm gonna|i was going to|i was about to|i(?:'ve| have) (?:just )?(?:got to|gotta)|i must|i have to|i need to go and|i should|i ought to|i forgot to|i keep meaning to) (?:just |quickly |go and |remember to )*${ordered} (?!to (?:bed|sleep|work|school)\\b|bed\\b|in(?:to)?\\b|up\\b))`, "i");
+const reported = /\b(?:stop|quit|keeps?|kept|started|always) (?:saying|shouting|telling|asking|yelling)\b|^\W*(?!i )(?:my |the |our )?(?:[a-z]+ )(?:just |always |only |keeps? )?(?:said|says|shouted|shouts|yelled|yells|shouting|goes|told|wrote|texted) (?!(?:it|that|this|the|he|she|they|we|i|you|me|him|her|us|them)\b)/i;
+const saying = /^\W*(?:(?:right|so|well|oh|yeah|okay)[\s,]+)*(?:i'm (?:so |well |really )?up (?:for|to (?!date\b)|against|and about later)\b|i'm back (?:to|on|in|at) (?:work|square one|school|the (?:gym|office|start)|it)\b|i'm (?:leaving|keeping) (?:it|this|that)\b|(?:plenty of |no |still )?room (?:to|for) (?:breathe|improve|improvement|grow|move|manoeuvre|spare|think|swing|one more|more|another|everyone|dessert|pudding|manouevre)\b|how (?:do|can|would|should) (?:i|we|you) [a-z ]+ (?:scene|mode)\b)/i;
+
+export function notAnOrder(said: string): boolean {
+  const text = flat(said).trim();
+  return oneself.test(text) || reported.test(text) || saying.test(text) || (/\b(?:eventually|one day|some ?day|one of these days|at some point)\W*$/i.test(text) && !noting.test(text));
+}
+
+export function takenBackAt(said: string): { first: string; after: string; rest: string } | null {
+  const text = flat(said).replace(/ ((?:oh |actually |wait )*(?:no|nah|nope)(?: (?:don't|do not|leave|forget|scrap|never ?mind|wait|hang on|hold on|actually|i(?:'?m|'?ve|'?ll|'?d)?|it'?s|it is|that'?s|we(?:'?re|'?ve)?|he'?s|she'?s|they'?re|there'?s)\b))/gi, ", $1");
+  const pieces = (text.match(/[^,.!?;:]+/g) ?? []).map((piece) => piece.trim()).filter((piece) => piece !== "");
+  for (let at = 1; at < pieces.length; at++) {
+    const first = pieces.slice(0, at).join(", ");
+    if (!first.replace(turning, "").includes(" ") && !/\b(?:good ?night|bedtime)$/i.test(first)) continue;
+    const tail = pieces.slice(at).join(", ");
+    const lead = turning.exec(`${tail} `)?.[0] ?? "";
+    const after = tail.slice(lead.length).trim();
+    const no = saysNo.test(lead);
+    if (!noting.test(first) && (undone.test(after) || needless(first, after) || already.test(after) || (no && other.test(after)) || (/\byou know what\b/i.test(lead) && letBe.test(after)) || (no && /^(?:i need (?:it|them|that)|this is)\b(?! (?:on|off|up|down|to)\b)/i.test(after) && after.split(" ").length <= 5))) return { first, after: "leave it", rest: after.split(/, /).slice(1).join(", ") };
+    if (dropped.test(after) || (no && (letBe.test(after) || remark.test(after)))) return { first, after, rest: after.split(/, /).slice(1).join(", ") };
+  }
+  return null;
+}
+
 const mid = /\b(?:provided|providing|assuming|so long as|as long as|in case|only if|(?:the )?(?:moment|minute|second) (?:i|we|he|she|they|it|the)|as (?:i|we|he|she|they) (?:leave|go|get|come|walk|head))\b/i;
 export function saidOnCondition(said: string): boolean {
   if (mid.test(said) || /\bat the usual time\b/i.test(said)) return true;
@@ -52,6 +122,7 @@ export function saidOnCondition(said: string): boolean {
 }
 
 export function toSomebody(said: string, isWord: (word: string) => boolean): boolean {
+  if (/\b(?:mum|dad|nan|grandad|babe)\b[\s,.!]+(?:(?:now|right|so|just|and)[\s,]+)*(?:go|get) to (?:bed|sleep)\b/i.test(said)) return true;
   if (/^\W*(?:mum|dad|nan|grandad|babe),? /i.test(said) || /^\W*you (?:turn|put|get|go|do|make|have a)\b/i.test(said)) return true;
   if ([...names].some((name) => new RegExp(`\\b${name}\\b`, "i").test(said))) return false;
   const pieces = [...flat(said).matchAll(/([^,.!?;:]+)([,.!?;:]+|$)/g)].map(([, words, mark]) => ({ words: words.trim(), mark }));

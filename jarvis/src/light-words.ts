@@ -75,7 +75,7 @@ function wordIn(said: string): LightWord | null {
 export function lightWordIn(said: string): LightWord | null {
   if (/\?\s*$/.test(said)) return null;
   const whole = wordIn(said);
-  if (whole !== null) return whole;
+  if (whole !== null) return /\b(?:music|projector|mode|goodnight|good night|telly|volume|up|down) .*\b(?:lights?|lamps?)\b/.test(whole.target) ? null : whole;
   const last = lastSentenceOf(said);
   return last === null || /\?\s*$/.test(last) ? null : wordIn(last);
 }

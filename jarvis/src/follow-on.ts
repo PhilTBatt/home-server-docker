@@ -17,14 +17,14 @@ const amount = new RegExp(`^${lead}(?:i (?:meant|mean|said|want) |can you |make 
 const spans = new RegExp(`^${lead}(?:i (?:meant|mean|said|want) |make (?:it|that) |keep it |do |try |go |let us say |have |for |call it )*(?:for )?(half an hour|(?:an|a|\\d{1,3}|half an|a couple of|a few) (?:hours?|minutes?|seconds?)(?: and a half)?|\\d{1,3})(?: instead| then)?$`);
 const times = new RegExp(`^${lead}(?:i (?:meant|mean|said|want) |make (?:it|that) |keep it |do |try |let us say |call it )*(?:(?:until|at|for) )?((?:half past |half |quarter past |quarter to |5 past |10 past |20 past |20 to |10 to |5 to )?\\d{1,2}(?: \\d\\d)?(?: (?:am|pm|o'?clock|o clock|in the morning))?|midnight|midday|noon)(?: instead| then)?$`);
 const shades = new RegExp(`^${lead}(?:i (?:meant|mean|said|want) |can you |make (?:it|them) |turn (?:it|them) |put (?:it|them) |have (?:it|them) |go |try |what about |how about |do (?:it|them) )*(?:(?:it|them|on|to|in) )?(?!cool$|cool (?:then|instead)$)(warm white|cool white|warmer|warm|cooler|cool|cold|white|red|orange|yellow|green|mint|blue|purple|pink)(?: then| instead)?$`);
-const backOne = new RegExp(`^${lead}(?:not that )?(?:too far )?(?:go |skip |put |take it )?(?:back(?: (?:a|1)(?: (?:song|track|tab|page|step))?)?|(?:the |to the )?(?:previous|last)(?: (?:1|song|track|tab|page|step))?|(?:(?:go |skip |take it )?(?:back )?to )?(?:the )?1 before(?: that)?|(?:go |skip |take it )back to (?:the )?(?:last|previous) (?:1|song|track)|(?:go |skip |take it )back to that(?: 1| song)?|put (?:the|that) last (?:1|song|track) back on)$`);
+const backOne = new RegExp(`^${lead}(?:not that )?(?:too far )?(?:go |skip |put |take it )?(?:back(?: (?:a|1)(?: (?:song|track|tab|page|step))?)?|(?:the |to the )?(?:previous|last)(?: (?:1|song|track|tab|page|step))?|(?:(?:go |skip |take it )?(?:back )?to )?(?:the )?1 before(?: that)?|(?:go |skip |take it )back to (?:the )?(?:last|previous) (?:1|song|track)|(?:go |skip |take it )back to that(?: 1| song)?|put (?:the|that) last (?:1|song|track) back on)(?: i (?:really )?(?:like|liked|love|loved|was enjoying) (?:it|that|this)(?: (?:1|song|tune))?)?$`);
 const onOne = new RegExp(`^${lead}(?:go to |show me |play |skip to |on to )?(?:the )?next(?: 1| step| tab| song| track| page)?$`);
 const closing = new RegExp(`^${lead}(?:close|shut|clear|take down|get rid of|take|lose|hide|turn off) (?:it|that|this|the page)(?: (?:down|off|away|off the wall|off the screen))?$`);
 const listAgain = new RegExp(`^${lead}(?:(?:what is|read|read out|tell me what is|what have i got|show me) (?:left )?(?:on )?(?:it|there|that|the list)(?: (?:now|out|so far|back|for me))*|what is left(?: on (?:it|that))?|read (?:it|that) (?:back|out)(?: to me)?)$`);
 const swaps: readonly RegExp[] = [
-  new RegExp(`^${lead}(?:i (?:meant|mean|said|wanted|was after)|what about|how about|same (?:for|with)|the same (?:for|with)|do|try|make (?:it|that)|and|(?:no )?not that(?: 1)?(?= (?:the|my) )|also|plus|now|show (?:me|her|him|them)) (?:the |my |some |a |an )?(.+?)(?: (?:too|as well|also|instead|now|then|1|for that|for that 1|while you are at it))*$`),
+  new RegExp(`^${lead}(?:i (?:meant|mean|said|wanted|was after)|what about|how about|same (?:for|with)|the same (?:for|with)|do|try|make (?:it|that)|and|(?:no )?not that(?: 1)?(?= (?:the|my) )|also|plus|now|show (?:me|her|him|them)) (?:the |my |some |a |an )?(.+?)(?: (?:too|as well|and all|an all|also|instead|now|then|1|for that|for that 1|while you are at it))*$`),
   /^(?:(?:no|sorry|not that 1|wrong 1|wait|actually|oh) )+(?:not that (?=the |my ))?(?:the |my |a )*(.+?)(?: (?:instead|then|1))*$/,
-  /^(?:the |my |some )?(.+?) (?:too|as well|instead)$/,
+  /^(?:the |my |some )?(.+?) (?:too|as well|and all|an all|instead)$/,
 ];
 const verbs = "turn|put|show|tell|stop|cancel|remind|add|play|set|get|go|open|make|call|take|remove|delete|leave|pause|resume|skip|clear|read|check|find|ring|run|start|walk|close|keep|dim|brighten|switch|give|scrap|bin|undo|say|bring|pick|carry|wait|come|look|listen|mark|tick|save|note|help|let|sort|try|do|fold|stir|mix|whisk|chop|pour|season|waiting|matters";
 const notThings = new RegExp(`^more\\b|^(?:at|by|in|on|to|for|from|with) |\\b(?:never|never mind|forget|the rest|enough|that will do|percent)\\b|^(?:it|that|this|them|other|1|yes|no|you|me|nothing|something|what|why|how|when|there|here|again|more|please|good|great|sure|same|lot|both|all|everything|thing|sorry|nap|wee|oh|ooh|ah|um|er|them both|on|off|up|down|back|in|out|a bit|bit|sir|okay|right|next|previous)$|\\b(?:i|he|she|they|you|we|is|are|was|were|not|did|does|if|because|said|think|know|until|after|before|why|how|who|what|${verbs})\\b`);
@@ -65,6 +65,7 @@ const takesOver = /^(?:i.m (?:going in|working from home)|show|what's|room to|ga
 const weekday = /^(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:'s)?$/;
 const playing = /\b(?:music|song|track|spotify)\b/;
 const paging = /^(?:show me|what's on (?!the .*list)|(?:the )?(?:tomorrow|tonight|today|week)'s weather$|put .+ on the wall$)/;
+const wired = /^(?:show me )?(?:where (?:does |is |'s )?|where's )?the [a-z]+ wire(?: go(?:es)?)?$/;
 const loud = /^(?:louder|quieter|set your volume to \d+|how loud are you|what's your volume)$/;
 const tabbing = /\btab$/;
 const showing = /\b(?:page|slideshow|pages|show)$|^(?:next|previous)$/;
@@ -106,7 +107,7 @@ export function screenIn(phrase: string): string | null {
   return /\b(projector|(?:bedroom|spare room) tv)\b/.exec(phrase)?.[1] ?? null;
 }
 
-const aside = /^(?:(?:that|it|they|those|these|this|there|(?:that|this) (?:1|song|film|light|lamp|page|bit|tune|track)) (?:is|are|was|were|has|looks?|sounds?)\b.*|(?:still |a |bit |way )*too (?:bright|dark|loud|quiet|much|far|low|high|fast|slow)(?: now)?|(?:a )?bit (?:loud|low|dark|bright|quiet)(?: that)?|(?:you|we|i|he|she|they) (?:are|am|have|has|liked?|can|can not|could not|want to|need to|was|did not mean|did not want|got|had|will|do not|is|should|would)\b.*|that will do|not (?!that$)(?:that|this|those|these|the|my)?\b.*|ow|god|good|lovely|nice|perfect|brilliant|cheers|please|god no|there is\b.*|[a-z]+ (?:is|has|will|wants|can not)\b.*)$/;
+const aside = /^(?:(?:that|it|they|those|these|this|there|(?:that|this) (?:1|song|film|light|lamp|page|bit|tune|track)) (?:is|are|was|were|has|looks?|sounds?)\b.*|(?:still |a |bit |way )*too (?:bright|dark|loud|quiet|much|far|low|high|fast|slow)(?: now)?|(?:a )?bit (?:loud|low|dark|bright|quiet)(?: that)?|(?:you|we|i|he|she|they) (?:are|am|have|has|liked?|can|can not|could not|want to|need to|was|did not mean|did not want|got|had|will|do not|is|should|would)\b.*|that will do|none of (?:that|those|them) either|(?:(?:no|oh) )?(?:looks?|sounds?|feels?) (?:like|too|so|well|really|a bit)\b.*|my (?:eyes|ears|head)|not (?!that$)(?:that|this|those|these|the|my)?\b.*|ow|god|good|lovely|nice|perfect|brilliant|cheers|please|god no|there is\b.*|[a-z]+ (?:is|has|will|wants|can not)\b.*)$/;
 
 const notHis = /\b(?:my (?!eyes|ears|head|god)|mine|your|yours|his|her|he|she|having)\b|\byou (?:have|had) not\b|\bpaid\b/;
 const statement = /^[a-z]+(?: [a-z]+)* (?:is|are|was|were|has|have|had|got|do|does|can|will|want|wants|need|needs|like|liked|love|hate|left|should|went|goes|looks?|sounds?|ends?|starts?)\b/;
@@ -140,6 +141,11 @@ export function followsOn(said: string, last: Before, quiet: (clause: Clause) =>
   const note = /^note this\b/.test(phrase) ? /^(?:and )?(?:(?:another|1 more|one more|also)(?: one| note| thing)?)[,:]? +(.{4,})$/i.exec(tidied(said))?.[1] : undefined;
   if (note !== undefined) return plainly(`Note this: ${note}`);
   if (listOf(phrase)?.add === true && (/^\W*(?:[Aa]nd|[Aa]lso|[Pp]lus)\s+[A-Z][a-z]+\W*$|^\W*[A-Z][a-z]+ (?:too|as well)\W*$/.test(said) || /\b(?:and|also|plus|but)\s+no\s+[a-z]/i.test(said))) return none;
+  const elsewhere = listOf(phrase)?.add === true && clauses.length === 2 && !question ? /^that is (?:for|on|going on) the ([a-z]+) (?:1|list)$/.exec(clauses[1].words)?.[1] : undefined;
+  if (elsewhere !== undefined) {
+    const added = /^\W*(?:(?:and|oh|also|plus|Oh|And|Also|Plus)[\s,]+)*[A-Z][a-z]+$/.test(clauses[0].raw) ? [] : (onList(clauses[0].words, phrase) ?? []);
+    return added.length === 1 && added[0].startsWith("add ") ? plainly(added[0].replace(/ to the [a-z ]+ list$/, ` to the ${elsewhere} list`)) : none;
+  }
   if (clauses.some((one) => tooMuch.test(one.words))) return null;
   const toHim = clauses.some((one) => /\b(?:you|your|shouting)\b/.test(one.words));
   for (const words of main(clauses, quiet)) {
@@ -161,11 +167,29 @@ function meant(words: string, phrase: string, last: Before, toHim: boolean): Fol
   if (/\b(?:no|not any) more\b|\bno again\b/.test(words) && !/^no (?:a )?(?:bit|little) more\b/.test(words)) return none;
   if (/\b(?:turn|switch|dim|brighten|make|set|put) (?:them|those|these)\b/.test(words) && !/^(?:(?:add|put) .* list$|.*\b(?:lights|lamps|strips|leds|trains|pages|stairs|dogs|wires|parts|photos|pictures|ones)\b)/.test(phrase)) return null;
   if (told.test(phrase) && corrects.test(words)) return null;
+  if (/\btrains?\b/.test(phrase) && /^(?:(?:and|so|now) )*(?:(?:show me|put|see) )?(?:it|that|(?:the|that) 1|where is it)? ?on the map(?: where is it)?$/.test(words)) return plainly("show me where the train is");
   if (/^what's on /.test(phrase) && /\bcancel\b/.test(words)) return null;
   const nudge = levels.exec(words);
   if (!toHim && (nudge !== null || /^(?:(?:a|just|little|bit|yes|and|still) )*more$/.test(words))) {
     const next = stepped(nudge?.[1] ?? null, /\btoo\b/.test(words), phrase);
     if (next !== null) return plainly(next);
+  }
+  const less = /^(?:(?:and|now|just|then|oh|make|have|turn|it|them|that|a|bit|little|touch|tad) )*(less|more)(?: (?:bright|light))?$/.exec(words)?.[1];
+  if (!toHim && less !== undefined && /\b(?:bit|little|touch|tad|make|have|turn) /.test(words)) {
+    if (light !== null && / on$/.test(phrase)) return plainly(`${less === "less" ? "dim" : "brighten"} ${light}`);
+    const lower = less === "less" && !/^(?:dim|brighten) /.test(phrase) ? stepped("lower", false, phrase) : null;
+    if (lower !== null) return plainly(lower);
+  }
+  const turnedRound = otherWay.exec(words);
+  if (turnedRound !== null) {
+    if (turnedRound[1] !== undefined) return meant(turnedRound[1], phrase, last, toHim);
+    const back = reversed(phrase);
+    return back === null ? none : plainly(back);
+  }
+  if (phrase === "next song" && /^(?:and |also )(?:this|that)(?: 1)?(?: (?:too|as well))?$/.test(words)) return plainly("next song");
+  if (/^i (?:haven't|have not|don't have|do not have) (?:got )?(?:an?|any) /.test(phrase)) {
+    const part = /^(?:(?:and|or|also|oh) )+(?:(?:i )?have not (?:got )?|no )?(?:an? |any )?(.+?)(?: (?:either|as well|too))?$/.exec(words)?.[1];
+    if (part !== undefined && part.split(" ").length <= 4 && partish.test(part) && !notThings.test(part)) return plainly(`i haven't got ${/\bwires?$/.test(part) ? "any" : "a"} ${part}`);
   }
   if (again.test(words)) return repeats.test(phrase) ? plainly(last.phrase) : none;
   if (off.test(words)) return last.undoable ? plainly("undo that") : other !== null ? plainly(other) : /\bphone\b/.test(phrase) ? plainly("stop ringing my phone") : null;
@@ -197,16 +221,32 @@ function meant(words: string, phrase: string, last: Before, toHim: boolean): Fol
     const set = /^(.*\bvolume(?: to)?) \d{1,3}(?: percent)?$/.exec(phrase);
     if (set !== null) return plainly(`${set[1]} ${many[1]}`);
   }
+  if (/^(?:gaming|coding|bedtime) mode$/.test(phrase)) {
+    const span = spans.exec(words)?.[1];
+    if (span !== undefined && !/^\d+$|second/.test(span) && /\b(?:make|for|keep|do)\b/.test(words)) return plainly(`${phrase} for ${span}`);
+    const time = times.exec(words)?.[1];
+    if (time !== undefined && /\buntil\b/.test(words)) return plainly(`${phrase} until ${time}`);
+  }
   const spoken = timed(words, phrase);
   if (spoken !== null) return plainly(...spoken);
   const shade = shades.exec(words);
   if (shade !== null && light !== null) return plainly(`make ${light} ${shade[1]}`);
+  const wire = wired.test(phrase) ? /^(?:(?:and|now|then|the|what about|okay|right) )*(red|black|yellow|green|blue|white|orange|purple|brown|grey|pink)(?: (?:1|wire))?$/.exec(words)?.[1] : undefined;
+  if (wire !== undefined) return plainly(`show me the ${wire} wire`);
+  const day = /\bweather\b/.test(phrase) ? /^(tomorrow|tonight)$/.exec(words)?.[1] : undefined;
+  if (day !== undefined) return plainly(`${day}'s weather`);
+  const named = paging.test(phrase) ? /^(?:the )?((?!(?:no|sorry|oh|wait|actually|the|and|also|then|now|so|but|or|what|how|this|next|last|today|tonight|tomorrow|[a-z]+day)\b)[a-z]+ [a-z]+)$/.exec(words)?.[1] : undefined;
+  if (named !== undefined && !notThings.test(named)) return plainly(`show me the ${named}`);
+  const swap = paging.test(phrase) ? /^(?:(?:no|and|now|actually|can you) )*(?:swap|change) (?:it|that|this) (?:for|to) (?:the |my )?(.+)$/.exec(words)?.[1] : undefined;
+  if (swap !== undefined && !notThings.test(swap) && !/\d/.test(swap)) return plainly(...pageNamed(swap, ""));
   const listed = onList(words, phrase);
   if (listed !== null) return { phrases: listed, swapped: true };
   const screen = screenIn(phrase);
   if (screen !== null) {
+    if (/ on$/.test(phrase) && /^(?:(?:and|now|then) )*(?:the )?(?:hub|wall) (?:up )?on (?:it|there|that)$/.test(words)) return plainly(`open the hub on the ${screen}`);
+    if (/ off$/.test(phrase) && / instead$/.test(words) && !/^(?:no|sorry|not|i)\b/.test(words)) return none;
     if (/^(?:(?:and|now|then|can you) )*(?:open|put|show|have) (?:the )?(?:hub|wall) (?:up )?on (?:it|there|that)$/.test(words)) return plainly(`open the hub on the ${screen}`);
-    const room = /^(?:(?:and|now|then|the|same for|same with|do|also|what about) )*(other(?: 1)?|(?:bedroom|spare room|spare)(?: 1)?)(?: (?:too|as well|now|off|on))*$/.exec(words)?.[1];
+    const room = /^(?:(?:and|now|then|the|same for|same with|do|also|what about|no|sorry|oh|wait|actually|not that 1|i (?:meant|mean)) )*(other(?: 1)?|(?:bedroom|spare room|spare)(?: 1)?)(?: (?:too|as well|now|off|on))*$/.exec(words)?.[1];
     if (room !== undefined) {
       const name = /^other/.test(room) ? (/bedroom/.test(screen) ? "spare room" : /spare/.test(screen) ? "bedroom" : null) : room.replace(/ 1$/, "").replace(/^spare$/, "spare room");
       return name === null ? none : { phrases: [phrase.replace(screen, `${name} tv`)], swapped: true };
@@ -214,6 +254,15 @@ function meant(words: string, phrase: string, last: Before, toHim: boolean): Fol
   }
   const swappedTo = swappedIn(words, phrase);
   return swappedTo === null ? null : { phrases: swappedTo, swapped: true };
+}
+
+const otherWay = /^(?:(?:no|sorry|oh|wait|actually|and) )*(?:go |do )?(?:the )?other way(?: round)?(?: (brighter|dimmer|louder|quieter|faster|slower|up|down))?$/;
+const partish = /\b(?:wires?|leds?|resistors?|buttons?|buzzers?|screens?|jumpers?|breadboards?|\d{2,4})$/;
+
+function reversed(phrase: string): string | null {
+  const light = /^(dim|brighten) (.+)$/.exec(phrase);
+  if (light !== null) return `${light[1] === "dim" ? "brighten" : "dim"} ${light[2]}`;
+  return ({ louder: "quieter", quieter: "louder", faster: "slower", slower: "faster" } as Record<string, string | undefined>)[phrase] ?? null;
 }
 
 const levelStep = 20;
@@ -279,9 +328,9 @@ function onList(words: string, phrase: string): string[] | null {
     const item = /^(?:add|put) (.+) (?:to|on) .*list$/.exec(phrase)?.[1];
     return now.add && item !== undefined && (corrects.test(words) || /\bput (?:it|that) on\b/.test(words)) ? [`add ${item} to the ${other} list`] : [`what's on the ${other} list?`];
   }
-  const joins = addVerb.test(words) || /^(?:(?:no|yes|oh|ooh|actually|now|then|right|okay|so) )*(?:and|also|plus|we need|i need(?! an? )|i (?:meant|mean|said))\b/.test(words) || / (?:too|as well|also)$/.test(words) || (now.add && /^(?:(?:oh|wait) )*(?:no|sorry)\b/.test(words) && sharesWord(words, phrase));
+  const joins = addVerb.test(words) || /^(?:(?:no|yes|oh|ooh|actually|now|then|right|okay|so) )*(?:and|also|plus|we need|i need(?! an? )|i (?:meant|mean|said))\b/.test(words) || / (?:too|as well|also|an all|and all)$/.test(words) || (now.add && /^(?:(?:oh|wait) )*(?:no|sorry)\b/.test(words) && sharesWord(words, phrase));
   if (!joins || /^(?:(?:and|now|then|oh|right|okay|can you) )*(?:put|get|stick|have) the .+ on$/.test(words)) return [];
-  const thing = new RegExp(`^${lead}(?:(?:can you|i want|i need|we need|i (?:meant|said|mean)|add|put|get|stick|have|same for|plus|also) )*(?:some of (?:that|those|the) |some |the |more )?(.+?)(?: (?:on|to) (?:it|that|there|that 1|the list|that list))?(?: (?:too|as well|also|then|instead|on there|on))*$`).exec(words)?.[1];
+  const thing = new RegExp(`^${lead}(?:(?:can you|i want|i need|we need|i (?:meant|said|mean)|add|put|get|stick|have|same for|plus|also) )*(?:some of (?:that|those|the) |some |the |more )?(.+?)(?: (?:on|to) (?:it|that|there|that 1|the list|that list))?(?: (?:too|as well|and all|an all|also|then|instead|on there|on))*$`).exec(words)?.[1];
   if (thing === undefined || notItems.test(thing) || notThings.test(thing) || nouns.test(thing) || /^(?:out|off|away|up|down|in|into|over|back|on|to|rid|lost|going|moving|round|ready|dressed|well|used)\b|^(?:oh|ooh|ah|um|er)$|\b(?:safe|night)$/.test(thing) || thing.replace(/^an? /, "").split(" ").length > 5) return [];
   return [`add ${thing} to the ${now.list} list`];
 }
