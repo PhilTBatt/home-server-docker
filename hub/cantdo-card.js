@@ -144,6 +144,9 @@ const going = new Set();
 let asking = null;
 /** @type {CantDoList | null} */
 let last = null;
+let askedAt = 0;
+
+export const quickTapMs = 500;
 
 export const buildAsks = "Put this on the build list? A chat with Claude picks it up later. Nothing gets built or changed now.";
 
@@ -153,6 +156,7 @@ export const buildAsks = "Put this on the build list? A chat with Claude picks i
  */
 function ask(asked, focus) {
   asking = asked;
+  askedAt = Date.now();
   part("cantdo-status").textContent = "";
   if (last !== null) showList(last);
   /** @type {HTMLElement | undefined} */ ([...part("cantdo-list").querySelectorAll("button")].find((one) => one.dataset.asked === focus))?.focus();
@@ -160,14 +164,14 @@ function ask(asked, focus) {
 
 /**
  * @param {CantDoLine} line
- * @param {HTMLButtonElement} button
  */
-async function build(line, button) {
+async function build(line) {
+  if (Date.now() - askedAt < quickTapMs) return;
   const status = part("cantdo-status");
-  button.disabled = true;
   going.add(line.asked);
   status.textContent = "";
   asking = null;
+  if (last !== null) showList(last);
   try {
     const response = await fetch("/api/cant-do/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ asked: line.asked }) });
     /** @type {unknown} */
@@ -180,7 +184,7 @@ async function build(line, button) {
     sayWrong(status, "Couldn't reach the API.");
   } finally {
     going.delete(line.asked);
-    button.disabled = false;
+    if (last !== null) showList(last);
   }
   await loadCantDo();
 }
@@ -208,7 +212,7 @@ function showList(list) {
     /**
      * @param {string} name
      * @param {string} label
-     * @param {(button: HTMLButtonElement) => void} press
+     * @param {() => void} press
      */
     const button = (name, label, press) => {
       const one = document.createElement("button");
@@ -218,7 +222,7 @@ function showList(list) {
       one.setAttribute("aria-label", label);
       one.disabled = going.has(line.asked);
       one.dataset.asked = line.asked;
-      one.addEventListener("click", () => press(one));
+      one.addEventListener("click", press);
       return one;
     };
     if (asking !== line.asked) {
@@ -231,7 +235,7 @@ function showList(list) {
     const question = document.createElement("p");
     question.className = "small";
     question.textContent = buildAsks;
-    box.append(question, button("Cancel", `Cancel: ${shown.what}`, () => ask(null, line.asked)), button("Add to list", `Add to list: ${shown.what}`, (one) => void build(line, one)));
+    box.append(question, button("Cancel", `Cancel: ${shown.what}`, () => ask(null, line.asked)), button("Add to list", `Add to list: ${shown.what}`, () => void build(line)));
     row.append(box);
     return row;
   });

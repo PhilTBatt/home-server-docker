@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { buildAsks, cantDoLine, cantDoSub, cantDoWords, isCantDoList } from "./cantdo-card.js";
+import { buildAsks, cantDoLine, cantDoSub, cantDoWords, isCantDoList, quickTapMs } from "./cantdo-card.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { guestCards, pages } from "./sections.js";
@@ -21,8 +21,26 @@ async function cantDoPage(more = {}) {
 /** @param {any} page */
 async function putOn(page) {
   await page.click(page.byId("cantdo-list").querySelectorAll("button")[0]);
+  await page.pass(quickTapMs);
   await page.click(page.byId("cantdo-list").querySelectorAll("button")[1]);
 }
+
+test("a second tap straight after the first adds nothing, and once it's being added there's no Cancel to press", async () => {
+  /** @type {(() => void)[]} */
+  const waiting = [];
+  const page = await cantDoPage({ "POST /api/cant-do/build": () => new Promise((done) => waiting.push(() => done(replied(201, { added: true, words: first.asked, built: "2026-12-19" })))) });
+  const buttons = () => page.byId("cantdo-list").querySelectorAll("button");
+  const sent = () => page.asks.filter((one) => one.method === "POST").length;
+  await page.click(buttons()[0]);
+  await page.click(buttons()[1]);
+  assert.deepEqual([sent(), buttons().map((one) => one.textContent)], [0, ["Cancel", "Add to list"]]);
+  await page.pass(quickTapMs);
+  await page.click(buttons()[1]);
+  assert.deepEqual([sent(), buttons().map((/** @type {any} */ one) => [one.textContent, one.disabled])], [1, [["Build this", true]]]);
+  waiting[0]();
+  await page.settle();
+  assert.equal(page.text("cantdo-status"), `On the build list: ${first.asked}.`);
+});
 
 test("the hub's list is taken as it is, and anything odd in it is refused whole", () => {
   assert.ok(isCantDoList(list));
@@ -73,6 +91,7 @@ test("the page shows the lines as plain text, and Build this puts one on the bui
   await page.click(now()[0]);
   assert.deepEqual([page.asks.filter((one) => one.method === "POST").length, now().map((one) => one.textContent)], [0, ["Build this"]], "Cancel puts it back");
   await page.click(now()[0]);
+  await page.pass(quickTapMs);
   await page.click(now()[1]);
   assert.deepEqual(page.asks.filter((one) => one.method === "POST").map((one) => [one.path, one.body]), [["/api/cant-do/build", { asked: hostile }]]);
   assert.equal(page.text("cantdo-status"), `On the build list: ${hostile}.`);
