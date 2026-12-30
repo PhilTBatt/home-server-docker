@@ -7,7 +7,7 @@ import { openPage } from "./page-rig.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-const row = '                <p id="hands-link" hidden><a class="row door" href="hands.html"><span class="row-words"><span class="door-name">Use your hands</span><span class="row-sub">Point, pinch and grab in front of a camera, and the wall follows your hand</span></span></a></p>\n';
+const row = '                <p id="hands-link" hidden><a class="row door" href="hands.html"><span class="row-words"><span class="door-name">Use your hands</span><span class="row-sub">Point, pinch and grab in front of a camera</span></span></a></p>\n';
 
 test("the phone's Wall page has a Use your hands row, hidden until the hub says so, as a plain link to the hub's own camera page", () => {
   assert.equal(html.split(row).length, 2, "the row is there once, exactly as written");

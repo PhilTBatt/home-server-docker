@@ -15,7 +15,7 @@ test("what the hub says about pairing is read strictly, and anything else is not
 });
 
 test("the line says whether pairing is open and for how long, and what to do next", () => {
-  assert.equal(pairOpenLine(0), "Pairing is closed. Tap Pair a screen first, and the screen shows a code within a few seconds.");
+  assert.equal(pairOpenLine(0), "Pairing is closed. Tap Pair a screen, and the screen shows a code.");
   assert.equal(pairOpenLine(300), "Pairing is open for 5 more minutes. Type the code the screen shows.");
   assert.equal(pairOpenLine(61), "Pairing is open for 2 more minutes. Type the code the screen shows.");
   assert.equal(pairOpenLine(60), "Pairing is open for less than a minute more. Type the code the screen shows.");
