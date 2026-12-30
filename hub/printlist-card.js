@@ -2,6 +2,7 @@
 import { saveWaitMs } from "./half-typed.js";
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
 
 export const printTextMost = 80;
 export const printNoteMost = 200;
@@ -136,18 +137,23 @@ export function redrawPrintList() {
   if (lastShown !== null) showPrintList(lastShown);
 }
 
+export const printFirst = 5;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+
 /**
  * @param {PrintListReply} reply
  */
 function showPrintList(reply) {
   lastShown = reply;
+  seeAll ??= createSeeAll(part("printlist-all"), { most: printFirst, all: (total) => `See all ${total}`, redraw: redrawPrintList });
   const guest = reply.guest === true;
   part("printlist-guest").hidden = !guest;
   part("printlist-form").hidden = guest;
   part("printlist-empty").hidden = guest || reply.items.length > 0;
   part("printlist-count").textContent = guest ? "" : printCount(reply.items);
   part("printlist-rows").replaceChildren(
-    ...printOrder(reply.items).map((item) => {
+    ...seeAll.shown(printOrder(reply.items)).map((item) => {
       const made = item.done !== null;
       const row = document.createElement("li");
       row.className = made ? "lists-row printlist-made" : "lists-row";

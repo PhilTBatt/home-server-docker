@@ -1273,7 +1273,7 @@
           <button id="parts-new" class="round page-action" type="button" aria-label="Add a part by hand" aria-haspopup="dialog" data-card="parts-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <section id="parts-card" class="card" aria-labelledby="parts-heading" hidden>
-          <h2 id="parts-heading" class="card-label">Parts drawer</h2>
+          <h2 id="parts-heading" class="unseen">Parts drawer</h2>
           <p id="parts-summary" class="small">Loading...</p>
           <div class="parts-actions">
             <button id="parts-scan" type="button" hidden>Scan a barcode</button>
@@ -1281,8 +1281,8 @@
           </div>
           <video id="parts-camera" class="parts-camera" muted playsinline hidden></video>
           <form id="parts-find" class="parts-find">
-            <label for="parts-code">Code on the part or its bag</label>
-            <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+            <label for="parts-code" class="unseen">Code on the part or its bag</label>
+            <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="Code on the part or its bag">
             <button type="submit">Look up</button>
           </form>
           <div id="parts-box" class="parts-box" hidden>
@@ -1330,10 +1330,11 @@
               <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
             </form>
           </dialog>
-          <label id="parts-filter-label" for="parts-filter" hidden>Find in the list</label>
-          <input id="parts-filter" type="search" autocomplete="off" hidden>
+          <label id="parts-filter-label" for="parts-filter" class="unseen" hidden>Find in the list</label>
+          <input id="parts-filter" type="search" autocomplete="off" placeholder="Find in the list" hidden>
           <p id="parts-none" class="small" role="status"></p>
           <ul id="parts-list" class="parts-list"></ul>
+          <button id="parts-all" class="see-all" type="button" hidden></button>
           <p id="parts-status" class="small" aria-live="polite"></p>
         </section>
       </div>
@@ -1352,15 +1353,20 @@
               <span class="row-words"><span id="make-carry-title" class="door-name"></span><span id="make-carry-line" class="row-sub"></span></span>
             </button>
             <p id="make-status" class="small" aria-live="polite"></p>
-            <h2 id="make-projects-head" class="card-label" hidden>What you're making</h2>
-            <div id="make-projects" class="stack"></div>
-            <button id="make-all" class="plain" type="button" hidden></button>
+            <div class="make-head">
+              <h2 id="make-projects-head" class="card-label" hidden>What you're making</h2>
+              <button id="make-all" class="make-all" type="button" hidden></button>
+            </div>
+            <div id="make-projects" class="make-projects"></div>
             <p id="make-projects-status" class="small" aria-live="polite"></p>
             <button id="make-start" class="card carry-on" type="button" aria-haspopup="dialog" hidden>
-              <span class="row-words"><span class="door-name">Start a project</span><span class="row-sub">Keep a thing's circuits, models, prints and notes together</span></span>
+              <span class="row-words"><span class="door-name">Start a project</span><span class="row-sub">Keep its circuits, prints and notes together</span></span>
             </button>
           </div>
           <div class="pic-tiles" data-doors="workshop"></div>
+          <div class="rows">
+            <p><a class="row door" href="tiny.html"><span class="row-words"><span class="door-name">The tiny AI</span><span class="row-sub">See what it's thinking at every word it writes</span></span></a></p>
+          </div>
         </div>
         <div id="view-workshop-print" class="stack view" hidden>
           <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
@@ -1371,8 +1377,9 @@
             <p id="printlist-guest" class="small" hidden>Your print list is hidden while the hub's in guest mode.</p>
             <p id="printlist-empty" class="small" hidden>Nothing to print yet</p>
             <ul id="printlist-rows" class="lists-rows"></ul>
+            <button id="printlist-all" class="see-all" type="button" hidden></button>
             <form id="printlist-form" class="lists-form">
-              <label for="printlist-text">Add something to print</label>
+              <label for="printlist-text" class="unseen">Add something to print</label>
               <div class="lists-add-row">
                 <input id="printlist-text" maxlength="80" autocomplete="off" placeholder="A hook for the hallway">
                 <button id="printlist-add" type="submit">Add</button>
@@ -1422,20 +1429,25 @@
                   <button id="printer-stop" type="button" aria-haspopup="dialog">Stop</button>
                   <button id="printer-light" type="button">Light on</button>
                 </div>
-                <label for="printer-speed">Speed</label>
-                <select id="printer-speed">
-                  <option value="silent">Silent</option>
-                  <option value="standard">Standard</option>
-                  <option value="sport">Sport</option>
-                  <option value="ludicrous">Ludicrous</option>
-                </select>
+                <div class="printer-pace">
+                  <label for="printer-speed">Speed</label>
+                  <select id="printer-speed">
+                    <option value="silent">Silent</option>
+                    <option value="standard">Standard</option>
+                    <option value="sport">Sport</option>
+                    <option value="ludicrous">Ludicrous</option>
+                  </select>
+                </div>
                 <p id="printer-control-why" class="small" hidden></p>
                 <button id="printer-again" class="plain" type="button" hidden>Try again</button>
                 <label id="printer-quiet-row" class="printer-tick" hidden><input id="printer-quiet" type="checkbox"> Quiet at bedtime</label>
                 <p id="printer-quiet-why" class="small" hidden></p>
               </div>
-              <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
-              <p id="printer-firmware" class="small" hidden></p>
+              <details id="printer-takes" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">What the printer takes</span><span class="fold-sub">From the hub, and its firmware</span></span></summary>
+                <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
+                <p id="printer-firmware" class="small" hidden></p>
+              </details>
             </div>
             <div id="printer-power" class="printer-power" hidden>
               <h3 class="printer-sub">Power</h3>
@@ -1502,6 +1514,7 @@
             <p id="modellib-guest" class="small" hidden>Your models are hidden while the hub's in guest mode.</p>
             <p id="modellib-empty" class="small" hidden>No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.</p>
             <ul id="modellib-rows" class="models-results"></ul>
+            <button id="modellib-all" class="see-all" type="button" hidden></button>
             <p id="modellib-full" class="small" hidden>The model library is full, so nothing more is taken until you delete some models.</p>
             <div id="modellib-add" class="models-extras">
               <label for="modellib-file">Add a model file (3MF or STL, up to 100 MB)</label>
@@ -1530,10 +1543,10 @@
             <ul id="models-results" class="models-results"></ul>
             <div id="models-extras" class="models-extras" hidden>
               <a id="models-makerworld" class="button-link" target="_blank" rel="noopener noreferrer">Search MakerWorld</a>
-              <p class="small">MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.</p>
+              <p class="small">Opens MakerWorld's own search: it won't let the hub look. Jarvis can add links by voice.</p>
               <button id="models-design" type="button">Ask Claude to design it</button>
-              <p id="models-design-about" class="small">Claude writes the part with sizes you can slide, and the hub makes the file to print.</p>
-              <button id="models-design-list" type="button">Add it to the print list as a design to ask for</button>
+              <p id="models-design-about" class="small">Claude writes the part, with sizes you can slide.</p>
+              <button id="models-design-list" type="button">Put it on the print list to ask for</button>
             </div>
             <p id="models-status" class="small" aria-live="polite"></p>
             <dialog id="model-sheet" class="sheet" aria-labelledby="model-sheet-title">
@@ -1692,9 +1705,11 @@
             <p id="worklog-none" class="small" hidden></p>
             <ul id="worklog-rows" class="upkeep-rows"></ul>
             <button id="worklog-more" class="plain" type="button" hidden></button>
-            <h3 id="worklog-best-head" class="printer-sub" hidden>What works best</h3>
-            <ul id="worklog-best" class="worklog-best"></ul>
-            <p id="worklog-unmarked" class="small" hidden></p>
+            <details id="worklog-best-head" class="fold" hidden>
+              <summary><span class="fold-words"><span class="fold-name">What works best</span><span class="fold-sub">From the prints and boards you've marked</span></span></summary>
+              <ul id="worklog-best" class="worklog-best"></ul>
+              <p id="worklog-unmarked" class="small" hidden></p>
+            </details>
             <p id="worklog-status" class="small" aria-live="polite"></p>
             <dialog id="notebook-sheet" class="sheet" aria-labelledby="notebook-new-heading">
               <div class="sheet-top">
@@ -1764,9 +1779,6 @@
               </form>
             </dialog>
           </section>
-        </div>
-        <div class="rows">
-          <p><a class="row door" href="tiny.html"><span class="row-words"><span class="door-name">The tiny AI</span><span class="row-sub">Watch a tiny AI write a dinosaur story, and see what it's thinking at every word</span></span></a></p>
         </div>
         <dialog id="printer-past-sheet" class="sheet" aria-labelledby="printer-past-title">
           <div class="sheet-top">

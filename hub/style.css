@@ -5656,7 +5656,19 @@ dialog::backdrop {
 }
 
 .parts-find {
+  flex-direction: row;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.parts-find > input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+#parts-filter {
+  margin: 0 0 4px;
 }
 
 .parts-form > .small:empty {
@@ -5695,7 +5707,6 @@ dialog::backdrop {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .parts-item {
@@ -5704,8 +5715,12 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 8px;
   margin: 0;
-  padding: 6px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.parts-item:last-child {
+  border-bottom: none;
 }
 
 .parts-words {
@@ -6649,6 +6664,24 @@ dialog::backdrop {
   font-weight: 600;
 }
 
+.printer-now > .fold {
+  margin-top: 10px;
+}
+
+.fold > .printer-can {
+  padding-left: 0;
+}
+
+.printer-pace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.printer-pace > select {
+  margin: 0;
+}
+
 .printer-can-row {
   display: flex;
   flex-direction: column;
@@ -6695,7 +6728,8 @@ dialog::backdrop {
 
 .printer-ticks {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  column-gap: 16px;
 }
 
 .printer-tick {
@@ -6707,6 +6741,7 @@ dialog::backdrop {
 }
 
 .printer-tick input {
+  margin: 0;
   width: 22px;
   height: 22px;
   flex: none;
@@ -6772,6 +6807,11 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.upkeep-rows > li,
+.printer-past > li {
+  margin: 0;
 }
 
 .upkeep-row {
@@ -8252,6 +8292,70 @@ dialog::backdrop {
   margin-top: 14px;
 }
 
+.make-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.make-head:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.make-all {
+  margin-block: -8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.make-projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+}
+
+.make-projects:empty {
+  display: none;
+}
+
+.make-projects > .making-recent {
+  padding: 8px 10px;
+  gap: 8px;
+}
+
+.make-projects > .making-recent::after {
+  display: none;
+}
+
+#make-carry,
+#make-start {
+  padding-block: 8px;
+}
+
+.making-one {
+  flex-flow: row wrap;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding-block: 11px;
+}
+
+.making-one > .projects-card-top,
+.making-one > .projects-card-next {
+  flex: 1 0 100%;
+}
+
+.making-one > .projects-card-next-empty {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.85rem;
+}
+
 .making-pieces {
   font-size: 0.9rem;
   color: var(--muted);
@@ -8891,6 +8995,15 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.worklog-best > li {
+  margin: 0;
+}
+
+.fold > .worklog-best {
+  padding-left: 0;
+  gap: 0;
 }
 
 .worklog-best-line {

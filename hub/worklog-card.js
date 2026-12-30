@@ -645,7 +645,7 @@ export function showWorklog(reply) {
     item.append(button);
     return item;
   }));
-  part("worklog-best-head").hidden = view.best.length === 0;
+  part("worklog-best-head").hidden = view.best.length === 0 && view.unmarked === "";
   const unfolded = new Set([...part("worklog-best").querySelectorAll("details")].filter((one) => one.open).map((one) => one.querySelector("summary")?.textContent));
   part("worklog-best").replaceChildren(...view.best.map((row) => {
     const item = made("li", "", "");

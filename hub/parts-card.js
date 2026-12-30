@@ -2,6 +2,7 @@
 import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs, stillTypingWords } from "./half-typed.js";
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
 import { createFormKey, newSaveKey, saveKeyHeader } from "./save-key.js";
 
 /**
@@ -229,6 +230,9 @@ function input(id) {
   return /** @type {HTMLInputElement} */ (part(id));
 }
 
+export const partsFirst = 12;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
 /** @type {PartsView | null} */
 let shownView = null;
 /** @type {string | null} */
@@ -284,7 +288,9 @@ function draw() {
   if (shownView === null) return;
   part("parts-summary").textContent = summaryText(shownView);
   for (const id of ["parts-filter-label", "parts-filter"]) part(id).hidden = shownView.parts.length === 0;
-  const items = filtered(shownView.parts, input("parts-filter").value).map((one) => {
+  const fits = filtered(shownView.parts, input("parts-filter").value);
+  const few = seeAll !== null && seeAll.shown(fits).length < fits.length;
+  const items = fits.filter((one, index) => !few || index < partsFirst || one.missing).map((one) => {
     const item = document.createElement("li");
     item.className = one.missing ? "parts-item parts-missing" : "parts-item";
     const words = document.createElement("div");
@@ -579,6 +585,7 @@ export function showParts(on, sheetsOnPage) {
   part("parts-scan").hidden = detectorMaker() === null || stream !== null;
   if (sheets !== null) return;
   sheets = sheetsOnPage;
+  seeAll = createSeeAll(part("parts-all"), { most: partsFirst, all: (total) => `See all ${total}`, redraw: draw });
   part("parts-scan").addEventListener("click", () => void startScan());
   part("parts-stop").addEventListener("click", () => stopScan());
   part("parts-find").addEventListener("submit", (event) => {
