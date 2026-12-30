@@ -122,6 +122,10 @@ export function createLeads({ fetch, heard, clock = Date.now }) {
   return {
     now: () => now,
     forget,
+    serverUnsure() {
+      now = { ...now, heads: new Map([...now.heads].filter(([tab]) => tab !== headTabs.more)), leads: new Map([...now.leads].filter(([page]) => page !== "more")) };
+      heard(now);
+    },
     async read() {
       const mine = ++turn;
       const [places, home] = await Promise.all([ask("/api/wall/look/places"), ask("/api/wall/look/home")]);

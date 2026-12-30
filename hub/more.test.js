@@ -6,7 +6,7 @@ import { houseLine } from "./home-devices.js";
 import { iconNames } from "./icons.js";
 import { securityLine } from "./lockdown-card.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
-import { offline, openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied, silent } from "./page-rig.js";
 import { healthFace, newRing, ringColour, worstFirst } from "./ring.js";
 import { pages } from "./sections.js";
 import { updatesLine } from "./updates-card.js";
@@ -53,6 +53,71 @@ test("a health check that can't be read says so on Home and on More instead of C
   for (const path of checks) page.replies[path] = good[path];
   await page.pass(31_000);
   assert.equal(page.text("ring-title"), "Needs a look: Jellyfin");
+});
+
+/** @param {boolean} modes */
+async function healthyPage(modes) {
+  const good = pageReplies();
+  const doctor = { summary: "Everything's OK", state: "ok", checks: [{ name: "Caddy", state: "ok", detail: "", next: null }] };
+  const well = { ...good, "/api/system/alerts": { ok: true, problems: [] }, "/api/system/doctor": doctor };
+  const page = await openPage({ features: { ...featuresOf("none"), modes }, replies: well });
+  assert.equal(page.text("ring-title"), "All good");
+  const replyAll = (/** @type {unknown} */ reply) => {
+    for (const path of Object.keys(page.replies)) page.replies[path] = reply;
+  };
+  return { page, says: () => [page.text("ring-title"), page.text("health-title"), page.text("doctor-summary")], down: () => replyAll(offline), hang: () => replyAll(silent), up: () => void Object.assign(page.replies, well) };
+}
+
+const allWell = ["All good", "All good", "Everything's OK"];
+const unreached = ["Couldn't read the hub", "Couldn't read the hub", "Couldn't reach the API."];
+
+test("when the hub goes away Home and Health stop saying all's well after two asks in a row are missed, with the modes on or off, and come right soon after it's back", async () => {
+  for (const modes of [true, false]) {
+    const { page, says, down, hang, up } = await healthyPage(modes);
+    for (const [gone, most] of /** @type {const} */ ([[down, 20_000], [hang, 30_000]])) {
+      await page.pass(1_000);
+      gone();
+      await page.pass(most);
+      assert.deepEqual(says(), unreached, `modes ${modes}, within ${most}`);
+      up();
+      await page.pass(11_000);
+      assert.deepEqual(says(), allWell, `modes ${modes}, back`);
+    }
+  }
+});
+
+test("one ask the phone loses changes nothing and asks nothing more, and neither does one either side of a sleep", async () => {
+  const { page, says, down, up } = await healthyPage(true);
+  const doctors = () => page.asked("/api/system/doctor");
+  await page.pass(1_000);
+  const before = doctors();
+  down();
+  await page.pass(10_000);
+  await page.hide(true);
+  await page.pass(1_000);
+  up();
+  await page.hide(false);
+  down();
+  await page.pass(9_000);
+  assert.deepEqual(says(), allWell, "one either side of a sleep");
+  up();
+  await page.pass(10_000);
+  down();
+  await page.pass(10_000);
+  assert.deepEqual(says(), allWell);
+  up();
+  await page.pass(10_000);
+  assert.deepEqual(says(), allWell);
+  assert.equal(doctors(), before);
+});
+
+test("while the hub answers, the health checks are asked no oftener than once a minute", async () => {
+  const { page } = await healthyPage(true);
+  page.forget();
+  await page.pass(300_000);
+  assert.ok(page.asked("/api/system/doctor") <= 5, String(page.asked("/api/system/doctor")));
+  assert.ok(page.asked("/api/lockdown") <= 30);
+  assert.ok(page.asked("/api/system/doctor") >= 3);
 });
 
 test("the services are listed problems first, then what needs a look, then the rest as the doctor gave them, without what's switched off", () => {

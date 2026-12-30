@@ -6,7 +6,7 @@ import { readLeads } from "./app-leads.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
 import { actionWide, elseWords, low, lowFor, lowOnItsSide, saidFor, trainSaid } from "./app-tops.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { openPage } from "./page-rig.js";
+import { offline, openPage } from "./page-rig.js";
 import { pageOf, tabIds } from "./sections.js";
 
 const leg = { leaves: "08:31", expected: "On time", platform: "2", cancelled: false };
@@ -168,4 +168,21 @@ test("a shut top grows with bigger text so its words never run into the card bel
   await page.click("tab-button-more");
   await page.settle();
   assert.equal(tall, "200px");
+});
+
+test("the Server page's top stops saying how the server is once the hub's gone, and says it again soon after it's back", async () => {
+  const replies = { ...pageReplies(), "/api/wall/look/places": lookPlaces, "/api/wall/look/home": lookHome };
+  const page = await openPage({ features: featuresOf("all"), replies });
+  await page.open("more");
+  const top = () => page.page.querySelector('[data-top="more"]')?.textContent ?? "";
+  const well = top();
+  assert.ok(well.includes("The server"), well);
+  for (const path of Object.keys(page.replies)) page.replies[path] = offline;
+  await page.pass(10_000);
+  assert.equal(top(), well, "one miss changes nothing");
+  await page.pass(10_000);
+  assert.ok(!top().includes("The server"), top());
+  Object.assign(page.replies, replies);
+  await page.pass(11_000);
+  assert.equal(top(), well);
 });
