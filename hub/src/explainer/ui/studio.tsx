@@ -11,6 +11,7 @@ import { builtIn, builtIns, keptRuns, type Get } from "../films.js";
 import { readExplanation, type Explanation } from "../format.js";
 import { createKeeper, docOf, type Doc, type Keeper } from "../keeper.js";
 import { fromDesign, fromPieces, fromReady } from "../make.js";
+import { createMovesKept, type MovesKept } from "../moves-kept.js";
 import { prepare, type Kept, type Maker, type Ready } from "../prepare.js";
 import { readyMade } from "../ready.js";
 import { createSound, decoded, voiceOf, type Clips } from "../voice-player.js";
@@ -26,7 +27,7 @@ import { Shelf } from "./shelf.js";
 import { TopBar, type Item } from "./top-bar.js";
 import { VideoSheet } from "./video-sheet.js";
 
-export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen; decode?: typeof decoded };
+export type StudioProps = { open: string | null; hub?: Hub; maker?: Maker; moves?: MovesKept; get?: Get; designs?: ReturnType<typeof designHub>; pieces?: typeof fetchPieces; ask?: (path: string) => Promise<unknown>; makeScreen?: typeof createScreen; decode?: typeof decoded };
 type Open = { source: "built" | "mine" | "loose"; id: string; ready: Ready; begin: boolean };
 type Sheet = "make" | "paste" | "about" | "bin" | "name" | "video" | "ask" | null;
 type Step = { by: string; label?: string; explanation: Explanation };
@@ -51,6 +52,7 @@ export function Studio(props: StudioProps) {
     const forge = createForge();
     return { draw: forge.draw, run: (design, fine) => forge.ask({ kind: "run", design, fine }), stop: forge.stop };
   }, []);
+  const moves = useMemo(() => props.moves ?? createMovesKept(), []);
   const sound = useMemo(() => createSound(), []);
   const ask = props.ask ?? readJson;
   const [mine, setMine] = useState<Summary[] | null>(null);
@@ -263,7 +265,7 @@ export function Studio(props: StudioProps) {
     const own = await shapesFor(explanation, maker, props.pieces ?? fetchPieces);
     if ("problem" in own) return fail(own.problem);
     const slow = source !== "built" && explanation.runs.some((run) => run.fine !== undefined);
-    const ready = await prepare(explanation, design, own.maker, slow ? { ...kept, others: await keptRuns(props.get) } : kept, say);
+    const ready = await prepare(explanation, design, own.maker, { ...kept, ...(slow ? { others: await keptRuns(props.get) } : {}), device: moves }, say);
     if ("problem" in ready) return fail(ready.problem);
     const heard = await Promise.race([voiced, new Promise<null>((done) => window.setTimeout(() => done(null), voiceWaitMs))]);
     if (mineNow !== turn.current) return false;

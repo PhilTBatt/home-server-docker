@@ -66,7 +66,11 @@ export function valuesAt(worked: Worked, progress: number): Values {
 export type Packed = { of: string; joints: string[]; progress: number[]; moves: Record<string, number[]>; stop: Worked["stop"] };
 
 export function printOf(design: Design, fine = 1): string {
-  const text = JSON.stringify([design.parts.map((part) => [part.id, part.at, part.turn, part.shape]), design.sizes, design.gap, design.joints, design.links, design.drive, design.back]);
+  const words = JSON.stringify([design.parts.map((part) => [part.id, part.at, part.turn, part.shape]), design.sizes, design.gap, design.joints, design.links, design.drive, design.back]);
+  return `${markOf(words)}${fine === 1 ? "" : `x${fine}`}`;
+}
+
+export function markOf(text: string): string {
   let a = 0x811c9dc5;
   let b = 0x1b873593;
   for (let at = 0; at < text.length; at += 1) {
@@ -74,7 +78,7 @@ export function printOf(design: Design, fine = 1): string {
     a = Math.imul(a ^ code, 0x01000193) >>> 0;
     b = Math.imul(b ^ (code + at), 0x85ebca6b) >>> 0;
   }
-  return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}${fine === 1 ? "" : `x${fine}`}`;
+  return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
 }
 
 export function packed(design: Design, worked: Worked, fine = 1): Packed {

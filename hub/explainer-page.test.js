@@ -108,10 +108,11 @@ test("no words are under 12 px, and nothing moves outside prefers-reduced-motion
   assert.match(source("ui/studio.tsx"), /matchMedia\?\.\("\(prefers-reduced-motion: reduce\)"\)/, "and the film itself is told");
 });
 
-test("the page's own code never writes HTML, never runs words as code, keeps nothing on the device, has no comments and only fetches the hub", () => {
+test("the page's own code never writes HTML, never runs words as code, keeps nothing on the device but how a film's parts move, has no comments and only fetches the hub", () => {
   for (const [name, text] of sources) {
     const never = (/** @type {RegExp} */ what, /** @type {string} */ words) => assert.ok(!what.test(text), `${name} ${words}: ${what.exec(text)?.[0].trim()}`);
     never(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|dangerouslySetInnerHTML|\beval\(|new Function|<style|\sstyle=\{?"|confirm\(|alert\(|localStorage|sessionStorage|indexedDB|document\.cookie|serviceWorker/, "does something a page here never does");
+    if (name !== "./src/explainer/moves-kept.ts") never(/\bcaches\b|CacheStorage/, "keeps something on the device");
     never(/(^|[^:"'`\\])\/\/(?!\/).*|\/\*.*/m, "has a comment");
     never(/["'`](?:https?:)?\/\/[a-z].*/, "names an outside address");
     for (const [, path] of text.matchAll(/["`](\/api\/[a-z][^"`$?]*)/g)) assert.match(path, /^\/api\/(explainer(\/(voice|clips|films)\/?)?|model-library)\/?$/, `${name}: ${path}`);
