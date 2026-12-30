@@ -1,4 +1,4 @@
-import { notThere, featureNeeds, forecastNeeds, there, type BuiltInFeature } from "./built-in.js";
+import { notThere, featureNeeds, forecastNeeds, libraryNeeds, steamNeeds, there, type BuiltInFeature } from "./built-in.js";
 import { keysOf, type KeyState } from "./modules/settings/general.js";
 import { describeSettings, type SettingSaid } from "./modules/settings/described.js";
 import { seenOf, type Seen } from "./modules/settings/registry.js";
@@ -110,7 +110,7 @@ export type Features = {
   switches: boolean;
 };
 
-export type SwitchFeature = "dailySummary" | "deals" | "trainAlerts" | "chores" | "sessions" | "spotify" | "talk" | "projector" | "morning" | "switches";
+export type SwitchFeature = "dailySummary" | "deals" | "trainAlerts" | "chores" | "sessions" | "talk" | "projector" | "morning" | "switches";
 
 export type DealSettings = {
   seen: "memory" | "disk";
@@ -334,7 +334,6 @@ export const switchKeys: Record<SwitchFeature, string> = {
   trainAlerts: "TRAIN_ALERTS",
   chores: "CHORES",
   sessions: "SESSIONS",
-  spotify: "SPOTIFY",
   talk: "TALK",
   projector: "PROJECTOR",
   morning: "MORNING",
@@ -458,7 +457,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
     reminders: builtIn("reminders"),
     chores: readSwitch(switchKeys.chores),
     sessions: readSwitch(switchKeys.sessions),
-    spotify: readSwitch(switchKeys.spotify),
+    spotify: builtIn("spotify"),
     talk: readSwitch(switchKeys.talk),
     wall: builtIn("wall"),
     projector: readSwitch(switchKeys.projector),
@@ -568,9 +567,9 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const seconds = /^[1-9]\d{1,2}$/.test(secondsText) && Number(secondsText) >= 10 && Number(secondsText) <= 120 ? Number(secondsText) : null;
   if (secondsText !== "" && seconds === null) notAllowed.push("FIND_PHONE_SECONDS (a whole number of seconds from 10 to 120, like 30)");
   const phone: PhoneSettings = { ring: "clear", seconds: seconds ?? 30 };
-  const spotifyClientId = read("SPOTIFY_CLIENT_ID", features.spotify);
+  const spotifyClientId = read("SPOTIFY_CLIENT_ID", false);
   if (spotifyClientId !== "" && !validClientId(spotifyClientId)) notAllowed.push("SPOTIFY_CLIENT_ID (your app's Client ID from Spotify's developer dashboard: 32 characters, 0 to 9 and a to f)");
-  const redirectText = read("SPOTIFY_REDIRECT_URI", features.spotify);
+  const redirectText = read("SPOTIFY_REDIRECT_URI", false);
   const redirectUri = redirectText === "" ? "" : readRedirectUri(redirectText);
   if (redirectUri === null) notAllowed.push("SPOTIFY_REDIRECT_URI (exactly the Redirect URI in your app's settings: an https address, or http on 127.0.0.1 or [::1] with a port, with a path and no ?, # or spaces, like https://hub.home/spotify.html)");
   const spotify: SpotifySettings = { clientId: spotifyClientId, redirectUri: redirectUri ?? "" };
@@ -664,7 +663,6 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const whoHome = readWhoHome(env, adguardOn || tailscaleOn);
   missing.push(...whoHome.missing);
   notAllowed.push(...whoHome.notAllowed);
-  const mediaSwitch = (name: string) => readChoice(name, ["off", "on"] as const, false) === "on";
   const mediaUrl = (on: boolean, name: string, fallback: string, what: string): string => {
     const text = on ? read(name, false) : "";
     if (text === "") return fallback;
@@ -677,14 +675,14 @@ function readSettings(env: Record<string, string | undefined>): Config {
     if (key !== "" && !validMediaKey(key)) notAllowed.push(`${name} (${what}'s API key: 8 to 200 printable characters with no spaces)`);
     return key;
   };
-  const sonarrOn = mediaSwitch("MEDIA_SONARR");
-  const radarrOn = mediaSwitch("MEDIA_RADARR");
-  const seerrOn = mediaSwitch("MEDIA_SEERR");
-  const requestsOn = mediaSwitch("MEDIA_REQUESTS");
-  if (requestsOn && !seerrOn) notAllowed.push("MEDIA_REQUESTS (on only with MEDIA_SEERR=on too)");
+  const sonarrOn = there(env, "SONARR_API_KEY");
+  const radarrOn = there(env, "RADARR_API_KEY");
+  const seerrOn = there(env, "SEERR_API_KEY");
+  const requestsOn = readChoice("MEDIA_REQUESTS", ["off", "on"] as const, false) === "on";
+  if (requestsOn && !seerrOn) notAllowed.push("MEDIA_REQUESTS (on needs SEERR_API_KEY set too)");
   const posterSmall = readChoice("MEDIA_POSTER_SIZE", ["off", "small"] as const, false) === "small";
   const media: MediaSettings = {
-    jellyfin: mediaSwitch("MEDIA_JELLYFIN"),
+    jellyfin: true,
     jellyfinUrl,
     sonarr: sonarrOn,
     sonarrUrl: mediaUrl(sonarrOn, "SONARR_URL", defaultSonarrUrl, "Sonarr"),
@@ -692,7 +690,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
     radarr: radarrOn,
     radarrUrl: mediaUrl(radarrOn, "RADARR_URL", defaultRadarrUrl, "Radarr"),
     radarrKey: mediaKey(radarrOn, "RADARR_API_KEY", "Radarr"),
-    qbit: mediaSwitch("MEDIA_QBIT"),
+    qbit: true,
     qbitUrl,
     seerr: seerrOn,
     seerrUrl: mediaUrl(seerrOn, "SEERR_URL", defaultSeerrUrl, "Seerr"),
@@ -784,14 +782,14 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const xboxKey = xboxOn ? read("XBOX_API_KEY", true) : "";
   if (xboxKey !== "" && !validXboxKey(xboxKey)) notAllowed.push("XBOX_API_KEY (the OpenXBL key from xbl.io: 16 to 200 printable characters with no spaces)");
   const xboxBase = xboxOn ? readChoice("XBOX_API_BASE", xboxBases, false) : defaultXboxBase;
-  const steamOn = readChoice("STEAM", ["off", "on"] as const, false) === "on";
+  const steamOn = there(env, ...steamNeeds);
   const playTimeOn = steamOn || xboxOn;
   if (playTimeOn && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
   const commuteOn = features.trainAlerts;
   if (commuteOn && !wall.privatePages.includes("commute")) wall.privatePages.push("commute");
   const wrappedOn = readChoice("WRAPPED", ["off", "on"] as const, false) === "on";
   if (wrappedOn && !wall.privatePages.includes("wrapped")) wall.privatePages.push("wrapped");
-  const achievementsOn = readChoice("ACHIEVEMENTS", ["off", "on"] as const, false) === "on";
+  const achievementsOn = playTimeOn;
   const gamesFriendsOn = readChoice("GAMES_FRIENDS", ["off", "on"] as const, false) === "on";
   const recapSunday = readChoice("RECAP_SUNDAY", ["off", "on"] as const, false) === "on";
   const projectRepos = readProjects(read("PROJECTS", false));
@@ -945,7 +943,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (lockdownSuggest && ntfyTopic === "" && !missing.includes("NTFY_TOPIC")) missing.push("NTFY_TOPIC");
   const lockdownConfirm = readChoice("LOCKDOWN_CONFIRM", ["off", "on"] as const, false) === "on";
   if (lockdownConfirm && !lockdownOn) notAllowed.push("LOCKDOWN_CONFIRM (on needs LOCKDOWN=on too)");
-  const libraryOn = readChoice("LIBRARY", ["off", "on"] as const, false) === "on";
+  const libraryOn = there(env, ...libraryNeeds);
   const libraryUrlText = libraryOn ? read("LIBRARY_JELLYFIN_URL", false) : "";
   const libraryUrl = libraryUrlText === "" ? defaultLibraryUrl : readMediaUrl(libraryUrlText);
   if (libraryUrl === null) notAllowed.push("LIBRARY_JELLYFIN_URL (Jellyfin's own address, http or https, with no user, password, ?, # or spaces, like http://jellyfin:8096)");
@@ -958,10 +956,10 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const libraryPlay = readChoice("LIBRARY_PLAY", ["off", "on"] as const, false) === "on";
   const libraryPhone = readChoice("LIBRARY_PHONE", ["off", "on"] as const, false) === "on";
   const youtubeOn = readChoice("LIBRARY_YOUTUBE", ["off", "on"] as const, false) === "on";
-  if (libraryPlay && !libraryOn) notAllowed.push("LIBRARY_PLAY (on needs LIBRARY=on too)");
-  if (libraryPhone && !libraryOn) notAllowed.push("LIBRARY_PHONE (on needs LIBRARY=on too)");
-  if (youtubeOn && !libraryOn) notAllowed.push("LIBRARY_YOUTUBE (on needs LIBRARY=on too)");
-  if (youtubeSubsOn && !youtubeOn) notAllowed.push("LIBRARY_YOUTUBE_SUBS (on needs LIBRARY_YOUTUBE=on and LIBRARY=on too)");
+  if (libraryPlay && !libraryOn) notAllowed.push("LIBRARY_PLAY (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (libraryPhone && !libraryOn) notAllowed.push("LIBRARY_PHONE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (youtubeOn && !libraryOn) notAllowed.push("LIBRARY_YOUTUBE (on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too)");
+  if (youtubeSubsOn && !youtubeOn) notAllowed.push("LIBRARY_YOUTUBE_SUBS (on needs LIBRARY_YOUTUBE=on too)");
   const youtubeKey = youtubeOn ? read("YOUTUBE_API_KEY", !youtubeSubsOn) : "";
   if (youtubeKey !== "" && !validYoutubeKey(youtubeKey)) notAllowed.push("YOUTUBE_API_KEY (the YouTube Data API key from your Google Cloud project: 39 characters starting AIza)");
   const youtubeChannelsText = youtubeOn ? read("LIBRARY_YOUTUBE_CHANNELS", !youtubeSubsOn) : "";

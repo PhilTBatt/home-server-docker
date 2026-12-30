@@ -16,8 +16,8 @@ import { noSuchStation, pageSwitchedOff } from "../../wall/routes.js";
 const env = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), MODES: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off" };
 const everything = {
   NTFY_TOPIC: "test-topic", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard",
-  TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue,thu", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001", LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
-  TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret", PRINTER: "on", LOGIN_SESSIONS: "on", EVENTS: "on", SENSORS: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
+  TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue,thu", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
+  TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret", PRINTER: "on", LOGIN_SESSIONS: "on", EVENTS: "on", SENSORS: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
 };
 const hub = { authorization: `Bearer ${env.API_TOKEN}` };
 const screen = { authorization: `Bearer ${env.WALL_TOKEN}` };
@@ -30,7 +30,7 @@ async function hubWith(lines: Record<string, string>) {
   const config = readConfig({ ...env, ...lines });
   const dir = await mkdtemp(join(tmpdir(), "by-name-"));
   const dealWatcher = config.features.deals ? dealWatcherFor(config, join(dir, "deals")) : undefined;
-  const app = await buildApp({ logger: false, config, dealWatcher, jarvisDesk: desk, opensFile: join(dir, "app-opens.json"), printerDir: dir, workshopLogDir: dir, filamentDir: dir, modelsDir: dir, ...(lines.LIBRARY === undefined ? {} : { events }), reminders: createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} }) });
+  const app = await buildApp({ logger: false, config, dealWatcher, jarvisDesk: desk, opensFile: join(dir, "app-opens.json"), printerDir: dir, workshopLogDir: dir, filamentDir: dir, modelsDir: dir, ...(lines.LIBRARY_JELLYFIN_USER === undefined ? {} : { events }), reminders: createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} }) });
   const open = async (page: string, more: object = {}) => app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words", ...more } });
   const look = async (page: string) => app.inject({ method: "GET", url: `/wall/look/${page}`, headers: screen });
   return { app, desk, open, look };
@@ -59,7 +59,7 @@ test("with next to nothing on, a page that opens is one the new look has, and th
   }
   const drawn = "opens, look 200";
   const cardOnly = "opens, look 404";
-  assert.deepEqual(went, { daymap: drawn, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, myroom: "404", inbox: drawn, maze: drawn, robots: drawn, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
+  assert.deepEqual(went, { daymap: drawn, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: drawn, games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, myroom: "404", inbox: drawn, maze: drawn, robots: drawn, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
   await app.close();
 });
 

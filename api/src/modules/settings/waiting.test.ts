@@ -7,7 +7,7 @@ import { hubSettings } from "./registry.js";
 import { waitingAlerts, waitingAlertsMore, waitingGroup, waitingWhere, waitingWhereMany, withWaiting } from "./waiting.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
-const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test" };
+const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test" };
 
 test("the Settings page names what each part that's off is waiting for, by the setting's name only, and says nothing once they're all there", () => {
   const group = waitingGroup(readConfig(fewest));
@@ -19,6 +19,7 @@ test("the Settings page names what each part that's off is waiting for, by the s
     ["waiting-leave", "Waiting for TRAIN_ALERTS, LEAVE_TRAIN and LEAVE_WALK_MINUTES"],
     ["waiting-forecast", "Waiting for FORECAST_LATITUDE and FORECAST_LONGITUDE"],
     ["waiting-bins", "Waiting for BINS_HOUSE, BINS_STREET and BINS_POSTCODE"],
+    ["waiting-spotify", "Waiting for SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI"],
     ["waiting-heartbeat", "Waiting for HEALTHCHECK_URL"],
   ]);
   const known = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches]);

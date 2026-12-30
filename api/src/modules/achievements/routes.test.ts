@@ -10,7 +10,7 @@ import { createAchievements } from "./watch.js";
 import { achievementsOff, afterWrong } from "./routes.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
-const steamOn = { STEAM: "on", STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077" };
+const steamOn = { STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const wall = { cookies: { wall_token: fewest.WALL_TOKEN } };
 
@@ -28,23 +28,25 @@ async function appWith(env: Record<string, string>, mode: "normal" | "bedtime" |
   return buildApp({ logger: false, config, modes, steam, achievements });
 }
 
-test("ACHIEVEMENTS is left out unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(fewest).achievements, undefined);
-  assert.deepEqual(readConfig({ ...fewest, ACHIEVEMENTS: "on" }).achievements, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, ACHIEVEMENTS: value }), { message: "Settings in api/.env with a value that isn't allowed: ACHIEVEMENTS (off or on)" }, value);
+test("achievements are there with Steam or Xbox, and a left over ACHIEVEMENTS line does nothing", () => {
+  for (const left of ["", "on", "off", "yes"]) {
+    assert.equal(readConfig({ ...fewest, ACHIEVEMENTS: left }).achievements, undefined, left);
+    assert.deepEqual(readConfig({ ...fewest, ...steamOn, ACHIEVEMENTS: left }).achievements, { on: true }, left);
+  }
+  assert.deepEqual(readConfig({ ...fewest, XBOX: "on", XBOX_API_KEY: "made-up-xbox-key-0123" }).achievements, { on: true });
 });
 
-test("with ACHIEVEMENTS off, or on with neither Steam nor Xbox, GET /achievements is a 404 and the picture has no sparks", async () => {
-  for (const env of [steamOn, { ACHIEVEMENTS: "on" }]) {
+test("with neither Steam nor Xbox GET /achievements is a 404 and the picture has no sparks", async () => {
+  for (const env of [{}, { ACHIEVEMENTS: "on" }] as Record<string, string>[]) {
     const app = await appWith(env);
     const reply = await app.inject({ method: "GET", url: "/achievements", headers: hub });
     assert.deepEqual([reply.statusCode, reply.json()], [404, achievementsOff]);
   }
-  assert.equal("sparks" in (await (await appWith(steamOn)).inject({ method: "GET", url: "/wall", ...wall })).json(), false);
+  assert.equal("sparks" in (await (await appWith({})).inject({ method: "GET", url: "/wall", ...wall })).json(), false);
 });
 
-test("with ACHIEVEMENTS and Steam on, the hub's token reads the news after a seq, the wall's can't, and the wall's picture carries the sparks in every mode, bedtime and away too, so the wall sees them and drops them", async () => {
-  const app = await appWith({ ...steamOn, ACHIEVEMENTS: "on" });
+test("with Steam there, the hub's token reads the news after a seq, the wall's can't, and the wall's picture carries the sparks in every mode, bedtime and away too, so the wall sees them and drops them", async () => {
+  const app = await appWith({ ...steamOn });
   const reply = await app.inject({ method: "GET", url: "/achievements?after=0", headers: hub });
   assert.equal(reply.statusCode, 200);
   assert.equal(reply.headers["cache-control"], "no-store");
@@ -58,10 +60,10 @@ test("with ACHIEVEMENTS and Steam on, the hub's token reads the news after a seq
   const picture = (await app.inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.deepEqual(picture.sparks, [{ seq: body.seq, platform: "steam", game: "Test Fortress", name: "Won one" }]);
   for (const mode of ["bedtime", "away"] as const) {
-    const { sparks } = (await (await appWith({ ...steamOn, ACHIEVEMENTS: "on" }, mode)).inject({ method: "GET", url: "/wall", ...wall })).json() as { sparks: { name: string }[] };
+    const { sparks } = (await (await appWith({ ...steamOn }, mode)).inject({ method: "GET", url: "/wall", ...wall })).json() as { sparks: { name: string }[] };
     assert.deepEqual(sparks.map((one) => one.name), ["Won one"], mode);
   }
-  const guest = await appWith({ ...steamOn, ACHIEVEMENTS: "on" }, "guest");
+  const guest = await appWith({ ...steamOn }, "guest");
   assert.equal((await guest.inject({ method: "GET", url: "/achievements", headers: hub })).json().quiet, true, "in guest mode Jarvis is told to keep it to himself");
   assert.equal((await guest.inject({ method: "GET", url: "/wall", ...wall })).json().sparks.length, 1, "the wall still sparks in guest mode: Phil named bedtime and standby only");
 });

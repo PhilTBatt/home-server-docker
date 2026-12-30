@@ -14,6 +14,7 @@ export const builtInHub = [
   "WALL_MAP_MARKS",
   "RECAP", "GOODNIGHT", "TIMINGS", "LISTS", "WALL_GLOW_STATES", "WALL_PINS", "WALL_TRACKPAD", "FIND_PHONE_RING",
   "WAND", "CANVAS", "DECKBUILDER",
+  "SPOTIFY", "LIBRARY", "MEDIA_JELLYFIN", "MEDIA_QBIT", "MEDIA_RADARR", "MEDIA_SONARR", "MEDIA_SEERR", "STEAM", "ACHIEVEMENTS",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -30,6 +31,7 @@ export const featureNeeds: Readonly<Record<BuiltInFeature, readonly string[]>> =
   catchUp: [],
   modes: [],
   reminders: ["NTFY_TOPIC"],
+  spotify: ["SPOTIFY_CLIENT_ID", "SPOTIFY_REDIRECT_URI"],
   wall: ["WALL_TOKEN"],
   events: [],
 };
@@ -38,6 +40,8 @@ export const forecastNeeds = ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"] as cons
 export const binsNeeds = ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"] as const;
 export const stationBoardNeeds = ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"] as const;
 export const disruptionNeeds = ["RAIL_DATA_KEY", "NTFY_TOPIC"] as const;
+export const steamNeeds = ["STEAM_API_KEY", "STEAM_ID"] as const;
+export const libraryNeeds = ["LIBRARY_JELLYFIN_USER", "LIBRARY_JELLYFIN_TOKEN"] as const;
 export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
 
 export function notThere(env: Readonly<Record<string, string | undefined>>): string[] {
@@ -58,7 +62,7 @@ export function builtInLine(env: Readonly<Record<string, string | undefined>>): 
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}${keep}`;
 }
 
-const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES" } as const;
+const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES", spotify: "SPOTIFY" } as const;
 
 export function phraseSwitchesOff(on: Record<keyof typeof phraseSwitches, boolean>): string[] {
   return (Object.keys(phraseSwitches) as (keyof typeof phraseSwitches)[]).filter((part) => !on[part]).map((part) => phraseSwitches[part]);

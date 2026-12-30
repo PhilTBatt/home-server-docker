@@ -579,13 +579,13 @@ check "and restarts nothing" "" "$(cat "$work/docker.log")"
 check_has "and says so" "MORNING is already off, so nothing was changed" "$(cat "$work/hub/chores/results/$id1.out")"
 
 fresh
-switch_env $'SPOTIFY=off\n'
-ask "$id1" switch-on-spotify
+switch_env $'DAILY_SUMMARY=off\n'
+ask "$id1" switch-on-daily-summary
 DOCKER_FAIL="up -d" run > /dev/null
-check "if the API doesn't come back, the switch is put back" "SPOTIFY=off" "$(flat_env)"
+check "if the API doesn't come back, the switch is put back" "DAILY_SUMMARY=off" "$(flat_env)"
 check "and the API started again with it" "2" "$(grep -c 'up -d --no-deps --force-recreate --wait api' "$work/docker.log")"
 check_has "the chore fails, saying why" '"exit":70' "$(result "$id1")"
-check_has "in words" "the API didn't come back with SPOTIFY=on, so it was put back to SPOTIFY=off" "$(cat "$work/hub/chores/results/$id1.out")"
+check_has "in words" "the API didn't come back with DAILY_SUMMARY=on, so it was put back to DAILY_SUMMARY=off" "$(cat "$work/hub/chores/results/$id1.out")"
 
 for case in "LOGIN_GUARD=off:switch-on-login-guard" "API_TOKEN=x:switch-on-api-token" "DEALS_AI=off:switch-on-deals-ai"; do
   fresh
@@ -1151,15 +1151,16 @@ registry="$here/../api/src/modules/settings/registry.ts"
 hub_both=$(grep 'phone: "both" },$' "$registry" | sed -n -E 's/^  \{ key: "([A-Z0-9_]+)",.*$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 hub_off_only=$(grep 'phone: "off-only" },$' "$registry" | sed -n -E 's/^  \{ key: "([A-Z0-9_]+)",.*$/\1/p' | tr '\n' ' ' | sed 's/ $//')
 check "every setting in the hub's list has a rule for the phone" "$(grep -c '^  { key: "' "$registry")" "$(grep -c -E 'phone: "(both|off-only|desk)" \},$' "$registry")"
-check "the hub's list has settings the phone switches both ways" "yes" "$([ "$(wc -w <<< "$hub_both")" -gt 25 ] && echo yes)"
+registry_both=$(grep -c '^  { key: ".* phone: "both"' "$registry")
+check "the hub's list has settings the phone switches both ways, and every one of them was read" "$registry_both yes" "$(wc -w <<< "$hub_both" | tr -d ' ') $([ "$registry_both" -gt 0 ] && echo yes)"
 check "and the runner's own list of them is the same, in the same order" "$hub_both" "$(sed -n -E 's/^apply_both="([A-Z0-9_ ]+)"$/\1/p' "$script")"
 check "the hub's list has settings the phone only switches off" "yes" "$([ "$(wc -w <<< "$hub_off_only")" -gt 50 ] && echo yes)"
 check "and the runner's own list of those is the same too" "$hub_off_only" "$(sed -n -E 's/^apply_off_only="([A-Z0-9_ ]+)"$/\1/p' "$script")"
-for name in PROJECTOR ACHIEVEMENTS; do
+for name in PROJECTOR; do
   check "$name is only ever switched off from the phone, since its other half is Jarvis's and was only switched on at the desk" "apply_off_only" "$(sed -n -E 's/^(apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/\1 \2 /p' "$script" | grep " $name " | cut -d" " -f1)"
 done
 built_in=$(sed -n '/^export const builtInHub/,/^] as const;$/p' "$here/../api/src/built-in.ts" | grep -oE '"[A-Z0-9_]+"' | tr -d '"')
-check "the hub has its list of what's built in" "77" "$(wc -w <<< "$built_in" | tr -d ' ')"
+check "the hub has its list of what's built in" "86" "$(wc -w <<< "$built_in" | tr -d ' ')"
 check "and nothing built in is in any of the runner's lists, so no chore writes a line that does nothing" "" "$(for name in $built_in; do sed -n -E 's/^(switches|apply_both|apply_off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -q " $name " && printf '%s ' "$name"; done)"
 for name in CHORES SWITCHES SETTINGS_FLIP LOGIN_GUARD LOGIN_SESSIONS LOCKDOWN DEALS_AI LAB; do
   check "$name is in neither of the runner's lists" "0" "$(sed -n -E 's/^apply_(both|off_only)="([A-Z0-9_ ]+)"$/ \2 /p' "$script" | grep -c " $name ")"
@@ -1171,7 +1172,7 @@ check "and its byte limit fits the longest list the hub could write" "yes" "$([ 
 check_has "the hub's name for the job is the runner's" 'export const applyJob = "switches-apply";' "$(cat "$here/../api/src/modules/chores/chores.ts")"
 
 hub_switches=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  [a-zA-Z]+: "([A-Z_]+)",$/\1/p' | tr '\n' ' ' | sed 's/ $//')
-check "the hub has its switch list" "10" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
+check "the hub has its switch list" "9" "$(wc -w <<< "$hub_switches" | tr -d ' ')"
 check "and the runner's list is the same, in the same order" "$hub_switches" "$(sed -n -E 's/^switches="([A-Z_ ]+)"$/\1/p' "$script")"
 hub_by_hand=$(sed -n '/^export const switchKeys/,/^};/p' "$here/../api/src/config.ts" | sed -n -E 's/^  ([a-zA-Z]+): "([A-Z_]+)",$/\1 \2/p' | while read -r feature key; do
   way=$(sed -n '/^export const flipRules/,/^};/p' "$here/../api/src/modules/settings/flip.ts" | sed -n -E "s/^  ${feature}: \{ way: \"([a-z-]+)\".*$/\1/p")

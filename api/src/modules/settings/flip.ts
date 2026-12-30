@@ -16,7 +16,6 @@ export const flipRules: Record<SwitchFeature, FlipRule> = {
   dailySummary: { way: "both" },
   deals: { way: "both" },
   trainAlerts: { way: "both", offWarning: "The buzz when it's time to leave and the commute stats stop too, until it's back on." },
-  spotify: { way: "both" },
 };
 
 export const flipOff = { error: "Flipping a switch from the phone is switched off: set SETTINGS_FLIP to on in api/.env" };

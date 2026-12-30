@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 
-const off = ["DAILY_SUMMARY", "DEALS", "TRAIN_ALERTS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "MORNING", "SWITCHES", "LOGIN_GUARD"];
+const off = ["DAILY_SUMMARY", "DEALS", "TRAIN_ALERTS", "CHORES", "SESSIONS", "TALK", "PROJECTOR", "MORNING", "SWITCHES", "LOGIN_GUARD"];
 const base: Record<string, string> = { API_TOKEN: "a-test-token-that-is-long-enough-for-the-hub", QBIT_API_KEY: "not-a-real-key", JELLYFIN_API_KEY: "not-a-real-key", ...Object.fromEntries(off.map((name) => [name, "off"])) };
 
 test("settings the hub would start with are fine, and it's the hub's own reading that says so", () => {

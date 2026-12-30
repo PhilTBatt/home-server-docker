@@ -16,6 +16,7 @@ const parts: readonly BuiltInPart[] = [
   { id: "waiting-leave", name: "a buzz when it's time to leave", there: (config) => config.leave?.nudge === true, needs: ["TRAIN_ALERTS", ...leaveNudgeNeeds] },
   { id: "waiting-forecast", name: "the forecast and the night sky", there: (config) => config.forecast.on, needs: forecastNeeds },
   { id: "waiting-bins", name: "bin day", there: (config) => config.bins !== undefined, needs: binsNeeds },
+  { id: "waiting-spotify", name: "Spotify", there: (config) => config.features.spotify, needs: featureNeeds.spotify },
   { id: "waiting-heartbeat", name: "the heartbeat to Healthchecks.io", there: (config) => config.features.heartbeat, needs: featureNeeds.heartbeat },
 ];
 

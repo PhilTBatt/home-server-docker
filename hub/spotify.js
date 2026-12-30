@@ -40,7 +40,7 @@ const switchLink = byId("spotify-switch");
 const pasteForm = /** @type {HTMLFormElement} */ (byId("spotify-paste"));
 const addressInput = /** @type {HTMLInputElement} */ (byId("spotify-address"));
 const dipLine = byId("spotify-dip");
-const offSays = "Spotify is switched off. The Switches page has its switch, and says how to turn it on.";
+const offSays = "Spotify is switched off. The Settings page says what it's waiting for.";
 
 /**
  * @param {Response} response
@@ -48,7 +48,7 @@ const offSays = "Spotify is switched off. The Switches page has its switch, and 
  */
 async function reasonOf(response) {
   if (response.status === 401) return "you're not logged in to the hub: log in on the hub page first, then come back";
-  if (response.status === 404) return "Spotify is switched off, and the Switches page says how to turn it on";
+  if (response.status === 404) return "Spotify is switched off, and the Settings page says what it's waiting for";
   /** @type {ApiError | null} */
   const body = await response.json().catch(() => null);
   return body?.error ?? body?.message ?? `the API replied ${response.status}`;

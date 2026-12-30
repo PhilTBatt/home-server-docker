@@ -57,8 +57,9 @@ test("a line left for any of them changes nothing, whatever it says, and he says
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
   for (const value of ["on", "off", " ", "maybe later"]) assert.deepEqual(readConfig({ ...his, ...Object.fromEntries(renamed.map((name) => [name, value])) }), plain, JSON.stringify(value));
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "  " }), null);
-  assert.equal(followedLine({ ...his, JARVIS_LISTS: "off" }), "This follows the hub's own switch now, so this line in jarvis/.env does nothing. It can go once you're sure you won't undo this: JARVIS_LISTS (LISTS)");
-  assert.equal(followedLine({ ...his, JARVIS_LISTS: "my secret", JARVIS_PHONE: "on" }), "These follow the hub's own switches now, so these lines in jarvis/.env do nothing. They can go once you're sure you won't undo this: JARVIS_PHONE (TALK), JARVIS_LISTS (LISTS)", "never what a line says");
+  assert.equal(followedLine({ ...his, JARVIS_LISTS: "off" }), "This goes by the hub now, so this line in jarvis/.env does nothing. It can go once you're sure you won't undo this: JARVIS_LISTS (built in there)");
+  assert.equal(followedLine({ ...his, JARVIS_LISTS: "my secret", JARVIS_PHONE: "on" }), "These go by the hub now, so these lines in jarvis/.env do nothing. They can go once you're sure you won't undo this: JARVIS_PHONE (its TALK), JARVIS_LISTS (built in there)", "never what a line says");
+  assert.match(followedLine({ ...his, JARVIS_ACHIEVEMENTS: "on" }) ?? "", /: JARVIS_ACHIEVEMENTS \(built in there\)$/, "it never sends him to a switch the hub hasn't got");
   for (const was of renamed) {
     assert.ok(!source("config.ts").includes(`env.${was}?`), `${was} isn't read any more`);
     assert.ok(!(builtInSettings as readonly string[]).includes(was), "it's on one list, not both");
@@ -84,6 +85,7 @@ test("the hub's settings page can only switch on the two of them he had on alrea
   const rule = (name: string) => new RegExp(`\\{ key: "${name}", [^}]*phone: "([a-z-]+)"`).exec(registry)?.[1];
   const builtInHub = /export const builtInHub = \[([^\]]*)\]/.exec(readFileSync(new URL("../../api/src/built-in.ts", import.meta.url), "utf8"))?.[1] ?? "";
   for (const name of followedNames) assert.notEqual(rule(name) !== undefined, builtInHub.includes(`"${name}"`), `${name} is one of the hub's switches or built in to it, never both`);
+  assert.deepEqual(twins.filter((twin) => twin.builtIn === true).map((twin) => twin.hub), followedNames.filter((name) => rule(name) === undefined));
   assert.deepEqual(followedNames.filter((name) => rule(name) === "both"), ["MORNING", "TRAIN_ALERTS"]);
 });
 

@@ -118,9 +118,9 @@ test("the new look's Your day carries the map only with WALL_DAY_MAP, answers on
 });
 
 test("DAY_MAP_MUSIC asks Spotify's sign-in for recently played; WALL_DAY_MAP and DAY_MAP_MUSIC need their switches", () => {
-  const music = readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on", SPOTIFY: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" });
+  const music = readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" });
   assert.equal(music.spotify.recent, true);
   assert.deepEqual(music.dayMap, { on: true, wall: false, music: true });
-  assert.throws(() => readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on" }), /DAY_MAP_MUSIC \(on needs SPOTIFY=on/);
+  assert.throws(() => readConfig({ ...fewest, ...located, DAY_MAP: "on", DAY_MAP_MUSIC: "on" }), /DAY_MAP_MUSIC \(on needs SPOTIFY_CLIENT_ID and SPOTIFY_REDIRECT_URI set/);
   assert.throws(() => readConfig({ ...fewest, ...located, WALL_DAY_MAP: "on" }), /WALL_DAY_MAP \(on needs DAY_MAP=on/);
 });

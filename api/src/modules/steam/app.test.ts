@@ -11,10 +11,10 @@ const id = "76561190000000077";
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const shown: SteamRead = { source: { state: "ok", why: null }, now: null, recent: null, achievements: [], noStats: 0, privateGames: 0, failedGames: 0, achievementsWhy: null };
 
-test("with STEAM off, GET /steam is a 404 saying how to switch it on", async () => {
+test("without its key and id, GET /steam is a 404 saying what it needs", async () => {
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const reply = await app.inject({ method: "GET", url: "/steam", headers: hub });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Steam is switched off: set STEAM to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Steam is switched off: it needs STEAM_API_KEY and STEAM_ID in api/.env" }]);
 });
 
 test("with STEAM on, the hub's token reads GET /steam and the wall's token can't", async () => {

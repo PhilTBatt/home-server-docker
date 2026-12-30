@@ -117,8 +117,8 @@ test("he never tells Phil to set one of the hub's switches that's built in: he s
   const names = [...list.matchAll(/"([A-Z0-9_]+)"/g)].map((found) => found[1]);
   assert.ok(names.length >= 60 && names.includes("WALL") && names.includes("MEMORY_UPLOAD"));
   const named = new RegExp(`\\b(?:${names.join("|")})\\b`);
-  const said = (text: string): string[] => [...text.replace(/ hub: \[[^\]]*\]/g, "").matchAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)].map((found) => found[0]).filter((one) => named.test(one));
-  assert.deepEqual(said('note: "set WALL=on", hub: ["WALL"], other: `needs MODES on`, fine: "JARVIS_WALL and WALL_TOKEN"'), ['"set WALL=on"', "`needs MODES on`"], "the check itself sees one");
+  const said = (text: string): string[] => [...text.replace(/ hub: (?:\[[^\]]*\]|"[A-Z_]+"(?=, (?:was|key): ))/g, "").matchAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)].map((found) => found[0]).filter((one) => named.test(one));
+  assert.deepEqual(said('note: "set WALL=on", hub: ["WALL"], other: `needs MODES on`, fine: "JARVIS_WALL and WALL_TOKEN", { hub: "WALL", key: "wall" }'), ['"set WALL=on"', "`needs MODES on`"], "the check itself sees one");
   const files = readdirSync(new URL("../src/", import.meta.url)).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
   assert.ok(files.length > 100);
   assert.deepEqual(files.flatMap((file) => said(file === "twins.ts" ? source(file).replace(/\{ hub: "[A-Z0-9_]+",/g, "{") : source(file)).map((one) => `${file}: ${one.slice(0, 160)}`)), []);

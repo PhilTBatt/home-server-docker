@@ -42,7 +42,7 @@ test("without the page the hub has no route, no page and no feature for it; it's
   await alone.close();
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
-  const config = readConfig({ ...env, WALL_TOKEN: wallToken, STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000000" });
+  const config = readConfig({ ...env, WALL_TOKEN: wallToken, STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000000" });
   const status = createConnectionStatus();
   status.note("steam", { ok: false, why: "refused", status: 403 });
   const app = await buildApp({ logger: false, config, modes, connections: status, steam: { read: () => ({}) as never, refresh: async () => ({}) as never, start: () => undefined, stop: () => undefined } });
@@ -58,7 +58,7 @@ test("without the page the hub has no route, no page and no feature for it; it's
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "connections", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/connections", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(page.kind, "connections");
-  assert.deepEqual(page.rows[0], { id: "steam", name: "Steam", state: "failing", switches: ["STEAM"], lastOkAt: null, lastFailedAt: page.rows[0].lastFailedAt, lastFailure: "the key or sign-in was refused", limit: null, expiry: null, needsLook: true }, "a failing one comes first");
+  assert.deepEqual(page.rows[0], { id: "steam", name: "Steam", state: "failing", switches: ["STEAM_API_KEY", "STEAM_ID"], lastOkAt: null, lastFailedAt: page.rows[0].lastFailedAt, lastFailure: "the key or sign-in was refused", limit: null, expiry: null, needsLook: true }, "a failing one comes first");
   mode = "guest";
   const guest = await app.inject({ method: "GET", url: "/wall/pages/connections", cookies: { wall_token: wallToken } });
   assert.deepEqual([guest.statusCode, guest.json()], [403, privateInGuest]);

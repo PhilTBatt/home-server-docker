@@ -15,7 +15,7 @@ const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", 
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
 const user = "0123456789abcdef0123456789abcdef";
 const token = "abcdef0123456789abcdef0123456789";
-const on = { ...base, LIBRARY: "on", LIBRARY_JELLYFIN_USER: user, LIBRARY_JELLYFIN_TOKEN: token };
+const on = { ...base, LIBRARY_JELLYFIN_USER: user, LIBRARY_JELLYFIN_TOKEN: token };
 const youtubeKey = `AIza${"a".repeat(35)}`;
 const channel = `UC${"b".repeat(22)}`;
 
@@ -23,7 +23,7 @@ function refused(more: Record<string, string>, message: RegExp) {
   assert.throws(() => readConfig({ ...base, ...more }), message, JSON.stringify(more));
 }
 
-test("with LIBRARY off nothing about the library is in the config, and the wall's and phone's lists don't change", () => {
+test("without the hub's own Jellyfin user nothing about the library is in the config, and the wall's and phone's lists don't change", () => {
   const config = readConfig(base);
   assert.equal("library" in config, false);
   assert.equal("library" in config.wall, false);
@@ -31,13 +31,14 @@ test("with LIBRARY off nothing about the library is in the config, and the wall'
   for (const key of ["library", "libraryPlay", "libraryPhone", "libraryYoutube", "libraryWall"]) assert.equal(key in shown, false, key);
 });
 
-test("LIBRARY needs the hub's own Jellyfin user and token, and each part has its own switch that needs LIBRARY", () => {
+test("The library is there with the hub's own Jellyfin user and token, and each part has its own switch that needs them", () => {
   const config = readConfig(on);
   assert.deepEqual(config.library, { on: true, url: "http://jellyfin:8096", user, token, genres: [], play: false, phone: false, youtube: null });
-  refused({ LIBRARY: "on" }, /Missing settings in api\/\.env: LIBRARY_JELLYFIN_USER, LIBRARY_JELLYFIN_TOKEN/);
-  refused({ LIBRARY: "on", LIBRARY_JELLYFIN_USER: "admin", LIBRARY_JELLYFIN_TOKEN: token }, /LIBRARY_JELLYFIN_USER \(the hub's own Jellyfin user's id/);
-  refused({ LIBRARY: "on", LIBRARY_JELLYFIN_USER: user, LIBRARY_JELLYFIN_TOKEN: "short" }, /LIBRARY_JELLYFIN_TOKEN \(the hub's own/);
-  for (const name of ["LIBRARY_PLAY", "LIBRARY_PHONE", "LIBRARY_YOUTUBE"]) refused({ [name]: "on" }, new RegExp(`${name} \\(on needs LIBRARY=on too\\)`));
+  for (const half of [{ LIBRARY: "on" }, { LIBRARY_JELLYFIN_USER: user }, { LIBRARY_JELLYFIN_TOKEN: token }]) assert.equal("library" in readConfig({ ...base, ...half }), false, "half of the pair is off, and never stops a start");
+  assert.deepEqual(readConfig({ ...on, LIBRARY: "off" }).library, config.library);
+  refused({ LIBRARY_JELLYFIN_USER: "admin", LIBRARY_JELLYFIN_TOKEN: token }, /LIBRARY_JELLYFIN_USER \(the hub's own Jellyfin user's id/);
+  refused({ LIBRARY_JELLYFIN_USER: user, LIBRARY_JELLYFIN_TOKEN: "short" }, /LIBRARY_JELLYFIN_TOKEN \(the hub's own/);
+  for (const name of ["LIBRARY_PLAY", "LIBRARY_PHONE", "LIBRARY_YOUTUBE"]) refused({ [name]: "on" }, new RegExp(`${name} \\(on needs LIBRARY_JELLYFIN_USER and LIBRARY_JELLYFIN_TOKEN set too\\)`));
   const all = readConfig({ ...on, LIBRARY_PLAY: "on", LIBRARY_PHONE: "on", LIBRARY_GENRES: "Fantasy,Anime", LIBRARY_YOUTUBE: "on", YOUTUBE_API_KEY: youtubeKey, LIBRARY_YOUTUBE_CHANNELS: channel });
   assert.deepEqual([all.library?.play, all.library?.phone, all.library?.genres, all.library?.youtube], [true, true, ["Fantasy", "Anime"], { key: youtubeKey, channels: [channel], subscriptions: false }]);
   assert.throws(() => readConfig({ ...on, LIBRARY_YOUTUBE: "on", YOUTUBE_API_KEY: "nope", LIBRARY_YOUTUBE_CHANNELS: channel }), /YOUTUBE_API_KEY \(the YouTube Data API key/);
@@ -53,7 +54,7 @@ test("LIBRARY_YOUTUBE_SUBS is off unless on, needs LIBRARY_YOUTUBE, adds youtube
   assert.throws(() => readConfig({ ...on, LIBRARY_YOUTUBE: "on", LIBRARY_YOUTUBE_CHANNELS: channel }), /Missing settings in api\/\.env: YOUTUBE_API_KEY/);
   assert.equal("google" in readConfig(youtube), false);
   assert.equal(readConfig({ ...youtube, LIBRARY_YOUTUBE_SUBS: "off" }).library?.youtube?.subscriptions, false);
-  refused({ LIBRARY_YOUTUBE_SUBS: "on" }, /LIBRARY_YOUTUBE_SUBS \(on needs LIBRARY_YOUTUBE=on and LIBRARY=on too\)/);
+  refused({ LIBRARY_YOUTUBE_SUBS: "on" }, /LIBRARY_YOUTUBE_SUBS \(on needs LIBRARY_YOUTUBE=on too\)/);
   assert.throws(() => readConfig({ ...on, LIBRARY_YOUTUBE_SUBS: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }), /LIBRARY_YOUTUBE_SUBS \(on needs LIBRARY_YOUTUBE=on/);
   assert.throws(() => readConfig({ ...youtube, LIBRARY_YOUTUBE_SUBS: "yes" }), /LIBRARY_YOUTUBE_SUBS \(off or on\)/);
   assert.throws(() => readConfig({ ...on, LIBRARY_YOUTUBE: "on", LIBRARY_YOUTUBE_SUBS: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET$/m);
