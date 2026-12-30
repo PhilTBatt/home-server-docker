@@ -29,7 +29,7 @@ import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWord
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch, type HubParts } from "./chat.js";
-import { brainDir, builtInLine, readConfig, spendLimitNotes, withoutValue, type VoiceMode } from "./config.js";
+import { brainDir, builtInLine, freshUnread, readConfig, spendLimitNotes, withoutValue, type VoiceMode } from "./config.js";
 import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
@@ -121,7 +121,7 @@ import { makeIdeasIn, withMakeIdeas } from "./make-ideas.js";
 import { createPageLike, likeFromHub } from "./page-like.js";
 import { personaLine, readPersona } from "./persona.js";
 import { personaForGuest } from "./manner.js";
-import { readWallRules, rulesFor, wallRulesLine } from "./wall-rules.js";
+import { rulesFor, tryWallRules, wallRulesLine } from "./wall-rules.js";
 import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker } from "./wall-page.js";
 import { createPageMode, draftFromHub, pageListenMs, replaceOnHub, type PageMode } from "./page-mode.js";
 import { glowState } from "./glow-state.js";
@@ -275,7 +275,8 @@ try {
   const marksOn = config.wallPages === "on" && pageToken !== null && pageWords?.current()?.some((page) => page.id === "map") === true && (await mapMarksOn(pageToken, AbortSignal.any([starting.signal, AbortSignal.timeout(pageListFirstMs)])));
   const paged = hubBase === undefined || config.wallPages !== "on" ? hubBase : { ...hubBase, wallPages: true, builtPages: builtOn, ...(config.pageSets === "on" ? { pageSets: true } : {}), voiceMore: true, ...(marksOn ? { mapMarks: true } : {}) };
   const placed = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
-  const hub = placed === undefined || config.canvas !== true ? placed : { ...placed, canvas: true };
+  const wallCards = config.canvas === true ? await tryWallRules() : null;
+  const hub = placed === undefined || wallCards === null || wallCards.rules === null ? placed : { ...placed, canvas: true };
   const hubNotes: string[] = [];
   hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hubWith(hub, atStart), (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;
@@ -283,9 +284,9 @@ try {
   const intro = await readIntro();
   const pagesWeb = config.pagesWeb === true;
   const better = config.better === true;
-  const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
+  const pagesWhy = config.pages === true ? (wallCards?.why ?? (await pagesProblem(pagesWeb))) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
-  const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
+  const wallRules = wallCards === null || wallCards.rules === null ? null : rulesFor(wallCards.rules, pagesOn, pagesOn && better);
   pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], shut: () => lockdownWatch?.shut() ?? true, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   const researchWhy = config.research === true ? await researchProblem() : null;
   researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
@@ -459,6 +460,9 @@ try {
   if (followsHub !== null) process.stdout.write(`${followsHub}\n`);
   for (const note of hubNotes) warn(note);
   for (const note of spendLimitNotes(config)) warn(note);
+  const freshNotSet = freshUnread(process.env);
+  if (freshNotSet !== null) warn(freshNotSet);
+  if (wallCards !== null && wallCards.why !== null) warn(`${wallCards.why}. Until then he puts up no cards or pages of his own`);
   if (notes !== null) process.stdout.write(`${notesLine(notes)}\n`);
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   process.stdout.write(`${introLine(intro)}\n`);
@@ -664,7 +668,7 @@ try {
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     research: researcher === undefined ? undefined : { wordIn: researchWordIn, act: async () => (researcher as Researcher).findings() },
-    that: config.hubToken !== null ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
+    that: config.hubToken !== null ? thatTracker({ token: config.hubToken }) : undefined,
     pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
     wall: withDip(quieting?.chat ?? shown?.chat, dipWatch?.chat),
     features: hubSwitches?.events,

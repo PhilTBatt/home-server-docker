@@ -1173,7 +1173,7 @@ test("the hub's MCP server is told to offer only the tools Jarvis may use, so a 
   }
 });
 
-test("with JARVIS_REMINDER_YES=lures, a reminder with a web address, urgency or a repeat asks Phil first; a plain one, or any with it off, goes ahead as before", async () => {
+test("a reminder with a web address, urgency or a repeat asks Phil first; a plain one, or any with that check not wired in, goes ahead", async () => {
   const asked: unknown[] = [];
   const lure = { text: "Google says sign in again at accounts-check.example/login", at: "2026-12-05T09:00:00Z" };
   for (const reminderYes of [true, false]) {

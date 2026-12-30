@@ -12,13 +12,21 @@ export async function readWallRules(path = wallRulesFile, read: (path: string) =
     text = await read(path);
   } catch (error) {
     const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
-    if (code === "ENOENT") throw new Error("JARVIS_CANVAS is on, but there's no jarvis/wall-rules.md to read. Put it back from the repo, or set JARVIS_CANVAS=off");
-    throw new Error(`JARVIS_CANVAS is on, but jarvis/wall-rules.md couldn't be read: ${error instanceof Error ? error.message : String(error)}`);
+    if (code === "ENOENT") throw new Error("there's no jarvis/wall-rules.md to read, so put it back from the repo");
+    throw new Error(`jarvis/wall-rules.md couldn't be read: ${error instanceof Error ? error.message : String(error)}`);
   }
   const kept = tidy(text);
-  if (kept === "") throw new Error("JARVIS_CANVAS is on, but jarvis/wall-rules.md is empty. Put it back from the repo, or set JARVIS_CANVAS=off");
-  if (kept.length > wallRulesCharLimit) throw new Error(`JARVIS_CANVAS is on, but jarvis/wall-rules.md is ${kept.length} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question`);
+  if (kept === "") throw new Error("jarvis/wall-rules.md is empty, so put it back from the repo");
+  if (kept.length > wallRulesCharLimit) throw new Error(`jarvis/wall-rules.md is ${kept.length} characters long; keep it to ${wallRulesCharLimit}, since it goes with every question`);
   return kept;
+}
+
+export async function tryWallRules(read: () => Promise<string> = () => readWallRules()): Promise<{ rules: string; why: null } | { rules: null; why: string }> {
+  try {
+    return { rules: await read(), why: null };
+  } catch (error) {
+    return { rules: null, why: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export const pageToolInRules = "`make_wall_page`";

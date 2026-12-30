@@ -26,8 +26,6 @@ export const thatWallSay = "It's on the wall.";
 export const thatWallCutSay = "It's on the wall, cut short to fit.";
 export const thatBrainSay = "Saved to the brain.";
 export const thatGuestSay = "The hub's in guest mode, so nothing goes to your phone.";
-export const thatCanvasOffSay = "I can't put cards on the wall.";
-export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVIS_CANVAS=on in jarvis/.env (with WALL_TOKEN in api/.env)";
 export const thatInboxOffNote = olderHubNote("the phone inbox");
 export const thatUploadOffNote = uploadsOffNote;
 export const thatBrainTitle = "jarvis answer";
@@ -149,8 +147,7 @@ async function toPhone(text: string, token: string, signal: AbortSignal, url: st
   return { say: failed(problems.phone, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
-async function toWall(text: string, token: string, canvas: boolean, signal: AbortSignal, url: string, now: number): Promise<CodeWordReply> {
-  if (!canvas) return { say: thatCanvasOffSay, note: thatCanvasOffNote };
+async function toWall(text: string, token: string, signal: AbortSignal, url: string, now: number): Promise<CodeWordReply> {
   const made = thatCard(text, now);
   if (made === null) return { say: failed(problems.wall, "There were no words left once the formatting was taken out."), note: "there were no words left to show once the formatting was taken out" };
   const { status, fields } = await post("/canvas", made.card, token, signal, url);
@@ -166,7 +163,7 @@ async function toBrain(text: string, token: string, signal: AbortSignal, url: st
   return { say: failed(problems.brain, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
-export function thatTracker(options: { token: string | null; canvas: boolean; url?: string; now?: () => number }): That {
+export function thatTracker(options: { token: string | null; url?: string; now?: () => number }): That {
   const url = options.url ?? hubApiUrl;
   const now = options.now ?? (() => Date.now());
   let last: { text: string; at: number } | null = null;
@@ -188,7 +185,7 @@ export function thatTracker(options: { token: string | null; canvas: boolean; ur
       const text = last.text;
       try {
         if (word === "phone") return await toPhone(text, options.token, signal, url);
-        if (word === "wall") return await toWall(text, options.token, options.canvas, signal, url, now());
+        if (word === "wall") return await toWall(text, options.token, signal, url, now());
         return await toBrain(text, options.token, signal, url, new Date(now()));
       } catch (error) {
         return { say: failed(problems[word], hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };

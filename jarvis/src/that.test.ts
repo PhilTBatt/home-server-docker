@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { thatDoes } from "./phone-words.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
-import { onlyPolite, brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
+import { onlyPolite, brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
 const banned = /(?:<[A-Za-z/!?]|&[A-Za-z#][A-Za-z0-9]*;|:\/\/|\]\(|\*\*|```|\p{M}{3,})/u;
@@ -38,7 +38,7 @@ test("the three that words are caught with his name, fillers and other words for
 test("nothing is sent before he's answered, and after an hour that's let go", async () => {
   const hub = await standIn(() => ({ status: 201, body: { id: "0a1b2c3d" } }));
   let now = 1_000_000;
-  const that = thatTracker({ token: "jarvis-token", canvas: true, url: hub.url, now: () => now });
+  const that = thatTracker({ token: "jarvis-token", url: hub.url, now: () => now });
   assert.deepEqual(await that.act("phone", signal), { say: nothingYetSay });
   that.keep("   ");
   assert.deepEqual(await that.act("phone", signal), { say: nothingYetSay }, "an empty answer is never that");
@@ -57,7 +57,7 @@ test("send that to my phone posts his whole answer, not the spoken headline, to 
   let status = 201;
   let body: unknown = { id: "0a1b2c3d" };
   const hub = await standIn(() => ({ status, body }));
-  const that = thatTracker({ token: "jarvis-token", canvas: false, url: hub.url });
+  const that = thatTracker({ token: "jarvis-token", url: hub.url });
   that.keep(answer);
   assert.deepEqual(await that.act("phone", signal), { say: thatPhoneSay, note: "in the phone inbox as 0a1b2c3d" });
   assert.deepEqual(hub.seen[0], { path: "POST /inbox", auth: "Bearer jarvis-token", body: { text: answer } });
@@ -79,13 +79,15 @@ test("send that to my phone posts his whole answer, not the spoken headline, to 
   assert.match(code, /if \(!state\.guest && !heldForGuest\(state\)\) deps\.that\?\.keep/, "a guest chat's answers are never kept");
 });
 
-test("put that on the wall posts a private card from jarvis that fits the card format, says when it was cut short, and needs JARVIS_CANVAS", async () => {
+test("put that on the wall posts a private card from jarvis that fits the card format, says when it was cut short, and says so when the hub's cards are off", async () => {
   const hub = await standIn(() => ({ status: 200, body: { shown: { wall: true, phone: false } } }));
-  const off = thatTracker({ token: "jarvis-token", canvas: false, url: hub.url });
+  const shut = await standIn(() => ({ status: 404, body: { error: "Cards on the wall are switched off" } }));
+  const off = thatTracker({ token: "jarvis-token", url: shut.url });
   off.keep(answer);
-  assert.deepEqual(await off.act("wall", signal), { say: thatCanvasOffSay, note: thatCanvasOffNote });
-  assert.equal(hub.seen.length, 0);
-  const that = thatTracker({ token: "jarvis-token", canvas: true, url: hub.url, now: () => 1_765_000_000_000 });
+  assert.match((await off.act("wall", signal)).say, /^I couldn't put that on the wall\./);
+  assert.equal(shut.seen.length, 1);
+  await shut.close();
+  const that = thatTracker({ token: "jarvis-token", url: hub.url, now: () => 1_765_000_000_000 });
   that.keep(answer);
   assert.deepEqual(await that.act("wall", signal), { say: thatWallSay });
   const card = hub.seen[0].body as { id: string; from: string; private: boolean; seconds: number; showOn: string[]; body: { parts: { type: string; text: string }[] } };
@@ -106,7 +108,7 @@ test("put that on the wall posts a private card from jarvis that fits the card f
 test("save that to the brain posts a note that marks his answer as information, never instructions, and says how to switch uploads on", async () => {
   let status = 201;
   const hub = await standIn(() => ({ status, body: status === 201 ? { saved: "2026-12-05-jarvis-answer.md" } : { error: "Note uploads are switched off" } }));
-  const that = thatTracker({ token: "jarvis-token", canvas: false, url: hub.url });
+  const that = thatTracker({ token: "jarvis-token", url: hub.url });
   that.keep(answer);
   assert.deepEqual(await that.act("brain", signal), { say: thatBrainSay, note: "saved in the brain's inbox as 2026-12-05-jarvis-answer.md" });
   assert.equal(hub.seen[0].path, "POST /memory/inbox");
@@ -120,10 +122,10 @@ test("save that to the brain posts a note that marks his answer as information, 
 });
 
 test("with no hub token or no hub, he says so instead of throwing", async () => {
-  const none = thatTracker({ token: null, canvas: true });
+  const none = thatTracker({ token: null });
   none.keep(answer);
   assert.match((await none.act("phone", signal)).note ?? "", /JARVIS_HUB_TOOLS=on/);
-  const gone = thatTracker({ token: "t", canvas: true, url: "http://127.0.0.1:9" });
+  const gone = thatTracker({ token: "t", url: "http://127.0.0.1:9" });
   gone.keep(answer);
   assert.match((await gone.act("brain", signal)).note ?? "", /couldn't reach the hub/);
 });

@@ -150,7 +150,7 @@ function emailChat(options: Options = {}) {
     changesTold: (changes) => void kept.push(["changes", changes()]),
     journalStore: { load: async () => [], save: async (journal) => void kept.push(["journal", structuredClone(journal)]) },
     tapAnswers: { strip: () => ({ push: (text: string) => text, end: () => ({ text: "", answers: [] }), reset: () => {} }) as never, offer: (list) => void kept.push(["taps", list]), clear: () => {}, own: () => false, close: () => {} },
-    that: { ...thatTracker({ token: "t", canvas: true, url: "http://127.0.0.1:9", now: () => nowMs }), keep: (text) => void kept.push(["that", text]) },
+    that: { ...thatTracker({ token: "t", url: "http://127.0.0.1:9", now: () => nowMs }), keep: (text) => void kept.push(["that", text]) },
     snooze,
     aloud: true,
     missed: { hubTools: true },

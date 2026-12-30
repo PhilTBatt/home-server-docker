@@ -340,7 +340,7 @@ test("chat.ts and jarvis.ts are wired: the switch needs JARVIS_PAGES and the wak
 });
 
 test("JARVIS_PAGE_MODE is off unless on, needs JARVIS_PAGES and the wake word, and is one of his switches", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_CANVAS: "on", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token-0123456789abcdef", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "fake-plan-token-0123456789abcdef", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) };
   assert.ok(!("pageMode" in readConfig(base)));
   assert.equal(switchesOf(readConfig(base)).JARVIS_PAGE_MODE, "off");
   const on = readConfig({ ...base, JARVIS_PAGE_MODE: "on" });

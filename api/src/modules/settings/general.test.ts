@@ -54,7 +54,7 @@ test("with nothing set every row says so and where to set it, and nothing links 
 });
 
 test("with things set the rows give the values in plain words, counts and never names, and say where each is changed", () => {
-  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_HUB_ACTIONS: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
+  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
   const rows = page.groups.flatMap((group) => group.rows);
   const row = (id: string) => rows.find((one) => one.id === id);
   assert.deepEqual([row("hub-switches")?.value, row("hub-switches")?.link, row("jarvis-switches")?.value], ["62 on, 140 off", generalLinks.switches, "30 on, 66 off"]);
@@ -69,8 +69,8 @@ test("with things set the rows give the values in plain words, counts and never 
   assert.equal(generalPage({ ...nothing, his: {} }).groups[1].rows[0].value, "Kept by Jarvis, who doesn't tell the hub");
   const where = (facts: GeneralFacts, id: string) => generalPage(facts).groups.flatMap((group) => group.rows).find((one) => one.id === id)?.where;
   const days = { ...nothing, officeDays: ["tue"], later: { waiting: 1, most: 10 } };
-  assert.equal(where({ ...days, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_HUB_ACTIONS: "on" } }, "office-days"), 'Change OFFICE_DAYS in the hub\'s settings file on the server. For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".');
-  assert.equal(where({ ...days, his: {} }, "office-days"), "Change OFFICE_DAYS in the hub's settings file on the server. To tell Jarvis about one day, turn on his switch for it (JARVIS_OFFICE_DAYS) in his settings file, then restart him.", "words Jarvis wouldn't take aren't taught while his switch for them is off");
+  assert.equal(where({ ...days, his: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" } }, "office-days"), 'Change OFFICE_DAYS in the hub\'s settings file on the server. For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".');
+  assert.equal(where({ ...days, his: {} }, "office-days"), where({ ...days, his: { JARVIS_HUB_TOOLS: "on" } }, "office-days"), "he takes them whenever he's told the hub his switches, and no switch he hasn't got is named");
   assert.equal(where(days, "office-days"), "Change OFFICE_DAYS in the hub's settings file on the server.", "and while the hub doesn't know his switches it teaches none");
   assert.deepEqual([where({ ...days, his: { JARVIS_HUB_ACTIONS: "on" } }, "later"), where({ ...days, his: {} }, "later"), where(days, "later")], ['Ask Jarvis, like "stop the music in 30 minutes".', "To ask Jarvis for one, turn on his switch for doing things on the hub (JARVIS_HUB_ACTIONS) in his settings file on the server, then restart him.", "Jarvis sets these when you ask him, while his switch for doing things on the hub (JARVIS_HUB_ACTIONS) is on."]);
   const tram = (tramChange: GeneralFacts["tramChange"]) => generalPage({ ...nothing, tramChange }).groups[2].rows[2];
@@ -95,7 +95,7 @@ test("the walk only counts while the leave nudge is on, and set for later counts
 });
 
 test("the rows quote what to say for each volume and for an office day; Jarvis's own tests check he takes every one", () => {
-  const said = JSON.stringify(generalPage({ ...nothing, his: { JARVIS_OFFICE_DAYS: "on" }, officeDays: ["tue"] }));
+  const said = JSON.stringify(generalPage({ ...nothing, his: { JARVIS_HUB_TOOLS: "on" }, officeDays: ["tue"] }));
   for (const words of ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30", "what's your volume", "I'm going in tomorrow", "I'm working from home today"]) assert.ok(said.includes(words), words);
 });
 

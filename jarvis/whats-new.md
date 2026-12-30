@@ -368,7 +368,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-05 REMINDERS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.
 - 2026-12-05: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.
 - 2026-12-05: You can have Claude Code offered only the hub tools for features that are switched on, so its questions are shorter.
-- 2026-12-05 JARVIS_DAY_SUMMARY: Ask me "how's my day?" and I tell you what's happened today and what's left.
+- 2026-12-05 JARVIS_HUB_TOOLS: Ask me "how's my day?" and I tell you what's happened today and what's left.
 - 2026-12-05 JARVIS_CONVERSATION: Say "let's chat" and I keep listening while you keep talking, no Hey Jarvis needed, until you say "that's all". Only your voice counts.
 - 2026-12-05 JARVIS_PAGE_MODE: Say "let's make a page about" anything and we'll build it together: I keep listening, so just tell me each change, and say done when you're finished.
 - 2026-12-08: Ears can check each Hey Jarvis for real speech, so a cough or a bang doesn't set me off, and it drops text that's only sounds, like [coughing].
@@ -379,7 +379,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-08: Ask me to find something and I can search everything the hub keeps at once, reminders, the phone inbox, deliveries and more, as well as the brain, if SEARCH is on.
 - 2026-12-08 JARVIS_HUB_TOOLS: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.
 - 2026-12-08: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
-- 2026-12-08 JARVIS_FRESH_CHAT: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
+- 2026-12-08: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
 - 2026-12-08 JARVIS_HUB_TOOLS: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.
 - 2026-12-08: Your phone has a Switches page with every switch in categories you can search, if SETTINGS is on, and with SETTINGS_FLIP on a button there flips one after you say yes.
 - 2026-12-08: Your phone has a Settings page that says how things are set up and where each is changed, if SETTINGS_GENERAL is on.

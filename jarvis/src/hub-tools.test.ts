@@ -874,7 +874,7 @@ test("the yes question for a reminder shows its words as they'd reach the phone,
   assert.ok(phoneQuestion(actionQuestion("set_reminder", { text: '"'.repeat(200), repeat: "weekdays", urgent: true })).length <= 500);
 });
 
-test("Jarvis gives the hub's server settings JARVIS_REMINDER_YES, which both engines read", async () => {
+test("Jarvis gives the hub's server settings the reminder check, which both engines read", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(source, /const hubBase = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\)(, \.\.\.\([^;]*\))? \};/);
