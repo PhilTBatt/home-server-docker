@@ -7591,6 +7591,11 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.switches-page .card {
+  gap: 8px;
+  margin-top: 1rem;
+}
+
 .page-help {
   margin-top: 9px;
 }
