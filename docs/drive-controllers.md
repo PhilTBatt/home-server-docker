@@ -127,7 +127,7 @@ This asks every address on those two wires who's there.
 - `[]` with the wires right: add a 4.7 k resistor from GP4's row to 3V3's, and another from GP5's row to 3V3's. Some Nunchuks have them inside and some don't.
 
 ### 4. Make it a gadget
-On the phone: Gadgets, Add a gadget, Nunchuk. The rest is the same as any other gadget, and is in the README under "Gadgets you built from a Pico". It needs `PICO_GADGETS` on.
+On the phone: Gadgets, the plus (Add a gadget), Nunchuk. The rest is the same as any other gadget, and is in the README under "Gadgets you built from a Pico". It needs `PICO_GADGETS` on.
 
 **You should see:** Heard just now under it on the Gadgets page, after two or three minutes. It fetches the Nunchuk's part by itself in that time and restarts once.
 

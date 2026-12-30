@@ -22,7 +22,7 @@ What that risks, in the guide's own terms:
 This app adds nothing to that. It doesn't change the console, and it never touches games or saves.
 
 ## Putting it on
-1. **Make its key.** On the phone: Gadgets, Add a gadget, Handheld. It gives you a file called `home-hub-drive.json`. That file is a key to the hub, so don't send it to anybody.
+1. **Make its key.** On the phone: Gadgets, the plus (Add a gadget), Handheld. It gives you a file called `home-hub-drive.json`. That file is a key to the hub, so don't send it to anybody.
 2. **Turn the 3DS off**, take the SD card out and put it in a computer.
 3. In the card's `3ds` folder, make a folder called `home-hub-drive`. If there's no `3ds` folder, make that first, at the top of the card.
 4. Put both files in it:

@@ -209,7 +209,7 @@ test("the room box's build guide: the pin plan is the parts' own pins with none 
   assert.equal(guide.code, files.gadgetProgram);
   const server = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the server"));
   assert.match(guide.setup[server], /PICO_GADGETS, SENSORS and LIGHTS each need to be on in api\/\.env\. Look for each line first: it may be there already, so change one that's there and add only one that isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
-  assert.match(guide.setup[server + 1], /^On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box \(Room sensors is ticked already\) and tap Add it\./);
+  assert.match(guide.setup[server + 1], /^On the laptop: open the hub's Gadgets page, tap the plus \(Add a gadget\), pick Room box \(Room sensors is ticked already\) and tap Add it\./);
   assert.match(guide.setup.at(-1), /pick Room box case under Start from a board case \(needs MODEL_DESIGN on\)/);
   const hint = course.lessonById("room-box").steps.find((/** @type {any} */ step) => step.id === "box").hint;
   assert.match(hint, /pick Room box under Starting set\..*three dots, Lessons, lesson 21, and paste it/);

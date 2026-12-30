@@ -166,7 +166,7 @@ const things = "wires?|leads?|pins?|plugs?|legs?|sockets?|connector|rails?|colum
 const seen: readonly [string, RegExp][] = [
   ["counted", new RegExp(`\\b(?:one|two|three|four|five|six|eight|forty)\\b(?! of (?:it|them|those)\\b)|\\brun past \\d+\\b|\\b(?:both|each|no|neither|nothing|none|only)\\b[^.]*\\b(?:${things})\\b`, "i")],
   ["heard on the meter or read off it", /\bbeeps?\b|\bsilent\b|\breads (?:about )?\d|\bvolts\b/i],
-  ["read off the part, the page or the shell", /\bbrown, black\b|\bsays?\b|\bshows?\b|\blists?\b|\bprinted\b|\blabelled\b|\bletters\b|\bhas (?:Add a gadget|gadget-setup\.py|a moulded plug|a bit of tape)\b/i],
+  ["read off the part, the page or the shell", /\bbrown, black\b|\bsays?\b|\bshows?\b|\blists?\b|\bprinted\b|\blabelled\b|\bletters\b|\bhas (?:a plus beside Your gadgets|gadget-setup\.py|a moulded plug|a bit of tape)\b/i],
   ["where it is", /\bfinger is on\b|\bin columns? \d+\b|\bin line with\b|\bbeside\b|\bopposite\b|\bat the (?:same|twelfth|first|second|fifth)\b|\btouch(?:es|ing)\b|\bclear of\b|\blevel\b|\bplugged into\b|\bstraight out\b|\bon the (?:desk|laptop|wall|House page)\b|\bswitched off\b|\bin its bag\b|\bin a pile of their own\b|\bback in, and\b|\bis shut\b|\bis under\b|\bcomes from\b/i],
   ["seen to happen", /\bturns?\b|\bstop(?:s|ped)?\b|\bstays?\b|\btwists\b|\btug\b|\b(?:opens|has opened|is open)\b|\bcloses?\b|\bclicks\b|\blights\b|\bmoves\b|\bfollows\b|\bbuzz\b|\bdims\b|\bcovers\b|\bspins\b|\bslip\b|\btip\b|\brolls\b|\bstands still\b|\bclimb\b|\bcomes (?:on|up)\b|\bgoes (?:back|out)\b|\bkeep arriving\b|\bstill work with\b|\btests pass\b|\bcool to a fingertip\b/i],
 ];

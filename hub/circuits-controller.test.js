@@ -204,7 +204,7 @@ test("the controller's build steps say what he will really see, and that BOOTSEL
   assert.match(guide.trouble.join("\n"), /Thonny loses the board about 8 seconds after you press Stop/);
   const server = guide.setup.find((/** @type {string} */ line) => line.startsWith("On the server"));
   assert.match(server, /^On the server, in ~\/docker: PICO_GADGETS needs to be on in api\/\.env\. Look for its line first: it may be there already, so change it if it is and add it only if it isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
-  assert.ok(guide.setup.some((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it.")));
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap the plus (Add a gadget), pick Controller and tap Add it.")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("each one's flat minus end against the spring")));
   assert.match(guide.setup.at(-1), /pick Controller case under Start from a board case \(needs MODEL_DESIGN on\)/);
   const line = (/** @type {RegExp} */ words) => guide.setup.findIndex((/** @type {string} */ one) => words.test(one));

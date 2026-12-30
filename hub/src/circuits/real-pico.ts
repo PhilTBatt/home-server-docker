@@ -108,7 +108,7 @@ export function realWords(view: RealView, code: string, asking: boolean): RealWo
     const more = view.run.stopping ? "Code that never sleeps or prints can't hear Stop, so the board restarts itself instead: about ten seconds." : quiet ? "It's restarting itself, or it's unplugged, so your code may have stopped." : "";
     return { button: "Stop my Pico", live: true, says, more, differs, bad: false, go: null };
   }
-  if (board === null) return run("No test board yet.", "On the Gadgets page tap Add a gadget, pick Test board, then set it up.", true, "", { href: "/#gadgets", words: "Open Gadgets" });
+  if (board === null) return run("No test board yet.", "On the Gadgets page tap the plus (Add a gadget), pick Test board, then set it up.", true, "", { href: "/#gadgets", words: "Open Gadgets" });
   if (asking) return run(sending, "", false, differs);
   if (state === "crashed") {
     const line = errorLineOf(view.run?.error ?? null);

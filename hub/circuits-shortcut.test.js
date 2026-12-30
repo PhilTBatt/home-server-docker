@@ -848,7 +848,7 @@ test("the pad's build steps say what a person needs: which way up to read the tr
   assert.match(check, /legs pointing down, those four are emitter, base, collector.*P2N2222A/);
   const setup = guide.setup.join("\n");
   assert.match(setup, /^On the server, in ~\/docker: PICO_GADGETS and LIGHTS \(dial 1 dims the room's lights\) each need to be on in api\/\.env\. Look for each line first: it may be there already, so change one that's there and add only one that isn't\. If you changed anything, run docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/m);
-  assert.ok(setup.indexOf("On the server") < setup.indexOf("On the laptop, the hub's Gadgets page: tap Add a gadget and pick Shortcut pad. Untick Buzz motor until it's wired"), setup);
+  assert.ok(setup.indexOf("On the server") < setup.indexOf("On the laptop, the hub's Gadgets page: tap the plus (Add a gadget) and pick Shortcut pad. Untick Buzz motor until it's wired"), setup);
   assert.match(setup, /Once the motor is fitted, it gives one short buzz too\./);
   assert.match(setup, /For the buzz motor, once it's wired: .*tick Buzz motor and tap Save what's fitted\. When it says Update ready, tap Update now\./, "left unticked at first, so it's ticked when it's there");
   assert.match(setup, /each one's flat minus end against the spring/);

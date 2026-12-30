@@ -863,7 +863,7 @@ function sensorSetup(gadget: BoardGadget, box: string, place: string): string[] 
   return [
     ...boardFirst,
     "On the server, in ~/docker, once for all your boards: PICO_GADGETS and SENSORS need to be on in api/.env. Look for each line first: it may be there already, so change one that's there and add only one that isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-    `On the laptop: open the hub's Gadgets page, tap Add a gadget, pick ${gadget.kind}${gadget.ticked === undefined ? "" : ` (${gadget.ticked} is ticked already)`} and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, and save it. Done when: gadget-setup.py is in the laptop's Downloads.`,
+    `On the laptop: open the hub's Gadgets page, tap the plus (Add a gadget), pick ${gadget.kind}${gadget.ticked === undefined ? "" : ` (${gadget.ticked} is ticked already)`} and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, and save it. Done when: gadget-setup.py is in the laptop's Downloads.`,
     ...setupFileSteps(pico2W.name),
     `On the phone: give it two or three minutes. The board fetches its own program from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the ${gadget.kind.toLowerCase()} says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.`,
     `On the phone: open House, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
@@ -1062,7 +1062,7 @@ const controllerGuide: BuildGuide = {
   setup: [
     ...boardFirst,
     "On the server, in ~/docker: PICO_GADGETS needs to be on in api/.env. Look for its line first: it may be there already, so change it if it is and add it only if it isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-    "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: the file is in the laptop's Downloads. It holds the Wi-Fi password and this gadget's token.",
+    "On the laptop: open the hub's Gadgets page, tap the plus (Add a gadget), pick Controller and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: the file is in the laptop's Downloads. It holds the Wi-Fi password and this gadget's token.",
     ...setupFileSteps(pico2W.name, true),
     "On the Pico: nothing to do. The screen says Starting, and it joins the Wi-Fi and finds the hub by itself. Its whole program came with the set-up file, so there's nothing to fetch. Done when: within a minute or two the Gadgets page says Heard just now under the controller. If its screen says something's wrong instead, do what it says.",
     "On the Pico: watch the screen. Done when: it shows On the wall and the page the wall is on, and the joystick moved right moves the highlight on the wall.",
@@ -1680,7 +1680,7 @@ const roomBoxGuide: BuildGuide = {
   setup: [
     ...eitherPicoSteps,
     "On the server, in ~/docker: PICO_GADGETS, SENSORS and LIGHTS each need to be on in api/.env. Look for each line first: it may be there already, so change one that's there and add only one that isn't. If you changed anything, run docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-    "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box (Room sensors is ticked already) and tap Add it. Then make its set-up file and save it. Done when: gadget-setup.py is in the laptop's Downloads.",
+    "On the laptop: open the hub's Gadgets page, tap the plus (Add a gadget), pick Room box (Room sensors is ticked already) and tap Add it. Then make its set-up file and save it. Done when: gadget-setup.py is in the laptop's Downloads.",
     ...setupFileSteps("Pico"),
     "On the phone: give it two or three minutes. The box fetches its sensors' files from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the box says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.",
     "On the phone: open House, then Sensors. Breathe on the BME280, cover the light sensor and wave at the motion sensor. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved, and within a minute or so the humidity, the light and the movement have each changed.",

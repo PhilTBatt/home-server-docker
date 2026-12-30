@@ -287,7 +287,7 @@ test("every button and page a build guide names is on the hub's own pages under 
   const names = new Set();
   for (const { guide } of guided) {
     for (const line of [...guide.wiring, ...guide.checks, ...guide.setup, ...guide.trouble]) {
-      for (const [, name] of line.matchAll(/\b(?:tap|then) ([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|in\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
+      for (const [, name] of line.matchAll(/\b(?:tap|then) (?:the plus \()?([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|in\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
     }
   }
   for (const wanted of ["Add a gadget", "Add it", "Update now", "What's fitted", "Save what's fitted", "Start", "Close", "Save gadget-setup.py", "Sensors"]) assert.ok(names.has(wanted), `the guides say ${wanted}: ${[...names].join(", ")}`);
@@ -349,7 +349,7 @@ test("a build with no gadget's program is kept as main.py only once it has been 
 test("every button a spoken walk-through says to tap is on the hub's own pages under that name", () => {
   const spoken = onDisk("../api/src/modules/guides/guides.ts");
   const names = new Set();
-  for (const [, name] of spoken.matchAll(/\b[Tt]ap ([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|once\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
+  for (const [, name] of spoken.matchAll(/\b[Tt]ap (?:the plus \()?([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|once\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
   for (const [, name] of spoken.matchAll(/tap Make the file, then (Save gadget-setup\.py)/g)) names.add(name);
   for (const wanted of ["Add a gadget", "Add it", "Look again", "Make the file", "Save gadget-setup.py", "What's fitted", "Save what's fitted", "Update now", "Clear the fault", "Start"]) assert.ok(names.has(wanted), `the walk-throughs say ${wanted}: ${[...names].join(", ")}`);
   const pages = ["./index.html", "./gadgets-pico.js", "./room-door.js", "./drive.html", "./drive-menu.js", "./drive-camera.js"].map(onDisk).join("\n");
