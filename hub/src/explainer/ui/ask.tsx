@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Sheet } from "./sheets.js";
 import type { FilmLast, FilmState, FilmsView, FilmWhat, FilmWork, Summary } from "../api.js";
 
-export type AskProps = { change?: boolean; films: FilmsView; mine: readonly Summary[]; sending: boolean; problem: string | null; onAsk: (words: string) => Promise<boolean>; onStop: () => void; onOpen: (id: string) => void };
+export type AskProps = { change?: boolean; films: FilmsView; mine: readonly Summary[]; sending: boolean; problem: string | null; typed: { current: string }; onAsk: (words: string) => Promise<boolean>; onStop: () => void; onOpen: (id: string) => void };
 
 export const leastAsk = 3;
 export const mostAsk = 300;
@@ -51,8 +51,12 @@ function Ended({ last, unwatched, onOpen }: { last: FilmLast; unwatched: boolean
   );
 }
 
-export function AskBox({ change = false, films, mine, sending, problem, onAsk, onStop, onOpen }: AskProps) {
-  const [words, setWords] = useState("");
+export function AskBox({ change = false, films, mine, sending, problem, typed, onAsk, onStop, onOpen }: AskProps) {
+  const [words, setWords] = useState(typed.current);
+  const type = (next: string) => {
+    typed.current = next;
+    setWords(next);
+  };
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => (change ? field.current?.focus() : undefined), []);
   const { work, last } = films;
@@ -91,12 +95,12 @@ export function AskBox({ change = false, films, mine, sending, problem, onAsk, o
         class="xp-ask-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!shut) void onAsk(words.trim()).then((gone) => (gone ? setWords("") : undefined));
+          if (!shut) void onAsk(words.trim()).then((gone) => (gone ? type("") : undefined));
         }}
       >
         <label class="xp-field xp-ask-field">
           <span>{change ? "What should be different?" : "Ask Jarvis for a film"}</span>
-          <input ref={field} class="xp-input" type="text" maxLength={mostAsk} autocomplete="off" enterkeyhint="send" placeholder={change ? "make it slower" : "how a door handle works"} value={words} onInput={(event) => setWords((event.target as HTMLInputElement).value)} />
+          <input ref={field} class="xp-input" type="text" maxLength={mostAsk} autocomplete="off" enterkeyhint="send" placeholder={change ? "make it slower" : "how a door handle works"} value={words} onInput={(event) => type((event.target as HTMLInputElement).value)} />
         </label>
         <button type="submit" class="xp-pill xp-main" disabled={shut}>
           Ask Jarvis

@@ -1,14 +1,11 @@
-import { BackIcon as Back, CloseIcon as Close, DownIcon as Down, Icon, MoreIcon as More, RedoIcon as Redo, TickIcon as Tick, UndoIcon as Undo, UpIcon as Up } from "../../studio/icons.js";
+import { BackIcon as Back, DownIcon as Down, Icon, RedoIcon as Redo, UndoIcon as Undo, UpIcon as Up } from "../../studio/icons.js";
 
 const prefix = "xp";
 export const BackIcon = () => <Back prefix={prefix} />;
-export const MoreIcon = () => <More prefix={prefix} />;
-export const CloseIcon = () => <Close prefix={prefix} />;
 export const UndoIcon = () => <Undo prefix={prefix} />;
 export const RedoIcon = () => <Redo prefix={prefix} />;
 export const DownIcon = () => <Down prefix={prefix} />;
 export const UpIcon = () => <Up prefix={prefix} />;
-export const TickIcon = () => <Tick prefix={prefix} />;
 
 export const PlayIcon = ({ size }: { size?: number }) => (
   <Icon prefix={prefix} size={size}>
@@ -53,9 +50,25 @@ export const FilmIcon = ({ size }: { size?: number }) => (
     <path d="M8 5v14M16 5v14M3 10h5M3 14h5M16 10h5M16 14h5" />
   </Icon>
 );
-export const CubeIcon = ({ size }: { size?: number }) => (
-  <Icon prefix={prefix} size={size}>
-    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
-    <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+export const GoIcon = () => (
+  <Icon prefix={prefix} size={18}>
+    <path d="M9 5l7 7-7 7" />
   </Icon>
+);
+export const PlusIcon = () => (
+  <Icon prefix={prefix}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+export const PartsIcon = () => (
+  <Icon prefix={prefix}>
+    <path d="M4 5h6v6H4zM4 15h6v4H4zM14 7h6M14 11h4M14 17h6" />
+  </Icon>
+);
+export const NewFilm = () => (
+  <svg class="xp-blank" viewBox="0 0 160 90" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="42" y="19" width="76" height="52" rx="5" />
+    <path d="M56 19v52M104 19v52M42 32h14M42 45h14M42 58h14M104 32h14M104 45h14M104 58h14" />
+    <path class="xp-blank-plus" d="M80 36v18M71 45h18" />
+  </svg>
 );

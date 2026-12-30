@@ -4,15 +4,15 @@ import { canSave, type CanSave, type Saved } from "../save-video.js";
 import type { Screen } from "../screen.js";
 import { shoot, video } from "../shoot.js";
 import type { Clips } from "../voice-player.js";
-import { clock } from "./player.js";
+import { clock } from "./controls.js";
 import { Sheet } from "./sheets.js";
 
-export type VideoProps = { film: Film; screen: Screen; clips: Clips; voice: boolean; words: boolean; onClose: () => void };
+export type VideoProps = { film: Film; screen: Screen; clips: Clips; voice: boolean; words: boolean; onShot: () => void; onClose: () => void };
 
 export const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "explainer"}.mp4`;
 const small = { width: 1280, height: 720, fps: 30 };
 
-export function VideoSheet({ film, screen, clips, voice, words, onClose }: VideoProps) {
+export function VideoSheet({ film, screen, clips, voice, words, onShot, onClose }: VideoProps) {
   const [can, setCan] = useState<CanSave | null>(null);
   const [size, setSize] = useState({ width: video.width, height: video.height, fps: video.fps });
   const [going, setGoing] = useState<{ done: number; all: number; from: number } | null>(null);
@@ -41,6 +41,7 @@ export function VideoSheet({ film, screen, clips, voice, words, onClose }: Video
     const from = performance.now();
     setGoing({ done: 0, all: 1, from });
     const done = await shoot({ film, screen, clips, voice, words, size, stop: control.signal, progress: (at, all) => setGoing({ done: at, all, from }) }, drawn, over).catch((error: unknown) => ({ problem: error instanceof Error ? error.message : "The film couldn't be made." }));
+    onShot();
     setGoing(null);
     if ("problem" in done) return setProblem(done.problem);
     setMade({ saved: done, url: URL.createObjectURL(done.blob) });

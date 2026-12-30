@@ -14,10 +14,10 @@ test("the explainer skill has a name and a description short enough for Claude C
 });
 
 test("the buttons the skill tells Phil to tap are the ones on the page", () => {
-  const screens = ["shelf", "sheets"].map((name) => read(`./src/explainer/ui/${name}.tsx`)).join("\n");
+  const screens = ["shelf", "sheets", "door"].map((name) => read(`./src/explainer/ui/${name}.tsx`)).join("\n");
   const tapped = [...skill.slice(skill.indexOf("how to watch it")).matchAll(/\*\*(.+?)\*\*/g)].map((one) => one[1]);
   assert.deepEqual(tapped, ["Make one", "Paste one that's already written", "Open it"]);
-  for (const words of tapped) assert.ok(new RegExp(`^\\s*${words}$`, "m").test(screens), words);
+  for (const words of tapped) assert.ok(new RegExp(`^\\s*${words}$|name: "${words}"`, "m").test(screens), words);
 });
 
 test("the film it writes is somewhere git ignores, so one of his own designs never reaches the public repo", () => {
