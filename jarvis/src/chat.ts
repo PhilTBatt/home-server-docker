@@ -4112,6 +4112,7 @@ async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable
     fromPhone: true,
     opensOnPhone: true,
     speak: undefined,
+    doneSounds: undefined,
     wall: deps.wall?.quiet,
     askYes: (question, asking, button) => {
       deps.write(`  (${printable(phoneAskingNote(question))})\n`);
@@ -4282,7 +4283,7 @@ async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<
   const lines: string[] = [];
   let ran = true;
   let home = false;
-  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, opensOnPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; }, codeWordOnly: () => void (ran = false) };
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, opensOnPhone: true, speak: undefined, doneSounds: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; }, codeWordOnly: () => void (ran = false) };
   const going = await onHeard(phoneDeps, state, { ok: true, heard: { text, recordedMs: 0, textMs: 0 } }, undefined, null);
   if (!ran && word.orClaude === true) return "claude";
   if (!ran) deps.write(`  (${phoneWordNotRunNote})\n`);
@@ -4636,7 +4637,7 @@ function noteClaude(deps: ChatDeps, state: ChatState, tool: string, input: unkno
 }
 
 function cue(deps: ChatDeps, state: ChatState, ok: boolean): void {
-  if (deps.doneSounds !== undefined && doneSoundsAllowed(state.mode, state.guest)) deps.doneSounds(ok);
+  if (deps.doneSounds !== undefined && !state.guestsComing && doneSoundsAllowed(state.mode, state.guest)) deps.doneSounds(ok);
 }
 
 function noteDone(deps: ChatDeps, state: ChatState, by: Done["by"], what: string, undo: Done["undo"]): void {
@@ -4748,7 +4749,7 @@ async function onPhoneBack(deps: ChatDeps, state: ChatState, phone: NonNullable<
     if (state.journal.some((one) => !before.includes(one))) setJournal(deps, state, state.journal.filter((one) => one !== done));
     return going;
   }
-  const put = await putBack(deps, state, done, "typed");
+  const put = await putBack({ ...deps, doneSounds: undefined }, state, done, "typed");
   if (put?.done === true) setJournal(deps, state, state.journal.filter((one) => one !== done));
   return says(put?.say ?? failed("I couldn't put that back.", hubRefusedWhy));
 }
@@ -5314,7 +5315,7 @@ async function onPhoneQuiz(deps: ChatDeps, state: ChatState, phone: NonNullable<
   const lines: string[] = [];
   let home = false;
   state.heardText = { text, ms: nowMs(deps) };
-  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; } };
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, doneSounds: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; } };
   if (state.questions?.quiz !== undefined) await onAnswer(phoneDeps, state, text, by, false);
   else if (word !== null) await startQuiz(phoneDeps, state, word, false);
   await replyOnPhone(deps, state, phone, id, lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal, home);

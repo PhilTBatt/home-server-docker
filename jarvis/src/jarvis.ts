@@ -591,7 +591,7 @@ try {
     wake,
     ready: (yes) => (chatReady = yes),
     chime: wake === undefined || speaking === null ? undefined : chimeFor(speaking),
-    doneSounds: config.doneSounds === true && speaking !== null ? doneSoundsFor(speaking) : undefined,
+    doneSounds: speaking === null ? undefined : doneSoundsFor(speaking),
     followUp: wake === undefined || follow === undefined || followSeconds === null ? undefined : { seconds: followSeconds, ask: (seconds?: number) => follow.ask((seconds ?? followSeconds) * 1000), notAfterFull: true },
     conversation: config.conversation === true && wake !== undefined && follow !== undefined ? conversation() : undefined,
     spokenYes: yesListen === undefined || wake === undefined ? undefined : { listen: (withinMs, signal) => yesListen.listen(withinMs, signal), busy: () => yesListen.busy() },

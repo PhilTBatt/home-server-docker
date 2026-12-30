@@ -107,7 +107,7 @@ test("each group is on when any of its switches is, or for the ones with somethi
   for (const group of untold) assert.equal(group.state, always.includes(group.id) ? "on" : "untold", group.id);
   const nothing = howPage(allOn, { switches: [["JARVIS_ENGINE", "off"]], ageMs: 0 }).groups;
   for (const group of nothing) assert.equal(group.state, always.includes(group.id) ? "on" : "off", group.id);
-  const some = Object.fromEntries(howPage(allOn, { switches: [["JARVIS_HUB_TOOLS", "on"], ["JARVIS_DONE_SOUNDS", "on"], ["JARVIS_CACHE", "5m"], ["JARVIS_EARS", "off"]], ageMs: 0 }).groups.map((group) => [group.id, group.state]));
+  const some = Object.fromEntries(howPage(allOn, { switches: [["JARVIS_HUB_TOOLS", "on"], ["JARVIS_VOICE", "kokoro"], ["JARVIS_CACHE", "5m"], ["JARVIS_EARS", "off"]], ageMs: 0 }).groups.map((group) => [group.id, group.state]));
   assert.deepEqual([some.voice, some.thinking, some.server, some.music, some.talking, some.games], ["on", "on", "on", "on", "off", "on"]);
   assert.deepEqual(howGroups.filter((group) => group.hubTools === true).map((group) => [group.id, some[group.id]]), [["time", "on"], ["day", "on"], ["trains", "on"], ["wall", "on"], ["making", "on"], ["models", "on"], ["design", "on"], ["build", "on"]]);
   const alone = Object.fromEntries(howPage(allOn, { switches: [["JARVIS_HUB_TOOLS", "off"], ["JARVIS_EARS", "wake"]], ageMs: 0 }).groups.map((group) => [group.id, group.state]));

@@ -141,7 +141,7 @@ test("no sounds in guest mode", { timeout: 5_000 }, async () => {
   await chat.end();
 });
 
-test("with JARVIS_DONE_SOUNDS off there's nothing to play, and everything else goes on as before", { timeout: 5_000 }, async () => {
+test("with his voice off there's nothing to play, and everything else goes on as before", { timeout: 5_000 }, async () => {
   const chat = soundChat({ sounds: false, uses: [{ name: "mcp__hub__set_reminder", ok: true }] });
   await chat.type("Remind me at six.");
   await chat.type("/mode gaming");

@@ -813,6 +813,43 @@ const listAdd: Done = { at: "06:30", ms: morningAt, by: "code", what: "added mil
 const reminderSet: Done = { at: "06:20", ms: morningAt - 600_000, by: "claude", what: "called set_reminder", undo: { kind: "claude", tool: "set_reminder", input: '{"text":"Bins"}' } };
 const filmAsked: Done = { at: "06:10", ms: morningAt - 1_200_000, by: "claude", what: "called request_media", undo: { kind: "none", why: "that tool's change can't be put back" } };
 
+test("a change asked for from the phone makes no done or failed sound in the room, by Claude's tools, a code word or Put it back, and one asked for in the room still does", { timeout: 5_000 }, async () => {
+  const sounds: boolean[] = [];
+  const set: string[] = [];
+  const hub: ModeHub = {
+    get: async () => Promise.reject(new Error("unused")),
+    async set(mode, until, by) {
+      set.push(mode);
+      if (mode === "coding") throw new Error("the hub said: no");
+      return { mode, until: until?.toISOString() ?? null, by };
+    },
+    schedule: async () => {},
+  };
+  const modeSwitched: Done = { at: "06:30", ms: morningAt, by: "code", what: "switched to gaming mode", undo: { kind: "mode", before: "normal" } };
+  const answering: Answering = async (_question, listener) => {
+    listener.tool?.("mcp__hub__set_reminder", {});
+    listener.toolDone?.("mcp__hub__set_reminder", true);
+    listener.tool?.("mcp__hub__wall_back", {});
+    listener.toolDone?.("mcp__hub__wall_back", false);
+    return "Done.";
+  };
+  const said: PhoneRequest = { id: "00000000000000d1", audio: new Uint8Array(0), typed: "Remind me at six" };
+  const chat = phoneChat({ words: true, journal: true, clock: true, journalStore: journalOf(modeSwitched), answers: ["yes", "yes"], answering, extra: { modes: { hub, events: channel<ModeEvent>().items }, doneSounds: (ok) => void sounds.push(ok) } });
+  await settled();
+  await chat.record(said);
+  assert.equal(chat.asked.length, 1);
+  await chat.record({ ...said, id: "00000000000000d2", typed: "Gaming mode" });
+  await chat.record({ ...said, id: "00000000000000d3", typed: "Coding mode" });
+  await chat.record(backRequest(changeId(modeSwitched), "00000000000000d4"));
+  assert.deepEqual(set, ["gaming", "coding", "normal"]);
+  assert.deepEqual(sounds, [], "nothing in the room for any of them");
+  await chat.type("Remind me at six");
+  assert.deepEqual(sounds, [true, false]);
+  await chat.type("/mode gaming");
+  assert.deepEqual(sounds, [true, false, true]);
+  await chat.end();
+});
+
 test("Put it back on the phone undoes that one change, whichever it was and however long ago, with no second yes for his own code's, and the list the phone has is told at once", { timeout: 5_000 }, async () => {
   const store = journalOf(filmAsked, reminderSet, listAdd);
   const told: ChangeView[][] = [];

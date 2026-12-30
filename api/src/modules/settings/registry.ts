@@ -179,7 +179,6 @@ export const jarvisNames: Readonly<Record<string, string>> = {
   JARVIS_CACHE: "how long Claude keeps the chat ready",
   JARVIS_CONVERSATION: "chatting without the wake word",
   JARVIS_DIGEST: "the weekly digest",
-  JARVIS_DONE_SOUNDS: "done and failed sounds",
   JARVIS_EARS: "how Jarvis listens",
   JARVIS_EFFORT: "how hard he thinks",
   JARVIS_ENGINE: "how he talks to Claude",

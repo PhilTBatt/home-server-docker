@@ -416,12 +416,6 @@ test("JARVIS_PERSONA is checked after JARVIS_SPEECH_STOP and before JARVIS_LOG",
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_PERSONA: "butler" }), { message: "Missing setting: JARVIS_LOG (on or off)" });
 });
 
-test("JARVIS_DONE_SOUNDS is off unless set to on, and anything else stops Jarvis", () => {
-  assert.equal(readConfig(base).doneSounds, undefined);
-  assert.equal(readConfig({ ...base, JARVIS_DONE_SOUNDS: " on " }).doneSounds, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_DONE_SOUNDS: "loud" }), /JARVIS_DONE_SOUNDS must be on or off, not "loud"/);
-});
-
 test("JARVIS_EARS is off unless it's set to push or wake, and both keep ears's token, which host/jarvis.sh passes in", () => {
   assert.equal(readConfig(base).ears, "off");
   assert.equal(readConfig({ ...base, JARVIS_EARS: "" }).ears, "off");
@@ -632,7 +626,7 @@ test("JARVIS_FRESH_CHAT is a length in minutes and never a switch: unset, off or
 
 test("a setting that's built in now is gone: a line for it left in .env changes nothing, whatever it says, and he says which can go", () => {
   const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
-  assert.equal(builtInSettings.length, 50);
+  assert.equal(builtInSettings.length, 51);
   const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
   const told = switchesOf(readConfig(whole));
   for (const name of builtInSettings) {

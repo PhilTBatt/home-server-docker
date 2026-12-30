@@ -18,7 +18,6 @@ export function switchesOf(config: Config): Switches {
     JARVIS_HUB_ACTIONS: onOff(config.hubActions),
     JARVIS_VOICE: config.voice,
     JARVIS_PERSONA: onOff(config.persona !== null),
-    JARVIS_DONE_SOUNDS: onOff(config.doneSounds === true),
     JARVIS_EARS: config.ears,
     JARVIS_FOLLOW_UP: onOff(config.followUp !== null),
     JARVIS_CONVERSATION: onOff(config.conversation === true),

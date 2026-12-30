@@ -331,6 +331,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Your day on your phone has a Year tab, with your games, places and commits added up so far.
 - 2026-12-29 DOG_LOG: Tell me I've fed the dogs, or we took the dogs out, and I note it. Then ask, has anyone fed the dogs?
 - 2026-12-29: The build list on the wall shows what's planned as well as what's waiting. Ask me what's next on the build list and I read you the next one.
+- 2026-12-29 JARVIS_VOICE: Ask me out loud to change something, and two quick rising notes mean it worked and two lower ones mean it didn't, as well as my words. Ask from your phone and the room stays quiet.
 
 ## Already told
 
@@ -361,7 +362,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-05 JARVIS_HUB_TOOLS: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.
 - 2026-12-05: You can have Claude keep my instructions for an hour instead of five minutes, so my first answer after a quiet spell comes quicker, for a bit more each time they are written.
 - 2026-12-05: When I can't tell what you mean, I ask you one short question instead of guessing.
-- 2026-12-05 JARVIS_DONE_SOUNDS: When I change something you hear a soft sound the moment it works, and a different one if it fails.
+- 2026-12-05: When I change something you hear a soft sound the moment it works, and a different one if it fails.
 - 2026-12-05: My short everyday lines, like Done and Looking that up, play straight away now, with no wait.
 - 2026-12-05 JARVIS_HUB_TOOLS: Ask me what you can say, and I'll give you a few, with the full list on your phone.
 - 2026-12-05 JARVIS_HUB_TOOLS: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
