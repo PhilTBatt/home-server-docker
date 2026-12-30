@@ -11,3 +11,5 @@ A kit is a folder, named in lowercase letters, digits and dashes:
 - `rubric.md` (optional): what a blind grader (`claude -p` with no tools) passes or fails each answer on.
 
 Everything here is made up: no real names, places, keys or accounts. Each run is a fresh `claude -p` in a folder holding only the skill and the case's files, with only the Skill, Read, Glob and Grep tools and hooks turned off. The answers and the report go in `lab/reports/` (git-ignored).
+
+One kit isn't a skill's: `jarvis-drives` tries what Jarvis makes of the robot's camera, on pictures of a made-up room. It has a `run.sh` and no `kit.conf`, it's run on the server by itself, and `lab-ai.sh` passes it over. Its own `README.md` has the steps.

@@ -184,6 +184,10 @@ kit_graders=()
 
 read_kit() {
   local name=$1 kit="lab/kits/$1" skill runs model grader dir case id expect line cases=0 problems=0
+  if [[ "$name" =~ $name_pattern ]] && [ ! -e "$kit/kit.conf" ] && [ -f "$kit/run.sh" ]; then
+    kit_problems+=("$name: isn't run from here. It has its own way in: bash $kit/run.sh, and $kit/README.md says what it does")
+    return
+  fi
   if [[ ! "$name" =~ $name_pattern ]] || [ ! -f "$kit/kit.conf" ]; then
     kit_problems+=("$name: not a kit (a folder in lab/kits with a kit.conf, named in lowercase letters, digits and dashes)")
     return
@@ -295,6 +299,7 @@ run_kits() {
   local -a wanted=("$@")
   if [ ${#wanted[@]} -eq 0 ]; then
     for kit in lab/kits/*/; do
+      [ ! -e "$kit/kit.conf" ] && [ -f "$kit/run.sh" ] && continue
       [ -d "$kit" ] && wanted+=("$(basename "$kit")")
     done
   fi
