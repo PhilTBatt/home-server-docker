@@ -58,13 +58,13 @@ test("an inbox item is a short row that opens its whole text in a sheet, as plai
 test("phrases: typing narrows the list as it goes, the dropdown narrows it by where it works, both last through a refresh, and a phrase opens its sheet", async () => {
   const page = await openPage({ features: { phrases: true }, replies: pageReplies() });
   await page.open("jarvis");
-  const rows = () => page.byId("phrases-list").querySelectorAll(".door-name").map((/** @type {any} */ one) => one.textContent);
-  assert.equal(rows().length, 5);
+  const rows = (list = "phrases-list") => page.byId(list).querySelectorAll(".door-name").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual([page.shown("phrases-found"), rows("phrases-main"), rows("phrases-rest").length], [false, ['"what time is it"', '"find my phone"'], 3], "nothing's typed, so it's the two folds");
   const box = page.byId("phrases-find");
   box.value = "phone";
   box.dispatchEvent(pageEvent("input"));
   await page.settle();
-  assert.deepEqual(rows(), ['"find my phone"']);
+  assert.deepEqual([rows(), page.shown("phrases-found"), page.shown("phrases-main"), page.shown("phrases-rest")], [['"find my phone"'], true, false, false], "what matches shows straight away, with no fold to open");
   const first = page.byId("phrases-list").querySelector("button");
   await page.pass(61_000);
   assert.equal(page.byId("phrases-list").querySelector("button"), first, "a refresh with the same list leaves the rows alone");
@@ -72,22 +72,42 @@ test("phrases: typing narrows the list as it goes, the dropdown narrows it by wh
   box.dispatchEvent(pageEvent("input"));
   await page.click("phrases-works");
   await page.click(options(page).find((/** @type {any} */ one) => one.textContent === "Typed"));
-  assert.deepEqual([page.text("phrases-works"), rows()], ["Works: typed", ['"what\'s the weather"']]);
+  assert.deepEqual([page.text("phrases-works"), page.shown("phrases-main"), rows("phrases-rest")], ["Works: typed", false, ['"what\'s the weather"']], "a fold with nothing in it goes");
   await page.pass(5);
-  await page.click(page.byId("phrases-list").querySelector("button"));
+  page.byId("phrases-rest").open = true;
+  await page.click(page.byId("phrases-rest").querySelector("button"));
   assert.deepEqual([page.byId("phrase-sheet").open, page.text("phrase-title"), page.text("phrase-more"), page.text("phrase-needs")], [true, '"what\'s the weather"', '"will it rain"', ""], "reading the hub is built in, so no switch is named");
   box.value = "zebra";
   box.dispatchEvent(pageEvent("input"));
   assert.match(page.text("phrases-status"), /^None of his phrases match that/);
 });
 
-test("a long list of phrases shows its first ten and See all with the count of what matches", async () => {
+test("the phrases are two closed folds: a tap opens one and shuts the other, another tap shuts it, and a refresh leaves an open one alone", async () => {
+  const page = await openPage({ features: { phrases: true }, replies: pageReplies() });
+  await page.open("jarvis");
+  const [main, rest] = ["phrases-main", "phrases-rest"].map((id) => page.byId(id));
+  const open = () => [main.open, rest.open];
+  assert.deepEqual([open(), main.querySelector(".fold-sub").textContent, rest.querySelector(".fold-sub").textContent], [[false, false], "2 phrases", "3 phrases"]);
+  await page.click(main.querySelector("summary"));
+  assert.deepEqual(open(), [true, false]);
+  await page.click(rest.querySelector("summary"));
+  assert.deepEqual(open(), [false, true]);
+  const first = rest.querySelector("button");
+  await page.pass(61_000);
+  assert.deepEqual([open(), rest.querySelector("button") === first], [[false, true], true]);
+  await page.click(rest.querySelector("summary"));
+  assert.deepEqual(open(), [false, false]);
+});
+
+test("a search that matches many phrases shows its first ten and See all with the count of what matches", async () => {
   const replies = pageReplies();
   const list = /** @type {any} */ (replies["/api/phrases"]);
   const phrases = Array.from({ length: 64 }, (_, at) => ({ ...list.phrases[0], id: `p${at}`, says: [`say ${at}`], does: at < 12 ? "early" : "late" }));
   const page = await openPage({ features: { phrases: true }, replies: { ...replies, "/api/phrases": { ...list, phrases } } });
   await page.open("jarvis");
   const rows = () => page.byId("phrases-list").children.length;
+  page.byId("phrases-find").value = "say";
+  page.byId("phrases-find").dispatchEvent(pageEvent("input"));
   assert.deepEqual([rows(), page.text("phrases-all")], [phrasesFirst, "See all 64"]);
   await page.click("phrases-all");
   assert.equal(rows(), 64);
