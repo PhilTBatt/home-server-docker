@@ -14,6 +14,8 @@ paths:
   - "jarvis/src/drive-himself*"
   - "lab/kits/jarvis-drives/**"
   - "docs/drive-himself.md"
+  - "docs/drive-wander.md"
+  - "hub/drive-wander*"
 ---
 
 # Drive mode, the hub's end
@@ -84,3 +86,4 @@ One short move at a time, from one picture at a time sent to Claude, behind `JAR
 - **Nothing from the phone sets him off**, said or typed: `phoneWordOf` in `chat.ts` answers with `himselfRoomOnlySay`. A recording there is never checked against Phil's voice, he may be out, and the hub's own key can log in and pass for the phone. Never swap it for a "shall I?". Stopping from the phone stays. A routine's steps go through `phoneWordOf` too, so one that has this in it skips it.
 - A party counts as guests for him (`partying` in `setup.ts`): he won't set off, and one starting ends his go. Drive mode itself stays on.
 - A go that never began ends "so I'm staying put", never "so I've stopped" (`notYet` in `himself-routes.ts`).
+- **The robot driving itself (`wander.ts`, `docs/drive-wander.md`) is the other thing that moves with no stick held.** The robot's own program carries on when its sensor dies, so `deafAt`, the fresh pings and `silentMm` here are the only stops for that: `silentMm` goes back to 0 only on a distance heard ahead or a finished turn, never on a pause. `keep` is the starting screen's word that it's still there, so nothing but that page may send it. It and Jarvis's go each refuse to start while the other is on. The proof is `hub/drive-wander-run.test.js`, in the pretend room.

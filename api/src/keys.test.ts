@@ -72,7 +72,7 @@ const whoMayUse = {
     GET /door
     POST /door/open /door/stop
     GET /drive /drive/logs
-    POST /drive/start /drive/stop
+    POST /drive/start /drive/stop /drive/wander/stop
     GET /events/feed /events/today
     GET /expiry
     GET /explain/:id /explain/latest
@@ -325,6 +325,8 @@ const whoMayUse = {
     POST /door/fault/clear /door/open/ask
     GET /drive/cameras/:id/frame /drive/live /drive/logs/:id /drive/logs/:id/film /drive/logs/:id/film/:n /drive/race
     GET /drive/himself/frame /drive/himself/live
+    GET /drive/wander
+    POST /drive/wander/keep /drive/wander/start
     GET /drive/hand
     PUT /drive/hand
     DELETE /drive/logs/:id /drive/logs/:id/film
@@ -456,7 +458,7 @@ const alsoOpenTo = {
     GET /controls/menu
     POST /controls/do /controls/missed
     GET /drive /drive/cameras/:id/frame /drive/live /drive/race
-    GET /drive/himself /drive/himself/frame /drive/himself/live
+    GET /drive/himself /drive/himself/frame /drive/himself/live /drive/wander
     GET /events/feed /events/today
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
@@ -478,14 +480,14 @@ const alsoOpenTo = {
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
-    POST /drive/robot /drive/stop
+    POST /drive/robot /drive/stop /drive/wander/stop
   `,
   "a nunchuk": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
-    POST /drive/hand /drive/sticks /drive/stop
+    POST /drive/hand /drive/sticks /drive/stop /drive/wander/stop
   `,
   "a camera": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
@@ -500,7 +502,7 @@ const alsoOpenTo = {
     GET /gadgets/sticks
     POST /gadgets/sticks
     GET /drive /drive/live
-    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view
+    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view /drive/wander/stop
   `,
   "a handheld": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file
@@ -508,7 +510,7 @@ const alsoOpenTo = {
     GET /gadgets/sticks
     POST /gadgets/sticks
     GET /drive /drive/cameras/:id/frame /drive/live
-    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view
+    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view /drive/wander/stop
   `,
   "a sensor board": "POST /sensors/readings",
   "the phone's location app": "POST /location/positions",

@@ -3,6 +3,7 @@ import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMost
 import { bootWord, sticksOf, times } from "./drive-shared.js";
 import { drawGuide, handPath, heardLately, isHandNow, setNames, usedLately } from "./nunchuk-guide.js";
 import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troubleOf, troubleWords } from "./drive-view.js";
+import { createWander, pickHeld } from "./drive-wander.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Setup} Setup */
@@ -162,7 +163,10 @@ const view = createView({
   troubled(is) {
     trouble = is;
     if (is === "guests") guests = true;
-    if (is !== null && is !== "lost") settle();
+    if (is !== null && is !== "lost") {
+      wander.away();
+      settle();
+    }
     show();
   },
   hold() {
@@ -174,6 +178,8 @@ const view = createView({
   himStop: stopHim,
   himChanged: () => show(),
 });
+
+const wander = createWander({ box: part("drv-wander"), big: part("drv-wander-big"), small: part("drv-wander-small"), button: part("drv-wander-stop"), ask, say });
 
 /** @returns {Promise<boolean>} */
 async function stopHim() {
@@ -320,6 +326,7 @@ function settle() {
 
 /** @param {Look} look */
 function onLook(look) {
+  wander.look(look);
   if (look.on) guests = false;
   else {
     settle();
@@ -352,6 +359,7 @@ function show() {
   document.body.classList.toggle("drv-menu-up", !away && (menuUp || spinning));
   if (!holding()) pictureHere = watched = null;
   const up = !away && handUp();
+  document.body.classList.toggle("drv-in-hand", up);
   hand.hidden = !up;
   handBack.hidden = away || up || !holding();
   view.blind(up);
@@ -373,6 +381,8 @@ function showHand(look) {
   if (set !== "robot" && look.stopped === "let-go") Object.assign(words, { big: `It works ${setNames[set].toLowerCase()} now`, small: "Pick Follow the screen in the menu to drive with it" });
   const him = view.himself.card();
   if (him !== null) Object.assign(words, { big: him.title, small: him.big || him.say });
+  const itself = wander.strip();
+  if (itself !== null) Object.assign(words, itself);
   const slow = screenMs !== null && screenMs > slowFromMs;
   const sight = look.view === null || !plugged() ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
   for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight], ["drv-hand-facts", factsOf(look)], ["drv-hand-set", handNow === null ? "" : `What it does now: ${setNames[set].toLowerCase()}`]]) if (part(id).textContent !== says) part(id).textContent = says;
@@ -388,6 +398,7 @@ function factsOf({ setup, echoes }) {
 }
 
 async function stopNow() {
+  wander.quit();
   sticks?.stop();
   driving = false;
   await tell("/stop", {});
@@ -525,13 +536,14 @@ async function pick(key, by = "here") {
   const look = view.look();
   if (look === null || !look.on || spinning) return;
   const [what, which] = key.split(":");
+  const waits = what === "wander" && by !== "here" ? pickHeld(() => ({ own: sticks?.now() ?? null, driver: mine.has(view.look()?.driver?.id ?? "") ? null : (view.look()?.driver ?? null) })) : undefined;
   if (what === "main" || what === "wheels" || what === "wheel" || key === "race" || key === "nunchuk") {
     const from = place;
     place = key;
     menu.show(menuOf(look, place, tilting(), view.race(), nunchukHere()), key === "race" ? firstRace() : key === "nunchuk" ? `steer:${handNow?.steer ?? "tilt"}` : what === "main" ? (from === "race" || from === "nunchuk" ? from : "wheels") : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
     return;
   }
-  if (by === "own" && ["drive", "spin", "pretend", "real", "camera", "race"].includes(what)) {
+  if (by === "own" && ["drive", "spin", "pretend", "real", "camera", "race", "wander"].includes(what)) {
     if (!(await hubKnows())) return say(troubleWords.lost[0]);
     if (!isOn() || spinning) return;
   }
@@ -544,6 +556,10 @@ async function pick(key, by = "here") {
     return;
   }
   if (what === "drive") return void (await tell("/menu", { open: false }));
+  if (what === "wander") {
+    if (await tell("/menu", { open: false })) await wander.start(waits);
+    return;
+  }
   if (what === "leave") return void (await tell("/stop", {}));
   if (what === "view") return void (await tell("/view", { to: which }));
   if (what === "camera" || what === "try") {

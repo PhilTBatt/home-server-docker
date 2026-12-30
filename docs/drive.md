@@ -15,6 +15,7 @@ This is the front page: what the hub's end does. Each other piece has a page of 
 | Away from home, and your own controller | `drive-away.md` |
 | The 3DS | `drive-3ds.md` |
 | Jarvis driving it himself, one short move at a time | `drive-himself.md` |
+| The robot driving itself round a room, by its distance sensor | `drive-wander.md` |
 
 ## Turning it on
 `DRIVE_MODE=on` in `api/.env`. The things you hold and the robot join on the phone's Gadgets page, each with a key of its own, so `PICO_GADGETS` has to be on too, and that needs `LOGIN_SESSIONS`. With `DRIVE_MODE` off every address below answers 404.
@@ -113,6 +114,8 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `POST /drive/film`, and `/drive/logs/:id/film` to see or delete a video | you |
 
 With `JARVIS_DRIVES` on there are more, under `/drive/himself`: Jarvis's own key can ask for one short move at a time and gets the picture he decides from, and you and the wall can see that picture and what he's doing. The table for those is in `drive-himself.md`.
+
+The robot driving itself has four more, under `/drive/wander`: `drive-wander.md`.
 
 "You" is a phone or laptop logged in, and only from the hub's own page. The rest have a key each, joined on the Gadgets page and taken away there. What each one could do if somebody else got it is in the decision record "Drive mode".
 

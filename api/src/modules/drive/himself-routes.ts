@@ -17,6 +17,7 @@ export type HimselfRouteOptions = {
   gate: (route: DriveRoute) => { logLevel: "warn"; onRequest: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown> };
   guest: () => boolean;
   asker: (request: FastifyRequest) => Asker;
+  wandering: () => boolean;
 };
 
 export function noFor(why: NoWhy): { error: string; why: NoWhy } {
@@ -65,9 +66,10 @@ export function himselfRoutes(app: FastifyInstance, options: HimselfRouteOptions
   app.post("/himself/go", { ...route("POST /drive/himself/go"), bodyLimit: smallBody }, async (request, reply) => {
     const ask = readGo(request.body);
     if (ask === null) return reply.code(400).send(himselfShape);
+    if (options.wandering()) return reply.code(409).send(notYet("taken"));
     let did = his().start(ask);
     const settled = (): boolean => {
-      did = his().start(ask);
+      did = options.wandering() ? { why: "taken" } : his().start(ask);
       return !("why" in did) || did.why !== "no-robot";
     };
     if ("why" in did && did.why === "no-robot") await waits.until(settled, selfTimes.robotWaitMs, reply);
