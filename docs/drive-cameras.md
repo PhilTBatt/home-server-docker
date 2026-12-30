@@ -58,7 +58,7 @@ A camera the size of a stamp that joins your Wi-Fi by itself. The program is for
 
 ### For each board
 
-1. On the hub, open Gadgets, tap Add a gadget, and choose **Camera board**. Fill in your Wi-Fi and the server's address, tap Make the file, then Save. Do this in the laptop's browser.
+1. On the hub, open Gadgets, tap the plus (Add a gadget), and choose **Camera board**. Fill in your Wi-Fi and the server's address, tap Make the file, then Save. Do this in the laptop's browser.
 2. Move `camera_key.h` from Downloads into the `esp32` folder, beside `esp32.ino` and `eye.h`. It has your Wi-Fi's password in it. Git ignores it.
 3. Push the board onto its USB base so the pin names printed on both match, then plug it into the laptop.
 4. Double-click `esp32.ino`. In the Arduino IDE choose Tools, Board, esp32, **AI Thinker ESP32-CAM**, then Tools, Port, and the port that appears when you plug the board in.

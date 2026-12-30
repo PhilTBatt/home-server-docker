@@ -39,12 +39,12 @@ test("the hub's order is taken only if it's of sections the page knows, one left
   assert.deepEqual([isUsual(usual), isUsual(his), isUsual({ ...usual, off: ["pages"] })], [true, false, false]);
 });
 
-test("The menu on the wall is a quiet fold on Gadgets: his order with Up, Down and a tick for each, and each change is saved whole as it's made", async () => {
+test("The menu on the wall is a shut dropdown at the top of Gadgets: his order with Up, Down and a tick for each, and each change is saved whole as it's made", async () => {
   const { page, rows, mover, tick, sent } = await opened({ [orderPath]: his });
   assert.deepEqual([page.shown("gadgets-menu"), page.byId("gadgets-menu").hasAttribute("open")], [true, false]);
   assert.deepEqual(rows(), his.order.map((id) => [sectionNames[id], id !== "timer"]));
   assert.deepEqual([mover("music", "up").disabled, mover("music", "down").disabled, mover("jarvis", "up").disabled, mover("jarvis", "down").disabled], [true, false, false, true]);
-  assert.deepEqual([mover("lights", "up").textContent, mover("lights", "up").getAttribute("aria-label")], ["Up", "Move Lights up"]);
+  assert.deepEqual([mover("lights", "up"), mover("lights", "down")].map((one) => [one.querySelector("path").getAttribute("d"), one.getAttribute("aria-label")]), [["m6 15 6-6 6 6", "Move Lights up"], ["m6 9 6 6 6-6", "Move Lights down"]]);
   await page.click(mover("favourites", "up"));
   assert.deepEqual(sent(), [{ order: usualOrder.filter((one) => one !== "music").toSpliced(1, 0, "music"), off: ["timer"] }]);
   assert.deepEqual([rows()[0][0], page.text("gadgets-menu-status")], ["Favourite pages", savedSays]);
@@ -53,11 +53,13 @@ test("The menu on the wall is a quiet fold on Gadgets: his order with Up, Down a
   assert.equal(page.page.activeElement, mover("jarvis", "up"));
   await tick(5, true);
   assert.deepEqual(/** @type {{ off: string[] }} */ (sent().at(-1)).off, []);
+  assert.equal(page.text("gadgets-menu-sub"), "8 shown");
   assert.equal(page.shown("gadgets-menu-usual"), true);
   await page.click("gadgets-menu-usual");
   assert.deepEqual([sent().at(-1), page.text("gadgets-menu-status"), page.shown("gadgets-menu-usual")], [usual, usualSays, false]);
   for (let at = 0; at < usualOrder.length; at++) await tick(at, false);
   assert.equal(page.shown("gadgets-menu-none"), true);
+  assert.equal(page.text("gadgets-menu-sub"), "None shown");
   assert.equal(page.text("gadgets-menu-none"), "Everything's off, so the menu opens empty.");
 });
 
@@ -127,7 +129,7 @@ test("the fold says what shows and where favourites are picked, its rows are eas
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   const script = readFileSync(new URL("./gadgets-menu.js", import.meta.url), "utf8");
-  assert.match(index, /<details id="gadgets-menu" class="fold gm-fold" hidden>/);
+  assert.match(index, /<details id="gadgets-menu" class="gg-set" hidden>/);
   assert.match(index, /Only what's set up shows on the wall\. Star your favourite pages in <a href="#wall\/wand">Wall, Wand<\/a>, under Send to the wall\./);
   assert.match(index, /<span class="fold-name">Send to the wall<\/span>/, "that fold is still called that");
   assert.match(css, /\n\.gm-row > \.rl-button \{\n  margin: 0;/, "a fold's own list buttons are pushed down six pixels, which would leave these off their row's line");

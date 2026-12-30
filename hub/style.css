@@ -9469,11 +9469,6 @@ dialog::backdrop {
   stroke: var(--accent);
 }
 
-.option.gp-lit {
-  background: var(--chosen);
-  box-shadow: inset 4px 0 0 var(--accent);
-}
-
 .gp-letter {
   fill: var(--text);
   font-family: var(--heading);
@@ -9491,37 +9486,8 @@ dialog::backdrop {
   pointer-events: none;
 }
 
-.gp-list {
-  margin: 6px 0 12px;
-}
-
-.gp-list .option {
-  flex-wrap: wrap;
-  row-gap: 0;
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-
-.gp-does {
-  flex: 1 1 100%;
-  overflow-wrap: anywhere;
-}
-
-.gp-spare {
-  margin-bottom: 12px;
-}
-
-.gp-spare > .gp-list {
-  margin-top: 0;
-}
-
 .gp-acts {
   margin-top: 10px;
-}
-
-.gp-one + .gp-one {
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
 }
 
 .gp-asking {
@@ -9603,10 +9569,6 @@ dialog::backdrop {
   margin: 0;
   font-family: var(--heading);
   font-size: 1rem;
-}
-
-.gm-fold {
-  margin-top: 16px;
 }
 
 .gm-list {

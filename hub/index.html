@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="board-card.css">
     <link rel="stylesheet" href="app-look.css">
+    <link rel="stylesheet" href="gadgets-page.css">
     <script type="module" src="first-reads.js"></script>
     <script type="module" src="app.js"></script>
   </head>
@@ -2130,7 +2131,7 @@
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Gadgets</h1>
         </header>
-        <section id="gadgets-card" class="card" aria-labelledby="gadgets-heading" hidden>
+        <section id="gadgets-card" class="card gg-page" aria-labelledby="gadgets-heading" hidden>
           <h2 id="gadgets-heading" class="lib-hidden-label">Gadgets</h2>
           <div id="gadgets-asking" class="gp-asking" hidden>
             <p id="gadgets-asking-name"></p>
@@ -2138,65 +2139,105 @@
             <p id="gadgets-asking-how" class="small"></p>
             <button id="gadgets-allow" class="primary" type="button">Allow</button>
           </div>
-          <div id="gadgets-empty" hidden>
-            <p>No gadgets yet.</p>
-            <p class="small">A gadget is something with buttons that you've let join the hub. For a game pad, plug it into the server, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. If it says the pad service isn't installed, that comes first: ask in a chat for the steps.</p>
-            <p id="gadgets-empty-pico" class="small" hidden>For one you've built from a Pico, or an old phone or tablet, tap Add a gadget.</p>
-          </div>
           <p id="gadgets-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
-          <ul id="gadgets-list" class="rl-list"></ul>
-          <details id="gadgets-bluetooth" class="fold gp-bt" hidden>
-            <summary><span class="fold-words"><span class="fold-name">Bluetooth controllers</span><span id="gadgets-bt-sub" class="fold-sub"></span></span></summary>
-            <div>
-              <p id="gadgets-bt-now" class="gp-bt-line"></p>
-              <ul id="gadgets-bt-pads" class="rl-list"></ul>
-              <div id="gadgets-bt-needs" class="gp-update" hidden></div>
-              <p id="gadgets-bt-how" class="small gp-bt-line" hidden>Hold the pair button on it, the small one on an Xbox pad's top edge, until its light flashes fast. Then tap Pair.</p>
-              <button id="gadgets-bt-go" class="primary" type="button" hidden>Pair a controller</button>
-              <button id="gadgets-bt-look" class="rl-button gp-back" type="button" hidden>Look again</button>
-              <p id="gadgets-bt-said" class="gp-bt-line" aria-live="polite"></p>
-              <p class="small gp-bt-line">An Xbox pad remembers one Bluetooth device at a time, so pairing it with your phone un-pairs it from the server, and the other way round.</p>
+          <div class="gg-both">
+            <div class="gg-left">
+              <div class="gg-sets">
+                <details id="gadgets-bluetooth" class="gg-set gp-bt" hidden>
+                  <summary><svg class="gg-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 7 10 10-5 4V3l5 4L7 17"></path></svg><span class="gg-set-words"><span class="gg-set-name">Bluetooth</span><span id="gadgets-bt-sub" class="gg-set-sub"></span></span><svg class="gg-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary>
+                  <div class="gg-panel">
+                    <p id="gadgets-bt-now" class="gp-bt-line"></p>
+                    <ul id="gadgets-bt-pads" class="rl-list"></ul>
+                    <div id="gadgets-bt-needs" class="gp-update" hidden></div>
+                    <p id="gadgets-bt-how" class="small gp-bt-line" hidden>Hold the pair button on it, the small one on an Xbox pad's top edge, until its light flashes fast. Then tap Pair.</p>
+                    <button id="gadgets-bt-go" class="primary" type="button" hidden>Pair a controller</button>
+                    <button id="gadgets-bt-look" class="rl-button gp-back" type="button" hidden>Look again</button>
+                    <p id="gadgets-bt-said" class="gp-bt-line" aria-live="polite"></p>
+                    <p class="small gp-bt-line">An Xbox pad remembers one Bluetooth device at a time, so pairing it with your phone un-pairs it from the server, and the other way round.</p>
+                  </div>
+                </details>
+                <details id="gadgets-menu" class="gg-set" hidden>
+                  <summary><svg class="gg-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M7 8.5h6M7 12.5h9M9 21h6"></path></svg><span class="gg-set-words"><span class="gg-set-name">Wall menu</span><span id="gadgets-menu-sub" class="gg-set-sub"></span></span><svg class="gg-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary>
+                  <div class="gg-panel">
+                    <p class="small">Untick what you don't want on the menu on the wall.</p>
+                    <ul id="gadgets-menu-list" class="rows gm-list"></ul>
+                    <p id="gadgets-menu-none" class="small" hidden>Everything's off, so the menu opens empty.</p>
+                    <p id="gadgets-menu-status" class="small gm-said" aria-live="polite"></p>
+                    <button id="gadgets-menu-usual" class="rl-button gp-back" type="button" hidden>Put it back to usual</button>
+                    <p class="small gm-note">Only what's set up shows on the wall. Star your favourite pages in <a href="#wall/wand">Wall, Wand</a>, under Send to the wall.</p>
+                  </div>
+                </details>
+              </div>
+              <div id="gadgets-head" class="gg-head" hidden>
+                <h2 id="gadgets-yours">Your gadgets</h2>
+                <span id="gadgets-count" class="gg-count"></span>
+                <button id="gadgets-add" class="gg-add" type="button" aria-haspopup="dialog" aria-label="Add a gadget" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+              </div>
+              <div id="gadgets-empty" hidden>
+                <p>No gadgets yet.</p>
+                <p class="small">A gadget is something with buttons that you've let join the hub. For a game pad, plug it into the server, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. If it says the pad service isn't installed, that comes first: ask in a chat for the steps.</p>
+                <p id="gadgets-empty-pico" class="small" hidden>For one you've built from a Pico, or an old phone or tablet, tap the plus.</p>
+              </div>
+              <ul id="gadgets-list" class="gg-rows"></ul>
+              <p id="gadgets-full" class="small" hidden>That's as many gadgets as the hub keeps. Remove one to add another.</p>
+              <p id="gadgets-pico-off" class="small" hidden>Gadgets you build from a Pico are switched off. To use them, set <span class="gp-command">PICO_GADGETS</span> to <span class="gp-command">on</span> in <span class="gp-command">api/.env</span> on the server, then in ~/docker run <span class="gp-command">docker compose up -d --wait api</span>. A game pad doesn't need it.</p>
+              <div id="gadgets-boards" class="gp-boards" hidden>
+                <h3 class="quiet-label">Sensor boards</h3>
+                <p class="small">Boards that only send readings. What they read is on <a href="#room/sensors">House, under Sensors</a>.</p>
+                <p id="sensors-none" class="small" hidden>No boards yet. <a href="#circuits">Lesson 21 in the circuit studio</a> builds the one for your room, and 15 to 17 the filament box, the door and the window, each with its build guide beside it. Those guides use Add a gadget, which comes up once <span class="gp-command">PICO_GADGETS</span> is on. Add a board here only if you'll copy its files on by hand.</p>
+                <ul id="sensors-boards" class="rl-list"></ul>
+                <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog">Add a board</button>
+                <p id="sensors-status" class="small gp-said" aria-live="polite"></p>
+              </div>
             </div>
-          </details>
-          <button id="gadgets-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a gadget</button>
-          <p id="gadgets-full" class="small" hidden>That's as many gadgets as the hub keeps. Remove one to add another.</p>
-          <p id="gadgets-pico-off" class="small" hidden>Gadgets you build from a Pico are switched off. To use them, set <span class="gp-command">PICO_GADGETS</span> to <span class="gp-command">on</span> in <span class="gp-command">api/.env</span> on the server, then in ~/docker run <span class="gp-command">docker compose up -d --wait api</span>. A game pad doesn't need it.</p>
+            <section id="gadgets-side" class="gg-side" aria-label="The open gadget"></section>
+          </div>
           <p id="gadgets-status" class="small gp-said" aria-live="polite"></p>
           <p id="gadgets-load" class="small" aria-live="polite"></p>
-          <dialog id="gadgets-sheet" class="sheet" aria-labelledby="gadgets-sheet-title">
-            <div class="sheet-top">
-              <h2 id="gadgets-sheet-title">A button</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+          <form id="gadgets-form" class="gg-edit" aria-labelledby="gadgets-form-title" hidden>
+            <div class="gg-edit-top">
+              <h3 id="gadgets-form-title">A button</h3>
+              <button id="gadgets-form-shut" class="gg-dots" type="button" aria-label="Close without saving"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
             </div>
-            <form id="gadgets-form">
-              <p id="gadgets-usual" class="small"></p>
-              <div id="gadgets-turn-row" class="gp-with" hidden>
-                <label for="gadgets-turn">When it's turned</label>
+            <div class="gg-fields">
+              <div id="gadgets-turn-row" class="gp-with gg-field" hidden>
+                <label for="gadgets-turn">Turned</label>
                 <select id="gadgets-turn"></select>
               </div>
-              <label id="gadgets-press-label" for="gadgets-press">When it's pressed</label>
-              <select id="gadgets-press"></select>
-              <div id="gadgets-press-with" class="gp-with" hidden>
-                <label id="gadgets-press-choice-label" for="gadgets-press-choice">Which page</label>
-                <select id="gadgets-press-choice"></select>
-                <label id="gadgets-press-number-label" for="gadgets-press-number">How many</label>
-                <input id="gadgets-press-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
+              <div class="gg-field">
+                <label id="gadgets-press-label" for="gadgets-press">Pressed</label>
+                <select id="gadgets-press"></select>
+                <div id="gadgets-press-with" class="gp-with gg-extra" hidden>
+                  <label id="gadgets-press-choice-label" for="gadgets-press-choice">Which page</label>
+                  <select id="gadgets-press-choice"></select>
+                  <label id="gadgets-press-number-label" for="gadgets-press-number">How many</label>
+                  <input id="gadgets-press-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
+                </div>
               </div>
-              <div id="gadgets-hold-row">
-                <label for="gadgets-hold">When it's held down</label>
+              <div id="gadgets-hold-row" class="gg-field">
+                <label for="gadgets-hold">Held down</label>
                 <select id="gadgets-hold"></select>
-                <div id="gadgets-hold-with" class="gp-with" hidden>
+                <div id="gadgets-hold-with" class="gp-with gg-extra" hidden>
                   <label id="gadgets-hold-choice-label" for="gadgets-hold-choice">Which page</label>
                   <select id="gadgets-hold-choice"></select>
                   <label id="gadgets-hold-number-label" for="gadgets-hold-number">How many</label>
                   <input id="gadgets-hold-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
                 </div>
-                <p class="small">With something set for a hold, the press happens as you let go, and holding it down no longer repeats the press.</p>
+                <p id="gadgets-hold-note" class="small gg-extra" hidden>With something set for a hold, the press happens as you let go, and holding it down no longer repeats the press.</p>
               </div>
-              <p id="gadgets-form-status" class="small" aria-live="polite"></p>
+            </div>
+            <p id="gadgets-form-status" class="small" aria-live="polite"></p>
+            <div class="gg-edit-foot">
+              <p id="gadgets-usual" class="small"></p>
+              <button id="gadgets-one-default" class="rl-button" type="button" hidden>Back to default</button>
               <button id="gadgets-save" class="primary" type="submit">Save</button>
-              <button id="gadgets-one-default" class="rl-button gp-back" type="button" hidden>Back to default</button>
-            </form>
+            </div>
+          </form>
+          <dialog id="gadgets-sheet" class="sheet" aria-labelledby="gadgets-sheet-title">
+            <div class="sheet-top">
+              <h2 id="gadgets-sheet-title">Add a gadget</h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </div>
             <form id="gadgets-add-form" hidden>
               <label for="gadgets-add-kind">What kind it is</label>
               <select id="gadgets-add-kind"></select>
@@ -2327,25 +2368,6 @@
               <p id="gadgets-where" class="small"></p>
             </div>
           </dialog>
-          <details id="gadgets-menu" class="fold gm-fold" hidden>
-            <summary><span class="fold-words"><span class="fold-name">The menu on the wall</span><span class="fold-sub">What's on it, and in what order</span></span></summary>
-            <div>
-              <p class="small">The same menu from a pad, the TV's remote and the phone's trackpad. Untick what you don't want on it.</p>
-              <ul id="gadgets-menu-list" class="rows gm-list"></ul>
-              <p id="gadgets-menu-none" class="small" hidden>Everything's off, so the menu opens empty.</p>
-              <p id="gadgets-menu-status" class="small gm-said" aria-live="polite"></p>
-              <button id="gadgets-menu-usual" class="rl-button gp-back" type="button" hidden>Put it back to usual</button>
-              <p class="small gm-note">Only what's set up shows on the wall. Star your favourite pages in <a href="#wall/wand">Wall, Wand</a>, under Send to the wall.</p>
-            </div>
-          </details>
-          <div id="gadgets-boards" class="gp-boards" hidden>
-            <h3 class="quiet-label">Sensor boards</h3>
-            <p class="small">Boards that only send readings. What they read is on <a href="#room/sensors">House, under Sensors</a>.</p>
-            <p id="sensors-none" class="small" hidden>No boards yet. <a href="#circuits">Lesson 21 in the circuit studio</a> builds the one for your room, and 15 to 17 the filament box, the door and the window, each with its build guide beside it. Those guides use Add a gadget, which comes up once <span class="gp-command">PICO_GADGETS</span> is on. Add a board here only if you'll copy its files on by hand.</p>
-            <ul id="sensors-boards" class="rl-list"></ul>
-            <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog">Add a board</button>
-            <p id="sensors-status" class="small gp-said" aria-live="polite"></p>
-          </div>
           <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
             <div class="sheet-top">
               <h2 id="sensors-sheet-title">Add a board</h2>

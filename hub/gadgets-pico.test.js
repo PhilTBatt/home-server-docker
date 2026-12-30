@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { buttonName, clipDrawing, eachKeySays, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
+import { buttonName, clipDrawing, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
 import { boardLine, buildLessons, codeEndedSays, codeLasts, guideLine, isHomeAddress, isPhoneCode, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, phoneJoinedSays, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, stuckOneSays, stuckView, stuckWireSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
 import { drawnWide, leastTap, picoDrawing, plainTag } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
@@ -77,7 +77,7 @@ const withThese = async (/** @type {any[]} */ gadgets, /** @type {Record<string,
 const row = (/** @type {Page} */ page, place = 0) => page.byId("gadgets-list").children[place];
 const act = (/** @type {any} */ one, /** @type {string} */ text) => one.querySelectorAll("button").find((/** @type {any} */ button) => button.textContent === text);
 const acts = (/** @type {any} */ one) => one.querySelectorAll(".gp-acts button").map((/** @type {any} */ button) => button.textContent);
-const rowOf = (/** @type {any} */ one, /** @type {string} */ name) => one.querySelectorAll(".option").find((/** @type {any} */ button) => button.querySelector(".option-name").textContent === name);
+const rowOf = (/** @type {any} */ one, /** @type {string} */ name) => one.querySelectorAll(".gg-cell").find((/** @type {any} */ button) => button.querySelector(".gg-cell-name").textContent === name);
 const ticks = (/** @type {any} */ box) => box.querySelectorAll("label").map((/** @type {any} */ one) => [one.textContent, one.querySelector("input").checked]);
 const sent = (/** @type {Page} */ page) => page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]);
 const send = async (/** @type {Page} */ page, /** @type {string} */ form) => {
@@ -146,7 +146,7 @@ test("the room box is drawn with its sensors, lamp and reader, and anything else
   const page = await withThese([fresh, { ...fresh, id: "shed-2", parts: [], seen: [], update: undefined }, { ...fresh, id: "shed-3", parts: ["damp"], seen: [], update: undefined }], { "/api/gadgets/pico": { ...kinds, sensors: true, boards: [], kinds: [...kinds.kinds, { id: "shed", name: "Shed box", parts: ["damp"], says: "How damp the shed is." }], parts: [...kinds.parts, { id: "damp", name: "Damp sensor", kinds: ["shed"], reads: true }] } });
   assert.deepEqual([acts(row(page)), acts(row(page, 1)), acts(row(page, 2))], [["Set it up again", "What's fitted", "New token", "Remove"], ["Set it up again", "What's fitted", "New token", "Remove"], ["Set it up again", "New token", "Remove"]], "with one thing to fit, and it fitted, there's nothing to change");
   assert.deepEqual([0, 1].map((one) => row(page, one).textContent.includes("What it reads is on House")), [true, false], "whichever part the hub says sends readings");
-  assert.deepEqual([row(page).querySelector(".rl-name").textContent, row(page).querySelector("svg").getAttribute("aria-label"), row(page).querySelectorAll(".gp-key").length], ["Shed box", "A drawing of Shed box, with Damp sensor, Tag reader fitted", 0]);
+  assert.deepEqual([row(page).querySelector(".gg-name").textContent, row(page).querySelector(".gp-pad").getAttribute("aria-label"), row(page).querySelectorAll(".gp-key").length], ["Shed box", "A drawing of Shed box, with Damp sensor, Tag reader fitted", 0]);
   assert.ok(row(page).querySelectorAll(".gp-letter").some((/** @type {any} */ one) => one.textContent === "Damp sensor"));
   assert.match(row(page).textContent, new RegExp(`Runs version ${older}\\. It says it's a Raspberry Pi Pico W\\.`));
   assert.ok(act(row(page), "Update now") !== undefined && rowOf(row(page), "Tag be") !== undefined);
@@ -166,7 +166,7 @@ test("a Pico says it's on while it was heard in the last 90 seconds, and off or 
   assert.equal(heardLine(/** @type {any} */ ({ ...roomBox, heardAt: "2026-12-13T21:05:00.000Z" }), now), "Off or asleep. Last heard 13 Dec, 21:05");
   assert.equal(heardLine({ ...pad, from: null, heardAt: heard(100_000) }, now), "Heard just now", "a pad is heard only when it's pressed, so it never says off");
   const page = await withThese([controller]);
-  const line = () => row(page).querySelector(".rl-line").textContent;
+  const line = () => row(page).querySelector(".gg-heard").textContent;
   assert.equal(line(), notHeardSays);
   page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [{ ...controller, update: { ...quiet, runs: newest, heardAt: at } }] };
   await page.pass(6_000);
@@ -273,7 +273,7 @@ test("a gadget he was half way through naming is still there when he opens Add a
 
 test("Set it up says plainly which one step on the server is missing, with the command README has, and carries on once it's there", async () => {
   const page = await withThese([{ ...controller, tokenAt: added }], { "/api/gadgets/pico": { ...kinds, rootThere: false } });
-  assert.deepEqual([row(page).querySelector(".rl-line").textContent, act(row(page), "Set it up").className, act(row(page), "New token")], [notSetUpSays, "primary gp-setup", undefined]);
+  assert.deepEqual([row(page).querySelector(".gg-heard").textContent, act(row(page), "Set it up").className, act(row(page), "New token")], [notSetUpSays, "primary gp-setup", undefined]);
   await page.click(act(row(page), "Set it up"));
   assert.deepEqual([page.shown("gadgets-setup-noroot"), page.shown("gadgets-setup-fields"), page.shown("gadgets-setup-go")], [true, false, false]);
   assert.match(page.text("gadgets-setup-noroot"), /certificate is missing/);
@@ -518,7 +518,7 @@ test("the controller's clip-on is drawn as the controller it sits on, with its b
   const page = await withThese([clip], { "PUT /api/gadgets/clipon-1/buttons/a": {} });
   assert.deepEqual(row(page).querySelectorAll(".gp-key").map((/** @type {any} */ one) => one.getAttribute("aria-label").split(":")[0]).sort(), [...plain].sort());
   await page.click(row(page).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith("A:")));
-  assert.equal(page.text("gadgets-sheet-title"), "A");
+  assert.equal(page.text("gadgets-form-title"), "A");
   page.byId("gadgets-press").value = "next-page";
   await send(page, "gadgets-form");
   assert.deepEqual(sent(page).at(-1), ["PUT", "/api/gadgets/clipon-1/buttons/a", { press: { move: "next-page" } }]);
@@ -530,20 +530,19 @@ test("the light grid's option says it's picked up by itself, as the face takes i
   assert.ok(takenSoon.includes("rowslow"));
 });
 
-test("a dial's sheet has When it's turned as well, with only what suits a dial, and the pad's keys are folded under a drawing big enough to tap", async () => {
+test("a dial's sheet has When it's turned as well, with only what suits a dial, and what does something is listed under the drawing with the rest in one shut fold", async () => {
   assert.deepEqual(offered(dialMoves, ["door"], "dial").map((move) => move.id), ["lights-dim", "louder", "music-volume", "quieter"]);
   assert.equal(setWords(dials["dial-1"], dialMoves, { pages: [], scenes: [] }), "Turn: Dim the lights \u00b7 Press: Lights off");
   assert.match(turnWords({ move: "gone" }, dialMoves), /no longer on the list/);
   assert.equal(sameSet(dials["dial-1"], { ...dials["dial-1"], turn: { move: "music-volume" } }), false);
   const page = await withThese([deskPad], { "PUT /api/gadgets/shortcuts-1/buttons/dial-1": {}, "DELETE /api/gadgets/shortcuts-1/buttons/dial-1": {} });
-  const [fold, spare] = row(page).querySelectorAll(".fold");
-  assert.deepEqual([fold.querySelector(".fold-name").textContent, fold.open, fold.querySelectorAll(".option").length, spare.querySelectorAll(".option").length], [eachKeySays, false, 2, 15]);
+  const [list, spare] = [row(page).querySelector(".gg-list"), row(page).querySelector(".gg-spare")];
+  assert.deepEqual([list.closest("details"), list.querySelectorAll(".gg-cell").length, spare.open, spare.querySelectorAll(".gg-cell").length], [null, 2, false, 15]);
   const drawn = (/** @type {string} */ name) => row(page).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith(`${name}:`));
   await page.click(drawn("Key 1"));
-  assert.deepEqual([page.text("gadgets-sheet-title"), page.text("gadgets-press-label"), page.shown("gadgets-turn-row"), page.shown("gadgets-hold-row")], ["Key 1", "When it's pressed", false, true]);
-  await shut(page);
+  assert.deepEqual([page.text("gadgets-form-title"), page.text("gadgets-press-label"), page.shown("gadgets-turn-row"), page.shown("gadgets-hold-row")], ["Key 1", "Pressed", false, true]);
   await page.click(drawn("Dial 1"));
-  assert.deepEqual([page.text("gadgets-sheet-title"), page.shown("gadgets-turn-row"), page.shown("gadgets-hold-row"), page.byId("gadgets-turn").value, page.byId("gadgets-press").value], ["Dial 1", true, true, "lights-dim", "lights-off"]);
+  assert.deepEqual([page.text("gadgets-form-title"), page.shown("gadgets-turn-row"), page.shown("gadgets-hold-row"), page.byId("gadgets-turn").value, page.byId("gadgets-press").value], ["Dial 1", true, true, "lights-dim", "lights-off"]);
   assert.equal(page.text("gadgets-usual"), "Default: Turn: Dim the lights \u00b7 Press: Lights off.");
   assert.deepEqual(page.byId("gadgets-turn").querySelectorAll("option").map((/** @type {any} */ one) => one.textContent), [nothingSays, "Dim the lights", "Music volume", "Jarvis's volume", "Jarvis's volume, the other way round"]);
   page.byId("gadgets-turn").value = "music-volume";
@@ -581,7 +580,7 @@ test("a tag shows by its short label only, lights the reader and its own row for
   const live = (/** @type {number} */ seq, /** @type {[string, string][]} */ presses) => ({ seq, presses: presses.map(([button, action], one) => ({ seq: seq - presses.length + one + 1, button, action, at })), heardAt: at });
   const page = await withThese([roomBox], { "/api/gadgets/roombox-1/live": () => new Promise((done) => waiting.push(done)), "PUT /api/gadgets/roombox-1/buttons/tag-3fa91c07be": {} });
   assert.deepEqual(row(page).querySelectorAll(".quiet-label").map((/** @type {any} */ one) => one.textContent), ["Its tags"]);
-  assert.deepEqual(row(page).querySelectorAll(".option").map((/** @type {any} */ one) => [one.querySelector(".option-name").textContent, one.querySelector(".option-note").textContent]), [["Tag 89", "Set a room scene: film \u00b7 changed"], ["Tag be", nothingSays]]);
+  assert.deepEqual(row(page).querySelectorAll(".gg-cell").map((/** @type {any} */ one) => [one.querySelector(".gg-cell-name").textContent, one.querySelector(".gg-cell-does").textContent]), [["Tag 89", "Set a room scene: film \u00b7 changed"], ["Tag be", nothingSays]]);
   await page.pass(liveStartMs + 1200);
   /** @type {(reply: unknown) => void} */ (waiting.shift())(replied(200, live(2, [[fob, "down"], [fob, "up"]])));
   await page.settle();
@@ -591,7 +590,7 @@ test("a tag shows by its short label only, lights the reader and its own row for
   assert.deepEqual(lit(), []);
   assert.equal(/tag-[0-9a-f]/.test(JSON.stringify([...page.byId("page-gadgets").querySelectorAll("*")].map((/** @type {any} */ one) => [one.children.length === 0 ? one.textContent : "", [...one.attributes.values()]]))), false, "its own name is nowhere on the page");
   await page.click(rowOf(row(page), "Tag be"));
-  assert.deepEqual([page.text("gadgets-sheet-title"), page.text("gadgets-press-label"), page.shown("gadgets-hold-row"), page.shown("gadgets-turn-row")], ["Tag be", "When it's tapped", false, false]);
+  assert.deepEqual([page.text("gadgets-form-title"), page.text("gadgets-press-label"), page.shown("gadgets-hold-row"), page.shown("gadgets-turn-row")], ["Tag be", "Tapped", false, false]);
   page.byId("gadgets-press").value = "home";
   await send(page, "gadgets-form");
   assert.deepEqual([sent(page).at(-1), page.text("gadgets-status")], [["PUT", `/api/gadgets/roombox-1/buttons/${fob}`, { press: { move: "home" } }], "Tag be on Room box: Home."]);
@@ -656,12 +655,12 @@ test("a sensor board set up the old way has the hub's own line and one button th
   await page.click(act(board(2), "Add it again here"));
   assert.deepEqual(sent(page).at(-1), ["POST", "/api/gadgets/pico", { board: filament.id }]);
   assert.deepEqual([page.byId("gadgets-sheet").open, page.text("gadgets-sheet-title"), page.shown("gadgets-setup-fields")], [true, `Set up ${filament.name}`, true]);
-  assert.deepEqual([page.byId("sensors-boards").children.length, row(page).querySelector(".rl-name").textContent], [2, filament.name], "it's a gadget now, so it's listed once");
+  assert.deepEqual([page.byId("sensors-boards").children.length, row(page).querySelector(".gg-name").textContent], [2, filament.name], "it's a gadget now, so it's listed once");
 });
 
 test("a gadget set up but not heard from says so, New token explains where it goes, and Remove and Back to default are as they were", async () => {
   const page = await withThese([{ ...controller, changed: ["a"] }], { "POST /api/gadgets/controller-1/token": { gadget: {}, token }, "DELETE /api/gadgets/controller-1": {}, "DELETE /api/gadgets/controller-1/buttons": {} });
-  assert.equal(row(page).querySelector(".rl-line").textContent, notHeardSays);
+  assert.equal(row(page).querySelector(".gg-heard").textContent, notHeardSays);
   assert.deepEqual(acts(row(page)), ["Set it up again", "All buttons back to default", "New token", "Remove"]);
   await page.click(act(row(page), "New token"));
   assert.deepEqual([page.byId("gadgets-lines").value, page.text("gadgets-where")], [token, picoTokenNote]);
@@ -678,7 +677,7 @@ test("with Pico gadgets switched off the pad is as it was, the page says how the
   assert.match(page.text("gadgets-pico-off"), /set PICO_GADGETS to on in api\/\.env on the server, then in ~\/docker run docker compose up -d --wait api\./);
   assert.deepEqual([page.text("gadgets-load"), page.byId("gadgets-card").querySelector(".try-again")], ["", null], "a switch that's off is no failure");
   assert.deepEqual(acts(row(page)), ["All buttons back to default", "Remove"]);
-  assert.deepEqual([row(page, 1).querySelector(".rl-line").textContent, acts(row(page, 1)), row(page, 1).querySelectorAll(".gp-key").length], [offSays, ["Remove"], controllerButtons.length]);
+  assert.deepEqual([row(page, 1).querySelector(".gg-heard").textContent, acts(row(page, 1)), row(page, 1).querySelectorAll(".gp-key").length], [offSays, ["Remove"], controllerButtons.length]);
   assert.deepEqual([row(page, 1).textContent.includes(tapOneSays), row(page, 1).textContent.includes("lights up here")], [true, false], "nothing lights up from one that's switched off");
   await page.pass(30_000);
   assert.equal(page.asked("/api/gadgets/pico"), 1);
@@ -731,10 +730,10 @@ test("Play a playlist asks which one from Spotify's own list, all of it, only on
   };
   await page.click(rowOf(row(page), "Joystick left"));
   assert.deepEqual(asked, [], "Spotify isn't asked until it's wanted");
-  await shut(page);
+  await page.click("gadgets-form-shut");
   await choose(page);
   assert.deepEqual(asked, [`/api/spotify/playlists?limit=${playlistsEach}&offset=0`, `/api/spotify/playlists?limit=${playlistsEach}&offset=${playlistsEach}`]);
-  assert.deepEqual([page.text("gadgets-press-choice-label"), page.byId("gadgets-press-choice").querySelectorAll("option").map((/** @type {any} */ one) => one.textContent), page.byId("gadgets-sheet").querySelectorAll("b").length], ["Which playlist", ["<b>Morning</b>", "Evening"], 0]);
+  assert.deepEqual([page.text("gadgets-press-choice-label"), page.byId("gadgets-press-choice").querySelectorAll("option").map((/** @type {any} */ one) => one.textContent), page.byId("gadgets-form").querySelectorAll("b").length], ["Which playlist", ["<b>Morning</b>", "Evening"], 0]);
   page.byId("gadgets-press-choice").value = evening;
   await send(page, "gadgets-form");
   assert.deepEqual(sent(page).at(-1), ["PUT", "/api/gadgets/controller-1/buttons/left", { press: { move: "music-playlist", with: evening } }]);
@@ -749,7 +748,7 @@ test("Play a playlist asks which one from Spotify's own list, all of it, only on
 
 test("a saved playlist is shown by its name, or as gone when Spotify hasn't got it any more, and never by its address", async () => {
   const set = { ...controller, changed: ["left"], buttons: { ...sticks, left: { press: { move: "music-playlist", with: morning } } } };
-  const note = (/** @type {Page} */ page) => rowOf(row(page), "Joystick left").querySelector(".option-note").textContent;
+  const note = (/** @type {Page} */ page) => rowOf(row(page), "Joystick left").querySelector(".gg-cell-does").textContent;
   const page = await withThese([set], { "/api/spotify/playlists": listOf([{ uri: evening, name: "Evening" }]) });
   assert.equal(note(page), `Play a playlist: ${goneFromSpotify} \u00b7 changed`);
   await page.click(rowOf(row(page), "Joystick left"));
@@ -819,7 +818,7 @@ test("a page, a scene or a playlist he's just picked stays picked when a list th
 
 test("a gadget shows at once though Spotify or the wall is slow to say what its buttons are set to, and the names go in when they come", async () => {
   const set = { ...controller, buttons: { ...sticks, left: { press: { move: "music-playlist", with: morning } }, right: { press: { move: "open-page", with: "train" } } } };
-  const note = (/** @type {Page} */ page, /** @type {string} */ name) => rowOf(row(page), name).querySelector(".option-note").textContent;
+  const note = (/** @type {Page} */ page, /** @type {string} */ name) => rowOf(row(page), name).querySelector(".gg-cell-does").textContent;
   /** @type {((reply: unknown) => void)[]} */
   const waiting = [];
   const page = await withThese([set], { "/api/spotify/playlists": () => new Promise((done) => waiting.push(done)), "/api/wall/pages": silent });
@@ -860,7 +859,8 @@ test("an old phone is drawn as a phone with six numbered buttons, each big enoug
   await changed(page, tick);
   assert.equal(page.text("gadgets-status"), `Saved for Bench phone. ${soonSays}`);
   const empty = await phonePage([]);
-  assert.match(empty.text("gadgets-empty-pico"), /an old phone or tablet, tap Add a gadget/);
+  assert.match(empty.text("gadgets-empty-pico"), /an old phone or tablet, tap the plus\.$/);
+  assert.equal(empty.byId("gadgets-add").getAttribute("aria-label"), "Add a gadget");
 });
 
 test("adding an old phone goes straight to its code, never the Wi-Fi form, with the code in two halves, how long it lasts, where to type it and what a certificate warning means", async () => {
