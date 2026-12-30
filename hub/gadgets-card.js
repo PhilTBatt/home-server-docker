@@ -74,6 +74,9 @@ const suits = ["press", "hold", "dial"];
 
 /**
  * @typedef {import("./gadgets-groups.js").Cell} Cell
+ * @typedef {{ move: string, choice: string, number: string }} Picked
+ * @typedef {{ press: Picked, hold: Picked, turn: string }} Draft
+ * @typedef {{ gadget: Gadget, button: string, ways: string[], drafts: Map<string, Draft>, saved: Map<string, ButtonSet>, busy: boolean }} Editing
  * @typedef {{ move: string, with?: string | number }} Ref
  * @typedef {{ press?: Ref, hold?: Ref, turn?: Ref }} ButtonSet
  * @typedef {"press" | "hold" | "turn"} How
@@ -658,7 +661,7 @@ let askingNow = null;
 let again = () => undefined;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let soon;
-/** @type {{ gadget: Gadget, button: string } | null} */
+/** @type {Editing | null} */
 let editing = null;
 /** @type {Map<string, { seq: number | null, timer: ReturnType<typeof setTimeout> | null, stop: AbortController | null }>} */
 const watching = new Map();
@@ -707,8 +710,10 @@ function light(id, name, on) {
   const was = lit.get(key);
   if (was !== undefined) clearTimeout(was.off);
   lit.delete(key);
-  for (const one of shown.get(id)?.keys.get(name) ?? []) one.classList.toggle("gp-lit", on);
   if (on) lit.set(key, { since: Date.now(), off: setTimeout(() => light(id, name, false), litForMs) });
+  const keys = shown.get(id)?.keys;
+  const stays = (/** @type {Element} */ one) => [...(keys ?? [])].some(([other, all]) => lit.has(`${id} ${other}`) && all.includes(one));
+  for (const one of keys?.get(name) ?? []) one.classList.toggle("gp-lit", stays(one));
 }
 
 /**
@@ -976,41 +981,123 @@ function closeButton(back = false) {
   if (lastReply !== null) showGadgets(lastReply, Date.now());
 }
 
+const savedSet = (/** @type {Editing} */ mine, /** @type {string} */ name) => mine.saved.get(name) ?? mine.gadget.buttons[name] ?? {};
+const usualSet = (/** @type {Editing} */ mine, /** @type {string} */ name) => mine.gadget.defaults[name];
+const field = (/** @type {string} */ id) => /** @type {HTMLSelectElement | HTMLInputElement} */ (part(id));
+
+/** @returns {Draft} */
+function picked() {
+  const of = (/** @type {"press" | "hold"} */ how) => ({ move: field(`gadgets-${how}`).value, choice: field(`gadgets-${how}-choice`).value, number: field(`gadgets-${how}-number`).value });
+  return { press: of("press"), hold: of("hold"), turn: field("gadgets-turn").value };
+}
+
+/**
+ * @param {Draft} draft
+ * @param {ButtonSet} set
+ * @returns {boolean}
+ */
+function differs(draft, set) {
+  if (draft.turn !== (set.turn?.move ?? "")) return true;
+  return /** @type {const} */ (["press", "hold"]).some((how) => {
+    const [now, was] = [draft[how], set[how]];
+    if (now.move !== (was?.move ?? "")) return true;
+    return typeof was?.with === "string" ? now.choice !== was.with : typeof was?.with === "number" && now.number.trim() !== String(was.with);
+  });
+}
+
+/**
+ * @param {Editing} mine
+ */
+function keepDraft(mine) {
+  const now = picked();
+  if (differs(now, savedSet(mine, mine.button))) mine.drafts.set(mine.button, now);
+  else mine.drafts.delete(mine.button);
+}
+
+function sayDrafts() {
+  if (editing === null) return;
+  keepDraft(editing);
+  for (const one of part("gadgets-ways").children) {
+    const way = /** @type {HTMLElement} */ (one).dataset.way ?? "";
+    const waits = editing.drafts.has(way);
+    one.classList.toggle("gg-unsaved", waits);
+    one.setAttribute("aria-label", `${nameOn(editing.gadget, way)}${waits ? ", not saved yet" : ""}`);
+  }
+}
+
+/**
+ * @param {Editing} mine
+ */
+function fillForm(mine) {
+  const { gadget, button: name } = mine;
+  const set = savedSet(mine, name);
+  const usual = usualSet(mine, name);
+  const draft = mine.drafts.get(name);
+  const menu = gadget.inMenu[name];
+  const changed = mine.saved.has(name) ? !sameSet(set, usual) : gadget.changed.includes(name);
+  part("gadgets-form-title").textContent = nameOn(gadget, name);
+  part("gadgets-turn-row").hidden = !isDial(name) && set.turn === undefined;
+  part("gadgets-hold-row").hidden = isTag(name);
+  part("gadgets-press-label").textContent = isTag(name) ? "Tapped" : "Pressed";
+  fillMoves(/** @type {HTMLSelectElement} */ (part("gadgets-turn")), "turn", set.turn);
+  if (draft !== undefined) field("gadgets-turn").value = draft.turn;
+  part("gadgets-form-status").textContent = "";
+  part("gadgets-usual").textContent = `${changed ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
+  part("gadgets-one-default").hidden = !changed;
+  for (const how of /** @type {const} */ (["press", "hold"])) {
+    fillMoves(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)), how, set[how]);
+    if (draft === undefined) showWith(how, set[how]?.with);
+    else {
+      field(`gadgets-${how}`).value = draft[how].move;
+      showWith(how, draft[how].choice === "" ? undefined : draft[how].choice);
+      if (draft[how].number !== "") field(`gadgets-${how}-number`).value = draft[how].number;
+    }
+  }
+  fillWays(mine);
+  sayDrafts();
+}
+
+/**
+ * @param {Editing} mine
+ * @param {string} name
+ */
+function switchWay(mine, name) {
+  keepDraft(mine);
+  mark(false);
+  mine.button = name;
+  fillForm(mine);
+  placeForm(mine.gadget, name);
+}
+
+const sayBusy = (/** @type {boolean} */ busy) => {
+  for (const one of [part("gadgets-save"), part("gadgets-one-default")]) /** @type {HTMLButtonElement} */ (one).disabled = busy;
+};
+
 /**
  * @param {Gadget} gadget
  * @param {string} name
  */
 async function openButton(gadget, name) {
-  const again = editing !== null && cardId(editing.gadget) === cardId(gadget) && editing.button === name;
-  closeButton(again);
-  if (again) return;
+  if (editing !== null && cardId(editing.gadget) === cardId(gadget) && editing.ways.includes(name)) {
+    if (editing.button === name) closeButton(true);
+    else switchWay(editing, name);
+    return;
+  }
+  closeButton();
   gadget = gadgets.flatMap(cardsOf).find((one) => cardId(one) === cardId(gadget)) ?? gadget;
-  editing = { gadget, button: name };
-  const set = gadget.buttons[name];
-  const usual = gadget.defaults[name];
-  const menu = gadget.inMenu[name];
-  part("gadgets-form-title").textContent = nameOn(gadget, name);
-  fillWays(gadget, name);
-  part("gadgets-turn-row").hidden = !isDial(name) && set?.turn === undefined;
-  part("gadgets-hold-row").hidden = isTag(name);
-  part("gadgets-press-label").textContent = isTag(name) ? "Tapped" : "Pressed";
-  fillMoves(/** @type {HTMLSelectElement} */ (part("gadgets-turn")), "turn", set?.turn);
+  const ways = cellsOf([...listedButtons(gadget), ...spareButtons(gadget)]).find((cell) => cell.buttons.includes(name))?.buttons ?? [name];
+  /** @type {Editing} */
+  const mine = { gadget, button: name, ways, drafts: new Map(), saved: new Map(), busy: false };
+  editing = mine;
   if (choices.playlists === null) {
     playlistsSay = "";
     playlistsAt = Number.NEGATIVE_INFINITY;
   }
-  part("gadgets-form-status").textContent = "";
-  /** @type {HTMLButtonElement} */ (part("gadgets-save")).disabled = false;
-  part("gadgets-usual").textContent = `${gadget.changed.includes(name) ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
-  part("gadgets-one-default").hidden = !gadget.changed.includes(name);
-  for (const how of /** @type {const} */ (["press", "hold"])) {
-    fillMoves(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)), how, set?.[how]);
-    showWith(how, set?.[how]?.with);
-  }
+  sayBusy(false);
+  fillForm(mine);
   placeForm(gadget, name);
   await loadChoices();
-  if (editing === null || cardId(editing.gadget) !== cardId(gadget) || editing.button !== name) return;
-  listCame(["page", "scene"]);
+  if (editing === mine) listCame(["page", "scene"]);
 }
 
 /**
@@ -1037,13 +1124,14 @@ function placeForm(gadget, name) {
  */
 function listCame(takes) {
   if (editing === null) return;
-  const set = editing.gadget.buttons[editing.button];
+  const set = savedSet(editing, editing.button);
   for (const how of /** @type {const} */ (["press", "hold"])) {
     const move = moves.find((one) => one.id === /** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)).value);
     if (move?.takes === undefined || !takes.includes(move.takes)) continue;
     const held = /** @type {HTMLSelectElement} */ (part(`gadgets-${how}-choice`)).value;
-    showWith(how, held !== "" ? held : set?.[how]?.move === move.id ? set[how]?.with : undefined);
+    showWith(how, held !== "" ? held : set[how]?.move === move.id ? set[how]?.with : undefined);
   }
+  sayDrafts();
 }
 
 /**
@@ -1129,21 +1217,73 @@ async function act(...asked) {
 }
 
 /**
- * @param {NonNullable<typeof editing>} mine
- * @param {string} method
- * @param {string} failed
- * @param {object} [body]
- * @returns {Promise<boolean>}
+ * @param {Editing} mine
+ * @param {string} name
+ * @param {Draft} draft
+ * @returns {ButtonSet | string}
  */
-async function sendButton(mine, method, failed, body) {
-  const line = made("p", "");
-  const done = await change(method, buttonsAt(mine.gadget, mine.button), line, failed, body);
-  const here = editing === mine;
-  if (done === null) {
-    const text = line.textContent ?? "";
-    part(here ? "gadgets-form-status" : "gadgets-status").textContent = here ? text : `${nameOn(mine.gadget, mine.button)} on ${mine.gadget.name}: ${text}`;
-  } else if (here) closeButton(true);
-  return done !== null;
+function setFrom(mine, name, draft) {
+  /** @type {ButtonSet} */
+  const set = {};
+  for (const how of /** @type {const} */ (["press", "hold"])) {
+    const ref = refFrom(draft[how].move, draft[how].choice, draft[how].number, offered(moves, never, how, mine.gadget.kind, name));
+    if (typeof ref === "string") return ref;
+    if (ref !== null) set[how] = ref;
+  }
+  const turn = refFrom(draft.turn, "", "", offered(moves, never, "dial", mine.gadget.kind).map((move) => ({ ...move, takes: undefined })));
+  if (typeof turn === "string") return turn;
+  return turn === null ? set : { ...set, turn };
+}
+
+/**
+ * @param {Editing} mine
+ * @param {{ name: string, set: ButtonSet, draft?: Draft }[]} list
+ * @param {string} failed
+ * @returns {Promise<{ done: string[], late: string[] }>}
+ */
+async function sendButtons(mine, list, failed) {
+  const { gadget } = mine;
+  mine.busy = true;
+  sayBusy(true);
+  /** @type {string[]} */
+  const done = [];
+  /** @type {{ name: string, text: string }[]} */
+  const refused = [];
+  for (const { name, set, draft } of list) {
+    const line = made("p", "");
+    const usual = sameSet(set, usualSet(mine, name));
+    const reply = await change(usual ? "DELETE" : "PUT", buttonsAt(gadget, name), line, failed, usual ? undefined : set);
+    if (reply === null) {
+      refused.push({ name, text: line.textContent ?? "" });
+      continue;
+    }
+    done.push(name);
+    if (editing === mine) keepDraft(mine);
+    const kept = mine.drafts.get(name);
+    mine.saved.set(name, set);
+    if (draft === undefined || kept === undefined || JSON.stringify(kept) === JSON.stringify(draft)) mine.drafts.delete(name);
+  }
+  mine.busy = false;
+  if (editing === null || editing === mine) sayBusy(false);
+  if (editing !== mine) return { done, late: refused.map(({ name, text }) => `${nameOn(gadget, name)} on ${gadget.name}: ${text}`) };
+  if (refused.length === 0 && mine.drafts.size === 0) {
+    closeButton(true);
+    return { done, late: [] };
+  }
+  if (!mine.drafts.has(mine.button)) fillForm(mine);
+  sayDrafts();
+  part("gadgets-form-status").textContent = list.length === 1 ? (refused[0]?.text ?? "") : [...(done.length > 0 ? [`Saved: ${done.map((name) => nameOn(gadget, name)).join(", ")}.`] : []), ...refused.map(({ name, text }) => `${nameOn(gadget, name)}: ${text}`)].join(" ");
+  return { done, late: [] };
+}
+
+/**
+ * @param {{ done: string[], late: string[] }} got
+ * @param {(name: string) => string} words
+ */
+async function sayDone({ done, late }, words) {
+  const text = [...done.map(words), ...late].join(" ");
+  if (text !== "") part("gadgets-status").textContent = text;
+  if (done.length > 0) await loadGadgets();
 }
 
 /**
@@ -1151,42 +1291,31 @@ async function sendButton(mine, method, failed, body) {
  */
 async function saveButton(event) {
   event.preventDefault();
-  if (editing === null) return;
+  if (editing === null || editing.busy) return;
   const mine = editing;
-  const { gadget, button: name } = mine;
-  const status = part("gadgets-form-status");
-  /** @type {ButtonSet} */
-  const set = {};
-  for (const how of /** @type {const} */ (["press", "hold"])) {
-    const ref = refFrom(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)).value, /** @type {HTMLSelectElement} */ (part(`gadgets-${how}-choice`)).value, /** @type {HTMLInputElement} */ (part(`gadgets-${how}-number`)).value, offered(moves, never, how, gadget.kind, name));
-    if (typeof ref === "string") {
-      status.textContent = ref;
+  keepDraft(mine);
+  const waiting = mine.ways.filter((name) => mine.drafts.has(name));
+  /** @type {{ name: string, set: ButtonSet, draft: Draft }[]} */
+  const list = [];
+  for (const name of waiting.length > 0 ? waiting : [mine.button]) {
+    const draft = mine.drafts.get(name) ?? picked();
+    const set = setFrom(mine, name, draft);
+    if (typeof set === "string") {
+      if (name !== mine.button) switchWay(mine, name);
+      part("gadgets-form-status").textContent = set;
       return;
     }
-    if (ref !== null) set[how] = ref;
+    list.push({ name, set, draft });
   }
-  const turn = part("gadgets-turn-row").hidden ? null : refFrom(/** @type {HTMLSelectElement} */ (part("gadgets-turn")).value, "", "", offered(moves, never, "dial", gadget.kind).map((move) => ({ ...move, takes: undefined })));
-  if (typeof turn === "string") {
-    status.textContent = turn;
-    return;
-  }
-  if (turn !== null) set.turn = turn;
-  const go = /** @type {HTMLButtonElement} */ (part("gadgets-save"));
-  go.disabled = true;
-  const done = sameSet(set, gadget.defaults[name]) ? await sendButton(mine, "DELETE", "Couldn't save it") : await sendButton(mine, "PUT", "Couldn't save it", set);
-  if (editing === null || editing === mine) go.disabled = false;
-  if (!done) return;
-  part("gadgets-status").textContent = `${nameOn(gadget, name)} on ${gadget.name}: ${setWords(set, moves, choices)}.`;
-  await loadGadgets();
+  const { gadget } = mine;
+  await sayDone(await sendButtons(mine, list, "Couldn't save it"), (name) => `${nameOn(gadget, name)} on ${gadget.name}: ${setWords(list.find((one) => one.name === name)?.set, moves, choices)}.`);
 }
 
 async function oneToDefault() {
-  if (editing === null) return;
+  if (editing === null || editing.busy) return;
   const mine = editing;
   const { gadget, button: name } = mine;
-  if (!(await sendButton(mine, "DELETE", "Couldn't put it back"))) return;
-  part("gadgets-status").textContent = `${nameOn(gadget, name)} on ${gadget.name} is back to its default: ${setWords(gadget.defaults[name], moves, choices)}.`;
-  await loadGadgets();
+  await sayDone(await sendButtons(mine, [{ name, set: usualSet(mine, name) ?? {} }], "Couldn't put it back"), () => `${nameOn(gadget, name)} on ${gadget.name} is back to its default: ${setWords(gadget.defaults[name], moves, choices)}.`);
 }
 
 /**
@@ -1521,22 +1650,21 @@ async function openCell(gadget, cell) {
 }
 
 /**
- * @param {Gadget} gadget
- * @param {string} name
+ * @param {Editing} mine
  */
-function fillWays(gadget, name) {
-  const cell = cellsOf([...listedButtons(gadget), ...spareButtons(gadget)]).find((one) => one.buttons.includes(name));
+function fillWays(mine) {
+  const { gadget, button: name, ways } = mine;
   const box = part("gadgets-ways");
-  const many = cell !== undefined && cell.buttons.length > 1;
+  const many = ways.length > 1;
   box.hidden = !many;
-  box.replaceChildren(...(many ? cell.buttons : []).map((button) => {
-    const one = made("button", gadget.buttons[button] === undefined || setWords(gadget.buttons[button], moves, choices) === nothingSays ? "gg-way gg-idle" : "gg-way", wayOf(button));
+  box.replaceChildren(...(many ? ways : []).map((button) => {
+    const one = made("button", setWords(savedSet(mine, button), moves, choices) === nothingSays ? "gg-way gg-idle" : "gg-way", wayOf(button));
     one.type = "button";
-    one.setAttribute("aria-label", nameOn(gadget, button));
+    one.dataset.way = button;
     one.setAttribute("aria-pressed", String(button === name));
     one.addEventListener("click", () => {
-      if (editing?.button === button) return;
-      void openButton(gadget, button);
+      if (mine.button === button) return;
+      switchWay(mine, button);
       /** @type {HTMLElement | undefined} */ ([...box.children].find((other) => other.getAttribute("aria-pressed") === "true"))?.focus({ preventScroll: true });
     });
     return one;
@@ -1888,6 +2016,7 @@ export function showGadgetsCard(opener, readAgain, sensors = false) {
     find: (id) => gadgets.find((gadget) => gadget.id === id) ?? null,
   });
   part("gadgets-form").addEventListener("submit", (event) => void saveButton(/** @type {SubmitEvent} */ (event)));
+  for (const type of ["change", "input"]) part("gadgets-form").addEventListener(type, sayDrafts);
   part("gadgets-form-shut").addEventListener("click", () => closeButton(true));
   const sets = ["gadgets-bluetooth", "gadgets-menu"].map((id) => /** @type {HTMLDetailsElement} */ (part(id)));
   for (const set of sets) set.addEventListener("toggle", () => {

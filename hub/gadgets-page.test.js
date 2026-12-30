@@ -284,6 +284,133 @@ test("a joystick is one cell; its box picks each way and the press in by a butto
   assert.equal(page.shown("gadgets-ways"), false, "a button on its own has no ways to pick");
 });
 
+const joystick = { ...sofa, buttons: { ...buttons, ...steering } };
+const wayAt = (/** @type {Page} */ page, /** @type {number} */ at) => page.byId("gadgets-ways").children[at];
+const pickMove = async (/** @type {Page} */ page, /** @type {string} */ move) => {
+  page.byId("gadgets-press").value = move;
+  page.byId("gadgets-press").dispatchEvent(pageEvent("change"));
+  await page.settle();
+};
+const sent = (/** @type {Page} */ page) => page.asks.filter((one) => one.method === "PUT" || one.method === "DELETE").map((one) => `${one.method} ${one.path.split("/").at(-1)} ${one.body === null || one.body === undefined ? "" : JSON.stringify(one.body)}`);
+const unsaved = (/** @type {Page} */ page) => page.byId("gadgets-ways").children.filter((/** @type {any} */ one) => one.classList.contains("gg-unsaved")).map((/** @type {any} */ one) => one.getAttribute("aria-label"));
+
+test("a stick's unsaved picks are kept and marked as he looks at its other ways, and Save sends every one, in turn", async () => {
+  const page = await opened([joystick]);
+  await page.click(cell(row(page), "Joystick"));
+  await pickMove(page, "home");
+  assert.deepEqual(unsaved(page), ["Joystick up, not saved yet"], "marked as soon as it's picked");
+  await page.click(wayAt(page, 1));
+  await pickMove(page, "close");
+  await page.click(row(page).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith("Joystick up:")));
+  assert.deepEqual([page.text("gadgets-form-title"), page.byId("gadgets-press").value, unsaved(page)], ["Joystick up", "home", ["Joystick up, not saved yet", "Joystick down, not saved yet"]]);
+  await page.click(wayAt(page, 2));
+  assert.equal(page.byId("gadgets-press").value, "menu-left");
+  const late = [held(), held()];
+  page.replies["PUT /api/gadgets/controller-1/buttons/up"] = late[0].reply;
+  page.replies["PUT /api/gadgets/controller-1/buttons/down"] = late[1].reply;
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([sent(page), page.byId("gadgets-save").disabled], [['PUT up {"press":{"move":"home"}}'], true], "one after another, and a second Save waits");
+  late[0].answer(200, {});
+  await page.settle();
+  assert.deepEqual([sent(page).slice(1), page.shown("gadgets-form")], [['PUT down {"press":{"move":"close"}}'], true]);
+  late[1].answer(200, {});
+  await page.settle();
+  assert.deepEqual([page.shown("gadgets-form"), page.text("gadgets-status")], [false, "Joystick up on Sofa controller: Home. Joystick down on Sofa controller: Back."]);
+  await page.click(cell(row(page), "Joystick"));
+  assert.deepEqual([unsaved(page), page.byId("gadgets-press").value], [[], "menu-up"], "nothing is left over once the form has shut");
+});
+
+test("when one of a stick's ways won't save, the rest still do, it says which, and its pick stays to be sent again", async () => {
+  const page = await opened([joystick]);
+  await page.click(cell(row(page), "Joystick"));
+  await pickMove(page, "home");
+  await page.click(wayAt(page, 1));
+  await pickMove(page, "close");
+  page.replies["PUT /api/gadgets/controller-1/buttons/up"] = () => new Response(JSON.stringify({ error: "made up" }), { status: 500 });
+  page.replies["PUT /api/gadgets/controller-1/buttons/down"] = {};
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.shown("gadgets-form"), page.text("gadgets-form-status"), unsaved(page), page.byId("gadgets-press").value], [true, "Saved: Joystick down. Joystick up: Couldn't save it: made up.", ["Joystick up, not saved yet"], "close"]);
+  await page.click(wayAt(page, 0));
+  assert.equal(page.byId("gadgets-press").value, "home");
+  page.replies["PUT /api/gadgets/controller-1/buttons/up"] = {};
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.shown("gadgets-form"), sent(page).map((one) => one.split(" ")[1])], [false, ["up", "down", "up"]], "only what's left is sent again");
+});
+
+test("saves for a stick that land after he's opened another button leave that form alone, and say beside the list what went and what didn't", async () => {
+  const page = await opened([joystick]);
+  await page.click(cell(row(page), "Joystick"));
+  await pickMove(page, "home");
+  await page.click(wayAt(page, 1));
+  await pickMove(page, "close");
+  const late = held();
+  page.replies["PUT /api/gadgets/controller-1/buttons/up"] = late.reply;
+  page.replies["PUT /api/gadgets/controller-1/buttons/down"] = () => new Response(JSON.stringify({ error: "made up" }), { status: 500 });
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  await page.click(cell(row(page), "Top button (A)"));
+  await pickMove(page, "close");
+  late.answer(200, {});
+  await page.settle();
+  assert.deepEqual([page.text("gadgets-form-title"), page.byId("gadgets-press").value, page.text("gadgets-form-status"), page.byId("gadgets-save").disabled], ["Top button (A)", "close", "", false]);
+  assert.equal(page.text("gadgets-status"), "Joystick up on Sofa controller: Home. Joystick down on Sofa controller: Couldn't save it: made up.");
+});
+
+test("a pick changed while its save is on its way isn't lost, one way's Back to default keeps the others' picks, and guests shut the box with nothing of it left", async () => {
+  const page = await opened([{ ...joystick, changed: ["down"], defaults: { ...joystick.defaults, down: button("home") } }]);
+  await page.click(cell(row(page), "Joystick"));
+  await pickMove(page, "home");
+  const late = held();
+  page.replies["PUT /api/gadgets/controller-1/buttons/up"] = late.reply;
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  await pickMove(page, "close");
+  late.answer(200, {});
+  await page.settle();
+  assert.deepEqual([page.shown("gadgets-form"), page.byId("gadgets-press").value, unsaved(page)], [true, "close", ["Joystick up, not saved yet"]]);
+  await page.click(wayAt(page, 1));
+  page.replies["DELETE /api/gadgets/controller-1/buttons/down"] = {};
+  await page.click("gadgets-one-default");
+  assert.deepEqual([page.shown("gadgets-form"), page.byId("gadgets-press").value, page.shown("gadgets-one-default"), unsaved(page)], [true, "home", false, ["Joystick up, not saved yet"]]);
+  page.replies["/api/gadgets"] = { guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null };
+  await page.pass(6_000);
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [joystick] };
+  await page.pass(6_000);
+  assert.equal(page.byId("gadgets-form").hidden, true);
+  await page.click(cell(row(page), "Joystick"));
+  assert.deepEqual([unsaved(page), page.byId("gadgets-press").value], [[], "menu-up"]);
+});
+
+test("a stick's cell stays lit while any of its ways is still held", async () => {
+  /** @type {((reply: Response) => void)[]} */
+  const waiting = [];
+  const page = await openPage({ replies: { ...pageReplies(), "/api/gadgets": { ...fromTheApi, gadgets: [joystick] }, "/api/gadgets/pico": kinds, "/api/gadgets/controller-1/live": () => new Promise((done) => waiting.push(done)) } });
+  await page.open("gadgets");
+  await page.pass(1_600);
+  let seq = 1;
+  const answer = async (/** @type {[string, string][]} */ ...presses) => {
+    const heard = presses.map(([name, action]) => ({ seq: ++seq, button: name, action, at }));
+    waiting.shift()?.(new Response(JSON.stringify({ seq, presses: heard, heardAt: at }), { status: 200 }));
+    await page.settle();
+    await page.pass(200);
+  };
+  await answer();
+  await answer(["up", "down"], ["right", "down"]);
+  const lit = () => [cell(row(page), "Joystick").classList.contains("gp-lit"), row(page).querySelectorAll(".gp-key.gp-lit").length];
+  assert.deepEqual(lit(), [true, 2]);
+  await answer(["up", "up"]);
+  await page.pass(300, 50);
+  assert.deepEqual(lit(), [true, 1]);
+  await answer(["right", "up"]);
+  await page.pass(300, 50);
+  assert.deepEqual(lit(), [false, 0]);
+});
+
 test("a joystick set to mixed things says how many, a button's cap stands in for its name with the whole name still there to be read out, and a hold is on a line of its own", async () => {
   const page = await opened([{ ...sofa, buttons: { ...buttons, ...steering, left: button("home"), a: { press: { move: "home" }, hold: { move: "close" } } } }]);
   assert.deepEqual(partsOf(cell(row(page), "Joystick")), ["Joystick", "4 things", null]);
