@@ -286,6 +286,8 @@ by_hand() {
     echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
   elif [ "$1" = host/patches.sh ]; then
     echo "  $1: nothing to install or do. The next batch goes in with the new one"
+  elif [ "$1" = host/restore.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder to try a whole restore: sudo bash host/restore.sh try"
   elif [ "$1" = host/look.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh"
   elif [ "$1" = host/old-builds.sh ]; then
