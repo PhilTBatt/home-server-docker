@@ -1,5 +1,5 @@
 // @ts-check
-import { addFrom, clipAddress, failedWords, gettingWords, hearFrom, isVoicePage, keptOrder, lookingWords, newVoicesWords, noVoicesWords, onSlider, sliderWords, troubleSays, usedWords, useOf, voiceView } from "./voice-view.js";
+import { addFrom, clipAddress, failedWords, gettingWords, hearFrom, isVoicePage, keptOrder, lookingWords, newVoicesWords, noVoicesWords, onSlider, sliderWords, troubleSays, usedWords, useOf, voiceTile, voiceView } from "./voice-view.js";
 
 /** @typedef {import("./voice-view.js").VoicePage} VoicePage */
 /** @typedef {import("./voice-view.js").Voice} Voice */
@@ -218,6 +218,8 @@ export function createVoiceCard(byId, changed) {
     slider.setAttribute("aria-valuetext", sliderWords(Number(slider.value)));
   }
 
+  let told = "";
+
   function draw() {
     if (page === null) return;
     const view = voiceView(page);
@@ -239,6 +241,10 @@ export function createVoiceCard(byId, changed) {
     words.hidden = view.words === null;
     fill(wordList, wordRows, (view.words ?? []).map((one) => ({ key: JSON.stringify([one.word, one.said]), make: () => wordRow(one) })));
     section.hidden = false;
+    const now = JSON.stringify(voiceTile(page));
+    if (now === told) return;
+    told = now;
+    changed();
   }
 
   /** @returns {Promise<VoicePage | null>} */
@@ -284,9 +290,7 @@ export function createVoiceCard(byId, changed) {
     const before = acts;
     const reply = await read();
     if (reply === null) return;
-    const first = page === null;
     if (acts === before && !pressing) drawStill(reply);
-    if (first) changed();
     if (reply.looking) await follow();
   }
 
@@ -329,6 +333,7 @@ export function createVoiceCard(byId, changed) {
   return {
     section,
     there: () => page !== null,
+    tile: () => voiceTile(page),
     load,
   };
 }

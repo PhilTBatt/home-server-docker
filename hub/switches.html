@@ -11,33 +11,32 @@
   </head>
   <body class="switches-page">
     <header class="page-top"><a class="page-back" href="/#settings" aria-label="Back to the hub"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a><h1>Switches</h1></header>
-    <p class="small">Every switch in one place. Keys and passwords are never shown.</p>
     <p id="switches-message" aria-live="polite">Loading...</p>
     <p id="switches-flip-status" class="switches-flip-status" role="status" hidden></p>
 
     <div id="switches-all" hidden>
-      <p id="switches-how" class="small"></p>
-      <label class="switches-search" for="switches-query">Search every switch
-        <input id="switches-query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="trains, wall, reminders...">
-      </label>
-      <div class="switches-only" role="group" aria-label="Which switches to show">
-        <button id="switches-only-all" type="button" aria-pressed="true">All</button>
-        <button id="switches-only-on" type="button" aria-pressed="false">On</button>
-        <button id="switches-only-off" type="button" aria-pressed="false">Off</button>
+      <details class="fold page-help">
+        <summary><span class="fold-words"><span id="switches-hub-count" class="fold-name"></span><span class="page-help-ask">How to change one</span></span></summary>
+        <p id="switches-how" class="small"></p>
+        <p class="small">Keys and passwords are never shown.</p>
+      </details>
+      <div class="page-find">
+        <label class="unseen" for="switches-query">Search every switch</label>
+        <input id="switches-query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="Search switches">
+        <div class="switches-only" role="group" aria-label="Which switches to show">
+          <button id="switches-only-all" type="button" aria-pressed="true">All</button>
+          <button id="switches-only-on" type="button" aria-pressed="false">On</button>
+          <button id="switches-only-off" type="button" aria-pressed="false">Off</button>
+        </div>
       </div>
       <p id="switches-found" class="small" aria-live="polite"></p>
+      <div id="switches-hub" class="page-tiles"></div>
 
-      <section class="card" aria-labelledby="switches-hub-heading">
-        <h2 id="switches-hub-heading" class="card-label">The hub's switches</h2>
-        <p id="switches-hub-count" class="small"></p>
-        <div id="switches-hub"></div>
-      </section>
-
-      <section class="card" aria-labelledby="switches-jarvis-heading">
-        <h2 id="switches-jarvis-heading" class="card-label">Jarvis's switches</h2>
+      <section aria-labelledby="switches-jarvis-heading">
+        <h2 id="switches-jarvis-heading" class="page-label">Jarvis's switches</h2>
         <p id="switches-jarvis-count" class="small"></p>
         <p id="switches-jarvis-only" class="small" hidden>Jarvis's switches are only shown here. To change one, set it in his settings file on the server, then restart him.</p>
-        <div id="switches-jarvis"></div>
+        <div id="switches-jarvis" class="page-tiles"></div>
       </section>
     </div>
 

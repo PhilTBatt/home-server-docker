@@ -16,6 +16,7 @@ const clip = "0123456789abcdef";
 async function opened(replies = {}, hash = "") {
   const rig = await openPage({ html, script: "settings.js", hash, replies: { "/api/settings/general": general, "/api/voice": known(), ...replies } });
   const card = () => rig.page.querySelector("#voice-card");
+  rig.page.querySelectorAll("#settings-groups .page-tile").find((one) => one.textContent.startsWith("His voice"))?.click();
   const buttons = (/** @type {string} */ text) => (card()?.querySelectorAll("button") ?? []).filter((one) => one.textContent === text);
   const rows = () => (card()?.querySelectorAll("#voice-list li") ?? []).map((one) => one.textContent);
   const type = (/** @type {string} */ id, /** @type {string} */ text) => {
@@ -27,7 +28,7 @@ async function opened(replies = {}, hash = "") {
 
 test("the card is straight after Sound, with the month's use, his designed voice first, In use where the button would be, and names only ever as text", async () => {
   const { page, card, rows, text, buttons } = await opened();
-  assert.deepEqual(page.querySelectorAll("#settings-groups > section").map((one) => one.querySelector("h2")?.textContent), ["Sound", "His voice", "Your day"]);
+  assert.deepEqual(page.querySelectorAll("#settings-groups .page-tile-name").map((one) => one.textContent), ["Sound", "His voice", "Your day"]);
   assert.equal(text("voice-used"), "12,300 of 140,000 characters this month, about $0.49");
   assert.deepEqual(rows(), ["The ButlerDry and calmPlayIn use", "<b>Second</b> tryPlayUse this one"]);
   assert.equal(card()?.querySelectorAll("#voice-list b").length, 0);
@@ -36,11 +37,31 @@ test("the card is straight after Sound, with the month's use, his designed voice
   assert.match(card()?.querySelector("#voice-word-list")?.textContent ?? "", /^Cholmondeley, said chumley/);
 });
 
+test("his tile says which voice he has, and any trouble, without being opened", async () => {
+  const tile = async (/** @type {unknown} */ reply) => {
+    const { page } = await opened({ "/api/voice": reply });
+    const one = page.querySelectorAll(".page-tile").find((each) => each.textContent.startsWith("His voice"));
+    return [one?.querySelector(".page-tile-line")?.textContent, one?.classList.contains("is-marked")];
+  };
+  assert.deepEqual(await tile(known()), ["The Butler", false]);
+  assert.deepEqual(await tile(known({ trouble: "key" })), ["Using his spare voice", true]);
+  assert.deepEqual(await tile(known({ token: false })), ["Needs his own key", true]);
+  assert.deepEqual(await tile(known({ jarvis: false })), ["Jarvis isn't running", true]);
+  assert.deepEqual(await tile(known({ engine: "kokoro" })), ["Who he sounds like", false]);
+  const later = await opened({ "/api/voice": known() });
+  later.byId("voice-word").focus();
+  later.replies["/api/voice"] = known({ trouble: "limit" });
+  /** @type {any} */ (globalThis).document.dispatchEvent({ type: "visibilitychange" });
+  await later.settle();
+  assert.match(later.page.querySelectorAll(".page-tile")[1].textContent, /Using his spare voice/);
+  assert.equal(later.page.activeElement?.id, "voice-word", "the tile changing doesn't take him out of the box he's typing in");
+});
+
 test("the card isn't there with an older hub, in guest mode, with an answer it can't read or with the hub away, and the rest of the page still is", async () => {
   for (const reply of [replied(404, { error: "Route GET:/voice not found" }), replied(409, { error: "guest" }), { state: "known" }, offline]) {
     const { page, card, text } = await opened({ "/api/voice": reply });
     assert.equal(card() === null, true);
-    assert.equal(page.querySelectorAll("#settings-groups > section").length, 2);
+    assert.equal(page.querySelectorAll("#settings-groups .page-tile").length, 2);
     assert.equal(text("settings-message"), "");
   }
 });

@@ -2,7 +2,8 @@
 import { followGuests } from "./guests-come.js";
 import { endAsks } from "./ask-ends.js";
 import { findIn, loadWords } from "./settings-view.js";
-import { applyAsk, askedBeforeWords, askScrollWords, askWords, barWords, canApply, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, restoredWaiting, runFlip, sameChanges, shownGroups, toggledWaiting, unreadable, valueWords, whyWords } from "./switches-view.js";
+import { drawTiles } from "./page-tiles.js";
+import { applyAsk, askedBeforeWords, askScrollWords, barWords, canApply, categoryIcon, changesOf, checkRowOf, checkRowWords, countWords, createFlipGate, cutAfter, flipPollMs, flipWords, groupWords, hiddenWaitingWords, howWords, isSettingsPage, jarvisCountWords, keptWaiting, keyNamer, markWords, queryOf, runCheck, putBackSays, restoredWaiting, runFlip, sameChanges, sharedWhy, sharedWhyWords, shownGroups, stateWords, toggledWaiting, unreadable, whyWords } from "./switches-view.js";
 
 /** @typedef {import("./switches-view.js").SettingsPage} SettingsPage */
 /** @typedef {import("./switches-view.js").ShownGroup} ShownGroup */
@@ -51,7 +52,9 @@ let page = null;
 /** @type {"all" | "on" | "off"} */
 let only = "all";
 /** @type {Set<string>} */
-const opened = new Set();
+const openedHub = new Set();
+/** @type {Set<string>} */
+const openedJarvis = new Set();
 const gate = createFlipGate();
 /** @type {SettingRow[]} */
 let waiting = [];
@@ -104,61 +107,66 @@ function made(tag, className, text) {
 }
 
 /**
+ * @param {SettingRow} row
+ * @param {boolean} marked
+ * @returns {HTMLButtonElement}
+ */
+function flipButton(row, marked) {
+  const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", ""));
+  button.type = "button";
+  button.dataset.at = `switch ${row.key}`;
+  button.setAttribute("role", "switch");
+  button.setAttribute("aria-checked", String(row.on !== marked));
+  button.setAttribute("aria-label", row.name);
+  button.disabled = gate.busy() || (!marked && toggledWaiting(waiting, row) === waiting);
+  button.addEventListener("click", () => mark(row));
+  return button;
+}
+
+/**
+ * @param {SettingRow} row
+ * @param {string} shared
+ * @returns {HTMLElement}
+ */
+function drawRow(row, shared) {
+  const item = document.createElement("li");
+  item.className = row.on ? "switches-row is-on" : "switches-row";
+  const words = document.createElement("div");
+  words.append(made("span", "switches-name", row.name));
+  const tapping = page !== null && page.tapping && row.tap;
+  if (!tapping) words.append(made("span", "switches-key small", row.key));
+  const flip = tapping ? "" : flipWords(row);
+  if (flip !== "") words.append(made("span", "switches-flip small", flip));
+  const marked = waiting.some((one) => one.key === row.key);
+  if (tapping && marked) {
+    item.classList.add("is-waiting");
+    words.append(made("span", "switches-mark", markWords(row)));
+    const stuck = checkRowOf(check, row.key);
+    if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row, keyNamer(page))));
+  }
+  const why = page === null ? "" : whyWords(page, row);
+  if (why !== "" && why !== shared) words.append(made("span", "switches-why small", why));
+  item.append(words, tapping ? flipButton(row, marked) : made("span", "switches-value", stateWords(row)));
+  return item;
+}
+
+/**
  * @param {HTMLElement} list
  * @param {ShownGroup[]} groups
  * @param {boolean} narrowed
  * @param {{ id: string, rows: SettingRow[] }[]} whole
  */
 function draw(list, groups, narrowed, whole) {
-  list.replaceChildren(
-    ...groups.map((group) => {
-      const mine = `${list.id} ${group.id}`;
-      const details = document.createElement("details");
-      details.className = "switches-group";
-      details.open = narrowed || opened.has(mine);
-      if (!narrowed) {
-        details.addEventListener("toggle", () => {
-          if (details.open) opened.add(mine);
-          else opened.delete(mine);
-        });
-      }
-      const summary = document.createElement("summary");
-      const every = whole.find((one) => one.id === group.id)?.rows ?? group.rows;
-      const marks = waiting.filter((one) => every.some((row) => row.key === one.key)).length;
-      summary.append(made("span", "switches-group-name", group.name), made("span", "switches-group-count small", groupWords(group, narrowed, marks)));
-      const about = made("p", "small", group.about);
-      const rows = document.createElement("ul");
-      rows.className = "switches-rows";
-      rows.append(
-        ...group.rows.map((row) => {
-          const item = document.createElement("li");
-          item.className = row.on ? "switches-row is-on" : "switches-row";
-          const words = document.createElement("div");
-          words.append(made("span", "switches-name", row.name), made("span", "switches-key small", row.key));
-          const flip = flipWords(row);
-          if (flip !== "") words.append(made("span", "switches-flip small", flip));
-          const marked = waiting.some((one) => one.key === row.key);
-          if (page !== null && page.tapping && row.tap) {
-            if (marked) words.append(made("span", "switches-mark", markWords(row)));
-            const button = /** @type {HTMLButtonElement} */ (made("button", "switches-tap", marked ? "Take it out" : askWords(row).button));
-            button.type = "button";
-            button.disabled = gate.busy() || (!marked && toggledWaiting(waiting, row) === waiting);
-            button.addEventListener("click", () => mark(row));
-            words.append(button);
-            const stuck = marked ? checkRowOf(check, row.key) : null;
-            if (stuck !== null) words.append(made("span", "switches-warning small", checkRowWords(stuck, row, keyNamer(page))));
-          }
-          const why = page === null ? "" : whyWords(page, row);
-          if (why !== "") words.append(made("span", "switches-why small", why));
-          if (marked) item.classList.add("is-waiting");
-          item.append(words, made("span", "switches-value", valueWords(row)));
-          return item;
-        }),
-      );
-      details.append(summary, about, rows);
-      return details;
-    }),
-  );
+  const tiles = groups.map((group) => {
+    const every = whole.find((one) => one.id === group.id)?.rows ?? group.rows;
+    const marks = waiting.filter((one) => every.some((row) => row.key === one.key)).length;
+    const rows = document.createElement("ul");
+    rows.className = "switches-rows";
+    const shared = page === null ? "" : sharedWhy(page, group.rows);
+    rows.append(...group.rows.map((row) => drawRow(row, shared)));
+    return { id: group.id, name: group.name, line: groupWords(group, narrowed, marks), icon: categoryIcon(group.id), share: group.size === 0 ? 0 : group.on / group.size, marked: marks > 0, inside: shared === "" ? [rows] : [rows, made("p", "switches-by-hand small", sharedWhyWords(shared))] };
+  });
+  drawTiles(list, tiles, list === hubList ? openedHub : openedJarvis, narrowed);
 }
 
 function render() {

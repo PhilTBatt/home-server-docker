@@ -1,11 +1,14 @@
 // @ts-check
 import { followGuests } from "./guests-come.js";
 import { endAsks } from "./ask-ends.js";
-import { findIn, foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
+import { drawTiles } from "./page-tiles.js";
+import { findIn, foundWords, groupIcon, isGeneralPage, keysApart, lineOf, linkWords, loadWords, sameAnswer, shownGroups, titled } from "./settings-view.js";
 import { createVoiceCard } from "./voice-card.js";
 import { voiceGroupId, withVoice } from "./voice-view.js";
 
 /** @typedef {import("./settings-view.js").GeneralPage} GeneralPage */
+/** @typedef {import("./settings-view.js").GeneralGroup} GeneralGroup */
+/** @typedef {import("./settings-view.js").GeneralRow} GeneralRow */
 
 /**
  * @param {string} id
@@ -28,6 +31,11 @@ const voice = createVoiceCard(byId, render);
 
 /** @type {GeneralPage | null} */
 let page = null;
+/** @type {Set<string>} */
+const opened = new Set();
+let missingOpen = false;
+/** @type {Set<string>} */
+const rowsOpen = new Set();
 
 /**
  * @param {string} tag
@@ -42,37 +50,80 @@ function made(tag, className, text) {
   return element;
 }
 
+/**
+ * @param {GeneralRow} row
+ * @param {boolean} narrowed
+ * @returns {HTMLElement}
+ */
+function drawRow(row, narrowed) {
+  const item = document.createElement("li");
+  item.className = row.set ? "settings-row is-set" : "settings-row";
+  const more = document.createElement("details");
+  more.open = narrowed || rowsOpen.has(row.id);
+  if (!narrowed) more.addEventListener("toggle", () => {
+    if (more.open) rowsOpen.add(row.id);
+    else if (more.isConnected) rowsOpen.delete(row.id);
+  });
+  const top = document.createElement("summary");
+  top.dataset.at = `row ${row.id}`;
+  top.className = "settings-top";
+  top.append(made("span", "settings-name", titled(row.name)), made("span", "settings-value", row.value));
+  more.append(top, made("p", "settings-where small", row.where));
+  item.append(more);
+  if (row.link !== null) {
+    const link = /** @type {HTMLAnchorElement} */ (made("a", "sign-in-link", linkWords(row.link)));
+    link.href = row.link;
+    item.append(link);
+  }
+  return item;
+}
+
+/**
+ * @param {GeneralRow[]} shown
+ * @param {boolean} [narrowed]
+ * @returns {HTMLElement}
+ */
+function drawRows(shown, narrowed = false) {
+  const rows = document.createElement("ul");
+  rows.className = "settings-rows";
+  rows.append(...shown.map((row) => drawRow(row, narrowed)));
+  return rows;
+}
+
+/**
+ * @param {GeneralGroup} group
+ * @param {boolean} narrowed
+ * @returns {HTMLElement[]}
+ */
+function insideOf(group, narrowed) {
+  if (group.id === voiceGroupId) return [voice.section];
+  if (narrowed) return [drawRows(group.rows, true)];
+  const same = sameAnswer(group);
+  if (same !== null) return [made("p", "settings-same", same.value), made("p", "small", same.where)];
+  const { there, missing } = keysApart(group);
+  if (missing.length === 0) return [drawRows(there)];
+  const rest = document.createElement("details");
+  rest.className = "settings-missing";
+  rest.open = missingOpen;
+  rest.addEventListener("toggle", () => {
+    missingOpen = rest.open;
+  });
+  const count = made("summary", "", `${missing.length} not set`);
+  count.dataset.at = "missing";
+  rest.append(count, drawRows(missing));
+  return [drawRows(there), rest];
+}
+
 function render() {
   if (page === null) return;
+  const narrowed = query.value.trim() !== "";
   const shown = shownGroups(withVoice(page.groups, voice.there()), query.value);
   found.textContent = foundWords(shown, query.value);
-  list.replaceChildren(
-    ...shown.map((group) => {
-      if (group.id === voiceGroupId) return voice.section;
-      const section = document.createElement("section");
-      section.className = "card settings-group";
-      const rows = document.createElement("ul");
-      rows.className = "settings-rows";
-      rows.append(
-        ...group.rows.map((row) => {
-          const item = document.createElement("li");
-          item.className = row.set ? "settings-row is-set" : "settings-row";
-          const top = document.createElement("div");
-          top.className = "settings-top";
-          top.append(made("span", "settings-name", titled(row.name)), made("span", "settings-value", row.value));
-          item.append(top, made("p", "settings-where small", row.where));
-          if (row.link !== null) {
-            const link = /** @type {HTMLAnchorElement} */ (made("a", "sign-in-link", linkWords(row.link)));
-            link.href = row.link;
-            item.append(link);
-          }
-          return item;
-        }),
-      );
-      section.append(made("h2", "card-label", group.name), made("p", "small", group.about), rows);
-      return section;
-    }),
-  );
+  drawTiles(list, shown.map((group) => {
+    const his = group.id === voiceGroupId;
+    const said = voice.tile();
+    return { id: group.id, name: his ? "His voice" : group.name, line: narrowed ? "" : his ? said.line : lineOf(group), icon: groupIcon(group.id), marked: his && said.wrong, inside: insideOf(group, narrowed) };
+  }), opened, narrowed);
 }
 
 async function load() {

@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { iconNames } from "./icons.js";
 import { openPage, replied } from "./page-rig.js";
 import { hubDownSays } from "./settings-view.js";
-import { howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, restoredWaiting, askedBeforeWords, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords, flipRequestId } from "./switches-view.js";
+import { categoryIcon, sharedWhy, sharedWhyWords, stateWords, howAskSays, howDeskSays, howTapSays, howWords, jarvisCountWords, jarvisNotToldSays, jarvisSoonSays, keyNamer, whyWords, deskAfterSays, flipUnpickedMs, flipUnpickedSays, keptCopySays, keptStepsSays, putBackAgainSays, sameChanges, applyAsk, applyMost, applyWhatSays, askScrollWords, barWords, checkElsewhereSays, flipUnsureDetail, hiddenWaitingWords, canApply, changesOf, checkLoginSays, checkOddSays, checkRowOf, checkRowWords, checkUnreachedSays, generalWords, isCheckAnswer, keptWaiting, listWords, markWords, notPutBackSays, putBackSays, restoredWaiting, askedBeforeWords, runCheck, toggledWaiting, agoWords, askWords, countWords, createFlipGate, cutAfter, flipAnswerOf, flipAskedSays, flipDownSays, flipEndWords, flipFetchMs, flipGaveUpSays, flipGiveUpMs, flipGonesToEnd, flipIdOf, flipLoginSays, flipPollMs, flipPostMs, flipRunningSays, flipSlowMs, flipSlowSays, flipStep, flipUnknownDetail, flipUnknownSays, flipUnknownWaitMs, flipWhatSays, flipWords, runFlip, groupWords, isSettingsPage, queryOf, rowMatches, settingWord, settingsError, shownGroups, unreadable, valueWords, flipRequestId } from "./switches-view.js";
 
 const row = (/** @type {Partial<import("./switches-view.js").SettingRow>} */ more = {}) => ({ key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null, ...more });
 const group = (/** @type {import("./switches-view.js").SettingRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The morning and reminders", on: rows.filter((one) => one.on).length, rows });
@@ -300,7 +301,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(css, /\.switches-bar-buttons button\[hidden\] \{\n  display: none;\n\}/, "the page gives its buttons a display of their own, which would otherwise show one that's marked hidden");
   assert.match(script, /clearButton\.addEventListener\("click", \(\) => \{\n  if \(gate\.busy\(\) \|\| ask\.open\) return;\n  waiting = \[\];\n  status\(""\);\n  void recheck\(\);\n\}\);/);
-  assert.match(script, /const stuck = marked \? checkRowOf\(check, row\.key\) : null;\n            if \(stuck !== null\) words\.append\(made\("span", "switches-warning small", checkRowWords\(stuck, row, keyNamer\(page\)\)\)\);/, "the warning goes under the row it's about");
+  assert.match(script, /if \(tapping && marked\) \{[^}]*const stuck = checkRowOf\(check, row\.key\);\n    if \(stuck !== null\) words\.append\(made\("span", "switches-warning small", checkRowWords\(stuck, row, keyNamer\(page\)\)\)\);/, "the warning goes under the row it's about");
   assert.ok(script.includes(`function question() {
   if (ask.open || !canApply(waiting.length, check, gate.busy()) || !gate.ask(waiting)) return;
   const words = applyAsk(waiting);
@@ -330,7 +331,7 @@ test("the switches page draws with textContent only, a flip only ever starts fro
 }`), "the question is drawn afresh from applyAsk every time: its heading, what happens, its warning, every line with its own warning, the yes; it opens at the top with Not now focused (Enter means no), says when the list runs past the screen, and is forgotten if it can't open");
   assert.equal([...script.matchAll(/ask(?:Question|What|Warning|List|Scroll|Yes)\.(?:textContent|hidden|replaceChildren|append)\b/g)].length, 10, "nothing else draws on the question");
   assert.equal(askScrollWords(20), "All 20 are listed below. Scroll down past the last one to reach the buttons.");
-  assert.match(script, /if \(page !== null && page\.tapping && row\.tap\) \{/, "a button only where the hub says so");
+  assert.match(script, /const tapping = page !== null && page\.tapping && row\.tap;[^]*item\.append\(words, tapping \? flipButton\(row, marked\) : made/, "a button only where the hub says so");
   assert.match(script, /button\.disabled = gate\.busy\(\) \|\| \(!marked && toggledWaiting\(waiting, row\) === waiting\);/, "and none can be pressed while one flip is under way, or to mark more than the most");
   assert.match(script, /async function flip\(rows\) \{\n  try \{\n    keep\(waitingKey, null\);\n    keep\(askedKey, [^\n]*\n    render\(\);\n    const said = await runFlip\(/, "the buttons are redrawn disabled before anything is sent");
   assert.match(script, /\n    putBack = said\.includes\(putBackSays\) \? changesOf\(rows\) : \[\];\n    status\(said\);\n/, "a list that was put back is remembered, and any other ending forgets it");
@@ -363,13 +364,13 @@ test("the switches page draws with textContent only, a flip only ever starts fro
   const looks = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(looks, /\.switches-ask \{\n  max-height: calc\(100dvh - 2rem\);\n  overflow-y: auto;\n\}/, "a long question scrolls as a whole, so the yes is under the last line");
   assert.doesNotMatch(looks, /\.switches-ask-list \{[^}]*(max-height|overflow)/, "and the list isn't a box of its own that hides lines while the yes sits in view");
-  assert.match(script, /      const every = whole\.find\(\(one\) => one\.id === group\.id\)\?\.rows \?\? group\.rows;\n      const marks = waiting\.filter\(\(one\) => every\.some\(\(row\) => row\.key === one\.key\)\)\.length;\n.*groupWords\(group, narrowed, marks\)/, "a category's header counts its waiting changes from all its switches, shown or not");
+  assert.match(script, /    const every = whole\.find\(\(one\) => one\.id === group\.id\)\?\.rows \?\? group\.rows;\n    const marks = waiting\.filter\(\(one\) => every\.some\(\(row\) => row\.key === one\.key\)\)\.length;\n[^]*?line: groupWords\(group, narrowed, marks\)/, "a category's tile counts its waiting changes from all its switches, shown or not");
   assert.match(script, /  draw\(hubList, hub, narrowed, page\.hub\.groups\);/);
   assert.match(script, /  const hidden = waiting\.filter\(\(one\) => !\[\.\.\.hub, \.\.\.his\]\.some\(\(group\) => group\.rows\.some\(\(row\) => row\.key === one\.key\)\)\)\.length;\n  found\.textContent = narrowed \? `.*\$\{hiddenWaitingWords\(hidden\)\}` : "";/, "and a search or filter that hides a waiting change says so");
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /switchesLink\.hidden = features\.settings !== true;/);
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(index, /<p id="switches-link" hidden><a class="row door" href="switches\.html">/);
+  assert.match(index, /<p id="switches-link"><a class="row door" href="switches\.html">/);
 });
 
 const marked = () => [row({ tap: true, on: false, value: "off" }), row({ key: "ALERTS", name: "phone alerts when something's wrong", tap: true, warning: "The hub stops telling your phone when something's wrong." }), row({ key: "COUNTDOWNS", name: "countdowns", tap: true, on: false, value: "off", given: false })];
@@ -519,14 +520,14 @@ test("Apply asks one question that lists every change with its warning, and a li
 test("the instructions are above the lists, and a row with no button says the hub's reason under its name, only on a page that can change anything", () => {
   const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
   const script = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
-  assert.match(html, /<div id="switches-all" hidden>\n      <p id="switches-how" class="small"><\/p>\n      <label class="switches-search"/, "the instructions come first, above the search and every list");
+  assert.match(html, /<div id="switches-all" hidden>\n      <details class="fold page-help">\n        <summary>.*How to change one.*<\/summary>\n        <p id="switches-how" class="small"><\/p>/, "the instructions come first, folded, above the search and every list");
   assert.equal(html.match(/id="switches-how"/g)?.length, 1);
   assert.ok(html.indexOf('id="switches-how"') < html.indexOf('id="switches-hub"') && html.indexOf('id="switches-how"') < html.indexOf('id="switches-jarvis"'));
   assert.match(script, /\n  how\.textContent = howWords\(page\);\n/);
   const tapping = { ...page(), tapping: true };
   assert.deepEqual([howWords(tapping), howWords(page()), howWords({ ...page(), flipping: "off" }), howWords({ ...page(), flipping: "chores-off" })], [howTapSays, howAskSays, howDeskSays, howDeskSays]);
   assert.match(howTapSays, /^Tap the switches you want, then Apply: nothing changes until you say yes/);
-  assert.ok(howTapSays.includes("A switch with no button says why under its name."));
+  assert.ok(howTapSays.includes("A switch with no button says why."));
   assert.equal(howAskSays, "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed by hand on the server: set it in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.", "with nothing tapped from the phone it says how it's done by hand");
   assert.equal(howDeskSays, "Nothing on this page changes a switch. They're changed by hand on the server: set one in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.");
   const why = "Changed by hand, in the hub's settings file on the server.";
@@ -536,7 +537,7 @@ test("the instructions are above the lists, and a row with no button says the hu
   assert.equal(whyWords(page(), row({ why })), "", "a page that changes nothing has no buttons to explain");
   assert.equal(isSettingsPage({ ...page(), hub: { on: 1, off: 1, groups: [group([row({ why })])] } }), true);
   for (const bad of ["", 5, null, "x".repeat(201)]) assert.equal(isSettingsPage({ ...page(), hub: { on: 1, off: 1, groups: [group([row({ why: /** @type {string} */ (bad) })])] } }), false, String(bad));
-  assert.match(script, /\n          const why = page === null \? "" : whyWords\(page, row\);\n          if \(why !== ""\) words\.append\(made\("span", "switches-why small", why\)\);\n/, "the reason goes in the row it's about, as text");
+  assert.match(script, /\n  const why = page === null \? "" : whyWords\(page, row\);\n  if \(why !== "" && why !== shared\) words\.append\(made\("span", "switches-why small", why\)\);\n/, "the reason goes in the row it's about, as text");
   const api = readFileSync(new URL("../api/src/modules/settings/flip.ts", import.meta.url), "utf8");
   const reasons = [...api.matchAll(/\nexport const noTap[A-Za-z]+ = "([^"]+)";/g)].map(([, words]) => words);
   assert.equal(reasons.length, 5);
@@ -642,6 +643,57 @@ test("changes waiting to be applied come back after a reload, a trip to log in o
   await done.click("switches-clear");
   const cleared = await open(tapPage(rows));
   assert.equal(cleared.shown("switches-bar"), false);
+});
+
+const tilesOf = (/** @type {any} */ page) => page.byId("switches-hub").querySelectorAll(".page-tile");
+const panelOf = (/** @type {any} */ page, /** @type {string} */ id) => page.byId("switches-hub").querySelectorAll(".page-panel").find((/** @type {any} */ one) => one.id === `switches-hub-${id}`);
+
+test("each category is a tile that says how many are on, a tap opens its switches under its row of two, and it stays open when a switch is tapped", async () => {
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  const three = tapPage([tappable({}), tappable({ key: "WRAPPED", name: "the year's page", on: true, value: "on" })]);
+  three.hub.groups.push({ ...three.hub.groups[0], id: "wall", name: "The wall", on: 0, rows: [tappable({ key: "GLOW", name: "the glow" })] }, { ...three.hub.groups[0], id: "lab", name: "Lab", on: 0, rows: [tappable({ key: "LAB", name: "lab mode" })] });
+  const page = await openPage({ html, script: "switches.js", replies: { "/api/settings": three, "/api/settings/check": { ok: true, rows: [], general: null } } });
+  assert.deepEqual(tilesOf(page).map((/** @type {any} */ one) => one.textContent), ["Your day1 of 2 on", "The wall0 of 1 on", "Lab0 of 1 on"]);
+  assert.deepEqual(page.byId("switches-hub").children.map((/** @type {any} */ one) => one.id || one.dataset.at), ["tile day", "tile wall", "switches-hub-day", "switches-hub-wall", "tile lab", "switches-hub-lab"]);
+  assert.deepEqual([panelOf(page, "day").hidden, tilesOf(page)[0].getAttribute("aria-expanded")], [true, "false"]);
+  tilesOf(page)[0].click();
+  assert.deepEqual([panelOf(page, "day").hidden, tilesOf(page)[0].getAttribute("aria-expanded"), panelOf(page, "wall").hidden], [false, "true", true]);
+  const [recap, year] = panelOf(page, "day").querySelectorAll(".switches-tap");
+  assert.deepEqual([recap, year].map((one) => [one.getAttribute("role"), one.getAttribute("aria-label"), one.getAttribute("aria-checked")]), [["switch", "the evening recap", "false"], ["switch", "the year's page", "true"]]);
+  recap.click();
+  await page.settle();
+  assert.equal(panelOf(page, "day").hidden, false, "drawn again, and still open");
+  assert.equal(panelOf(page, "day").querySelector(".switches-tap").getAttribute("aria-checked"), "true", "it shows where it will go");
+  assert.match(panelOf(page, "day").querySelector(".is-waiting").textContent, /Will switch on when you apply/);
+  assert.equal(tilesOf(page)[0].textContent, "Your day1 of 2 on, 1 waiting");
+  tilesOf(page)[0].click();
+  assert.equal(panelOf(page, "day").hidden, true);
+  page.byId("switches-query").value = "glow";
+  page.byId("switches-query").dispatchEvent({ type: "input", bubbles: true });
+  assert.deepEqual([tilesOf(page).length, panelOf(page, "wall").hidden, panelOf(page, "day")], [0, false, undefined], "a search shows what it found, with nothing to open");
+});
+
+test("a switch with no toggle shows its state and its name in the file, and a reason several share is said once", async () => {
+  const html = readFileSync(new URL("./switches.html", import.meta.url), "utf8");
+  const byHand = "Changed by hand, in the hub's settings file on the server.";
+  const rows = [tappable({ key: "ONE", tap: false, why: byHand }), tappable({ key: "TWO", tap: false, why: byHand }), tappable({ key: "THREE", tap: false, why: "A choice, not on or off.", value: "metoffice", on: true }), tappable({ key: "FOUR" })];
+  const page = await openPage({ html, script: "switches.js", replies: { "/api/settings": tapPage(rows) } });
+  const drawn = panelOf(page, "day").querySelectorAll(".switches-row").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual(drawn, ["the evening recapONEOff", "the evening recapTWOOff", "the evening recapTHREEA choice, not on or off.Metoffice", "the evening recap"]);
+  assert.equal(panelOf(page, "day").querySelector(".switches-by-hand").textContent, "Where there's no button: changed by hand, in the hub's settings file on the server.");
+  assert.equal(sharedWhy(/** @type {any} */ (tapPage(rows)), rows.slice(1)), "", "one on its own keeps its reason in its row");
+  const offOnly = "It can only be switched off here.";
+  assert.equal(sharedWhy(/** @type {any} */ (tapPage(rows)), [...rows.slice(0, 2), ...["A", "B", "C"].map((key) => /** @type {any} */ (tappable({ key, tap: false, why: offOnly })))]), offOnly, "the commonest reason is the one said once");
+  assert.equal(sharedWhyWords("By hand."), "Where there's no button: by hand.");
+  assert.deepEqual([stateWords(row({ value: "off", given: false })), stateWords(row({ value: "set" })), stateWords(row({ value: "unset" }))], ["Off", "set (not shown)", "not set"]);
+});
+
+test("every category the hub has gets a picture of its own, and an unknown one still gets one", () => {
+  const registry = readFileSync(new URL("../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
+  const ids = [...registry.matchAll(/\{ id: "([a-z]+)", name: "[^"]+", about:/g)].map(([, id]) => id);
+  assert.equal(ids.length, 16);
+  assert.equal(new Set(ids.map(categoryIcon)).size, 16);
+  assert.ok([...ids, "constructor"].every((id) => iconNames.includes(categoryIcon(id))));
 });
 
 test("what was kept is only ever taken as names the page can flip, never as anything else", () => {

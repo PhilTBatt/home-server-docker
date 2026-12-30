@@ -138,6 +138,19 @@ export function voiceView(page) {
 }
 
 /**
+ * @param {VoicePage | null} page
+ * @returns {{ line: string, wrong: boolean }}
+ */
+export function voiceTile(page) {
+  if (page === null) return { line: "", wrong: false };
+  if (!page.token) return { line: "Needs his own key", wrong: true };
+  if (!page.jarvis) return { line: "Jarvis isn't running", wrong: true };
+  const { online } = voiceView(page);
+  if (online === null) return { line: page.state === "known" ? "Who he sounds like" : "Waiting for Jarvis", wrong: false };
+  return troubleSays(online) === "" ? { line: online.pick?.name ?? "Who he sounds like", wrong: false } : { line: "Using his spare voice", wrong: true };
+}
+
+/**
  * @param {readonly Voice[] | null} voices
  * @returns {Voice[]}
  */
