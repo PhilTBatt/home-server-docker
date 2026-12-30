@@ -2595,14 +2595,10 @@
         <header class="page-top" data-top="settings">
           <h1>Settings</h1>
         </header>
-        <section id="switches-card" class="card">
-          <h2>Main switches</h2>
-          <p id="switches">Loading...</p>
-        </section>
-        <div class="rows">
-          <p id="switches-link" hidden><a class="row door" href="switches.html"><span class="row-words"><span class="door-name">Switches</span><span class="row-sub">Every switch, in categories</span></span></a></p>
+        <section id="switches-card" class="rows" aria-label="Switches and settings">
+          <p id="switches-link"><a class="row door" href="switches.html"><span class="row-words"><span class="door-name">Switches</span><span id="switches" class="row-sub">Loading...</span></span></a></p>
           <p id="settings-link" hidden><a class="row door" href="settings.html"><span class="row-words"><span class="door-name">Settings</span><span class="row-sub">Sound, your day and keys</span></span></a></p>
-        </div>
+        </section>
         <div class="pic-tiles" data-doors="settings"></div>
         <button id="logout" class="plain" type="button">Log out</button>
         <p id="logout-status" class="small" aria-live="polite"></p>

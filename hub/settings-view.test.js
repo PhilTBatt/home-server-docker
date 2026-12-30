@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { foundWords, hubDown, hubDownSays, isGeneralPage, linkWords, loadWords, queryOf, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
+import { iconNames } from "./icons.js";
+import { openPage } from "./page-rig.js";
+import { foundWords, groupIcon, hubDown, hubDownSays, isGeneralPage, keysApart, lineOf, linkWords, loadWords, queryOf, sameAnswer, settingsError, settingsLinks, shownGroups, titled, unreadable } from "./settings-view.js";
 
 const row = (/** @type {Partial<import("./settings-view.js").GeneralRow>} */ more = {}) => ({ id: "office-days", name: "office days", value: "Tue and Thu", set: true, where: "Change OFFICE_DAYS in the hub's settings file on the server.", link: null, ...more });
 const group = (/** @type {import("./settings-view.js").GeneralRow[]} */ rows, id = "day", name = "Your day") => ({ id, name, about: "The days and minutes the hub plans around", rows });
@@ -104,4 +106,59 @@ test("the Settings page draws with textContent only, makes one read and changes 
   assert.match(index, /<p id="settings-link" hidden><a class="row door" href="settings\.html">/);
   const switches = readFileSync(new URL("./switches.js", import.meta.url), "utf8");
   assert.doesNotMatch(switches, /settings\/general/, "the Switches page and the Settings page are two pages, each with its own read");
+});
+
+test("each part of Settings says its answer on its tile, with a volume or a day where there's one", () => {
+  const told = (/** @type {string} */ value) => group([row({ id: "voice", value }), row({ id: "alarm", value: "50 (his default), sent just now" })], "sound", "Sound");
+  assert.equal(lineOf(told("60, sent just now")), "Volumes 60, 50");
+  assert.equal(lineOf(told("Not known")), "Not known");
+  assert.equal(lineOf(page().groups[0]), "Office days: Tue and Thu");
+  assert.equal(lineOf(group([row({ id: "routines", name: "routines", value: "2 saved, of 20 at most" })], "does")), "Routines: 2 saved");
+  assert.equal(lineOf(group([row(), row()], "waiting")), "2 parts waiting");
+  assert.equal(lineOf(group([row({ value: "11 pages" })], "guest")), "11 pages");
+  const keys = group([row({ id: "knows" }), row({ id: "key-a", value: "Not set", set: false }), row({ id: "key-b", value: "Set" }), row({ id: "key-c", value: "Half set", set: false })], "privacy");
+  assert.equal(lineOf(keys), "1 of 3 keys set, 1 half set");
+  assert.deepEqual([keysApart(keys).there.map((one) => one.id), keysApart(keys).missing.map((one) => one.id)], [["knows", "key-b", "key-c"], ["key-a"]]);
+  const waiting = row({ value: "Waiting", set: false, where: "Soon." });
+  assert.deepEqual(sameAnswer(group([waiting, waiting])), { value: "Waiting", where: "Soon." });
+  for (const rows of [[waiting], [waiting, row()], [row(), row()], [waiting, { ...waiting, where: "Later." }], [waiting, { ...waiting, link: "switches.html" }]]) assert.equal(sameAnswer(group(rows)), null);
+  assert.ok(["switches", "sound", "his-voice", "day", "does", "guest", "privacy", "waiting", "constructor"].every((id) => iconNames.includes(groupIcon(id))));
+});
+
+test("Settings opens as closed tiles; a tap opens one, how to change a row is behind it, and the keys that aren't set are folded with their number", async () => {
+  const html = readFileSync(new URL("./settings.html", import.meta.url), "utf8");
+  const soon = { value: "Waiting", set: false, where: "He sends them soon." };
+  const general = { groups: [group([row()]), group([row({ id: "voice", ...soon }), row({ id: "alarm", ...soon })], "sound", "Sound"), group([row({ id: "key-a", name: "a key for A", value: "Set" }), row({ id: "key-b", name: "a key for B", value: "Not set", set: false })], "privacy", "Privacy and keys")] };
+  const rig = await openPage({ html, script: "settings.js", replies: { "/api/settings/general": general } });
+  const panel = (/** @type {string} */ id) => rig.page.querySelectorAll(".page-panel").find((one) => one.id === `settings-groups-${id}`);
+  assert.deepEqual(["day", "sound", "privacy"].map((id) => panel(id)?.hidden), [true, true, true]);
+  rig.page.querySelectorAll(".page-tile")[2].click();
+  assert.equal(panel("privacy")?.hidden, false);
+  assert.match(panel("day")?.querySelector("details")?.textContent ?? "", /^Office daysTue and ThuChange OFFICE_DAYS/);
+  assert.equal(panel("sound")?.textContent, "WaitingHe sends them soon.", "the same answer for all of them is said once");
+  assert.equal(panel("privacy")?.querySelector(".settings-missing summary")?.textContent, "1 not set");
+  rig.byId("settings-query").value = "not set";
+  rig.byId("settings-query").dispatchEvent({ type: "input", bubbles: true });
+  assert.deepEqual([rig.page.querySelectorAll(".page-tile").length, rig.page.querySelectorAll(".settings-missing").length, rig.page.querySelectorAll(".settings-name").map((one) => one.textContent)], [0, 0, ["A key for B"]], "a search never leaves what it found folded away");
+  assert.equal(rig.page.querySelector(".settings-row details")?.open, true, "and says where it's changed straight away");
+  assert.equal(rig.page.querySelector(".page-found h2")?.textContent, "Privacy and keys");
+});
+
+test("a voice answer that comes late leaves the row that's open open, and the focus on it", async () => {
+  const html = readFileSync(new URL("./settings.html", import.meta.url), "utf8");
+  /** @type {(value: unknown) => void} */
+  let answer = () => {};
+  const voice = { jarvis: false, token: true, looking: false, state: "known", ageMs: 1000, engine: "kokoro", voices: null, pick: null, trouble: null, code: null, usage: null, words: null };
+  const rig = await openPage({ html, script: "settings.js", replies: { "/api/settings/general": { groups: [group([row()])] }, "/api/voice": () => new Promise((resolve) => (answer = resolve)) } });
+  rig.page.querySelector(".page-tile")?.click();
+  const before = rig.page.querySelector(".settings-row details");
+  const top = before?.querySelector("summary");
+  top?.focus();
+  if (before) before.open = true;
+  before?.dispatchEvent({ type: "toggle" });
+  answer(voice);
+  await rig.settle();
+  assert.equal(rig.page.querySelectorAll(".page-tile").length, 2, "the voice's tile came");
+  const after = rig.page.querySelector(".settings-row details");
+  assert.deepEqual([after === before, after?.open, rig.page.activeElement === after?.querySelector("summary")], [false, true, true]);
 });

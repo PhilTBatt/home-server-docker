@@ -19,7 +19,7 @@ export const flipSlowSays = "This is taking longer than usual. Still checking.";
 export const flipUnpickedSays = "The server's runner didn't pick this up within 2 minutes, so nothing changed. It may have been busy with another job, or couldn't tell whether the hub is locked down, so try again in a few minutes. If it keeps happening, at the desk systemctl is-active \"home-hub-runner@$USER.path\" should print active, and journalctl -u \"home-hub-runner@$USER\" says what the runner did.";
 export const jarvisNotToldSays = "Jarvis hasn't told the hub his switches yet. He does when he's running, as long as he has his login for the hub (JARVIS_API_TOKEN).";
 export const jarvisSoonSays = "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.";
-export const howTapSays = "Tap the switches you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button says why under its name. One that says so can also be switched by asking Jarvis. One you change by hand counts once you've restarted the hub: docker compose up -d api, in ~/docker on the server.";
+export const howTapSays = "Tap the switches you want, then Apply: nothing changes until you say yes, and then the hub changes them all and restarts itself once. A switch with no button says why. Jarvis can switch some of them too, if you ask him. One you change by hand counts once you've restarted the hub: docker compose up -d api, in ~/docker on the server.";
 export const howAskSays = "A switch that says so can be switched by asking Jarvis, who asks your yes first. Every other one is changed by hand on the server: set it in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.";
 export const howDeskSays = "Nothing on this page changes a switch. They're changed by hand on the server: set one in the hub's settings file, then restart the hub (docker compose up -d api, in ~/docker), or in Jarvis's, then restart him.";
 export const flipGaveUpSays = "I've stopped checking after 6 minutes. Open this page again in a few minutes to see how it ended.";
@@ -213,6 +213,26 @@ export function valueWords(row) {
 }
 
 /**
+ * @param {SettingRow} row
+ * @returns {string}
+ */
+export function stateWords(row) {
+  if (row.value === "set" || row.value === "unset") return valueWords(row);
+  return capital(row.value);
+}
+
+/** @type {Readonly<Record<string, string>>} */
+const categoryIcons = { day: "calendar", commute: "train", trains: "network", jarvis: "mic", wall: "eye", pages: "folder", scenes: "cloud", media: "film", games: "pad", phone: "bell", house: "bulb", watching: "pulse", safety: "shield", making: "cube", building: "wrench", lab: "flask" };
+
+/**
+ * @param {string} id
+ * @returns {string}
+ */
+export function categoryIcon(id) {
+  return Object.hasOwn(categoryIcons, id) ? categoryIcons[id] : "toggle";
+}
+
+/**
  * @param {ShownGroup} group
  * @param {boolean} narrowed
  * @param {number} [marked]
@@ -280,6 +300,26 @@ export function howWords(page) {
  */
 export function whyWords(page, row) {
   return page.tapping && !row.tap && row.why !== undefined ? row.why : "";
+}
+
+/**
+ * @param {SettingsPage} page
+ * @param {SettingRow[]} rows
+ * @returns {string}
+ */
+export function sharedWhy(page, rows) {
+  const whys = rows.map((row) => whyWords(page, row)).filter((why) => why !== "");
+  const times = (/** @type {string} */ why) => whys.filter((one) => one === why).length;
+  const most = whys.reduce((best, why) => (times(why) > times(best) ? why : best), "");
+  return times(most) > 1 ? most : "";
+}
+
+/**
+ * @param {string} why
+ * @returns {string}
+ */
+export function sharedWhyWords(why) {
+  return `Where there's no button: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
 }
 
 /**

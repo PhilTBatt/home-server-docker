@@ -140,6 +140,55 @@ export function titled(name) {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
+/** @type {Readonly<Record<string, string>>} */
+const groupIcons = { switches: "toggle", sound: "bars", "his-voice": "mic", day: "clock", does: "tick", guest: "eye", privacy: "shield", waiting: "refresh" };
+
+/**
+ * @param {string} id
+ * @returns {string}
+ */
+export function groupIcon(id) {
+  return Object.hasOwn(groupIcons, id) ? groupIcons[id] : "toggle";
+}
+
+/**
+ * @param {GeneralGroup} group
+ * @returns {{ value: string, where: string } | null}
+ */
+export function sameAnswer(group) {
+  const [first, ...rest] = group.rows;
+  if (first === undefined || first.set || first.link !== null || rest.length === 0 || !rest.every((row) => !row.set && row.link === null && row.value === first.value && row.where === first.where)) return null;
+  return { value: first.value, where: first.where };
+}
+
+/**
+ * @param {GeneralGroup} group
+ * @returns {{ there: GeneralRow[], missing: GeneralRow[] }}
+ */
+export function keysApart(group) {
+  const missing = group.rows.filter((row) => row.id.startsWith("key-") && row.value === "Not set");
+  return { there: group.rows.filter((row) => !missing.includes(row)), missing };
+}
+
+/**
+ * @param {GeneralGroup} group
+ * @returns {string}
+ */
+export function lineOf(group) {
+  const keys = group.rows.filter((row) => row.id.startsWith("key-"));
+  const half = keys.filter((row) => !row.set && row.value !== "Not set").length;
+  if (keys.length > 0) return `${keys.filter((row) => row.set).length} of ${keys.length} keys set${half === 0 ? "" : `, ${half} half set`}`;
+  const same = sameAnswer(group);
+  if (same !== null) return same.value;
+  if (group.id === "waiting") return `${group.rows.length} ${group.rows.length === 1 ? "part" : "parts"} waiting`;
+  if (group.id === "sound") {
+    const levels = group.rows.map((row) => /^\d+/.exec(row.value)?.[0]);
+    if (levels.every((level) => level !== undefined)) return `Volumes ${levels.join(", ")}`;
+  }
+  const [first] = group.rows;
+  return group.id === "day" || group.id === "does" ? `${titled(first.name)}: ${group.id === "does" ? first.value.split(",")[0] : first.value}` : first.value;
+}
+
 /**
  * @param {string} link
  * @returns {string}
