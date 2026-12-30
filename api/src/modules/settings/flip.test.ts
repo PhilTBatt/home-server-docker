@@ -77,9 +77,9 @@ test("every setting on the list has a rule for the phone: the 9 keep theirs, thi
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
   for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "EXPLAIN", "DEVICES_PING", "MISSION", "UPDATE_WATCH", "REMINDERS_LATER"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
   for (const key of ["PROJECTOR"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
-  for (const key of ["WALL_LOW_POWER", "ROADMAP", "TRAINS_HOME", "WALL_CITY_STANDBY"]) assert.equal(rule(key), "both", key);
-  assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
-  assert.deepEqual(phoneTap("ROADMAP", false), { allowed: true, warning: null });
+  for (const key of ["WALL_LOW_POWER", "WALL_CITY_STANDBY", "TRAINS_HOME", "BENCH_CAMERA"]) assert.equal(rule(key), "both", key);
+  assert.deepEqual(phoneTap("WALL_CITY_STANDBY", true), { allowed: true, warning: null });
+  assert.deepEqual(phoneTap("WALL_CITY_STANDBY", false), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
   assert.deepEqual(phoneTap("TALK", false), { allowed: true, warning: offOnlyWarning });
   assert.deepEqual(phoneTap("MORNING", false), { allowed: true, warning: flipRules.morning.offWarning });
@@ -97,7 +97,7 @@ test("every setting on the list has a rule for the phone: the 9 keep theirs, thi
   for (const key of [...both, ...offOnly]) assert.match(key, /^[A-Z][A-Z0-9_]{1,40}$/);
   assert.equal(15 + applyMost * 46 <= 1024, true, "the longest list the hub can write fits the runner's limit for this job");
   const features = readConfig(fewest).features;
-  assert.deepEqual([switchState("MORNING", features, {}), switchState("DAILY_SUMMARY", features, {}), switchState("ROADMAP", features, { ROADMAP: { value: "on", given: true } }), switchState("ROADMAP", features, { ROADMAP: { value: "off", given: false } }), switchState("ROADMAP", features, { ROADMAP: { value: "set", given: true } }), switchState("ROADMAP", features, {})], [true, false, true, false, null, null]);
+  assert.deepEqual([switchState("MORNING", features, {}), switchState("DAILY_SUMMARY", features, {}), switchState("WALL_CITY_STANDBY", features, { WALL_CITY_STANDBY: { value: "on", given: true } }), switchState("WALL_CITY_STANDBY", features, { WALL_CITY_STANDBY: { value: "off", given: false } }), switchState("WALL_CITY_STANDBY", features, { WALL_CITY_STANDBY: { value: "set", given: true } }), switchState("WALL_CITY_STANDBY", features, {})], [true, false, true, false, null, null]);
 });
 
 test("the body is exactly a list of 1 to 20 switches, each once with true or false, and a request from another site is turned away", () => {
@@ -224,7 +224,7 @@ test("the two switches the hub couldn't switch back are never flipped here, the 
   const already = await flip(one("MORNING", true));
   assert.deepEqual([already.statusCode, already.json()], [409, { error: "MORNING is already on", key: "MORNING" }]);
   assert.deepEqual([(await flip(one("DAILY_SUMMARY", false))).json()], [{ error: "DAILY_SUMMARY is already off", key: "DAILY_SUMMARY" }]);
-  assert.deepEqual((await flip(one("ROADMAP", false))).json(), { error: "ROADMAP is already off", key: "ROADMAP" }, "a switch with no line is off already");
+  assert.deepEqual((await flip(one("WALL_CITY_STANDBY", false))).json(), { error: "WALL_CITY_STANDBY is already off", key: "WALL_CITY_STANDBY" }, "a switch with no line is off already");
   assert.deepEqual(await waiting(), []);
   const shut = await flip(one("TALK", false));
   assert.deepEqual([shut.statusCode, shut.json().job], [200, applyJob]);
@@ -305,12 +305,12 @@ test("the page is told which rows can be tapped and which way: never the desk's,
   assert.deepEqual(rows.filter((one) => one.tap).map((one) => one.key).sort(), hubSettings.filter((entry) => phoneTap(entry.key, !(row(entry.key)?.on ?? false)).allowed).map((entry) => entry.key).sort(), "a button exactly where the route would take the opposite of how the switch is now");
   assert.ok(rows.filter((one) => one.tap).length >= phoneKeys("both").length, "every one the phone switches both ways, and the doors that are open");
   assert.deepEqual([row("CHORES")?.tap, row("SWITCHES")?.tap, row("SESSIONS")?.tap, row("TALK")?.tap, row("PROJECTOR")?.tap, row("DAILY_SUMMARY")?.tap, row("LOCATION")?.tap, row("SETTINGS_FLIP")?.tap, row("REMINDERS")], [false, false, false, true, false, true, false, false, undefined]);
-  assert.deepEqual([row("ROADMAP")?.tap, row("WALL_LOW_POWER")?.tap, row("GMAIL")?.tap, row("GOOGLE_CALENDAR")?.tap, row("LOGIN_GUARD")?.tap, row("WALL_GLOW")?.tap, row("WALL_SPEAKING")?.tap, row("DEALS_AI")?.tap], [true, true, true, false, false, false, false, false], "one with no line can be switched on, a door that's open can be shut and one that's shut has no button, and the desk's never do");
+  assert.deepEqual([row("WALL_CITY_STANDBY")?.tap, row("WALL_LOW_POWER")?.tap, row("GMAIL")?.tap, row("GOOGLE_CALENDAR")?.tap, row("LOGIN_GUARD")?.tap, row("WALL_GLOW")?.tap, row("WALL_SPEAKING")?.tap, row("DEALS_AI")?.tap], [true, true, true, false, false, false, false, false], "one with no line can be switched on, a door that's open can be shut and one that's shut has no button, and the desk's never do");
   assert.deepEqual([row("MORNING")?.warning, row("DAILY_SUMMARY")?.warning, row("DEALS")?.warning, row("GMAIL")?.warning, row("TALK")?.warning, row("WALL_LOW_POWER")?.warning], [flipRules.morning.offWarning, null, null, offOnlyWarning, offOnlyWarning, null], "a warning only when the tap would switch something off that says what stops, or that the phone can't switch back on");
   assert.ok(rows.every((one) => one.tap || one.warning === null));
   assert.ok(rows.filter((one) => one.flip !== null).every((one) => featureOfSwitch(one.key) !== null), "what Jarvis can be asked to flip is still only the 10");
-  const odd = settingsPage({ ...config.settings.seen, ROADMAP: { value: "set", given: true } }, config.features, null, true);
-  assert.equal(odd.hub.groups.flatMap((group) => group.rows).find((one) => one.key === "ROADMAP")?.tap, false, "a line that isn't on or off has no button");
+  const odd = settingsPage({ ...config.settings.seen, WALL_CITY_STANDBY: { value: "set", given: true } }, config.features, null, true);
+  assert.equal(odd.hub.groups.flatMap((group) => group.rows).find((one) => one.key === "WALL_CITY_STANDBY")?.tap, false, "a line that isn't on or off has no button");
   const off = settingsPage(config.settings.seen, { ...config.features, switches: false }, null, true);
   assert.deepEqual([off.tapping, off.hub.groups.flatMap((group) => group.rows).some((one) => one.tap)], [false, false], "with SWITCHES off there's nothing to tap");
   const { app } = await hubWith();
@@ -328,7 +328,7 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
     [[{ key: "DAILY_SUMMARY", on: true }, { key: "GMAIL", on: true }], 403, "GMAIL"],
     [[{ key: "DAILY_SUMMARY", on: true }, { key: "SETTINGS_FLIP", on: false }], 403, "SETTINGS_FLIP"],
     [[{ key: "DAILY_SUMMARY", on: true }, { key: "MORNING", on: true }], 409, "MORNING"],
-    [[{ key: "ROADMAP", on: true }, { key: "DAILY_SUMMARY", on: true }, { key: "NOT_A_THING", on: true }], 400, "NOT_A_THING"],
+    [[{ key: "WALL_CITY_STANDBY", on: true }, { key: "DAILY_SUMMARY", on: true }, { key: "NOT_A_THING", on: true }], 400, "NOT_A_THING"],
     [[{ key: "API_TOKEN", on: false }, { key: "DAILY_SUMMARY", on: true }], 400, "API_TOKEN"],
   ];
   for (const [changes, status, key] of refusals) {
@@ -337,10 +337,10 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
     assert.match(reply.json().error, new RegExp(key === "NOT_A_THING" || key === "API_TOKEN" ? "isn't one of the hub's switches" : `^${key} `));
   }
   assert.deepEqual(await waiting(), [], "a list with one refused item writes nothing, the good items neither");
-  const asked = await flip({ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "MORNING", on: false }, { key: "ROADMAP", on: true }, { key: "TALK", on: false }] });
+  const asked = await flip({ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "MORNING", on: false }, { key: "BENCH_CAMERA", on: true }, { key: "TALK", on: false }] });
   assert.deepEqual([asked.statusCode, asked.json().id, asked.json().job], [200, "0000000000000000", applyJob]);
   const written = await readFile(join(dir, "requests", "0000000000000000.job"), "utf8");
-  assert.equal(written, "switches-apply\nDAILY_SUMMARY=on\nMORNING=off\nROADMAP=on\nTALK=off\n");
+  assert.equal(written, "switches-apply\nDAILY_SUMMARY=on\nMORNING=off\nBENCH_CAMERA=on\nTALK=off\n");
   assert.match(written, /^[A-Za-z0-9_=\n-]+$/, "nothing in the file but the bytes the runner takes");
   assert.deepEqual(await waiting(), ["0000000000000000.job"], "one chore for the whole list");
   const second = await flip(one("WALL_LOW_POWER", false));
@@ -367,7 +367,7 @@ test("the check says which settings a list would leave missing or not allowed, u
   assert.deepEqual([fine.statusCode, fine.json(), fine.headers["cache-control"]], [200, { ok: true, rows: [], general: null }, "no-store"]);
   const deals = { key: "DEALS", missing: ["DEALS_AI", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "EBAY_ENVIRONMENT"], wrong: [], with: [], other: false };
   const home = { key: "TRAINS_HOME", missing: [], wrong: ["TRAINS_HOME"], with: ["TRAIN_ALERTS"], other: false };
-  const three = { changes: [{ key: "DEALS", on: true }, { key: "ROADMAP", on: true }, { key: "TRAINS_HOME", on: true }] };
+  const three = { changes: [{ key: "DEALS", on: true }, { key: "BENCH_CAMERA", on: true }, { key: "TRAINS_HOME", on: true }] };
   const found = await check(three);
   assert.deepEqual([found.statusCode, found.json()], [200, { ok: false, rows: [deals, home], general: null }], "each problem under the change that brings it, and nothing under the one that's fine");
   const refused = await flip(three);
@@ -463,18 +463,18 @@ test("the check never repeats a value: every word of its answer is a setting's n
   for (const entry of hubSettings) if (entry.words === undefined && entry.key !== "LAB") everything[entry.key] = "on";
   const bulk: Record<string, string> = { ...everything };
   for (const name of notSwitches) bulk[name] = planted;
-  const loud = startCheck(bulk, [{ key: "ROADMAP", on: false }]);
+  const loud = startCheck(bulk, [{ key: "WALL_CITY_STANDBY", on: false }]);
   assert.equal(loud.ok, false);
   assert.ok(wordsOf(loud).length > 60, `${wordsOf(loud).length} names for an environment with a bad value on every line`);
   assert.deepEqual(wordsOf(loud).filter((word) => !settingNames.has(word)), []);
   assert.doesNotMatch(JSON.stringify(loud), /ZZTOP|planted|Planted|9zz|sk-/);
   let seen = 0;
   for (const name of settingNames) {
-    const answer = startCheck({ ...everything, [name]: planted }, [{ key: "ROADMAP", on: false }, { key: "WALL_LOW_POWER", on: false }]);
+    const answer = startCheck({ ...everything, [name]: planted }, [{ key: "WALL_CITY_STANDBY", on: false }, { key: "WALL_LOW_POWER", on: false }]);
     seen += wordsOf(answer).length;
     assert.deepEqual(wordsOf(answer).filter((word) => !settingNames.has(word)), [], name);
     assert.doesNotMatch(JSON.stringify(answer), /ZZTOP|planted|Planted|9zz|sk-/, name);
-    for (const row of answer.rows) assert.ok(row.key === "ROADMAP" || row.key === "WALL_LOW_POWER", "a row is only ever one of the changes asked about");
+    for (const row of answer.rows) assert.ok(row.key === "WALL_CITY_STANDBY" || row.key === "WALL_LOW_POWER", "a row is only ever one of the changes asked about");
   }
   assert.ok(seen > 1000, `${seen} names seen over every setting given a planted value in turn`);
   const { app, check, flip } = await hubWith({ LOCATION: "on", LOCATION_TOKEN: placesToken, MCP_PLACES: "on" });
@@ -546,10 +546,10 @@ test("the route fails closed: with no check to run or a queue that can't write l
   assert.equal((await send(failing, "/settings/flip")).statusCode, 409);
   assert.equal(lists, 0, "a list that fails the check is never handed to the queue");
   const sentLists: string[] = [];
-  const odd = await build({ seen: { ...config.settings?.seen, ROADMAP: { value: "set", given: true } }, chores: { ...plainChores, apply: async (changes: readonly { key: string }[]) => (sentLists.push(changes.map((change) => change.key).join(",")), { refused: "no", status: 409 as const }) }, check: () => ({ ok: true, rows: [], general: null }) });
+  const odd = await build({ seen: { ...config.settings?.seen, WALL_CITY_STANDBY: { value: "set", given: true } }, chores: { ...plainChores, apply: async (changes: readonly { key: string }[]) => (sentLists.push(changes.map((change) => change.key).join(",")), { refused: "no", status: 409 as const }) }, check: () => ({ ok: true, rows: [], general: null }) });
   for (const url of ["/settings/flip", "/settings/check"]) {
-    const turned = await odd.inject({ method: "POST", url, headers: json, payload: JSON.stringify({ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "ROADMAP", on: true }] }) });
-    assert.deepEqual([turned.statusCode, turned.json()], [409, { error: "ROADMAP is set to something that isn't on or off, so it's put right by hand, in the hub's settings file on the server", key: "ROADMAP" }], `${url}: a switch whose line holds something else is never flipped, since the runner would refuse the whole list`);
+    const turned = await odd.inject({ method: "POST", url, headers: json, payload: JSON.stringify({ changes: [{ key: "DAILY_SUMMARY", on: true }, { key: "WALL_CITY_STANDBY", on: true }] }) });
+    assert.deepEqual([turned.statusCode, turned.json()], [409, { error: "WALL_CITY_STANDBY is set to something that isn't on or off, so it's put right by hand, in the hub's settings file on the server", key: "WALL_CITY_STANDBY" }], `${url}: a switch whose line holds something else is never flipped, since the runner would refuse the whole list`);
   }
   assert.deepEqual(sentLists, []);
   await odd.close();
@@ -566,7 +566,7 @@ test("the route fails closed: with no check to run or a queue that can't write l
 test("a row with no button says why in plain words, from the rule the setting already has; a row with a button, and every row when nothing is tapped from the phone, says nothing", () => {
   const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_LOW_POWER: "on" });
   assert.ok(config.settings !== undefined);
-  const seen = { ...config.settings.seen, ROADMAP: { value: "set", given: true }, RECAP_SUNDAY: { value: "set", given: true } };
+  const seen = { ...config.settings.seen, WALL_CITY_STANDBY: { value: "set", given: true }, RECAP_SUNDAY: { value: "set", given: true } };
   const page = settingsPage(seen, config.features, null, true);
   const rows = page.hub.groups.flatMap((group) => group.rows);
   const why = (key: string) => rows.find((one) => one.key === key)?.why;
@@ -575,7 +575,7 @@ test("a row with no button says why in plain words, from the rule the setting al
   assert.deepEqual([why("TALK"), why("GMAIL"), why("DAILY_SUMMARY"), why("WALL_LOW_POWER")], [undefined, undefined, undefined, undefined], "a row with a button has no reason");
   assert.deepEqual([why("FORECAST_SOURCE"), why("WALL_GLOW"), why("WALL_SPEAKING"), why("XBOX_API_BASE")], [noTapChoice, noTapChoice, noTapChoice, noTapChoice], "a choice of words isn't on or off");
   assert.deepEqual([why("LOGIN_GUARD"), why("SETTINGS_FLIP"), why("DEALS_AI"), why("TRAIN_EXPLORER_STANDIN")], [noTapDesk, noTapDesk, noTapDesk, noTapDesk]);
-  assert.deepEqual([why("ROADMAP"), why("RECAP_SUNDAY")], [noTapUnread, noTapUnread], "a line that isn't on or off, whichever way the phone could have switched it");
+  assert.deepEqual([why("WALL_CITY_STANDBY"), why("RECAP_SUNDAY")], [noTapUnread, noTapUnread], "a line that isn't on or off, whichever way the phone could have switched it");
   assert.ok(rows.every((one) => one.tap !== ("why" in one)), "every row has a button or a reason, never both and never neither");
   assert.ok(rows.every((one) => !("why" in one) || one.why === noTapWhy(one.key, config.features, seen)));
   for (const entry of hubSettings) {

@@ -44,7 +44,11 @@ test("what's next is the plan's, then what's waiting, then what he's asked for",
   assert.equal(nextSaid(seen({ waiting: [], asked: [] }), now), "There's nothing on the build list.");
   assert.match(nextSaid(seen({ waiting: [], asked: Array.from({ length: 5 }, (_one, at) => ({ on: "x", words: `thing ${at}` })) }), now), /^You've asked for thing 0; thing 1; thing 2; and 2 more\.$/);
   assert.equal(readBuildList({}), null);
-  assert.deepEqual(readBuildList({ patches: { waiting: "x", went: [{ first: "1" }], asked: [null], trouble: 5 } }), { seenAt: null, waiting: [], went: [], trouble: null, asked: [], next: null });
+  assert.deepEqual(readBuildList({ patches: { waiting: "x", went: [{ first: "1" }], asked: [null], trouble: 5 } }), { seenAt: null, waiting: [], went: [], trouble: null, asked: [], next: null, planFailed: false });
+  const unread = readBuildList({ state: "failed", why: "unreadable", next: null, patches });
+  assert.ok(unread !== null);
+  assert.equal(waitingSaid(unread, now), waitingSaid(seen(), now), "the patches are still said when the plan can't be read");
+  assert.match(nextSaid(unread, now), /^I couldn't read the plan in your notes\. 2 batches are waiting/);
 });
 
 type Reply = { status: number; body: unknown };

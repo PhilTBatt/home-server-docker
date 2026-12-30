@@ -29,7 +29,7 @@ export const roadmapWhy = {
   notFile: `${roadmapName} in the brain isn't a plain file`,
   notText: `${roadmapName} in the brain isn't text`,
   unread: `${roadmapName} in the brain couldn't be read`,
-  off: "The planning chat's list in the brain isn't switched on",
+  off: "The planning chat's list in the brain isn't read here",
 } as const;
 
 const headingLine = /^\s{0,3}#{1,6}\s(.*)$/;

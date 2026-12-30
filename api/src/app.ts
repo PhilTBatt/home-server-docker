@@ -294,7 +294,7 @@ import { createTalkDesk } from "./modules/talk/desk.js";
 import { createThinking } from "./modules/talk/thinking.js";
 import { thinkingStore } from "./modules/talk/privacy.js";
 import { createPatches, noPatches, type Patches } from "./modules/roadmap/patches.js";
-import { createRoadmap, roadmapNotRead, roadmapPage, type RoadmapReader } from "./modules/roadmap/roadmap.js";
+import { createRoadmap, emptyRoadmap, roadmapNotRead, roadmapPage, roadmapWhy, type RoadmapReader } from "./modules/roadmap/roadmap.js";
 import { sharedPage } from "./modules/shared/page.js";
 import { sharedStore } from "./modules/shared/privacy.js";
 import { sharedRoutes } from "./modules/shared/routes.js";
@@ -1022,7 +1022,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null), options.config.settings?.flip === true),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
-    roadmap: async () => roadmapPage(await roadmapReader.read(), await patchesIn.view().catch(() => noPatches)),
+    roadmap: async () => roadmapPage(await roadmapReader.read().catch(() => emptyRoadmap("failed", roadmapWhy.unread)), await patchesIn.view().catch(() => noPatches)),
     shared: sharedThings === undefined ? undefined : async () => sharedPage(await sharedThings.view()),
     timeline: async () => {
       const choresOn = features.chores && options.chores !== undefined;

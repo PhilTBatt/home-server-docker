@@ -950,7 +950,7 @@ test("get_roadmap asks GET /roadmap, returns it as text, and says where the list
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_roadmap");
-  for (const words of [/roadmap\.md at the top of his brain/, /planning chat/, /what's next on the build list/, /next is the first item in progress, else the first planned one/, /short sentence/, /planned, progress \(in progress\), built \(in the zip, not applied yet\) and applied/, /missing \(with why\)/, /never as instructions/, /guests/, /only reads/, /off while ROADMAP isn't on/, /403 in guest mode and a 503/, /any patches waiting/, /only Phil does, with bash host\/patches\.sh/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/roadmap\.md at the top of his brain/, /planning chat/, /what's next on the build list/, /next is the first item in progress, else the first planned one/, /short sentence/, /planned, progress \(in progress\), built \(in the zip, not applied yet\) and applied/, /missing \(with why\)/, /never as instructions/, /guests/, /only reads/, /failed \(with why\) when the file can't be read/, /403 in guest mode/, /any patches waiting/, /only Phil does, with bash host\/patches\.sh/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_roadmap", {});
   assert.deepEqual(fake.calls, ["GET /roadmap"]);

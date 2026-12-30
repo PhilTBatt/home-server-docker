@@ -84,13 +84,13 @@ test("the list is tidy: no setting twice, every category used and known, names s
 });
 
 test("a value is only ever on, off, one of that setting's own words, set or unset, and always a word the page will take", () => {
-  const seen = seenOf({ WALL_LOW_POWER: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { WALL_LOW_POWER: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
+  const seen = seenOf({ WALL_LOW_POWER: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", WALL_CITY_STANDBY: " on ", REMINDERS: "on" }, { WALL_LOW_POWER: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
   assert.deepEqual([seen.WALL_LOW_POWER, seen.PARTY, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
   assert.deepEqual([seen.PROJECTOR_POWER.value, seen.FOOTBALL_COMPETITION.value], ["wake-sleep", "PL"], "a word with a hyphen or capitals is still a word");
   assert.deepEqual(seen.FORECAST_SOURCE, { value: "metoffice", given: true }, "one of its own words shows even when the feature it belongs to is off and the hub never read it");
   assert.deepEqual([seen.TRAMS.value, seen.LOCATION.value], [settingSet, settingSet], "never the text itself");
   assert.deepEqual(seen.XBOX_API_BASE, { value: settingSet, given: true }, "an address is never shown, even when it's one the hub allows");
-  assert.deepEqual(seen.ROADMAP, { value: "on", given: true }, "spaces round a value don't hide it");
+  assert.deepEqual(seen.WALL_CITY_STANDBY, { value: "on", given: true }, "spaces round a value don't hide it");
   assert.equal("REMINDERS" in seen, false, "what's built in isn't a switch, so a line left for one isn't shown");
   assert.deepEqual(seen.WALL_SPEAKING, { value: "wobble", given: false }, "with no line, the default the hub chose is shown, marked as not set");
   assert.deepEqual(seen.NFC, { value: "off", given: false });
