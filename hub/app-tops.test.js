@@ -147,6 +147,8 @@ test("House's top names only what's showing there", async () => {
   const sub = (/** @type {string[]} */ ...cards) => saidFor("room", { ...deps, on: (card) => cards.includes(card) }).sub;
   assert.equal(sub("gadgets-card", "guide-card"), "Gadgets and build walk-throughs");
   assert.equal(sub("lights-card", "door-card", "guide-card"), "Lights, the door and build walk-throughs");
+  const live = saidFor("room", { ...deps, leads: () => readLeads(lookPlaces, lookHome), on: () => true });
+  assert.deepEqual([live.big, live.sub], ["20\u00b0", "Lights: 40%"], "the room's own reading comes first");
   const page = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   await page.click("tab-button-room");
   await page.settle();

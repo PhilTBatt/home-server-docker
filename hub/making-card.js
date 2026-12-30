@@ -22,7 +22,6 @@ export const sureWords = "Tap again to delete it. The things in it stay where th
 export const offWords = "Those can't be read just now, or that part of the hub is off.";
 export const deleteWords = "Delete this project";
 export const unsavedWords = halfTypedWords;
-/** @type {Readonly<Partial<Record<ThingKind, string>>>} */
 /** @type {Readonly<Record<ThingKind, string>>} */
 export const noneYetWords = {
   "design": "No designs yet. Make one in the Design studio, in Workshop.",
@@ -35,6 +34,7 @@ export const noneYetWords = {
   "log": "No log entries yet. Add one in Workshop, under Log.",
   "repo": "No code of yours found on GitHub yet. Make a repo there first.",
 };
+/** @type {Readonly<Partial<Record<ThingKind, string>>>} */
 const whichWords = { "pc": "Which PC build?", "to-print": "Which thing to print?", "repo": "Which project of yours on GitHub?" };
 
 /** @type {Deps | null} */

@@ -157,7 +157,7 @@ export function saysFor({ look, trouble, ageMs, hold, menus = false, again = fal
   if (look.stopped === "menu" && menus) return { big: "", small: "", firm: true };
   if (look.stopped === "let-go" && again) return { big: againWords, small: "", firm: true };
   if (look.stopped === "let-go") return { big: stopWords["let-go"], small: picture || (hold === null ? "" : (holdWords[hold] ?? "")), firm: picture !== "" };
-  if (look.stopped === "no-robot" && look.robot === null && look.want !== "pretend") return { big: "No robot yet", small: "Menu has the pretend one", firm: true };
+  if (look.stopped === "no-robot" && look.robot === null && look.want !== "pretend") return { big: stopWords["no-robot"], small: "Turn it on, or pick the pretend one in Menu", firm: true };
   const pretend = look.stopped === "no-robot" && look.want === "pretend";
   return { big: stopWords[look.stopped], small: pretend ? "The pretend one runs on the screen that started it" : (helpWords[look.stopped] ?? picture), firm: true };
 }

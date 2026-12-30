@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { diaryOf, inLeads, lampOf, lifted, skyOf } from "./app-home.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied } from "./page-rig.js";
 import { tiles } from "./sections.js";
 
 /** @typedef {Awaited<ReturnType<typeof openPage>>} Page */
@@ -88,6 +88,22 @@ test("guests arriving, and a lockdown, take all of it off Home, the inbox and th
     for (const list of ["for-you-list", "needs-list", "known-list"]) assert.equal(page.byId(list).children.length, 0, `${how} ${list}`);
     assert.doesNotMatch(page.byId("dashboard").textContent, /Jellyfin's stopped|lab open day/, how);
   }
+});
+
+test("once guests have gone, the inbox says nothing about messages until it has read them again", async () => {
+  const page = await open();
+  await page.click("bar-inbox");
+  const mode = /** @type {any} */ (page.replies["/api/mode"]);
+  page.replies["/api/mode"] = { ...mode, mode: "guest" };
+  await page.pass(31_000, 1_000);
+  page.replies["/api/mode"] = mode;
+  page.replies["/api/inbox"] = offline;
+  page.replies["/api/wall/look/home"] = { ...lookHome, notes: [] };
+  await page.pass(31_000, 1_000);
+  await page.click("bar-inbox");
+  await page.settle();
+  assert.equal(page.page.querySelector('[data-top="jarvis"] .top-big')?.textContent, "All clear");
+  assert.equal(page.page.querySelector('[data-top="jarvis"] .top-sub')?.textContent, "");
 });
 
 test("the lamp turns off with one press, sent once however often it's pressed, and goes back if it couldn't", async () => {

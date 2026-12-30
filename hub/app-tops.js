@@ -86,7 +86,6 @@ export function saidFor(id, deps) {
     const isTime = /^\d{1,2}:\d{2}/.test(head.big);
     return { kick: isTime ? head.kick : kick, big: head.big, sub: isTime ? head.sub : `${head.kick}. ${head.sub}`, facts: head.facts, bad: head.bad, art: head.art ?? (head.bad && leads.opens === "server" ? "serverbad" : (artOfTab[leads.opens] ?? "home")) };
   }
-  if (id === "room" && deps.on !== undefined) return { ...plain, sub: roomSub(deps.on) || plain.sub };
   if (id === "jarvis" && deps.view() === "inbox" && leads.asked) {
     const { needs, known } = leads;
     return { ...plain, kick: "Inbox", big: needs.length === 0 ? "All clear" : `${needs.length} for you`, sub: elseWords(known.length, deps.messages()), bad: needs.some((one) => one.bad), art: "inbox" };
@@ -99,7 +98,8 @@ export function saidFor(id, deps) {
   }
   if (id === "room") {
     const lead = leads.leads.get("room");
-    return lead === undefined || lead.says === "" ? plain : { ...plain, kick: "Your room", big: lead.says, sub: leads.lights === "" ? plain.sub : `Lights: ${leads.lights.toLowerCase()}` };
+    const quiet = deps.on === undefined ? plain : { ...plain, sub: roomSub(deps.on) || plain.sub };
+    return lead === undefined || lead.says === "" ? quiet : { ...quiet, kick: "Your room", big: lead.says, sub: leads.lights === "" ? quiet.sub : `Lights: ${leads.lights.toLowerCase()}` };
   }
   const train = id === "travel" ? trainOf(deps) : null;
   if (train !== null) return { ...train, bad: false, art: pictures.travel };

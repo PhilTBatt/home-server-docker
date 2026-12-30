@@ -276,9 +276,10 @@ function formNow() {
 }
 
 function showMusic() {
-  const play = /** @type {HTMLSelectElement} */ (part("scene-music")).value === "play";
-  part("scene-play").hidden = !play;
-  part("scene-music-note").hidden = !play && latest?.parts.music === true;
+  const music = /** @type {HTMLSelectElement} */ (part("scene-music")).value;
+  part("scene-play").hidden = music === "";
+  part("scene-link-box").hidden = music !== "play";
+  part("scene-music-note").hidden = music === "" && latest?.parts.music === true;
 }
 
 const draftKey = () => editing?.id ?? "";

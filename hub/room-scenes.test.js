@@ -439,7 +439,7 @@ test("guests coming just after a scene's set take what was said with them", asyn
   assert.deepEqual([page.shown("scenes-guest"), page.text("scenes-status")], [true, ""]);
 });
 
-test("the music boxes show only when a scene plays something, and a missing name takes him to its box", async () => {
+test("each music box shows only when a scene uses it, and a missing name takes him to its box", async () => {
   const page = await opened();
   await page.click("scenes-new");
   const music = page.byId("scene-music");
@@ -452,7 +452,7 @@ test("the music boxes show only when a scene plays something, and a missing name
   pick("play");
   assert.deepEqual(boxes(), [true, true, true, true]);
   pick("pause");
-  assert.deepEqual(boxes(), [false, false, false, false]);
+  assert.deepEqual(boxes(), [false, true, true, true], "a pause can name its device and volume too");
   let seen = 0;
   page.byId("scene-name").scrollIntoView = () => {
     seen += 1;

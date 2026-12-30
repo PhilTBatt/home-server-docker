@@ -206,6 +206,19 @@ test("any other station is typed in a sheet, which stays open with the reason wh
   assert.equal(page.text("board-status"), "That isn't a station", "with the sheet shut by hand it's said on the page");
 });
 
+test("a first board that couldn't be read keeps its Try again once the sheet's shut", async () => {
+  const page = await openPage({ features: { stationBoards: true }, replies: { ...pageReplies(), "/api/stations/board": offline } });
+  await page.open("travel/boards");
+  await page.click("board-search");
+  page.byId("board-station").value = "GGG";
+  page.byId("board-form").requestSubmit();
+  await page.settle();
+  page.byId("board-sheet").close();
+  assert.equal(page.text("board-status"), "The hub didn't answer.");
+  await page.pass(61_000, 1_000);
+  assert.ok(page.asks.filter((one) => one.path === "/api/stations/board?station=GGG").length > 1, "it's asked for again");
+});
+
 test("a station's full name that the sheet lists, or the board shows, is asked for by its code, and one of his own names still comes first", async () => {
   const listed = [{ crs: "AAA", name: "Alpha" }, { crs: "BBB", name: "Beta Town" }];
   assert.deepEqual(["beta town", "Alpha", "ggg", "Nowhere"].map((typed) => knownStation(typed, ["home"], listed)), ["BBB", "AAA", "ggg", "Nowhere"]);
