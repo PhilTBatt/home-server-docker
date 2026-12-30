@@ -1,8 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extraOf, pushOf } from "./drive-sticks.js";
+import { extraOf, isNunchuk, pushOf, readNunchuk } from "./drive-sticks.js";
+import { buttons } from "./drive-shared.js";
 import { createHost, gadget } from "./drive-nunchuk-rig.js";
+import { browsers, homeScreenHears } from "./nunchuk-phone-rig.js";
 
 const says = [0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02, 0xc0];
 
@@ -43,7 +45,7 @@ function readSays(bytes) {
   return { fields, bits, open };
 }
 
-test("what it says it is over USB, byte by byte: the Pico's own serial port as it was, then a game controller with sixteen buttons and four axes", () => {
+test("set to work the whole phone, what it says it is over USB, byte by byte: the Pico's own serial port as it was, then a game controller with sixteen buttons and four axes", () => {
   const host = createHost();
   assert.ok(host.start());
   const before = structuredClone(host.found);
@@ -51,6 +53,7 @@ test("what it says it is over USB, byte by byte: the Pico's own serial port as i
   host.type("\r\x01");
   host.go(50);
   host.type(gadget(`
+MINE["options"]["hubonly"] = False
 def move(now):
     return lean(now, 4, 30, 1.2), 0, 0, 0, between(now, 2.8, 3.1), between(now, 2.4, 2.6), between(now, 3.4, 6)
 `));
@@ -153,4 +156,116 @@ def move(now):
   assert.ok(host.until(() => host.state.text.includes("without the USB part"), 25000), host.state.text.slice(-400));
   host.go(1000);
   assert.deepEqual([host.found.whole, host.found.reports.length, host.state.resets], [whole, 0, 1]);
+});
+
+const hubSays = [0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x09, 0x37, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x06, 0x81, 0x02, 0x05, 0x02, 0x09, 0xc4, 0x09, 0xc5, 0x95, 0x02, 0x81, 0x02, 0xc0];
+
+/** @param {string} code @param {number} hub */
+function begun(code, hub) {
+  const host = createHost();
+  assert.ok(host.start());
+  host.type("\r\x01");
+  host.go(50);
+  host.type(gadget(`\n${code}`));
+  host.hub(hub);
+  for (const gpio of [9, 10, 13, 14]) host.input(gpio, 1);
+  host.type("\x04");
+  assert.ok(host.until(() => host.state.text.includes("began"), 25000), host.state.text.slice(-400));
+  return host;
+}
+
+/** @param {string} set */
+function everything(set) {
+  const host = begun(`${set}
+def move(now):
+    return lean(now, 8.5, 34, 1.4) - lean(now, 10, 34, 1.4), lean(now, 11.5, 34, 1.4) - lean(now, 13, 34, 1.4), 0, 0, 1 if between(now, 5.6, 5.9) else -1 if between(now, 6.4, 6.7) else 0, between(now, 2.4, 2.6) or between(now, 3.2, 4.5) or between(now, 5.2, 7), between(now, 8, 14.8)
+`, 3);
+  host.go(14500);
+  return { ...host.found, reports: host.found.reports.map((one) => one.bytes) };
+}
+
+test("as it comes, nothing it does reaches a phone's home screen, and set to work the whole phone, tilting and C both do", () => {
+  const { names, device, whole, says: said, reports } = everything("");
+  assert.equal(names.at(-1), "Home Hub Nunchuk, hub only");
+  assert.deepEqual(device.slice(12, 14), [2, 1], "a version of its own, so a computer looks again");
+  assert.deepEqual(said, hubSays);
+  assert.deepEqual(readSays(said), {
+    open: 0,
+    bits: 80,
+    fields: [
+      { page: 1, opens: [5] },
+      { page: 9, uses: [1, 16], low: 0, high: 1, size: 1, count: 16, flags: 2, at: 0 },
+      { page: 1, uses: [0x30, 0x31, 0x32, 0x35, 0x37, 0x38], low: -127, high: 127, size: 8, count: 6, flags: 2, at: 16 },
+      { page: 2, uses: [0xc4, 0xc5], low: -127, high: 127, size: 8, count: 2, flags: 2, at: 64 },
+    ],
+  });
+  assert.deepEqual(whole.slice(-25), [9, 4, 2, 0, 1, 3, 0, 0, 0, 9, 0x21, 0x11, 0x01, 0, 1, 0x22, hubSays.length, 0, 7, 5, 0x83, 3, 16, 0, 8]);
+  assert.ok(reports.length > 200 && reports.every((one) => one.length === 10));
+  assert.deepEqual(homeScreenHears(said, reports), []);
+
+  for (const [browser, seenBy] of Object.entries(browsers)) {
+    const seen = reports.map((bytes) => seenBy(names.at(-1) ?? "", said, bytes));
+    assert.ok(seen.every((pad) => isNunchuk(pad.id)), browser);
+    assert.ok(seen.every((pad) => pad.axes[0] === 0 && pad.axes[1] === 0), `${browser}: the two axes a page from before this drives by stay in the middle`);
+    const read = seen.map((pad) => readNunchuk(pad));
+    const presses = read.map((one) => one.buttons).filter((one, i, all) => one !== 0 && one !== all[i - 1]);
+    assert.deepEqual(presses, [buttons.swap, buttons.menu, buttons.faster, buttons.slower], browser);
+    assert.ok(read.every((one) => one.y === 0), `${browser}: the stick's at rest whenever C isn't using it`);
+    const held = read.filter((one) => one.go);
+    assert.ok(held.length > 80 && read.slice(0, 20).every((one) => !one.go), browser);
+    const ways = held.map((one) => (one.drive > 0.7 ? "ahead" : one.drive < -0.7 ? "back" : one.slide > 0.7 ? "right" : one.slide < -0.7 ? "left" : "")).filter((one) => one !== "");
+    assert.deepEqual(ways.filter((one, i) => one !== ways[i - 1]), ["ahead", "back", "right", "left"], browser);
+    assert.ok(read.every((one) => one.extra === undefined), browser);
+    assert.deepEqual([held.at(-1)?.drive, held.at(-1)?.slide], [0, 0], `${browser}: held level is still`);
+  }
+
+  const old = everything('MINE["options"]["hubonly"] = False');
+  assert.equal(old.names.at(-1), "Home Hub Nunchuk");
+  assert.deepEqual([...new Set(homeScreenHears(old.says, old.reports))].sort(), ["Down", "Left", "OK", "Right", "Up"]);
+});
+
+test("the setting changed on the phone is taken up at the next start, whichever way it was kept", () => {
+  for (const [was, now] of [["True", "False"], ["False", "True"]]) {
+    const host = begun(`
+MINE["options"]["hubonly"] = ${was}
+socket.PRETEND["GET /api/gadgets/mine"] = dict(MINE, options={"tilt": True, "hubonly": ${now}})
+def move(now):
+    return 0, 0, 0, 0, 0, False, now > 14
+`, 0);
+    assert.ok(host.until(() => host.state.text.includes("I am nunchuk-1"), 40000), host.state.text.slice(-400));
+    host.go(4000);
+    assert.equal(host.found.names.at(-1), now === "True" ? "Home Hub Nunchuk, hub only" : "Home Hub Nunchuk");
+    const from = host.found.reports.length;
+    host.go(12000);
+    const reports = host.found.reports.slice(from);
+    assert.ok(reports.length > 50 && reports.every((one) => one.bytes.length === (now === "True" ? 10 : 6)), "and it goes on talking");
+    assert.ok(reports.some((one) => ((one.bytes[0] ?? 0) & 0x80) !== 0), "and Z goes");
+  }
+});
+
+test("an extra button pressed as C is held never shares a report with the menu, so neither's lost", () => {
+  const host = begun(`
+def move(now):
+    return 0, 0, 0, 0, 0, any(between(now, n, n + 1.2) for n in range(4, 21, 2)), False
+`, 3);
+  host.go(4800);
+  for (let n = 0; n < 9; n += 1) {
+    host.go(n === 0 ? 0 : 1625);
+    host.input(9, 0);
+    host.go(80);
+    host.input(9, 1);
+    host.go(320);
+  }
+  host.go(1500);
+  const seenBy = browsers["Chrome on a phone"];
+  assert.ok(seenBy);
+  const read = host.found.reports.map((one) => readNunchuk(seenBy(host.found.names.at(-1) ?? "", host.found.says, one.bytes)));
+  const extras = read.filter((one, i) => one.extra === 1 && read[i - 1]?.extra !== 1), menus = read.filter((one, i) => one.buttons === buttons.menu && read[i - 1]?.buttons !== buttons.menu);
+  assert.deepEqual([menus.length, extras.length], [9, 9]);
+  const times = host.found.reports.map((one) => one.at);
+  for (const [i, one] of read.entries()) if (one.extra === 1 && read[i - 1]?.extra !== 1) {
+    const over = read.findIndex((later, at) => at > i && later.extra === undefined);
+    assert.ok((times[over] ?? 0) - (times[i] ?? 0) >= 90, `shown for ${(times[over] ?? 0) - (times[i] ?? 0)} ms, not cut short by the menu`);
+  }
+  assert.ok(read.every((one) => one.extra === undefined || one.buttons === 0));
 });

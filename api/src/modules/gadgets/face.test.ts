@@ -50,5 +50,5 @@ test("the light grid fits the face and no other gadget, since it uses sixteen pi
   assert.deepEqual(gadgetParts.find((part) => part.id === "face")?.kinds, ["face"]);
   assert.deepEqual([readParts(["face"], "face"), readParts(["face"], "test"), readParts(["face"], "roombox")], [["face"], null, null]);
   assert.deepEqual(manifestOf(kindParts.face).files.map((file) => file.as), ["gadget_link.py", "gadget_main.py", "gadget_update.py", "part_face.py", "dots.py"]);
-  assert.deepEqual([optionsFor(kindParts.face, {}), optionsFor(kindParts.face, { rowslow: true }), optionsFor(kindParts.nunchuk, { rowslow: true })], [{ rowslow: false }, { rowslow: true }, { tilt: true }]);
+  assert.deepEqual([optionsFor(kindParts.face, {}), optionsFor(kindParts.face, { rowslow: true }), optionsFor(kindParts.nunchuk, { rowslow: true })], [{ rowslow: false }, { rowslow: true }, { tilt: true, hubonly: true }]);
 });
