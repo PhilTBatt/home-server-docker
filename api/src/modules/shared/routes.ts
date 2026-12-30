@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { readShare, sharedAskedMost, sharedBroken, sharedIdPattern, sharedTextMost, sharedTitleMost, type Shared } from "./shared.js";
 
-export const sharedOff = { error: "Sharing to the hub is switched off: set SHARED to on in api/.env" };
+export const sharedOff = { error: "Sharing to the hub is switched off" };
 export const sharedShape = { error: `Send { title, text, url, print }: at least one of title, text or url (each up to ${sharedAskedMost} characters as sent; the hub keeps ${sharedTitleMost} of a title and ${sharedTextMost} of the words), url an http or https address with no password in it, and print true or false` };
 export const sharedFromPhone = { error: "Things are shared, marked and removed from the phone's own login, never with a token in a request's header: what's shared is outside text, so Jarvis and Claude Code's tools don't add to it" };
 export const sharedReaders = { error: "The shared things are read from the phone or with the hub's token, never Jarvis's or the wall's" };

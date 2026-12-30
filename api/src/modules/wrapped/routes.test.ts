@@ -46,8 +46,8 @@ async function appWith(env: Record<string, string>, guest = false) {
 test("the year is always there and private in guest mode, and a line left for it does nothing", () => {
   for (const value of ["on", "off", "yes", "1"]) assert.deepEqual(readConfig({ ...fewest, WRAPPED: value }), readConfig(fewest), value);
   assert.deepEqual(readConfig(fewest).wrapped, { on: true });
-  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model", ...alwaysPrivate]);
-  assert.deepEqual(readConfig(fewest).wall.privatePages, ["wrapped", "roadmap", "model", ...alwaysPrivate]);
+  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model", "shared", ...alwaysPrivate]);
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["wrapped", "roadmap", "model", "shared", ...alwaysPrivate]);
 });
 
 test("a hub built without the year answers GET /wrapped with a 404 that says so, lists no page and leaves it out of the features", async () => {

@@ -94,7 +94,6 @@ export const settings = {
   WALL_LOOK: "new",
   WALL_SPEAKING: "wobble",
   WALL_STANDBY: "20",
-  SHARED: "on",
   DIARY: "on",
   NOTIFY_BATCH: "on",
   RECAP_SUNDAY: "on",

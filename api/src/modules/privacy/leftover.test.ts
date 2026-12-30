@@ -25,7 +25,7 @@ const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-u
 
 type Row = { id: string; title: string; holds: string; kept: string; items: number | null; unit: string; bytes: number | null; forget: string; why: string | null };
 
-const noStores: Partial<Config> = { dogLog: undefined, lists: undefined };
+const noStores: Partial<Config> = { dogLog: undefined, lists: undefined, shared: undefined };
 
 async function folderOf() {
   const dir = await mkdtemp(join(tmpdir(), "left-"));
@@ -41,7 +41,7 @@ async function appWith(env: Record<string, string>, files: Awaited<ReturnType<ty
 }
 
 const rowsOf = async (app: Awaited<ReturnType<typeof appWith>>): Promise<Row[]> => (await app.inject({ url: "/privacy", headers: hub })).json().stores;
-const allOn = { SHARED: "on", PARTY: "on" };
+const allOn = { PARTY: "on" };
 const four = ["dogs", "shared", "lists", "party"];
 
 test("a store whose switch is off but whose file is still there is listed as switched off, and Forget empties it without switching anything on", async () => {

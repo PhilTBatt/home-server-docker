@@ -210,7 +210,7 @@ function part(id) {
 export function sharingStops(status, features) {
   if (status === 401) return "Log in to Home Hub first, then share it again.";
   if (status !== 200 || !isObject(features)) return "The hub isn't answering just now. It wasn't kept: share it again in a minute.";
-  return features.shared === true ? "" : "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.";
+  return features.shared === true ? "" : "This hub can't be shared to yet, so nothing was kept. It can once the hub is up to date.";
 }
 
 /**

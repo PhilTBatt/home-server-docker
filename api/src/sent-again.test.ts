@@ -169,7 +169,7 @@ test("a sliced file sent from the Printer card twice is one file, and never beco
   assert.equal(JSON.parse(await readFile(rig.parts.filesManifest, "utf8")).files.length, 2);
 });
 
-const everything = { ...fewest, REMINDERS: "on", NTFY_TOPIC: "test-topic", SHARED: "on" };
+const everything = { ...fewest, REMINDERS: "on", NTFY_TOPIC: "test-topic" };
 const phone = { cookies: testPhone, headers: own };
 const tokenOf = (token: string) => ({ cookies: {}, headers: { authorization: `Bearer ${token}` } });
 const build = (id: string) => ({ id, kind: "build", at: at.toISOString(), title: "Blink board", own: true, print: null, guide: null, model: null, tag: null, notes: "", worked: null, wrong: [], photos: [] });
