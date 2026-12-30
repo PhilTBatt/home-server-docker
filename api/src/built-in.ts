@@ -81,13 +81,9 @@ export function builtInLine(env: Readonly<Record<string, string | undefined>>): 
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}${keep}`;
 }
 
-export function unreadLine(names: readonly string[]): string | null {
-  const once = [...new Set(names)];
-  return once.length === 0 ? null : `${once.length === 1 ? "This line in api/.env can't be used, so what needs it" : "These lines in api/.env can't be used, so what needs them"} is off until it's put right: ${once.join(", ")}`;
-}
-
 export function leftOffLine(names: readonly string[] | undefined): string | null {
-  return names === undefined || names.length === 0 ? null : `Left off for now, since ${names.length === 1 ? "this line in api/.env is missing or can't" : "these lines in api/.env are missing or can't"} be used: ${names.join(", ")}`;
+  const once = [...new Set(names)];
+  return once.length === 0 ? null : `Left off for now, since ${once.length === 1 ? "this line in api/.env is missing or can't" : "these lines in api/.env are missing or can't"} be used: ${once.join(", ")}`;
 }
 
 const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES", spotify: "SPOTIFY" } as const;

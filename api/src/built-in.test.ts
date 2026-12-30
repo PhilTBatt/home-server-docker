@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "./app.js";
-import { adguardNeeds, beszelNeeds, binsNeeds, builtInHub, builtInLine, unreadLine, disruptionNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds, leftOffLine, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
+import { adguardNeeds, beszelNeeds, binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, kumaNeeds, leaveNudgeNeeds, leftOffLine, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -224,12 +224,21 @@ test("a part left off for a line that's missing or can't be used is named once a
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst leftOff = leftOffLine\(config\.leftOff\);\nif \(leftOff !== null\) app\.log\.warn\(leftOff\);\n/);
 });
 
-test("a line that can't be used is named once, never quoted, at the start and in the check before a restart, and stops nothing", () => {
-  assert.deepEqual([unreadLine([]), unreadLine(readConfig(trainsAll).unread ?? [])], [null, null]);
-  assert.equal(unreadLine(["LEAVE_PLACES", "LEAVE_PLACES"]), "This line in api/.env can't be used, so what needs it is off until it's put right: LEAVE_PLACES");
-  const checked = checkSettings({ ...fewest, LEAVE_PLACES: "planted <place>" });
-  assert.deepEqual(checked, { ok: true, line: `${hubSettingsFine}\n${unreadLine(["LEAVE_PLACES"])}` });
-  assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst unread = unreadLine\(config\.unread \?\? \[\]\);\nif \(unread !== null\) app\.log\.warn\(unread\);\n/);
+test("a line named by more than one part is said once, and never quoted", () => {
+  assert.equal(leftOffLine(["LEAVE_PLACES", "LEAVE_PLACES"]), "Left off for now, since this line in api/.env is missing or can't be used: LEAVE_PLACES");
+  assert.equal(readConfig(trainsAll).leftOff, undefined);
+  assert.deepEqual(checkSettings({ ...fewest, LEAVE_PLACES: "planted <place>" }), { ok: true, line: `${hubSettingsFine}\n${leftOffLine(["LEAVE_PLACES"])}` });
+});
+
+test("half of a login is off with the missing line named, and none of it says nothing", () => {
+  const pairs = [adguardNeeds, tailscaleNeeds, steamNeeds, libraryNeeds, beszelNeeds, featureNeeds.spotify];
+  const good: Record<string, string> = { ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000000", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef", BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "made-up-password", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
+  for (const pair of pairs) {
+    const none = { ...fewest, ...Object.fromEntries(pair.map((name) => [name, ""])) };
+    assert.equal(readConfig(none).leftOff, undefined, pair.join());
+    for (const name of pair) assert.deepEqual(readConfig({ ...none, [name]: good[name] }).leftOff, pair.filter((other) => other !== name), name);
+    assert.equal(readConfig({ ...none, ...Object.fromEntries(pair.map((name) => [name, good[name]])) }).leftOff, undefined, pair.join());
+  }
 });
 
 test("there means every one of the names has something in it", () => {

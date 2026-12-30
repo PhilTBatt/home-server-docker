@@ -16,7 +16,7 @@ import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./module
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
 import { createDailySummary, createDayStore } from "./modules/notify/daily.js";
-import { builtInLine, leftOffLine, unreadLine } from "./built-in.js";
+import { builtInLine, leftOffLine } from "./built-in.js";
 import { readConfig } from "./config.js";
 import { quietLogger } from "./request-logs.js";
 import { countWaiting } from "./modules/memory/routes.js";
@@ -324,8 +324,6 @@ const builtIn = builtInLine(process.env);
 if (builtIn !== null) app.log.info(builtIn);
 const leftOff = leftOffLine(config.leftOff);
 if (leftOff !== null) app.log.warn(leftOff);
-const unread = unreadLine(config.unread ?? []);
-if (unread !== null) app.log.warn(unread);
 appReady = true;
 printerLog.to({ info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) });
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);
