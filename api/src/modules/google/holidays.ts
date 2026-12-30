@@ -46,8 +46,19 @@ export function bankHolidays(year: number): NamedDay[] {
   return taken.sort((one, two) => one.date.localeCompare(two.date));
 }
 
+const keptYears = new Map<number, readonly Readonly<NamedDay>[]>();
+const mostYearsKept = 20;
+
 export function bankHolidayOn(date: string): NamedDay | null {
-  return bankHolidays(Number(date.slice(0, 4))).find((one) => one.date === date) ?? null;
+  const year = Number(date.slice(0, 4));
+  let days = keptYears.get(year);
+  if (days === undefined) {
+    days = bankHolidays(year);
+    if (keptYears.size >= mostYearsKept) keptYears.clear();
+    keptYears.set(year, days);
+  }
+  const found = days.find((one) => one.date === date);
+  return found === undefined ? null : { ...found };
 }
 
 export function namedDay(date: string): string | null {
