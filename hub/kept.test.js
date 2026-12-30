@@ -203,6 +203,16 @@ test("with no signal the app opens on what it kept, each part marked with its ti
   assert.equal(page.shown("train-kept"), false);
 });
 
+test("Spotify's answer to a sign-in waits while only what was kept is showing", async () => {
+  const caches = fakeCaches();
+  await online(caches);
+  const answers = new Map([["hub-spotify-answer", "?code=def&state=abc"]]);
+  const sessionStorage = { getItem: (/** @type {string} */ key) => answers.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void answers.set(key, value), removeItem: (/** @type {string} */ key) => void answers.delete(key) };
+  const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches, sessionStorage } });
+  assert.equal(page.shown("dashboard"), true);
+  assert.equal(answers.size, 1);
+});
+
 test("with no signal and nothing kept, the app says it can't reach the hub, as before", async () => {
   const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches: fakeCaches() } });
   assert.equal(page.shown("dashboard"), false);

@@ -33,7 +33,7 @@ function songBody(now: MusicNow, song: MusicSong, moves: boolean): LookBody {
 
 function nothingBody(now: MusicNow | null, adds: boolean, at: Date): LookBody {
   const why = now?.why ?? null;
-  if (why === musicWhys.signedOut) return emptyBody({ kick: "Spotify", big: "Not signed in", sub: "Sign in on the Spotify page on your phone, and what’s playing turns up here.", tone: "next" });
+  if (why === musicWhys.signedOut) return emptyBody({ kick: "Spotify", big: "Not signed in", sub: "Sign in under Listen on your phone, and what’s playing turns up here.", tone: "next" });
   if (why === musicWhys.waiting) return { ...failedBody("Spotify"), kick: "Asked to wait", sub: "Spotify asked the hub to slow down. I’ll try again by myself." };
   if (now === null || now.state === "failed") return noAnswerBody("Spotify", now === null || now.lastGoodAt === null ? null : new Date(now.lastGoodAt), at);
   if (now.unnamed) return emptyBody({ kick: "Now playing", big: "Something’s playing", sub: "Spotify hasn’t said what it is. It doesn’t for adverts, so it may be one of those.", tone: "media" });

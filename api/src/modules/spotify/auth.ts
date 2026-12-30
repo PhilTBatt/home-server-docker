@@ -31,7 +31,7 @@ export function scopesFor(settings: SpotifySettings): string[] {
   return settings.recent === true ? [...spotifyScopes, recentScope] : [...spotifyScopes];
 }
 
-export const notSignedIn = "Spotify isn't signed in: open the Spotify page on the hub (spotify.html) and sign in";
+export const notSignedIn = "Spotify isn't signed in: sign in on the hub app, under Watch and play, Listen";
 export const signedInAgain = "Spotify was signed in again while the old sign-in was being renewed: try again";
 export const signedOutMeanwhile = "Spotify was signed out while the sign-in was finishing, so it stays signed out: sign in again";
 
@@ -348,7 +348,7 @@ export function createSpotifyAuth(options: AuthOptions): SpotifyAuth {
       if (waiting === null || !sameText(answer.state, waiting.state) || !sameText(who, waiting.who)) {
         if (waiting !== null && sameText(answer.state, waiting.state)) pending = null;
         log(`spotify: an answer to a sign-in was refused: ${waiting === null ? "no sign-in was waiting" : !sameText(answer.state, waiting.state) ? "its state didn't match" : "it came from another login"}`);
-        throw new SpotifyProblem(400, "That answer isn't for the sign-in the hub is waiting for: start again from the Spotify page");
+        throw new SpotifyProblem(400, "That answer isn't for the sign-in the hub is waiting for: start again on the hub app, under Watch and play, Listen");
       }
       if (now() > waiting.expiresAt) {
         pending = null;

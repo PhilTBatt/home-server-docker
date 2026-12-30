@@ -30,7 +30,7 @@ export function createSheets(levels, opened = () => {}) {
 
   /**
    * @param {HTMLDialogElement} sheet
-   * @param {HTMLElement | null} [from]
+   * @param {{ focus: () => void } | null} [from]
    */
   const open = (sheet, from = null) => {
     if (sheet.open || sheet.closest("[hidden]") !== null) return;

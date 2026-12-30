@@ -6,23 +6,11 @@
     <meta name="referrer" content="no-referrer">
     <title>Spotify sign-in</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="page-look.css">
     <script type="module" src="spotify.js"></script>
   </head>
-  <body class="spotify-page">
-    <h1>Spotify sign-in</h1>
-    <p id="spotify-message" aria-live="polite">Loading...</p>
-    <p id="spotify-switch" hidden><a href="settings.html">See what it needs</a></p>
-    <p id="spotify-dip" hidden></p>
-    <p><a href="/#media/listen">Back to the hub</a></p>
-
-    <section id="spotify-controls" hidden>
-      <p><button id="spotify-sign-in" type="button">Sign in to Spotify</button></p>
-      <form id="spotify-paste">
-        <label for="spotify-address">Or paste the address the browser ended on</label>
-        <input id="spotify-address" type="text" autocomplete="off" spellcheck="false">
-        <button type="submit">Finish signing in</button>
-      </form>
-      <p><button id="spotify-sign-out" type="button" hidden>Sign out of Spotify</button></p>
-    </section>
+  <body class="switches-page">
+    <p id="spotify-message" aria-live="polite">Going back to the hub...</p>
+    <p><a id="spotify-back" class="button-link" href="/#media/listen">Open Listen</a></p>
   </body>
 </html>

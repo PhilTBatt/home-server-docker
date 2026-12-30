@@ -115,6 +115,7 @@ import { createSeeAll } from "./see-all.js";
 import { dropSecondTaps } from "./second-tap.js";
 import { keepAnswersInSight } from "./answer-in-sight.js";
 import { createSheets } from "./sheets.js";
+import { createSpotifySheet, takeAnswer } from "./spotify-sheet.js";
 import { changeLine, laterTrains, topSaysIt, trainStateText, withBuses } from "./train-rows.js";
 import { cardOn, cardRules, guestCardsOn, pageOf, tabIds, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead, tileSeen } from "./tile-reads.js";
@@ -855,6 +856,7 @@ const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, link
   places.drew();
 }, brief: (page) => briefOf(page, leads.now()).says, drawn: pageDrawn, lifted: () => (leads.now().asked ? [...lifted, ...inLeads] : lifted) });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
+const spotifySheet = createSpotifySheet({ sheets, changed: () => void loadPlaying(), elsewhere: (text) => createUndoLine(byId("undo-line")).say(text) });
 const places = createPlaces({ flags: () => knownFeatures, gone: () => levels.allGone(), said: levels.said, go: goTo, open: sheets.open, now: () => levels.now() }, () => leads.now());
 const turns = createTurns({ area: dashboard, levels, row: places, drawn: pageDrawn });
 /** @type {import("./app-home.js").Playing | null} */
@@ -2121,6 +2123,7 @@ function showModeNow(now) {
   modeDrawn = now.mode;
   if (guests !== (now.mode === "guest")) guestsChanged();
   void kept.modeRead();
+  finishSpotify();
 }
 
 function hushClaude() {
@@ -3075,6 +3078,7 @@ function pageShown(route, move) {
   byId("workshop-said").hidden = true;
   if (route.page !== "gadgets") stopGadgets();
   if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
+  if (route.page === "media" && route.view === "listen") loadedAt.delete("spotify-card");
   wandTab(route.page === "wall" && route.view === "wand");
   turns.rest();
   places.shown(!counting);
@@ -3319,6 +3323,7 @@ function showHome(features) {
   counting = true;
   if (!keptOnly) takeShortcut();
   if (!keptOnly) openLeftNote();
+  finishSpotify();
   if (wand.shown) loadWandState();
   if (!moved) refreshHome();
 }
@@ -3385,7 +3390,7 @@ const cardLoads = {
   "parts-card": { every: 0, load: () => loadParts() },
   "canvas-card": { every: 0, load: async () => !(await Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null])).includes(false) },
   "downloads-card": { every: 0, load: () => loadDownloads() },
-  "spotify-card": { every: 0, load: () => loadPlaying() },
+  "spotify-card": { every: 0, load: () => loadSpotify() },
   "lib-card": { every: 0, load: () => libraryCard.refresh() },
   "library-card": { every: slowEveryMs, load: () => loadLibrary() },
   "doctor-card": { every: statusEveryMs, load: () => loadDoctor() },
@@ -4608,20 +4613,41 @@ function pausedTooLong(paused, progressMs) {
   return false;
 }
 
+const onListen = () => levels.now().page === "media" && levels.now().view === "listen";
+
+let playingRefused = false;
+
+async function loadSpotify() {
+  const [played, read] = await Promise.all([loadPlaying(), onListen() ? spotifySheet.read() : true]);
+  if (!read) return false;
+  if (playingRefused && onListen() && !spotifySheet.signedOut() && !(await spotifySheet.read())) return false;
+  return onListen() && spotifySheet.signedOut() ? undefined : played;
+}
+
+function finishSpotify() {
+  if (keptOnly || dashboard.hidden || knownFeatures === null) return;
+  if (knownFeatures.modes === true && (modeSeen === null || modeSeen === "guest")) return;
+  const answer = takeAnswer();
+  if (answer === null || knownFeatures.spotify !== true) return;
+  if (!onListen()) goTo({ page: "media", view: "listen" });
+  void spotifySheet.finish(answer);
+}
+
 async function loadPlaying() {
   const got = await fetchReply("/api/spotify/playing", "Couldn't check Spotify");
+  playingRefused = "text" in got && got.status === 409;
   if ("text" in got || !isPlayingNow(got.reply)) {
     nowPlaying.hidden = true;
     playingNow = null;
     readHeard();
-    spotifyNow.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
+    spotifyNow.textContent = !("text" in got) ? "Couldn't read what's playing." : got.status === 409 ? "" : got.text;
     return false;
   }
   const playing = got.reply;
   const item = playing.item;
   const words = item === null ? "" : item.by.length === 0 ? item.name : `${item.name} - ${item.by.join(", ")}`;
-  spotifyNow.textContent = item === null ? "Nothing playing." : `${playing.playing ? "Playing" : "Paused"}: ${words}`;
   nowPlaying.hidden = pausedTooLong(item !== null && !playing.playing, playing.progressMs) || item === null;
+  spotifyNow.textContent = item !== null && nowPlaying.hidden ? `Paused: ${words}` : "";
   nowPlaying.classList.toggle("paused", !playing.playing);
   playingPause.setAttribute("aria-label", playing.playing ? "Pause" : "Play");
   playingTitle.textContent = words;

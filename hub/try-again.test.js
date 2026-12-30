@@ -80,7 +80,7 @@ const routes = {
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],
-  "spotify-card": ["/api/spotify/playing"],
+  "spotify-card": ["/api/spotify/playing", "/api/spotify/status"],
   "downloads-card": ["/api/media/downloads"],
   "tvs-card": ["/api/projector/tvs"],
   "projector-card": ["/api/projector"],

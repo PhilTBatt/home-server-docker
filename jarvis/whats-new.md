@@ -450,3 +450,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-30 DRIVE_MODE: With the robot's picture on the TV and the Nunchuk on your phone, the phone shows a small copy at the top. Tap it for full screen.
 - 2026-12-29: The hub app's Security page starts with a small picture of whether the hub's locked down, how many devices are logged in and what expires first. Lockdown is the last line on it: tap it for the button.
 - 2026-12-29: You can see a train on the map on your phone now. On the hub app's Travel page, tap Map for your next train or your last journey, or look one up in Any train and tap On the map. It shows its stops, where it is and as of when, and for your last journey when it got in and how late.
+- 2026-12-29: Signing in to Spotify is a small popup on the hub app now, under Watch and play, then Listen. It says Signed in with a tick, or shows one clear button to sign in, and the old sign-in page is gone.

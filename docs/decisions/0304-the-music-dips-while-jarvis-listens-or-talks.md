@@ -27,4 +27,4 @@ Guest mode doesn't change it: it shows nothing and only puts back what it turned
 Fairly sure of the crash cases, each of which is tested with a stand-in Spotify and clock; not tried against real speakers. The case against: Spotify only reports a speaker's volume, not who changed it, so a change Phil makes on the speaker to within 3 of the dipped level is taken for the dip and put back over; and a volume Phil sets in the same moment the hub puts it back can lose. A speaker that leaves Spotify and comes back after an hour stays quiet.
 
 ## Consequences
-`spotify/dip.json` holds one speaker's id and two volumes while a dip is on, and is removed after. The Spotify sign-in page says what the last dip did. A new way for Jarvis to speak that doesn't go through his answer speech (the morning, chimes) won't dip the music unless it's wired to the same counters.
+`spotify/dip.json` holds one speaker's id and two volumes while a dip is on, and is removed after. The Spotify popup on Listen says what the last dip did. A new way for Jarvis to speak that doesn't go through his answer speech (the morning, chimes) won't dip the music unless it's wired to the same counters.

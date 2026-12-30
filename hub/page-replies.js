@@ -231,6 +231,7 @@ function eachReply() {
     "/api/deals/scan": { callsLeft: 743, scan: { asked: "robot parts", startedAt: away(-20 * minute), finishedAt: away(-19 * minute), running: false, calls: 7, searches: [{ id: "roombas", name: "Old Roombas", kind: "robot parts", why: "two wheels with motors", matches: 9, total: 31, complete: false, problem: null }], leftOut: [], stopped: null, count: 9, listings: matches("roombas", "Old Roombas", "electronics", 9).listings.map((one) => ({ ...one, searchName: "Old Roombas", searchWhy: "two wheels with motors", source: "ebay", conditionNote: "front is scratched", collection: "offered" })) } },
     "/api/morning": { phase: "done", day: "2026-12-14", at: "06:45", speakSlot: 0, upAt: away(-hour), by: "phone", snoozedUntil: null },
     "/api/opens": (/** @type {{ method: string }} */ ask) => (ask.method === "POST" ? new Response(null, { status: 204 }) : fixture("uses-card", "view")),
+    "/api/spotify/status": { signedIn: true, scopes: ["user-read-playback-state"], signedInAt: "2026-12-01T09:00:00.000Z", refreshedAt: null, signingIn: false, problem: null },
     "/api/spotify/playing": { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } },
     "/api/talk/status": { jarvis: true, taps: false, notMe: false },
     "/api/benchcam": { open: false, mode: null, camera: "off", trouble: null, step: null, waiting: false, saw: null, wrongSoFar: [], looks: { on: false, usedToday: 0, most: 60, thisBuild: 0 }, wanted: false },

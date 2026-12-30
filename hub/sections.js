@@ -193,7 +193,7 @@ export const tabIds = ["home", "day", "travel", "room", "media", "workshop", "mo
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
 
-export const sheets = ["menu-sheet", "board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "speed-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet", "trainmap-sheet"];
+export const sheets = ["menu-sheet", "board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "speed-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet", "trainmap-sheet", "spotify-sheet"];
 
 export const tilesBefore = ["travel", "lists", "jarvis", "day"];
 
