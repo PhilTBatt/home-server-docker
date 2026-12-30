@@ -3094,6 +3094,10 @@ dialog::backdrop {
   color: var(--accent);
 }
 
+.home-heard {
+  margin-bottom: 0;
+}
+
 .home-heard-services {
   margin: 0;
   padding-left: 1.1rem;
@@ -3101,6 +3105,7 @@ dialog::backdrop {
 }
 
 .home-heard-services li {
+  margin-bottom: 2px;
   overflow-wrap: anywhere;
 }
 
@@ -7712,10 +7717,22 @@ dialog::backdrop {
   font: inherit;
 }
 
+.rl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 8px;
+}
+
+.rl-top > .card-label {
+  margin: 0;
+}
+
 .rl-all {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .rl-all[hidden] {
@@ -8205,6 +8222,45 @@ dialog::backdrop {
   color: var(--warm);
 }
 
+.rs-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.rs-board > .rl-line {
+  margin: 0;
+}
+
+.rs-board > .rs-quiet,
+.rs-board > .rs-readings:empty {
+  grid-column: 1 / -1;
+}
+
+.rs-board > .rs-readings {
+  margin-top: 2px;
+  font-size: 0.9rem;
+}
+
+.rs-board > .rs-readings:last-child {
+  grid-column: 1 / -1;
+}
+
+.rs-board > .rs-readings:empty {
+  display: none;
+}
+
+.rs-board > .rs-trend {
+  width: 72px;
+  height: 28px;
+  margin: 0;
+}
+
+#sensors-all {
+  margin-top: 12px;
+}
+
 .rs-trend {
   display: block;
   width: 100%;
@@ -8229,7 +8285,7 @@ dialog::backdrop {
 }
 
 .rs-rules {
-  margin-top: 20px;
+  margin-top: 12px;
 }
 
 .rs-rules[hidden] {

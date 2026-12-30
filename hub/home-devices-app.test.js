@@ -64,6 +64,12 @@ test("here now shows seven, with a show-more line naming the rest", () => {
   assert.equal(view.moreLabel, "Show 3 more: Device 7, Device 8, Device 9");
 });
 
+test("away shows four and names the rest, but never hides just one", () => {
+  const gone = (/** @type {number} */ count) => devicesAppView(page(Array.from({ length: count }, (_, i) => device(`cccccccccc${String(i).padStart(2, "0")}`, { name: `Old ${i}`, named: true, online: false }))), { now });
+  assert.deepEqual([gone(12).away.length, gone(12).awayMore.length, gone(12).awayLabel], [4, 8, "Show 8 more: Old 4, Old 5, Old 6 and others"]);
+  assert.deepEqual([gone(5).away.length, gone(5).awayLabel], [5, ""]);
+});
+
 test("one device's page: its day today and yesterday, first seen, address, and what the explorer found it offers", () => {
   const detail = deviceDetail(tv, page([tv]), heard, now);
   assert.deepEqual([detail.name, detail.kindLine, detail.seenText, detail.dayLabel, detail.yesterday, detail.firstSeen, detail.address], ["Living room TV", "A TV", "now · since 18:00", "Today: seen 18:00 to now", "Yesterday: 17:00 to 23:00", "First seen 29 days ago", "192.168.1.20 · 00:1a:2b:00:11:33"]);

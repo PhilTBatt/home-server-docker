@@ -1,8 +1,10 @@
 // @ts-check
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
+import { createSeeAll } from "./see-all.js";
 
 export const sensorsMost = 16;
+export const sensorsFirst = 6;
 export const addMostMs = 20_000;
 export const sensorRoles = ["room", "door", "window", "filament", "other"];
 export const roleNames = { room: "A room's air, movement and light", door: "A door", window: "A window", filament: "The filament box", other: "Something else" };
@@ -376,10 +378,7 @@ export function emptyBoards() {
  */
 function boardRow(board, now) {
   const row = document.createElement("li");
-  row.className = "rl-light";
-  const head = document.createElement("div");
-  head.className = "rl-head";
-  const words = document.createElement("div");
+  row.className = "rl-light rs-board";
   const name = document.createElement("h3");
   name.className = "rl-name";
   name.textContent = board.name;
@@ -389,9 +388,7 @@ function boardRow(board, now) {
   const heard = document.createElement("p");
   heard.className = board.quiet && board.heardAt !== null ? "small rl-line rs-quiet" : "small rl-line";
   heard.textContent = heardLine(board, now);
-  words.append(name, readings, heard);
-  head.append(words);
-  row.append(head);
+  row.append(name, heard, readings);
   const points = trendPoints(board.trend);
   if (points !== "") {
     const chart = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -418,9 +415,11 @@ function showSensors(reply, now) {
   part("sensors-empty").hidden = !none;
   part("sensors-guest").hidden = !guest;
   part("sensors-manage").hidden = guest;
-  part("sensors-list").replaceChildren(...reply.boards.map((board) => boardRow(board, now)));
+  boardsShown = reply.boards;
+  drawSensors(now);
   const rules = guest ? [] : (reply.automations ?? []);
   part("sensors-rules").hidden = rules.length === 0;
+  part("sensors-rules-says").textContent = `${rules.filter((rule) => rule.on).length} of ${rules.length} on`;
   part("sensors-rules-list").replaceChildren(
     ...rules.map((rule) => {
       const row = document.createElement("li");
@@ -437,7 +436,25 @@ function showSensors(reply, now) {
   );
 }
 
+/** @type {Board[]} */
+let boardsShown = [];
+/** @type {{ button: HTMLElement, list: ReturnType<typeof createSeeAll> } | null} */
+let seeAll = null;
+
+/**
+ * @param {number} now
+ */
+function drawSensors(now) {
+  const button = part("sensors-all");
+  if (seeAll?.button !== button) seeAll = { button, list: createSeeAll(button, { most: sensorsFirst, all: (total) => `See all ${total}`, redraw: () => drawSensors(Date.now()) }) };
+  const long = boardsShown.length > sensorsFirst;
+  const order = long ? [...boardsShown.filter((board) => board.quiet), ...boardsShown.filter((board) => !board.quiet)] : boardsShown;
+  part("sensors-list").replaceChildren(...seeAll.list.shown(order).map((board) => boardRow(board, now)));
+}
+
 function putSensorsAway() {
+  boardsShown = [];
+  part("sensors-all").hidden = true;
   for (const id of ["sensors-list", "sensors-rules-list"]) part(id).replaceChildren();
   for (const id of ["sensors-empty", "sensors-rules", "sensors-manage"]) part(id).hidden = true;
 }

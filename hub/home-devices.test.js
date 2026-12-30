@@ -43,6 +43,41 @@ test("Out there doesn't count what answered before it's looked at all", async ()
   assert.match(phone.text("home-explorer-summary"), /^\d+ devices answered, \d+ the hub could use\. Looked /);
 });
 
+test("away devices past four wait behind Show more on the phone, and stay out once shown", async () => {
+  const good = pageReplies();
+  const away = Array.from({ length: 9 }, (_, at) => ({ ...device, id: `aaaaaaaaaab${at}`, name: `Old ${at}`, online: false }));
+  const phone = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/devices": { ...page, devices: [device, ...away] } }, hash: "#house/devices" });
+  const rows = () => phone.byId("home-devices-app").querySelectorAll(".dva-off").length;
+  assert.equal(rows(), 4);
+  phone.byId("home-devices-app").querySelector(".dva-more").click();
+  assert.equal(rows(), 9);
+  await phone.pass(310_000);
+  assert.equal(rows(), 9);
+});
+
+test("Out there shows six with See all, folds how it looks away, and says any trouble looking at the top", async () => {
+  const good = pageReplies();
+  const base = good["/api/explorer"];
+  const heard = Array.from({ length: 18 }, (_, at) => ({ ...base.devices[0], id: `heard-${at}`, name: `Thing ${at}` }));
+  const looks = { mdns: { ...base.looks.mdns, state: "ok", why: null }, ssdp: { ...base.looks.ssdp, state: "ok", why: null } };
+  const full = { ...base, looks, devices: heard, counts: { devices: 18, services: 18, couldUse: 12 } };
+  const phone = await openPage({ features: featuresOf("all"), replies: { ...good, "/api/explorer": full }, hash: "#house/explorer" });
+  const rows = () => phone.byId("home-explorer-list").children.length;
+  assert.deepEqual([rows(), phone.text("home-explorer-all"), phone.byId("home-explorer-how").open], [6, "See all 18", false]);
+  assert.match(phone.text("home-explorer-summary"), /^18 devices answered, 12 the hub could use\. Looked [^.]+\.$/);
+  assert.match(phone.text("home-explorer-looks"), /^mDNS: .*SSDP: .*It asks once/);
+  await phone.click("home-explorer-all");
+  assert.equal(rows(), 18);
+  phone.replies["/api/explorer"] = { ...full, looks: { ...looks, ssdp: { ...looks.ssdp, state: "failed", why: "The look for SSDP didn't finish" } } };
+  await phone.pass(310_000);
+  assert.deepEqual([rows(), phone.text("home-explorer-looks")], [18, ""]);
+  assert.match(phone.text("home-explorer-summary"), /SSDP: The look for SSDP didn't finish/);
+  phone.replies["/api/explorer"] = () => replied(500, { error: "Pretend trouble" });
+  await phone.pass(310_000);
+  assert.deepEqual([rows(), phone.shown("home-explorer-all")], [0, false]);
+  assert.match(phone.text("home-explorer-summary"), /Pretend trouble/);
+});
+
 test("a name is trimmed, up to 32 characters, with a kind from the list; an empty name clears it", () => {
   assert.deepEqual(nameBody("  Xbox ", "console"), { name: "Xbox", kind: "console" });
   assert.deepEqual(nameBody("", "other"), { name: "", kind: "other" });

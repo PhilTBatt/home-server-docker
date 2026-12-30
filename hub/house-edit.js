@@ -210,5 +210,5 @@ export function houseSummary(page) {
   return [page.rooms.length === 0 ? rooms : `${rooms}, ${placed}.`, home].filter((one) => one !== "").join(" ");
 }
 
-export const roomsHelp = "Drag on the plan to draw a room, then name it. Tap a room to rename or delete it. Rooms are saved when you press Save room.";
-export const devicesHelp = "Drag a device from the list onto the plan, or tap it and then tap the plan. Drag a placed device to move it, or off the plan to take it off.";
+export const roomsHelp = "Drag on the plan to draw a room, then name it and Save room. Tap a room to change it.";
+export const devicesHelp = "Drag a device onto the plan, or tap it then the plan. Drag it off to take it off.";
