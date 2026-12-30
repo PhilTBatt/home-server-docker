@@ -1291,6 +1291,128 @@ What does that bloody printer want now?
 - Do you need a printer for your course, Sam?
 - The printer doesn't need anything, I did it all yesterday.
 
+# part-new
+= make me a spacer 12 mm tall for an m3 screw
+Make me a spacer 12 mm tall for an M3 screw.
+Jarvis, make me a spacer 12 mm tall for an M3 screw.
+Can you make me a spacer 12 mm tall for an M3 screw?
+Could you make a spacer 12 mm tall for an M3 screw, please?
+Print me a spacer 12 mm tall for an M3 screw.
+I need a spacer 12 mm tall for an M3 screw.
+I need a 12 mm spacer for an M3 screw.
+I want a spacer 12 mm tall for an M3 screw.
+Make us a 12 mm tall spacer for an M3 screw.
+Right, make me a spacer 12 mm tall for an M3 screw.
+Um, make me a spacer, 12 mm tall, for an M3 screw.
+Knock up a spacer 12 mm tall for an M3 screw.
+Model me a spacer 12 mm tall for an M3 screw.
+I could do with a spacer 12 mm tall for an M3 screw.
+= make me a phone stand
+Make me a phone stand.
+Make a phone stand.
+Can you make me a phone stand?
+Could you make me a phone stand please?
+Print me a phone stand.
+I need a phone stand.
+I want a phone stand.
+I'd like a phone stand.
+Knock me up a phone stand.
+Make me a stand for my phone.
+Can you make a stand to hold my phone?
+Jarvis, make me a phone stand.
+My phone keeps falling over. Make me a phone stand.
+= i need a hook for the hallway
+I need a hook for the hallway.
+Make me a hook for the hallway.
+Can you make a hook for the hallway?
+Can you make me a hook to hang my coat on?
+I could do with a hook for the hallway.
+Print me a hook for the hallway.
+Could you print a hook for the hallway?
+Make me a hook for the back of the door.
+= print me a cable clip
+Print me a cable clip.
+Make me a cable clip.
+Make me a couple of cable clips.
+Can you make me a cable clip for the desk?
+I need a cable clip.
+I need some cable clips.
+- Make me a playlist.
+- Make a cup of tea.
+- I need a wee.
+- I need a hook for this song.
+- I need a hook for the chorus.
+- Make me a box of chocolates.
+- I need a new phone.
+- I need a stand in for Friday.
+- We need a box of tissues.
+- Sam, make me a phone stand.
+- Make a case for leaving early.
+- I need a hand with this box.
+- Don't make me a hook.
+- I made a phone stand yesterday.
+- Put a cable clip on the print list. > print-add
+
+# part-size
+= 12 mm
+12 mm.
+12 millimetres.
+It's 12 mm.
+About 12 mm.
+Twelve millimetres.
+Twelve.
+12.
+Um, 12 mm.
+Make it 12 mm.
+Say 12 mm.
+12 mm thick.
+It's about twelve mil.
+Roughly 12 mm I think.
+It's 12 mm in its case.
+12 mm, please.
+Call it 12 mm.
+I measured 12 mm.
+= it's nine and a half
+It's nine and a half.
+Nine and a half.
+9.5.
+9.5 mm.
+Nine and a half millimetres.
+Nine point five.
+About nine and a half.
+It's 9.5 mm thick.
+Probably nine and a half.
+Um, nine and a half mil.
+= just guess
+Just guess.
+Guess.
+You guess.
+You pick.
+You choose.
+You decide.
+I don't know.
+Don't know.
+Not sure.
+No idea.
+Dunno.
+The usual.
+Whatever you think.
+Just have a guess.
+Have a guess.
+I'm not sure.
+- It's twelve o'clock.
+- Twelve people are coming on Friday.
+- Is it 12 mm?? I was asking Sam.
+- What time is it? > time
+- Half the biscuits have gone.
+- I've got two of those already, mate.
+- It's nine degrees outside today.
+- Guess who I saw today.
+- I don't know what you mean.
+- He said twelve.
+- One more go.
+- Nine times out of ten it's fine.
+
 # design-new
 = design me a hook for the hallway
 Design a hook for the hallway.

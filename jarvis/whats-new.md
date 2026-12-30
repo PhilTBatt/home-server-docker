@@ -432,3 +432,5 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
 - 2026-12-29 JARVIS_HUB_TOOLS: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
 - 2026-12-29 JARVIS_HUB_ACTIONS: The Gadget studio can draw a two-wheeled robot now, with a holder for a spare phone as its eyes. Say "make me a robot" and I'll start it. No body has been printed yet.
+- 2026-12-29 JARVIS_HUB_TOOLS: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out, and you can say make it 5 millimetres taller.
+- 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.

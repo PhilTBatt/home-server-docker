@@ -47,7 +47,7 @@ import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCa
 import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadGuide, showGuideCard } from "./room-guide.js";
 import { loadGadgets, showGadgetsCard, stopGadgets } from "./gadgets-card.js";
-import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
+import { designOn, lookDesign, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { offerPieces, showPiecesSheet } from "./pieces-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
@@ -3182,7 +3182,7 @@ function showHome(features) {
   showListsSection(features.lists === true);
   showPrintListCard((link) => libraryModelFor(link), (model, from) => openLibraryModel(/** @type {any} */ (model), from));
   showDesignSheet(features.modelDesign === true, sheets, { saved: () => loadModelLibrary() });
-  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList(), pieces: offerPieces, design: { on: designOn, chips: remixChips, open: openDesign } });
+  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList(), pieces: offerPieces, design: { on: designOn, look: lookDesign, chips: remixChips, open: openDesign } });
   showPiecesSheet(sheets);
   showLightsCard(features.lights === true);
   showWakeCard(features.lights === true);
@@ -3488,6 +3488,7 @@ function refreshHome() {
   const { page, view } = levels.now();
   readHeard();
   if (page === "travel" && view === "now" && knownFeatures.trains === true) void homeTrain.load();
+  if (page === "workshop" && view === "models") void lookDesign(false);
   void loadCards(["mode", ...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 

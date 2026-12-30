@@ -27,7 +27,7 @@ export function loadViewer() {
  * @typedef {{ guest: boolean, models: LibraryModel[], room: { bytes: number, mostBytes: number, models: number, mostModels: number, full: boolean } | null }} LibraryReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {{ ref: string, title: string, source: string }} FoundChoice
- * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown, pieces?: (model: LibraryModel) => unknown, design?: { on(): boolean, chips(licence: string): string[], open(how: { from?: LibraryModel, reopen?: LibraryModel, button: HTMLElement | null }): unknown } }} Links
+ * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown, pieces?: (model: LibraryModel) => unknown, design?: { on(): boolean, look(shut: boolean): unknown, chips(licence: string): string[], open(how: { from?: LibraryModel, reopen?: LibraryModel, button: HTMLElement | null }): unknown } }} Links
  */
 
 /**
@@ -238,7 +238,7 @@ export function openLibraryModel(model, from) {
   showPicture(model);
   const designing = links.design?.on() === true;
   part("modellib-remix").hidden = !designing;
-  part("modellib-reopen").hidden = !designing || model.origin !== "designed";
+  part("modellib-reopen").hidden = links.design === undefined || model.origin !== "designed";
   const rules = part("modellib-sheet-rules");
   const chips = typeof model.remixOf === "string" ? (links.design?.chips(model.licence) ?? []) : [];
   rules.hidden = chips.length === 0;
@@ -418,6 +418,7 @@ async function remove() {
  */
 function showLibrary(reply) {
   held = reply.models;
+  if (reply.guest) void links.design?.look(true);
   part("modellib-guest").hidden = !reply.guest;
   part("modellib-add").hidden = reply.guest;
   part("modellib-empty").hidden = reply.guest || reply.models.length > 0;

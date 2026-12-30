@@ -19,8 +19,8 @@ async function does(id: string, lines: Readonly<Record<string, RegExp>>): Promis
 test("a paid design is only asked for by a plain order", async () => {
   await left("design-new", ["Design me a... no actually I'll find one online.", "Could you design a headphone stand if I wanted one?", "Design me a hook for the hallway when I've measured it.", "Could you design a shelf one day, do you reckon?", "Design me a hook, or should I buy one?", "Design me a lamp, Priya."]);
   await left("design-change", ["Make it thicker, no actually leave it how it is.", "Make it thicker if I ask you to.", "Make it 5 mm taller?"]);
-  await does("design-new", { "Could you design me a hook for the hallway?": /POST \/design\/ask/, "Design me a box for when I go camping.": /POST \/design\/ask/ });
-  await does("design-change", { "Make it thicker, please.": /POST \/design\/change/ });
+  await does("design-new", { "Could you design me a hook for the hallway?": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/, "Design me a box for when I go camping.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/ });
+  await does("design-change", { "Make it thicker, please.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/ });
 });
 
 test("looking up isn't always looking something up", async () => {

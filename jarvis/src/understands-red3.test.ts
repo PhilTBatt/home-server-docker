@@ -19,8 +19,8 @@ async function does(id: string, lines: Readonly<Record<string, RegExp>>): Promis
 test("a paid design is for a thing to print, wanted now", async () => {
   await left("design-new", ["Design me a hook next week.", "Design me a hook when Priya gets back.", "Design me a clip, she said.", "Design me a clip, oh there's one here.", "Design me a hook for", "Design me a poster.", "Design me a website about dogs.", "Design school was hard."]);
   await left("design-change", ["Make it thicker tomorrow.", "Change it to a latte.", "Make it over to Priya's."]);
-  await does("design-new", { "Design me a card holder.": /POST \/design\/ask/, "Design me a box for my kitchen.": /POST \/design\/ask/, "Design me a hook to go on the wall.": /POST \/design\/ask/ });
-  await does("design-change", { "Change it to a round one.": /POST \/design\/change/ });
+  await does("design-new", { "Design me a card holder.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/, "Design me a box for my kitchen.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/, "Design me a hook to go on the wall.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/ });
+  await does("design-change", { "Change it to a round one.": /^(?!.*POST \/design\/(?:ask|change)).*POST \/design\/say/ });
 });
 
 test("the robot doesn't set off for later, for somebody else or for a game", async () => {

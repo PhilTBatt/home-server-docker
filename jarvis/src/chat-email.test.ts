@@ -452,7 +452,7 @@ test("an answer from an email is marked to be said by the voice on the server, w
   const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
   assert.deepEqual(saidAtHome, { home: true });
   assert.ok(chat.includes("...(reply.private === true ? saidAtHome : {})"));
-  assert.ok(chat.includes("return onPhoneWord(deps, state, { ...phone, desk, voice }, id, next,"), "Claude's own way in goes through the same door");
+  assert.ok(chat.includes("await onPhoneWord(deps, state, { ...phone, desk, voice }, id, next,"), "Claude's own way in goes through the same door");
 });
 
 test("asked for two things at once on the phone, it says both: Claude's words, then the email's", limit, async () => {

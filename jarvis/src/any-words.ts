@@ -57,6 +57,7 @@ export const before: Readonly<Record<string, Before>> = {
   "found-phone": says("find my phone"), "stop-ring": says("find my phone"), "lockdown-yes": says("lockdown"),
   "work-off": says("I'm not going into work tomorrow"), "work-home": says("I'm not going into work tomorrow"), "alarm-yes": says("turn off my alarm"), "alarm-no": says("turn off my alarm"),
   "walk-next": walking, "walk-back": walking, "walk-again": walking, "walk-where": walking, "walk-step": walking, "walk-apart": walking, "walk-together": walking, "walk-later": walking, "walk-without": walking, "walk-show": walking, "walk-stop": walking,
+  "part-size": says("make me a phone stand"),
   "model-turn": benchUp, "pieces-this": benchUp,
   "bench-point": watching, "bench-step": watching, "bench-see": watching, "bench-board": watching, "bench-part": watching, "bench-piece": watching, "bench-where": watching, "bench-why": watching, "bench-wait": watching, "bench-carry-on": watching, "bench-dropped": watching, "bench-done": watching,
   "whats-new-more": says("what's new"), why: (house) => house.remind(), "not-now": (house) => house.alert("Your 18:12 is cancelled."), "again-in": (house) => house.alert("Your 18:12 is cancelled."),
@@ -76,7 +77,7 @@ const leftToClaude: readonly string[] = ["no-i-meant"];
 const answers: readonly string[] = ["lockdown-yes", "email-send"];
 const claudeKinds: readonly [RegExp, string][] = [[/looking through your brain/, "questions"], [/what's on the wall/, "looking"], [/what you missed|since you last spoke|catching up/i, "missed"], [/your day|the day so far/i, "day"], [/looking at/i, "looking"], [/can't-do/i, "improve"], [/put (?:it|that|them) right|your last answer changed|correct/i, "corrected"]];
 
-const details = /^(?:lights-|room-scene|tv-|projector|printer-light|music-volume|volume-set|say-word|forget-word|bedtime-at|away-until|mode-|office-|day-off|keep-up|show-every|slideshow|loop|page-for|note|list-|print-|build-add|routine|walk-(?:start|lesson|step|show|without)|pieces-named|model-|design-|quiz$|email-|look-up|two-at-once|reminder-snooze|again-in|undo-some|tab-name|claude:|page:|tab:)/;
+const details = /^(?:lights-|room-scene|tv-|projector|printer-light|music-volume|volume-set|say-word|forget-word|bedtime-at|away-until|mode-|office-|day-off|keep-up|show-every|slideshow|loop|page-for|note|list-|print-|build-add|routine|walk-(?:start|lesson|step|show|without)|pieces-named|model-|design-|part-|quiz$|email-|look-up|two-at-once|reminder-snooze|again-in|undo-some|tab-name|claude:|page:|tab:)/;
 
 export function same(one: string, other: string): boolean {
   const fold = (text: string) =>
@@ -93,7 +94,7 @@ export function same(one: string, other: string): boolean {
   return one === other || fold(one) === fold(other);
 }
 
-const inHisWords = new Set(["note", "design-new", "design-change", "email-question", "email-reply", "build-add", "look-up"]);
+const inHisWords = new Set(["note", "part-new", "part-size", "design-new", "design-change", "email-question", "email-reply", "build-add", "look-up"]);
 const fillers = /\b(?:um+|erm|er|uh|bloody|sodding|damn|mate|pal|jarvis|ta|cheers|please)\b/i;
 const routesOf = (did: string): string => did.split(" | ").map((one) => one.replace(/ \{.*$/, "").replace(/ [^/]*$/, "")).join(" | ");
 

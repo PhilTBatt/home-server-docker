@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { londonDayOf } from "../rtt/clock.js";
 import { readDesign, withValues, type DesignDraft } from "./scad.js";
+import { askedForMs, type Draft } from "./known-words.js";
+import type { KnownSize } from "./known.js";
 import type { Rendered } from "./render.js";
+import { checkStl, type StlCheck } from "./stl-check.js";
 
 export const designWaitMs = 90_000;
 export const designWorkMs = 240_000;
@@ -16,7 +19,8 @@ export const failureWords = [...jarvisFailures, "no-jarvis"] as const;
 export type DesignFailure = (typeof failureWords)[number];
 export type RemixCredit = { id: string; title: string; author: string | null; licence: string; source: string | null };
 export type WorkKind = "new" | "change";
-export type OpenDesign = { design: DesignDraft; request: string; remix: RemixCredit | null; stl: Buffer | null; triangles: number; error: string | null; rendering: boolean; saved: string | null; changed: boolean; rev: number };
+export type OpenDesign = { design: DesignDraft; request: string; remix: RemixCredit | null; stl: Buffer | null; triangles: number; error: string | null; rendering: boolean; saved: string | null; changed: boolean; rev: number; check: StlCheck | null };
+export type HeldQuestion = { draft: Draft; size: KnownSize; says: string; request: string };
 export type TakenWork = { id: string; kind: WorkKind; request: string; design: DesignDraft | null; remix: RemixCredit | null };
 export type Asked = { work: string } | { refused: "busy" | "day" | "nothing open" };
 export type Answered = { changed: "done"; show: boolean } | { changed: "bad answer"; why: string } | { changed: "unknown" } | { changed: "wrong state" };
@@ -46,6 +50,10 @@ export type DesignDesk = {
   rendering(rev: number): void;
   rendered(rev: number, made: Rendered): boolean;
   saved(rev: number, id: string): void;
+  savedAs(design: OpenDesign): string | null;
+  putBack(rev: number, before: OpenDesign): boolean;
+  hold(question: HeldQuestion | null, at: number): void;
+  question(at: number): HeldQuestion | null;
   current(): OpenDesign | null;
   close(): void;
   view(at: number): DeskView;
@@ -59,9 +67,11 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
   let work: Work | null = null;
   let failed: { why: DesignFailure; says: string; at: number } | null = null;
   let open: OpenDesign | null = null;
+  let held: (HeldQuestion & { at: number }) | null = null;
   let day = { date: "", count: 0 };
   let seen = Number.NEGATIVE_INFINITY;
   let rev = 0;
+  let lineFrom = 0;
   let line = 0;
   let lines = 0;
   const waiters = new Set<() => void>();
@@ -73,6 +83,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
 
   function sweep(at: number): void {
     if (failed !== null && (at - failed.at >= failureKeptMs || at < failed.at)) failed = null;
+    if (held !== null && (at - held.at >= askedForMs || at < held.at)) held = null;
     if (work === null) return;
     const age = at - work.at;
     if (age < 0) work = null;
@@ -123,8 +134,11 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       const done = work;
       work = null;
       rev += 1;
-      line = done.base?.line ?? ++lines;
-      open = { design: read.design, request: done.base?.request ?? done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.base?.saved ?? null, changed: true, rev };
+      const next = done.base?.line ?? ++lines;
+      if (next !== line) lineFrom = rev;
+      line = next;
+      open = { design: read.design, request: done.base?.request ?? done.request, remix: done.remix, stl: null, triangles: 0, error: null, rendering: false, saved: done.base?.saved ?? null, changed: true, rev, check: null };
+      held = null;
       return { changed: "done", show: done.show };
     },
     fail(id, why, at) {
@@ -138,7 +152,9 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       rev += 1;
       lines += 1;
       line = lines;
-      open = { design, request: about.request, remix: about.remix, stl: null, triangles: 0, error: null, rendering: false, saved: about.saved ?? null, changed: about.changed === true, rev };
+      lineFrom = rev;
+      open = { design, request: about.request, remix: about.remix, stl: null, triangles: 0, error: null, rendering: false, saved: about.saved ?? null, changed: about.changed === true, rev, check: null };
+      held = null;
       return open;
     },
     setValues(values) {
@@ -154,16 +170,32 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
     },
     rendered(at, made) {
       if (open === null || open.rev !== at) return false;
-      open = "stl" in made ? { ...open, stl: made.stl, triangles: made.triangles, error: null, rendering: false } : { ...open, stl: null, triangles: 0, error: made.says, rendering: false };
+      open = "stl" in made ? { ...open, stl: made.stl, triangles: made.triangles, error: null, rendering: false, check: checkStl(made.stl) } : { ...open, stl: null, triangles: 0, error: made.says, rendering: false, check: null };
       return true;
     },
     saved(at, id) {
-      if (open !== null && open.rev === at) open = { ...open, saved: id, changed: false };
-      if (open !== null && open.rev === at && work?.base?.line === line) work.base.saved = id;
+      if (open === null || at < lineFrom || at > open.rev) return;
+      open = { ...open, saved: id, changed: open.rev === at ? false : open.changed };
+      if (work?.base?.line === line) work.base.saved = id;
+    },
+    savedAs: (design) => (open !== null && design.rev >= lineFrom && design.rev <= open.rev ? open.saved : design.saved),
+    putBack(at, before) {
+      if (open === null || open.rev !== at || before.rendering) return false;
+      rev += 1;
+      open = { ...before, rev, saved: open.saved, changed: open.saved === before.saved ? before.changed : false };
+      return true;
+    },
+    hold(question, at) {
+      held = question === null ? null : { ...question, at };
+    },
+    question(at) {
+      sweep(at);
+      return held;
     },
     current: () => open,
     close() {
       open = null;
+      held = null;
     },
     view(at) {
       sweep(at);
@@ -188,6 +220,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       work = null;
       failed = null;
       open = null;
+      held = null;
     },
   };
 }

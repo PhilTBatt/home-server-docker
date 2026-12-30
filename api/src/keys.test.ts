@@ -60,8 +60,8 @@ const whoMayUse = {
     GET /deckbuilder /deckbuilder/cards /deckbuilder/runs/:id
     POST /deckbuilder/cards/:id /deckbuilder/runs
     GET /deliveries
-    GET /design /design/source
-    POST /design/ask /design/change
+    GET /design /design/ready /design/source
+    POST /design/ask /design/change /design/say
     GET /devices
     POST /devices/:id/name
     GET /diagnostics
@@ -237,7 +237,7 @@ const whoMayUse = {
     GET /circuits /circuits/:id
     GET /controls/missed
     GET /design/stl
-    POST /design/open /design/params /design/save /design/starter
+    POST /design/open /design/params /design/ready /design/save /design/starter
     DELETE /design
     GET /forge/designs /forge/designs/:id
     GET /inbox
