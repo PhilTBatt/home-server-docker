@@ -144,7 +144,21 @@ export function phraseSheet(phrase) {
  */
 export function phrasesNote(view) {
   if (view.toldAt === null) return "Jarvis hasn't told the hub his list yet. He does when he starts, as long as he has his login for the hub (JARVIS_API_TOKEN).";
-  return `${view.phrases.length === 1 ? "1 thing" : `${view.phrases.length} things`} his own code handles, from his switches that are on${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}. Say one your own way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things. A few, like lockdown, need the words here.`;
+  return `${view.phrases.length === 1 ? "1 thing" : `${view.phrases.length} things`} he does himself${view.stale ? ", as he last told the hub over 15 minutes ago" : ""}.`;
+}
+
+export const mainPhrases = ["hows-my-day", "what-did-i-miss", "trains", "page", "time", "list-add", "note", "lights-power", "room-scene", "music-pause", "projector-on", "printer-status", "find-phone", "bedtime"];
+
+/**
+ * @template {PhraseView} T
+ * @param {T[]} phrases
+ * @returns {{ main: T[], rest: T[] }}
+ */
+export function phrasesSplit(phrases) {
+  return {
+    main: mainPhrases.flatMap((id) => phrases.filter((phrase) => phrase.id === id)),
+    rest: phrases.filter((phrase) => !mainPhrases.includes(phrase.id)),
+  };
 }
 
 const wordsOnOneLine = 18;
@@ -213,29 +227,63 @@ function openPhrase(button, phrase) {
   sheets?.open(/** @type {HTMLDialogElement} */ (part("phrase-sheet")), button);
 }
 
+/**
+ * @param {PhraseView} phrase
+ * @returns {HTMLLIElement}
+ */
+function phraseRow(phrase) {
+  const item = document.createElement("li");
+  const button = /** @type {HTMLButtonElement} */ (made("button", "row door", ""));
+  button.type = "button";
+  const words = made("span", "row-words", "");
+  words.append(made("span", "door-name", `"${phrase.says[0]}"`), made("span", "row-sub two-lines", phrase.does));
+  button.append(words);
+  button.addEventListener("click", () => openPhrase(button, phrase));
+  item.append(button);
+  return item;
+}
+
+const folds = ["phrases-main", "phrases-rest"];
+
+/**
+ * @param {string} id
+ * @param {PhraseView[]} phrases
+ * @param {boolean} searching
+ */
+function drawFold(id, phrases, searching) {
+  const fold = part(id);
+  fold.hidden = searching || phrases.length === 0;
+  const count = /** @type {HTMLElement} */ (fold.querySelector(".fold-sub"));
+  count.textContent = `${phrases.length} ${phrases.length === 1 ? "phrase" : "phrases"}`;
+  /** @type {HTMLElement} */ (fold.querySelector("ul")).replaceChildren(...phrases.map(phraseRow));
+}
+
 function draw() {
   if (latest === null || seeAll === null) return;
   const find = /** @type {HTMLInputElement} */ (part("phrases-find")).value;
   const found = phrasesFound(latest.phrases, find, where);
-  const shown = seeAll.shown(found);
+  const searching = find.trim() !== "";
+  const shown = seeAll.shown(searching ? found : []);
   part("phrases-works").textContent = `Works: ${(works.find((one) => one.id === where)?.name ?? "").toLowerCase()}`;
   part("phrases-status").textContent = found.length === 0 && latest.phrases.length > 0 ? "None of his phrases match that. He'd pass it to Claude." : phrasesNote(latest);
-  const key = JSON.stringify(shown);
+  const key = JSON.stringify([searching, searching ? shown : found]);
   if (key === drawn) return;
   drawn = key;
-  part("phrases-list").replaceChildren(
-    ...shown.map((phrase) => {
-      const item = document.createElement("li");
-      const button = /** @type {HTMLButtonElement} */ (made("button", "row door", ""));
-      button.type = "button";
-      const words = made("span", "row-words", "");
-      words.append(made("span", "door-name", `"${phrase.says[0]}"`), made("span", "row-sub", phrase.does));
-      button.append(words);
-      button.addEventListener("click", () => openPhrase(button, phrase));
-      item.append(button);
-      return item;
-    }),
-  );
+  part("phrases-found").hidden = shown.length === 0;
+  part("phrases-list").replaceChildren(...shown.map(phraseRow));
+  const { main, rest } = phrasesSplit(searching ? [] : found);
+  drawFold("phrases-main", main, searching);
+  drawFold("phrases-rest", rest, searching);
+}
+
+/**
+ * @param {string} id
+ */
+function onlyOne(id) {
+  const fold = /** @type {HTMLDetailsElement} */ (part(id));
+  if (!fold.open) return;
+  for (const other of folds) if (other !== id) /** @type {HTMLDetailsElement} */ (part(other)).open = false;
+  if (fold.getBoundingClientRect().top < 0) fold.scrollIntoView({ block: "start" });
 }
 
 /**
@@ -276,6 +324,7 @@ export function showPhrases(on, sheetsOnPage) {
   sheets = sheetsOnPage;
   seeAll = createSeeAll(part("phrases-all"), { most: phrasesFirst, all: (total) => `See all ${total}`, redraw: draw });
   part("phrases-find").addEventListener("input", draw);
+  for (const id of folds) part(id).addEventListener("toggle", () => onlyOne(id));
   part("phrases-works").addEventListener("click", () => sheetsOnPage.pick(part("phrases-works"), {
     title: "Where it works",
     options: works,

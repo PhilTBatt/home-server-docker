@@ -821,6 +821,41 @@ details details {
   min-height: 48px;
 }
 
+.phrases-top > input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.phrases-top > .pick {
+  flex: 0 0 auto;
+  max-width: 56%;
+}
+
+.phrases-fold {
+  scroll-margin-top: 64px;
+}
+
+.phrases-fold[open] > summary {
+  position: sticky;
+  top: 56px;
+  z-index: 1;
+  border-radius: 16px;
+  background: var(--raised);
+}
+
+.fold > .phrases-in {
+  margin: 0;
+}
+
+.phrases-in > li {
+  border-top: 1px solid var(--line);
+}
+
+.phrases-in .row {
+  min-height: 50px;
+  padding: 6px 14px;
+}
+
 .pills {
   display: flex;
   flex-wrap: wrap;

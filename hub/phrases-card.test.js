@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isPhrasesView, phraseSheet, phrasesFound, phrasesNote, switchNames, works } from "./phrases-card.js";
+import { isPhrasesView, mainPhrases, phraseSheet, phrasesFound, phrasesNote, phrasesSplit, switchNames, works } from "./phrases-card.js";
 
 const time = { id: "time", does: "say the time", says: ["what time is it", "what's the time", "tell me the time", "do you know the time", "what time's it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: [], hub: [] };
 const snooze = { id: "reminder-snooze", does: "snooze the reminder he just said", says: ["snooze"], parts: "snooze it, or remind me again in [any time up to a day]", room: true, phone: null, typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_REMINDERS"], hub: ["REMINDERS"] };
@@ -49,10 +49,20 @@ test("finding a phrase looks at every way to say it and what it does, ignores ca
   assert.deepEqual(works.map((one) => one.id), ["anywhere", "room", "phone", "typed"]);
 });
 
-test("the note says how many, that the rest goes to Claude, when it's stale, and when Jarvis hasn't told the hub yet", () => {
+test("the note is one short line that says how many, when it's stale, and when Jarvis hasn't told the hub yet", () => {
   if (!isPhrasesView(fixture)) throw new Error("fixture");
-  assert.equal(phrasesNote(fixture), "2 things his own code handles, from his switches that are on. Say one your own way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things. A few, like lockdown, need the words here.");
+  assert.equal(phrasesNote(fixture), "2 things he does himself.");
+  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<dialog id="phrase-sheet"(?:(?!<\/dialog>)[^])*Say it another way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things\. A few, like lockdown, need the words here\./, "the detail is in a phrase's own sheet");
   assert.match(phrasesNote({ ...fixture, stale: true }), /over 15 minutes ago/);
-  assert.match(phrasesNote({ ...fixture, phrases: fixture.phrases.slice(0, 1) }), /^1 thing his own code handles/);
+  assert.match(phrasesNote({ ...fixture, phrases: fixture.phrases.slice(0, 1) }), /^1 thing he does himself\.$/);
   assert.match(phrasesNote({ phrases: [], toldAt: null, stale: false }), /^Jarvis hasn't told the hub his list yet\. He does when he starts, as long as he has his login for the hub \(JARVIS_API_TOKEN\)\.$/);
+});
+
+test("the main ones are phrases he really has, in their own order, skipping any whose switch is off, and every other one is in the rest", () => {
+  const his = readFileSync(new URL("../jarvis/src/phrases.ts", import.meta.url), "utf8");
+  assert.ok(mainPhrases.length >= 10 && mainPhrases.length <= 15 && new Set(mainPhrases).size === mainPhrases.length);
+  for (const id of mainPhrases) assert.ok(id.startsWith("music-") ? his.includes(`music("${id.slice(6)}"`) : his.includes(`id: "${id}"`) || his.includes(`mode("${id}"`), id);
+  const phrases = ["lockdown", "note", "stop", "trains"].map((id) => ({ .../** @type {import("./phrases-card.js").PhraseView} */ (time), id }));
+  const { main, rest } = phrasesSplit(phrases);
+  assert.deepEqual([main.map((one) => one.id), rest.map((one) => one.id)], [["trains", "note"], ["lockdown", "stop"]]);
 });

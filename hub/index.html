@@ -841,13 +841,23 @@
         <div id="view-jarvis-say" class="stack view" hidden>
           <section id="phrases-card" class="stack" aria-labelledby="phrases-heading" hidden>
             <h2 id="phrases-heading" class="unseen">What you can say to Jarvis</h2>
-            <input id="phrases-find" class="bare" type="search" placeholder="Find a phrase: bins, train, timer" aria-label="Find a phrase" autocomplete="off">
-            <button id="phrases-works" class="pick" type="button" aria-haspopup="dialog">Works: anywhere</button>
+            <div class="pick-row phrases-top">
+              <input id="phrases-find" class="bare" type="search" placeholder="Find a phrase" aria-label="Find a phrase" autocomplete="off">
+              <button id="phrases-works" class="pick" type="button" aria-haspopup="dialog">Works: anywhere</button>
+            </div>
             <p id="phrases-status" class="small" aria-live="polite"></p>
-            <div class="rows">
+            <div id="phrases-found" class="rows" hidden>
               <ul id="phrases-list" class="rows-in"></ul>
               <button id="phrases-all" class="see-all" type="button" hidden></button>
             </div>
+            <details id="phrases-main" class="fold phrases-fold" hidden>
+              <summary><span class="fold-words"><span class="fold-name">The main ones</span><span class="fold-sub"></span></span></summary>
+              <ul class="rows-in phrases-in"></ul>
+            </details>
+            <details id="phrases-rest" class="fold phrases-fold" hidden>
+              <summary><span class="fold-words"><span class="fold-name">The rest</span><span class="fold-sub"></span></span></summary>
+              <ul class="rows-in phrases-in"></ul>
+            </details>
             <dialog id="phrase-sheet" class="sheet" aria-labelledby="phrase-title">
               <div class="sheet-top">
                 <h2 id="phrase-title"></h2>
@@ -860,6 +870,7 @@
               </div>
               <p id="phrase-ways" class="pills"></p>
               <p id="phrase-needs" class="small"></p>
+              <p class="small">Say it another way and it goes to Claude, who works out which you mean if Jarvis is allowed to change things. A few, like lockdown, need the words here.</p>
             </dialog>
           </section>
         </div>
