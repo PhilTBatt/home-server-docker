@@ -298,6 +298,8 @@ printf 'model\n' > "$repo/whisper/models/small.bin"
 printf 'cert %s\n' "$secret" > "$repo/caddy/data/root.key"
 printf 'dns\n' > "$repo/adguard/conf/AdGuardHome.yaml"
 printf 'thumb\n' > "$repo/jellyfin/cache/thumb.jpg"
+mkdir -p "$repo/app-copies/radarr"
+printf 'key %s\n' "$secret" > "$repo/app-copies/radarr/config.xml"
 printf 'library\n' > "$repo/jellyfin/config/library.db"
 printf 'ref\n' > "$repo/.git/HEAD"
 printf 'a note\n' > "$old/home/hub-memory/note.md"
@@ -889,7 +891,7 @@ check "and nothing at all was deleted or changed by the script" "$before_old" "$
 check_has "the containers go first" "docker compose down --remove-orphans --volumes --rmi local" "$wiping"
 check_has "every settings file is in the command" " rm -f .env api/.env api/.env.switch.1 ears/.env jarvis/.env
 " "$wiping"
-check_has "so are the sign-ins, the voiceprints, the trail and all the data, bar a folder with only the repo's own file in it" " sudo rm -rf api/data jarvis/data spotify ears/voice ears/switch adguard/conf caddy/data jellyfin/config jellyfin/cache move/staging
+check_has "so are the sign-ins, the voiceprints, the trail and all the data, bar a folder with only the repo's own file in it" " sudo rm -rf api/data jarvis/data spotify ears/voice ears/switch adguard/conf caddy/data jellyfin/config jellyfin/cache app-copies move/staging
 " "$wiping"
 check_has "the notes, Claude Code's files and this machine's keys" "cd ~ && rm -rf hub-memory .claude .claude.json .ssh/id_ed25519 && cd" "$wiping"
 check_has "and what the backup kept outside" "sudo rm -rf $old/root/etc/home-hub $old/root/var/lib/home-hub /root/.cache/restic" "$wiping"

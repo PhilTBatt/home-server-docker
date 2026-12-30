@@ -452,9 +452,10 @@ test("with guests here an Undo or a Redo in the PC studio says what it did witho
 
 test("the Circuit studio asks for his list less and less often while the hub's away", async (t) => {
   const timers = window.setTimeout;
-  /** @type {number[]} */
-  const waits = [];
-  window.setTimeout = /** @type {any} */ ((/** @type {() => void} */ work, /** @type {number} */ ms) => ((ms === 2000 || ms === 5000 || ms === 15000) && waits.push(ms), /** @type {any} */ (timers)(work, ms / 10)));
+  /** @type {{ ms: number, work: string }[]} */
+  const set = [];
+  const asks = () => set.filter((one) => one.work === set.find((first) => first.ms === 2000)?.work).map((one) => one.ms);
+  window.setTimeout = /** @type {any} */ ((/** @type {() => void} */ work, /** @type {number} */ ms) => (set.push({ ms, work: String(work) }), /** @type {any} */ (timers)(work, ms / 10)));
   t.after(() => {
     window.setTimeout = timers;
     if (shown !== null) lib.render(null, shown);
@@ -464,8 +465,8 @@ test("the Circuit studio asks for his list less and less often while the hub's a
   const hub = hubFor("circuits");
   hub.down = true;
   await page("circuits", hub);
-  await until(() => waits.length === 3, "asking three times");
-  assert.deepEqual(waits, [2000, 5000, 15000]);
+  await until(() => asks().length >= 3, "asking three times");
+  assert.deepEqual(asks().slice(0, 3), [2000, 5000, 15000]);
 });
 
 each("the Saved sheet never promises that a new one saves while the file's damaged", async (name) => {

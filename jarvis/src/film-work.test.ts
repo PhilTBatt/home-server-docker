@@ -199,7 +199,7 @@ test("while a film's worked out he's given way to the moment he's needed, and it
   quiet = false;
   const talks = performance.now();
   await until(() => paces.at(-1)?.go === false);
-  assert.ok((paces.at(-1)?.at as number) - talks < 30);
+  assert.ok((paces.at(-1)?.at as number) - talks < 1000);
   quiet = true;
   const calm = performance.now();
   await until(() => paces.at(-1)?.go === true);

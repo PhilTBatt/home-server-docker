@@ -545,6 +545,46 @@ printf 'schema=2\nthings=75\n' > "$work/hub/media-stack/config/radarr/db"
 output=$(run hold)
 check "nor does one from long ago, even if the new one isn't well by then" "new|schema=2 things=75" "$(runs radarr)|$(db media-stack/config/radarr)"
 check_has "which it says" "so its old data wasn't put back over what it's saved since" "$output"
+twice_back() {
+  fresh "$1"
+  run hold > /dev/null
+  run move > /dev/null
+  copy=$(cd "$work/hub" && ls -d app-copies/"$1"/*[0-9a-f] | head -n 1)
+  aside="$work/hub/app-copies/$1/$(date -d '26 hours ago' +%Y-%m-%d-%H%M%S)-set-aside-$(new_of "$1" | sed 's/.*sha256://' | cut -c1-12)"
+  mv "$work/hub/$copy" "$work/hub/app-copies/$1/$(date -d '27 hours ago' +%Y-%m-%d-%H%M%S)-${copy##*-}"
+  copy=$(cd "$work/hub" && ls -d app-copies/"$1"/*[0-9a-f] | head -n 1)
+  printf 'app=%s\nphase=returning\ncopy=%s\nold=%s\nnew=%s\nbase=ok things=40\nwhy=\nat=%s\n' "$1" "$copy" "$(old_of "$1")" "$(new_of "$1")" "$(($(date +%s) - 90000))" > "$work/hub/app-copies/.now"
+  (cd "$work/hub" && WORLD="$work/world" PATH="$work/bin:$PATH" docker rm -f "$1") > /dev/null
+  mkdir -p "$aside"
+  mv "$work/hub/$2" "$aside/${2//\//_}"
+  cp -a "$work/hub/$copy/data/${2//\//_}" "$work/hub/$2"
+}
+twice_back radarr media-stack/config/radarr
+run hold > /dev/null
+check "one whose data was put back on an earlier try is finished too, however long ago the last try was" "old|schema=1 things=40" "$(runs radarr)|$(db media-stack/config/radarr)"
+twice_back adguard adguard/conf
+run hold > /dev/null
+check "and one with two folders, cut short between them" "old|schema=1 things=40|schema=1 things=40" "$(runs adguard)|$(db adguard/conf)|$(db adguard/work)"
+for left in "returning yes" "returning no" "trying no"; do
+  fresh radarr
+  run hold > /dev/null
+  run move > /dev/null
+  copy=$(cd "$work/hub" && ls -d app-copies/radarr/*[0-9a-f] | head -n 1)
+  printf 'app=radarr\nphase=%s\ncopy=%s\nold=%s\nnew=%s\nbase=ok things=40\nwhy=\nat=%s\n' "${left% *}" "$copy" "$(old_of radarr)" "$(new_of radarr)" "$(($(date +%s) - 90000))" > "$work/hub/app-copies/.now"
+  printf 'schema=2\nthings=75\n' > "$work/hub/media-stack/config/radarr/db"
+  [ "${left#* }" = yes ] || (cd "$work/hub" && WORLD="$work/world" PATH="$work/bin:$PATH" docker rm -f radarr) > /dev/null
+  run hold > /dev/null
+  check "nor does one from long ago that was going back or whose container is gone (${left})" "new|schema=2 things=75|" "$(runs radarr)|$(db media-stack/config/radarr)|$(ls -A "$work/hub/app-copies" | grep now)"
+done
+fresh radarr
+run hold > /dev/null
+run move > /dev/null
+copy=$(cd "$work/hub" && ls -d app-copies/radarr/*[0-9a-f] | head -n 1)
+printf 'app=radarr\nphase=returning\ncopy=%s\nold=%s\nnew=%s\nbase=ok things=40\nwhy=\nat=%s\n' "$copy" "$(old_of radarr)" "$(new_of radarr)" "$(($(date +%s) - 90000))" > "$work/hub/app-copies/.now"
+(cd "$work/hub" && WORLD="$work/world" PATH="$work/bin:$PATH" docker rm -f radarr) > /dev/null
+rm -rf "$work/hub/media-stack/config/radarr"
+run hold > /dev/null
+check "one cut short half way through the swap is still finished, however long ago" "old|schema=1 things=40" "$(runs radarr)|$(db media-stack/config/radarr)"
 
 fresh radarr
 run hold > /dev/null

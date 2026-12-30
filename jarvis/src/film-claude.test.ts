@@ -201,11 +201,12 @@ test("stopping a request half way closes it, counts the worst and says it was cu
   const stopper = new AbortController();
   const { api, purse, ask, lines } = await setUp([slowly(says(film), 0, 40)]);
   const asking = ask(plain, stopper.signal);
-  setTimeout(() => stopper.abort(), 150);
+  for (let tries = 0; tries < 500 && api.asked.length === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  setTimeout(() => stopper.abort(), 100);
   const replied = await asking;
   assert.deepEqual([replied.failed, lines[0]?.ended], ["cut-off", "cut-off"]);
   close(purse.spent(), worstUsd(plain));
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  for (let tries = 0; tries < 500 && api.asked[0]?.closed !== true; tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(api.asked[0]?.closed, true);
   assert.deepEqual([(await ask(plain, stopper.signal)).failed, api.asked.length], ["cut-off", 1]);
   await api.close();

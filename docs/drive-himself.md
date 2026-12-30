@@ -127,7 +127,7 @@ Each picture is one question to Claude Opus 5.5, the model that checks your wiri
 | One whole go, 12 pictures | 12p | 37p |
 | A day at the limit, 60 pictures | 60p | £1.86 |
 
-"About" is a sum, not a bill: nobody's run it yet. The kit in `lab/kits/jarvis-drives/` tries his real thinking on made-up pictures and says what each one really came to. The drive screen shows the count for today and about what it's cost. What it really came to counts with the rest of what Jarvis costs, on the spend page (`SPEND`).
+"About" is a sum, not a bill: nobody's run it yet. The kit in `lab/kits/jarvis-drives/` tries his real thinking on made-up pictures and says what each one really came to. The drive screen shows the count for today and about what it's cost. What it really came to counts with the rest of what Jarvis costs, on the spend page (`SPEND`), all but a picture he was still thinking about when he was stopped, or that Claude never answered: that one can cost up to the most in the table and isn't in the total.
 
 ## What's kept, and what isn't
 - **Kept:** today's date and how many pictures have gone today, in `/data/drive-himself.json`, so a restart doesn't hand out the day's 60 again. Nothing else is in it.

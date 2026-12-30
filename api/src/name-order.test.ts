@@ -24,7 +24,7 @@ test("a list of names is sorted, and plays are added up, without setting up a so
     const part = (index: number): Part => ({ id: index.toString(16).padStart(8, "0"), name: `Part ${(index * 7) % 50}`, code: null, count: 1, want: null, place: null, deal: null, added: "2026-12-01T10:00:00.000Z", changed: "2026-12-01T10:00:00.000Z" });
     assert.equal(partsView(Array.from({ length: 200 }, (_, index) => part(index))).parts[0].name, "Part 0");
     const play = (index: number): Play => ({ id: index.toString(16).padStart(8, "0"), game: null, name: index % 2 === 0 ? "Made-up Game" : "made-up game", from: "2026-12-01T20:00:00.000Z", to: "2026-12-01T20:10:00.000Z", by: "phone" });
-    assert.deepEqual(tally(Array.from({ length: 100 }, (_, index) => play(index)), new Date("2026-12-02T00:00:00.000Z")).map((one) => one.plays), [100]);
+    assert.deepEqual(tally(Array.from({ length: 100 }, (_, index) => play(index)), new Date("2026-12-02T00:00:00.000Z"), null).map((one) => one.plays), [100]);
     assert.equal(sameName("Éclair", "eclair"), true);
   } finally {
     String.prototype.localeCompare = real;

@@ -583,6 +583,22 @@ test("a check is kept five minutes and a way round thirty, so asking again soon 
   assert.deepEqual([held.way?.state, held.way?.text, low.asks.length], ["failed", lowReadsText, 0]);
 });
 
+test("a way round search that the minute's limit cut short says it couldn't search, not that there's no way, and is tried again", async () => {
+  const feedItems: DisruptionItem[] = [{ id: "f1", mode: "train", source: "feed", kind: "unplanned", summary: "Signal fault at Pretend Bridge", stations: ["TQB"], startsAt: null, endsAt: null, bus: false }];
+  const cut = viewOf();
+  const whole = cut.options;
+  cut.options = [];
+  cut.searched = { ...cut.searched, stopped: "limit" };
+  const { search, asks } = fakeSearch(cut);
+  const watch = createDisruptions(deps({ settings, feed: { read: async () => feedItems, asked: () => ({ hour: 0, day: 0 }) }, search }));
+  const first = await watch.check("tomorrow", at("2026-12-07T19:05:00Z"));
+  assert.deepEqual([first.way?.state, first.way?.text], ["failed", "Couldn't search for a way round just now."]);
+  cut.options = whole;
+  cut.searched = { ...cut.searched, stopped: null };
+  assert.equal((await watch.check("tomorrow", at("2026-12-07T19:11:00Z"))).way?.state, "found");
+  assert.equal(asks.length, 2);
+});
+
 test("a way round that has left is never given again: today's is searched afresh, and the wall and Jarvis leave it out", async () => {
   const feedItems: DisruptionItem[] = [{ id: "f1", mode: "train", source: "feed", kind: "unplanned", summary: "Signal fault at Pretend Bridge", stations: ["TQB"], startsAt: null, endsAt: null, bus: false }];
   const answer = viewOf();
