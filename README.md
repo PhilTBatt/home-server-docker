@@ -4189,7 +4189,7 @@ The eleven ready-made apps below move to a newer version one at a time, each wit
 | Prowlarr | 3.2.1.5871 | `e89b1e7cabe9` |
 | Sonarr | 4.0.20.3014 | `cc6192b35a9e` |
 | Radarr | 7.1.2.11103 | `70ac2568d013` |
-| qBittorrent | 5.2.3 | `8d48fa8c619c` |
+| qBittorrent | 5.2.4 | `1ea873647c43` |
 | AdGuard | 0.107.79 | `aba9e3bf0613` |
 | Caddy | 2.11.4 | `13ba145cba2f` |
 | Jellyfin | 10.11.11 | `aefb67e6a7ff` |
