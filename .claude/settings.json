@@ -221,6 +221,12 @@
     "deny": [
       "Read(**/.env)",
       "Read(**/.env.*)",
+      "Read(./lab/anthropic.env)",
+      "Read(./lab/token.env)",
+      "Read(./move/**)",
+      "Read(**/secrets.py)",
+      "Read(**/gadget-setup.py)",
+      "Read(**/camera_key.h)",
       "Read(./jarvis-logs/**)",
       "Read(./jarvis/data/**)",
       "Read(./adguard/**)",

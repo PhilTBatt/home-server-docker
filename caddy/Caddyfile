@@ -176,7 +176,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		}
 		rewrite @small {file_match.relative}
 		file_server {
-			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json
+			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json secrets.py
 		}
 	}
 }

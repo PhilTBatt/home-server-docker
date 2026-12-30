@@ -4,7 +4,7 @@ import type { Picture } from "../mediapage/types.js";
 import type { Subscriptions, SubscriptionsRead } from "../google/youtube.js";
 import { browse, checkNotAdmin, headersOf, libraryPoster, pick, play, readSessions, readShelves, readTitle, search, sessionPlaying, streamItem, type LibraryAsk, type Wanted } from "./jellyfin.js";
 import type { LibrarySettings } from "./settings.js";
-import { libraryPosterAddress, type Found, type LibraryShelves, type LibraryTitle, type Page, type PlayOutcome, type Session, type Shelf, type SourceState, type Video } from "./types.js";
+import { libraryPosterAddress, type Found, type LibraryShelves, type LibraryTitle, type Page, type PlayOutcome, type Session, type Shelf, type ShelfItem, type SourceState, type Video } from "./types.js";
 import { readChannels, searchVideos, youtubePicture, type Channel, type YoutubeAuth } from "./youtube.js";
 
 export const shelvesKeptMs = 60_000;
@@ -70,8 +70,10 @@ export function subscribedState(read: SubscriptionsRead | null): SubscribedState
   return { state: read.source.state === "ok" ? "ok" : "failed", why: read.source.state === "ok" ? (read.accounts.find((one) => one.state !== "ok")?.why ?? null) : read.source.why, channels: read.channels.length, at: read.at };
 }
 
+export const guestItems = (items: ShelfItem[]): ShelfItem[] => items.map((item) => ({ ...item, lastPlayed: null, played: false, progress: null, minutesLeft: null }));
+
 export function guestShelves(page: LibraryShelves): LibraryShelves {
-  const shelves = page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again").map((shelf) => ({ ...shelf, items: shelf.items.map((item) => ({ ...item, lastPlayed: null, played: false, progress: null, minutesLeft: null })) }));
+  const shelves = page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again").map((shelf) => ({ ...shelf, items: guestItems(shelf.items) }));
   return { ...page, unwatched: null, shelves, sessions: [] };
 }
 

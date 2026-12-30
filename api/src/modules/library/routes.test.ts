@@ -245,3 +245,16 @@ test("a genre or a surprise goes to the reader's pick, never with a search, and 
   const reply = await (await appWith({ library: failing })).inject({ method: "GET", url: "/library/search?surprise=yes" });
   assert.deepEqual([reply.statusCode, reply.json()], [502, { error: "couldn't reach Jellyfin" }]);
 });
+
+test("with guests here a search, a pick and a whole library don't say what's been watched", async () => {
+  const item = { id: itemId, title: "The Glass Orchard", kind: "film", series: null, season: null, episode: null, year: 2024, poster: null, progress: 0.5, minutesLeft: 60, played: true, seriesId: null, lastPlayed: "2026-01-01T00:00:00Z", minutes: 120 } as const;
+  let guests = false;
+  const { library } = standLibrary({ search: async () => ({ items: [item], dropped: 0 }), pick: async () => ({ items: [item], dropped: 0 }), browse: async (_id, start) => ({ items: [item], total: 1, start }) });
+  const app = await appWith({ library, guest: () => guests });
+  const read = async (url: string) => (await app.inject({ method: "GET", url: `/library/${url}` })).json();
+  const asks = ["search?q=glass", "search?surprise=yes", `browse/${itemId}`];
+  for (const url of asks) assert.deepEqual((await read(url)).items, [item], url);
+  guests = true;
+  for (const url of asks) assert.deepEqual((await read(url)).items, [{ ...item, progress: null, minutesLeft: null, played: false, lastPlayed: null }], url);
+  assert.equal((await read(`browse/${itemId}`)).total, 1);
+});

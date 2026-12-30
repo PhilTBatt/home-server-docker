@@ -81,7 +81,7 @@ export const workshopLogRoutes: FastifyPluginAsync<LogRouteOptions> = async (app
   app.addHook("preHandler", () => options.ready());
   app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: mostPhotoBytes }, (_request, body, done) => done(null, body));
 
-  app.get<{ Querystring: { q?: string } }>("/", async (request, reply) => {
+  app.get<{ Querystring: { q?: string } }>("/", { logLevel: "warn" }, async (request, reply) => {
     reply.header("cache-control", "no-store");
     if (refused(request, reply, false)) return reply;
     const words = askedWords(request.query.q);

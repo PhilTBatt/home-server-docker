@@ -1,3 +1,4 @@
+import { looksLikeAddress } from "./lure.js";
 import { hiddenCharacters } from "./look-up.js";
 
 export const phoneInboxActionTools = ["send_to_phone"];
@@ -11,5 +12,6 @@ export function sendToPhoneText(input: unknown): string {
   const words = plain(fields.text);
   const title = typeof fields.title === "string" ? plain(fields.title).slice(0, sendToPhoneTitleShown).join("") : "";
   const shown = words.length > sendToPhoneShown ? `${words.slice(0, sendToPhoneShown - 1).join("")}…` : words.join("");
-  return `send this to your phone's inbox${title === "" ? "" : `, titled “${title}”`} (${[...fields.text].length} characters): “${shown}”`;
+  const lure = looksLikeAddress(fields.text) || (typeof fields.title === "string" && looksLikeAddress(fields.title)) ? ". Asking with care: it has what looks like a web address in it" : "";
+  return `send this to your phone's inbox${title === "" ? "" : `, titled “${title}”`} (${[...fields.text].length} characters): “${shown}”${lure}`;
 }

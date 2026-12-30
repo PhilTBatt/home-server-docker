@@ -7,7 +7,7 @@
 In December four batches were redone by hand because another chat's went in first, two settings mistakes took the hub or Jarvis down at a restart, and every batch came with an apply script written from scratch by the chat that made it. Nobody could say what was waiting without reading several chats against GitHub. Phil asked for a system that tracks and applies patches from many chats safely, and said batches must build on each other by themselves whatever order they arrive in.
 
 ## Options considered
-- **One tested script on the server, batches as data, numbers given as they go in**: chosen. `host/patches.sh` is tested once, with made-up repos, and used for every batch. A zip holds patches and a `batch.json` and no script, so nothing in a download is run. Patches and decision records have names until they go in.
+- **One tested script on the server, batches as data, numbers given as they go in**: chosen. `host/patches.sh` is tested once, with made-up repos, and used for every batch. A zip holds patches and a `batch.json` and no script, so no script in a download is run (what its patches change is, though: the tests and settings check run from the changed copy before the question, as `docs/patches.md` says). Patches and decision records have names until they go in.
 - **Keep an apply script in every zip**: not chosen. Each is a new chance of a bug, and it's a download that gets run.
 - **Only one chat ever builds at a time**: not chosen alone. It would remove most clashes for free, and it's still good practice, but it's a rule to remember, and it was broken four times in a month.
 - **Let Jarvis or the phone apply a batch**: not chosen. Applying runs new code on the server, so it stays in Phil's own terminal, behind his SSH key.
