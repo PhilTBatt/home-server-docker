@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { bestDeals, listingAddress, listingView, longestSellerWords, partTypeName, partTypes, searchesTitle, sellerFacts, typesFound, unreadList, wholeAndNewestFirst } from "./deals-list.js";
+import { bestDeals, checkedWords, listingAddress, listingView, longestSellerWords, partTypeName, partTypes, searchesTitle, sellerFacts, typesFound, unreadList, wholeAndNewestFirst } from "./deals-list.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -216,4 +216,23 @@ test("searches that couldn't be read are never none switched on", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /searchSections\(searches \?\? \[\], searches === null \|\| unreadList\(status\.problems\)\)/);
   assert.match(app, /searchesTitle\(on\.length, unread\)/);
+});
+
+test("when the searches were last checked is hours and minutes, with the day only when it isn't today", async () => {
+  const now = Date.parse("2026-12-14T09:00:00.000Z");
+  assert.equal(checkedWords("2026-12-14T08:01:00.000Z", now), "at 08:01");
+  assert.equal(checkedWords("2026-12-13T23:59:30.000Z", now), "on Sun 13 Dec at 23:59");
+  assert.equal(checkedWords("2026-07-13T23:30:00.000Z", Date.parse("2026-07-14T09:00:00.000Z")), "at 00:30", "today is London's");
+  const page = await openPage({ features: { deals: true }, replies: pageReplies() });
+  await page.open("deals/searches");
+  assert.match(page.text("deals-summary"), /^Last checked (on \w{3} \d+ \w+ )?at \d\d:\d\d\. Today:/);
+});
+
+test("a great deal is in the same green as any other good one, never the warning colour", async () => {
+  const replies = pageReplies();
+  const [first] = /** @type {any} */ (replies["/api/deals/matches"]);
+  const page = await openPage({ features: { deals: true }, replies: { ...replies, "/api/deals/matches": [{ ...first, listings: [{ ...first.listings[0], underGuide: 30, great: true, spare: false }] }] } });
+  await page.open("deals/type");
+  const pill = page.byId("deals-list").querySelector(".pill");
+  assert.deepEqual([pill.textContent, pill.className], ["Great deal", "pill"]);
 });

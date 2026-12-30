@@ -1,6 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { knownStation } from "./board-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pageEvent } from "./page-dom.js";
@@ -188,7 +189,39 @@ test("any other station is typed in a sheet, which stays open with the reason wh
   await page.click("board-search");
   page.byId("board-form").requestSubmit();
   await page.settle();
-  assert.equal(page.text("board-status"), "That isn't a station");
+  assert.deepEqual([page.byId("board-sheet").open, page.text("board-form-status"), page.text("board-status"), page.shown("board-shown")], [true, "That isn't a station", "", true], "the reason's in the sheet, and the board behind it stays");
+  page.replies["/api/stations/board"] = offline;
+  page.byId("board-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.byId("board-sheet").open, page.text("board-form-status"), page.text("board-status")], [true, "The hub didn't answer.", ""]);
+  /** @type {(reply: unknown) => void} */
+  let answer = () => {};
+  page.replies["/api/stations/board"] = () => new Promise((done) => (answer = done));
+  page.byId("board-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.byId("board-sheet").open, page.text("board-form-status")], [true, "Asking National Rail..."]);
+  page.byId("board-sheet").close();
+  answer(replied(400, { error: "That isn't a station" }));
+  await page.settle();
+  assert.equal(page.text("board-status"), "That isn't a station", "with the sheet shut by hand it's said on the page");
+});
+
+test("a station's full name that the sheet lists, or the board shows, is asked for by its code, and one of his own names still comes first", async () => {
+  const listed = [{ crs: "AAA", name: "Alpha" }, { crs: "BBB", name: "Beta Town" }];
+  assert.deepEqual(["beta town", "Alpha", "ggg", "Nowhere"].map((typed) => knownStation(typed, ["home"], listed)), ["BBB", "AAA", "ggg", "Nowhere"]);
+  assert.equal(knownStation("alpha", ["Alpha"], [{ crs: "CCC", name: "Alpha" }]), "alpha");
+  const page = await openPage({ features: { stationBoards: true }, replies: pageReplies() });
+  await page.open("travel/boards");
+  const typed = async (/** @type {string} */ name) => {
+    await page.click("board-search");
+    page.byId("board-station").value = name;
+    page.byId("board-form").requestSubmit();
+    await page.settle();
+    return page.asks.filter((one) => one.path.startsWith("/api/stations/board")).at(-1)?.path;
+  };
+  assert.equal(await typed("Beta Town"), "/api/stations/board?station=BBB");
+  assert.equal(page.byId("board-sheet").open, false);
+  assert.equal(await typed("gamma"), "/api/stations/board?station=GGG");
 });
 
 test("a board shows five trains and See all with the count, then all of them, and its notices fold under how many there are", async () => {

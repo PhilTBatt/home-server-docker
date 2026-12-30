@@ -127,6 +127,9 @@ export function createHunt({ fetchReply, row, fold, pick, showing }) {
     if (status.textContent !== words) status.textContent = words;
   };
 
+  /** @param {string} why */
+  const refusedWords = (why) => (last === null || last.scan === null || last.scan.running ? why : `${why} ${huntWords(last)}`);
+
   const choice = () => choices.find((one) => one.id === chosen) ?? choices[0];
 
   const drawChoice = () => {
@@ -159,7 +162,7 @@ export function createHunt({ fetchReply, row, fold, pick, showing }) {
     drawChoice();
     if (last === null) return;
     const none = known && last.scan === null && !choices.some((one) => one.id === "group:electronics");
-    if (!starting) say(refused ?? (none ? `${huntNoneWords} ${huntWords(last)}` : huntWords(last)));
+    if (!starting) say(refused !== null ? refusedWords(refused) : (none ? `${huntNoneWords} ${huntWords(last)}` : huntWords(last)));
     const now = JSON.stringify(last.scan);
     if (now === drawn) return;
     drawn = now;
@@ -230,7 +233,7 @@ export function createHunt({ fetchReply, row, fold, pick, showing }) {
     if (mine !== turn) return drawChoice();
     if ("reply" in got && isHuntReply(got.reply)) return took(got.reply);
     refused = "text" in got ? got.text : "Couldn't look: the API's reply was odd.";
-    say(refused);
+    say(refusedWords(refused));
     drawChoice();
     if (!("text" in got && got.status === 409 && (await load()))) follow();
   };

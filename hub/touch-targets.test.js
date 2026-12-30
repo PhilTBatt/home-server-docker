@@ -144,6 +144,21 @@ test("the shared parts are big enough to tap: a view's segment even with five at
   assert.equal(html.match(/<dialog [^>]*class="sheet[" ]/g)?.length, html.match(/class="sheet-close /g)?.length);
 });
 
+test("a tick box beside Tomorrow is 20px and level with its word, and a search box is no taller than its button", () => {
+  for (const name of [".txc-check", ".jny-check", ".lpl-check"]) {
+    assert.equal(valueOf(ruleOf(name), "align-items"), "center");
+    assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
+    const box = ruleOf(`${name} input`);
+    assert.deepEqual([valueOf(box, "flex"), valueOf(box, "width"), valueOf(box, "height"), valueOf(box, "margin")], ["none", "20px", "20px", "0"], name);
+  }
+  assert.equal(valueOf(ruleOf(".lib-search input"), "margin"), "0");
+});
+
+test("Worth's price history folds like every other fold, with an arrow", () => {
+  assert.match(html, /<details class="fold">\s*<summary>Normal price history<\/summary>/);
+  assert.match(style, /\n\.fold > summary::after \{\n  content: "";/);
+});
+
 test("every dropdown on a form is at least 44px tall, whatever its padding and font make it, like the routine's Starts itself", () => {
   assert.ok(pxOf(ruleOf("select"), "min-height") >= least);
   for (const tag of html.match(/<select [^>]*>/g) ?? []) assert.doesNotMatch(tag, /class=/, `${tag} keeps the shared rule`);
