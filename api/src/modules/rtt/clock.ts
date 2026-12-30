@@ -1,13 +1,19 @@
+import { londonShiftMs, londonWall } from "../../london.js";
+
 const londonParts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 export const dayPattern = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const clockPattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 function partsOf(ms: number): Record<string, string> {
+  const wall = londonWall(ms)?.toISOString();
+  if (wall !== undefined) return { year: wall.slice(0, 4), month: wall.slice(5, 7), day: wall.slice(8, 10), hour: wall.slice(11, 13), minute: wall.slice(14, 16), second: wall.slice(17, 19) };
   return Object.fromEntries(londonParts.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
 }
 
 function offsetMs(ms: number): number {
+  const shift = londonShiftMs(ms);
+  if (shift !== null) return shift;
   const parts = partsOf(ms);
   const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
   return wall - Math.floor(ms / 1000) * 1000;
