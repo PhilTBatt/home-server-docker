@@ -187,3 +187,38 @@ test("last30 is the last 30 days with today, and the rows go by it first", () =>
   assert.equal(view.never.length, openPlaces.length - 3);
   assert.equal(openIds.size, openPlaces.length + openSheets.length + openCards.length, "no id stands for two things");
 });
+
+test("half a year of days is added up once for the pages that ask, again after a press or midnight, and what one page was given is its own", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "opens-")), "app-opens.json");
+  const dayOf = (back: number) => new Date(Date.parse("2026-12-14T12:00:00.000Z") - back * 86_400_000).toISOString().slice(0, 10);
+  await writeFile(file, JSON.stringify({ days: Object.fromEntries(Array.from({ length: 183 }, (_, back) => [dayOf(back), { trains: 2, home: 1 }])) }));
+  const opens = createOpens({ file });
+  await opens.view(first);
+  const real = Object.entries;
+  let walked = 0;
+  Object.entries = ((...given: Parameters<typeof real>) => {
+    walked += 1;
+    return real(...given);
+  }) as typeof real;
+  const taken = () => {
+    const now = walked;
+    walked = 0;
+    return now;
+  };
+  try {
+    const held = await opens.view(first);
+    assert.deepEqual([held.days, held.opened.find((one) => one.id === "trains")?.total, taken()], [183, 366, 0], "nothing changed, so no day is walked");
+    (held.opened[0] as { total: number }).total = -1;
+    assert.notEqual((await opens.view(first)).opened[0].total, -1);
+    await opens.add({ trains: 3 }, first);
+    taken();
+    assert.equal((await opens.view(first)).opened.find((one) => one.id === "trains")?.total, 369, "a press shows on the very next look");
+    assert.ok(taken() >= 183);
+    const tomorrow = await opens.view(new Date(first.getTime() + 86_400_000));
+    assert.deepEqual([tomorrow.today, tomorrow.opened.find((one) => one.id === "home")?.last30], ["2026-12-15", 29], "the last 30 days move on at midnight");
+    await opens.forget();
+    assert.equal((await opens.view(first)).days, 0);
+  } finally {
+    Object.entries = real;
+  }
+});
