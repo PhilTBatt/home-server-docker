@@ -605,6 +605,12 @@
   }
 }
 
+@media (orientation: landscape) and (pointer: coarse) and (min-width: 900px) {
+  .cs-keys {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   .cs-code {
     grid-template-areas: "bar bar" "edit under" "fault under" "keys keys";
