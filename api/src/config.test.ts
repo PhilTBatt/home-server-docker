@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { readConfig, switchedOff, switchKeys } from "./config.js";
 import { privateNames } from "./modules/wall/pages.js";
@@ -1224,13 +1226,13 @@ test("BACKUP_EXPECTED is left out unless set to on, takes BACKUP_STALE_DAYS (2 u
   assert.equal(Object.keys(readConfig({ ...complete, BACKUP_EXPECTED: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
 });
 
-test("MEMORY_WATCH is left out unless set to on, needs Beszel's login, and isn't a switch chore", () => {
-  assert.ok(!("memoryWatch" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("memoryWatch" in readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "off" })));
-  assert.deepEqual(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "on" }).memoryWatch, { on: true });
-  assert.throws(() => readConfig({ ...complete, MEMORY_WATCH: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (on needs BESZEL_USER and BESZEL_PASSWORD set too)" });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: value }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+test("the memory watch is there whenever Beszel's login is, whatever a line left for MEMORY_WATCH says, and its phone warning only starts with a topic to send to", () => {
+  for (const left of ["", "on", "off", "yes"]) {
+    assert.ok(!("memoryWatch" in readConfig({ ...complete, MEMORY_WATCH: left })), "without the login the config is as it was");
+    assert.deepEqual(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: left }).memoryWatch, { on: true }, left);
+    assert.ok(!("memoryWatch" in readConfig({ ...complete, ...beszelOn, BESZEL_USER: "hub", MEMORY_WATCH: left })), "nor with a login that can't be used");
+  }
+  assert.match(readFileSync(join(import.meta.dirname, "..", "src", "server.ts"), "utf8"), /\nif \(beszel !== undefined && config\.memoryWatch\?\.on === true && config\.ntfyTopic !== ""\) \{\n[^\n]*\n  startMemoryWatch\(/);
 });
 
 test("UPDATE_WATCH is off unless set, adds nothing to the settings while off, and on needs CHORES=on", () => {
