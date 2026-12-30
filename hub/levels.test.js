@@ -162,7 +162,7 @@ test("a section's tile and page are there exactly while one of its cards is on, 
   const always = ["benchcam", "circuits", "drive", "explainer", "forge", "gadgets", "gadgetstudio", "health", "pc", "projects", "robots", "security", "uses", "wall"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(tiles(none).sort(), always);
-  const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const all = await openPage({ features: { ...featuresOf("all"), benchCamera: true }, replies: pageReplies() });
   assert.deepEqual(tiles(all).sort(), sections.map((one) => one.id).sort());
   for (const section of sections.filter((one) => !always.includes(one.id))) {
     const off = await openPage({ features: featuresOf("none"), replies: pageReplies(), hash: `#${section.id}` });

@@ -8,7 +8,7 @@ import { openPage, replied } from "./page-rig.js";
 import { pages } from "./sections.js";
 import { findIn } from "./settings-view.js";
 
-const all = /** @type {import("./sections.js").Flags} */ (featuresOf("all"));
+const all = /** @type {import("./sections.js").Flags} */ ({ ...featuresOf("all"), benchCamera: true });
 const names = (/** @type {string} */ typed, on = all) => pagesFound(typed, on).map((one) => one.name);
 
 test("typing a page's or a tab's name puts it first, whatever the case, and so does a view's", () => {

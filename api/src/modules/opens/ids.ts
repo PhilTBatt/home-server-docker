@@ -22,6 +22,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   explainer: [],
   gadgetstudio: [],
   benchcam: [],
+  benchlight: [],
   drive: [],
   room: ["lights", "door", "sensors", "build"],
   gadgets: [],
@@ -34,7 +35,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   uses: [],
 };
 
-export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Watch and play", wall: "Wall", more: "Server", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", parts: "Parts drawer", workshop: "Workshop", circuits: "Circuit studio", pc: "PC studio", forge: "Design studio", robots: "Robotics studio", explainer: "Explainers", gadgetstudio: "Gadget studio", benchcam: "Build with Jarvis", drive: "Drive mode", room: "House", gadgets: "Gadgets", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Settings", uses: "What I use" };
+export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Watch and play", wall: "Wall", more: "Server", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", parts: "Parts drawer", workshop: "Workshop", circuits: "Circuit studio", pc: "PC studio", forge: "Design studio", robots: "Robotics studio", explainer: "Explainers", gadgetstudio: "Gadget studio", benchcam: "Build with Jarvis", benchlight: "Bench light", drive: "Drive mode", room: "House", gadgets: "Gadgets", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Settings", uses: "What I use" };
 
 export const openTiles = ["status", "health", "train", "reminders", "calendar", "weather", "bins", "inbox", "deliveries", "countdowns", "email", "say", "today", "travel", "lists", "jarvis", "day"] as const;
 
