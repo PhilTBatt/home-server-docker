@@ -199,3 +199,23 @@ test("adding an element that's already there moves it to the end, as a browser d
   list.appendChild(page.getElementById("b"));
   assert.deepEqual([list.textContent, list.children.length, list.querySelectorAll("li").length], ["ab", 2, 2]);
 });
+
+test("looking inside something with an id starts there, and finds what looking down the whole page would, wherever the id's gone", () => {
+  const page = pageOf(list.replace("</main>", '</main><div id="box"><p class="row"><b class="found">in</b></p></div>'));
+  const box = /** @type {PageElement} */ (page.getElementById("box"));
+  const looked = mock.method(PageElement.prototype, "fits");
+  const both = (/** @type {string} */ asked) => [page.querySelectorAll(asked), page.documentElement.querySelectorAll(asked), page.querySelector(asked), page.documentElement.querySelector(asked)];
+  try {
+    assert.equal(page.querySelectorAll("#box .row").length, 1);
+    assert.ok(looked.mock.callCount() < 10, `${looked.mock.callCount()} looked at`);
+    for (const change of [() => {}, () => void page.getElementById("p3")?.append(box), () => void (box.id = "moved"), () => box.remove(), () => page.body.append(box), () => void page.body.append(box.cloneNode(true))]) {
+      change();
+      for (const asked of ["#box .row", "#box > .row", "#box > b", "#box", "#box.wide", "#moved .found", "#moved", "#nothing b", "#top .found, #box b", "#p3 b"]) {
+        const [all, slow, first, slowFirst] = both(asked);
+        assert.deepEqual([all.length, all.every((one, at) => one === slow[at]), first === slowFirst], [slow.length, true, true], asked);
+      }
+    }
+  } finally {
+    looked.mock.restore();
+  }
+});
