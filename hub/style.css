@@ -8204,7 +8204,19 @@ dialog::backdrop {
 }
 
 .gd-list {
-  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gd-list[hidden] {
+  display: none;
+}
+
+#view-room-build .stack > .gd-list {
+  margin: 0;
+}
+
+.fold > .gd-list {
+  margin-top: 6px;
 }
 
 .gd-pick {

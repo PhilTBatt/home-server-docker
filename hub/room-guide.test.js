@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { saidFirst } from "./guide-said.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { benchAsk, canWait, isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
+import { benchAsk, canWait, isGuideReply, isOpenGuide, lockedSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
 import { pageOf } from "./sections.js";
 
 const fromTheApi = { open: null, next: null, guides: [{ id: "room", title: "The room board", steps: 19 }, { id: "door-opener", title: "The door opener", steps: 21 }] };
@@ -29,11 +29,11 @@ function sent(page) {
   return page.asks.filter((one) => one.method !== "GET" && one.path.startsWith("/api/guides")).map((one) => `${one.method} ${one.path} ${JSON.stringify(one.body ?? null)}`);
 }
 
-test("the walk-through card is on House with no switch: with none open it lists each one as a button", async () => {
+test("the walk-throughs are on House with no switch: with none open they are one closed fold that says how many, with each one a button inside", async () => {
   assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "build")?.cards, ["guide-card"]);
   const page = await roomWith();
   assert.deepEqual([page.shown("page-room"), page.shown("guide-card"), page.shown("guide-none"), page.shown("guide-open"), page.asked("/api/guides")], [true, true, true, false, 1]);
-  assert.equal(page.text("guide-state"), noneSays);
+  assert.deepEqual([page.text("guide-state"), page.text("guide-heading"), page.byId("guide-none").tagName, page.byId("guide-none").open, page.shown("guide-half"), page.byId("guide-card").classList.contains("card")], ["", "Build walk-throughs, 2", "DETAILS", false, false, false]);
   const picks = page.byId("guide-list").children;
   assert.deepEqual([...picks].map((/** @type {any} */ one) => [one.tagName, one.textContent, one.dataset.guide]), [["BUTTON", "The room board · 19 steps", "room"], ["BUTTON", "The door opener · 21 steps", "door-opener"]]);
 });
@@ -47,9 +47,13 @@ test("a step's short name is read when it's sent and not missed when it isn't", 
 test("tapping one starts it, and the open step shows its words, what done looks like and Back, Next and Stop, each sending one ask", async () => {
   const page = await roomWith({}, { "POST /api/guides/open": replied(201, { open: { ...step, step: 1 }, say: "x" }), "POST /api/guides/open/move": { open: step, say: "x" }, "DELETE /api/guides/open": { open: null, say: "x" } });
   page.replies["/api/guides"] = { ...fromTheApi, open: { ...step, step: 1 } };
+  page.byId("guide-none").open = true;
+  await page.pass(60_000);
+  assert.equal(page.byId("guide-none").open, true, "a refresh leaves it as he left it");
   await page.click(page.byId("guide-list").children[0]);
+  assert.equal(page.byId("guide-none").open, false, "and it shuts under the step he's started");
   assert.deepEqual(sent(page), ['POST /api/guides/open {"guide":"room"}']);
-  assert.deepEqual([page.shown("guide-open"), page.shown("guide-none"), page.text("guide-state"), page.text("guide-say"), page.text("guide-done")], [true, false, "The room board · step 1 of 19", step.say, `Done when: ${step.done}`]);
+  assert.deepEqual([page.shown("guide-open"), page.byId("guide-card").classList.contains("card"), page.text("guide-state"), page.text("guide-say"), page.text("guide-done")], [true, true, "The room board · step 1 of 19", step.say, `Done when: ${step.done}`]);
   assert.equal(page.text("guide-wall"), "The wall's workbench shows the room sensor board, with this step lit. If it's gone, tap On the wall.");
   assert.deepEqual([page.byId("guide-back").disabled, page.byId("guide-next").disabled], [true, false]);
   page.replies["/api/guides"] = { ...fromTheApi, open: step };
@@ -126,12 +130,13 @@ test("what's said before a step is only what isn't on the card already", () => {
   for (const reply of [null, "x", {}, { open: null, say: "Walk-through closed at step 5 of 12." }]) assert.equal(saidFirst(reply), "");
 });
 
-test("a build stopped part way through is offered first, and tapping it carries on from there; a step of a big circuit is taken", async () => {
+test("a build stopped part way through is offered above the fold, and tapping it carries on from there; a step of a big circuit is taken", async () => {
   const builds = [{ id: "circuit-0a1b2c3d", title: "Porch light", step: 5, of: 12, at: "2026-12-23T10:00:00.000Z" }];
   const page = await roomWith({ builds }, { "POST /api/guides/open": replied(201, { open: step, say: "x" }) });
-  assert.deepEqual([...page.byId("guide-list").children].map((/** @type {any} */ one) => one.textContent), ["Carry on with Porch light · step 5 of 12", "The room board · 19 steps", "The door opener · 21 steps"]);
+  assert.deepEqual(["guide-half", "guide-list"].map((id) => page.byId(id).children.map((/** @type {any} */ one) => one.textContent)), [["Carry on with Porch light · step 5 of 12"], ["The room board · 19 steps", "The door opener · 21 steps"]]);
+  assert.deepEqual([page.shown("guide-half"), page.byId("guide-none").open, page.byId("guide-half").contains(page.byId("guide-none"))], [true, false, false]);
   page.replies["/api/guides"] = { ...fromTheApi, builds: [], open: { ...step, guide: "starter-charge-a-capacitor", step: 5, of: 226 } };
-  await page.click(page.byId("guide-list").children[0]);
+  await page.click(page.byId("guide-half").children[0]);
   assert.deepEqual([sent(page), page.text("guide-state")], [['POST /api/guides/open {"resume":"circuit-0a1b2c3d"}'], "The room board · step 5 of 226"]);
   for (const wrong of [{}, "x", [{ ...builds[0], id: "../x" }], [{ ...builds[0], title: "" }], [{ ...builds[0], step: 13 }], [{ ...builds[0], of: 241 }], Array.from({ length: 6 }, () => builds[0])]) assert.equal(isGuideReply({ ...fromTheApi, builds: wrong }), false, JSON.stringify(wrong));
   assert.equal(isOpenGuide({ ...step, of: 241 }), false);
