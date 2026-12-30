@@ -8,6 +8,8 @@ paths:
   - "hub/gadgets-page.css"
   - "hub/gadgets-page.test.js"
   - "hub/gadgets-row.js"
+  - "hub/gadgets-groups.js"
+  - "hub/gadgets-groups.test.js"
   - "hub/gadgets-pico.js"
   - "hub/gadgets-pico.test.js"
   - "hub/gadgets-shapes.js"
@@ -66,7 +68,7 @@ paths:
 - The card's load asks `/api/gadgets` and `/api/gadgets/moves` together (both in `try-again.test.js`), and while the page is open asks again every `againEveryMs` through `loadCard`, so a join ask shows within seconds. The list is redrawn only when the reply changed, so a lit button isn't lost to a refresh.
 - Lighting: one long-poll of `GET /gadgets/:id/live` per gadget (`listen`), started `liveStartMs` after a load, never while the page is away (`away()`), stopped by `stopGadgets` (leaving the page, logging out, the screen going off) and when a gadget goes or guests arrive; a refused poll isn't retried until the next load. The first answer, if it comes at once, is what was pressed earlier and lights nothing. A button the page hasn't got reads the list again. Don't poll faster or from another page.
 - The form offers `offered(moves, never, how)`: moves that suit a press or a hold, none whose id has a never-word, none whose `takes` the page can't ask for (`takesLabels`). A new `takes` needs a label there and a branch in `refFrom` and `refWords`. Saving a button to exactly its default sends `DELETE` instead, so it isn't kept as a change; an empty set is Does nothing.
-- A drawing's shapes are smaller than 44 px on a phone, so every button also has a cell under it: `listedButtons` (does something, changed, or not in the drawing) and `spareButtons` (the rest, in `.gg-spare`). `hub/gadgets-card.test.js` checks the two together are every name. Form boxes inside `.gp-with` are hidden by its own `[hidden]` rule, since `input` and `select` set their own display.
+- A drawing's shapes are smaller than 44 px on a phone, so every button also has a cell under it: `listedButtons` (does something, changed, or not in the drawing) and `spareButtons` (the rest, in `.gg-spare`). The cells are `cellsOf` in `hub/gadgets-groups.js`, by the buttons' own names: a stick, D-pad or joystick with two ways or more is one cell with its press in, and no button is ever left out. `cellSays` gives a stick one phrase only when its ways are exactly a set in `steers` with no hold, else it counts (`4 things`): never one way's words for all. `fillWays` is the picker in the form; `editing.button` is still one way, so a save sends one. Up to `spareInPlace` idle cells stay in place, dim; more go in the fold. A cell with a cap keeps its whole name for a screen reader. `hub/gadgets-card.test.js` checks the two together are every name. Form boxes inside `.gp-with` are hidden by its own `[hidden]` rule, since `input` and `select` set their own display.
 - The hub hears from a pad only on a press, so the page says when it was last heard and never "connected". A heartbeat would be the gadget's own route in `gadgetRoutes`, with a record.
 - Every label on the page is in `hub/index.html` or a constant at the top of `hub/gadgets-card.js`; outside text (a gadget's name, the pad's own name, an asker's name) goes in with `textContent` only.
 - A dial's `turn` is refused with `turnSaid` until dials are built: `presses.ts` never runs a press move for a turn.

@@ -4,6 +4,7 @@ import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, phoneJoined, phoneKind, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, stuckBox, updateBox, wirePico } from "./gadgets-pico.js";
+import { capOf, cellName, cellsOf, cellSays, wayOf } from "./gadgets-groups.js";
 import { justNowMs, kindLine, plainFor, rowPicture, stateOf } from "./gadgets-row.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { damagedWords as boardsDamaged, emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
@@ -15,6 +16,7 @@ export const guestSays = "Hidden while the hub's in guest mode.";
 export const neverHeardSays = "Not heard from since the hub last started. Press a button on it.";
 export const nothingSays = "Does nothing";
 export const goneSays = "Something that's no longer on the list";
+export const spareInPlace = 2;
 export const spareSays = "Buttons that do nothing yet";
 export const liveGapMs = 150;
 export const againEveryMs = 5_000;
@@ -71,6 +73,7 @@ const padIdShape = /^[0-9a-f]{8}$/;
 const suits = ["press", "hold", "dial"];
 
 /**
+ * @typedef {import("./gadgets-groups.js").Cell} Cell
  * @typedef {{ move: string, with?: string | number }} Ref
  * @typedef {{ press?: Ref, hold?: Ref, turn?: Ref }} ButtonSet
  * @typedef {"press" | "hold" | "turn"} How
@@ -987,6 +990,7 @@ async function openButton(gadget, name) {
   const usual = gadget.defaults[name];
   const menu = gadget.inMenu[name];
   part("gadgets-form-title").textContent = nameOn(gadget, name);
+  fillWays(gadget, name);
   part("gadgets-turn-row").hidden = !isDial(name) && set?.turn === undefined;
   part("gadgets-hold-row").hidden = isTag(name);
   part("gadgets-press-label").textContent = isTag(name) ? "Tapped" : "Pressed";
@@ -1453,24 +1457,90 @@ function padsRow(gadget, now) {
   return rowOf(gadget, now, padDrawing, { keys: new Map(), heard, detail });
 }
 
+const wayShapes = /** @type {Record<string, string>} */ ({ Up: "M12 2l4 5H8Z", Down: "M12 22l4-5H8Z", Left: "M2 12l5-4v8Z", Right: "M22 12l-5-4v8Z", "Press in": "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z" });
+const dpadShapes = /** @type {Record<string, string>} */ ({ Up: "M9 3h6v6H9Z", Down: "M9 15h6v6H9Z", Left: "M3 9h6v6H3Z", Right: "M15 9h6v6h-6Z" });
+const middleMarks = /** @type {Record<string, string>} */ ({ xbox: "", view: "M8 9.5h8v5H8Z", menu: "M8 9h8M8 12h8M8 15h8", share: "" });
+
 /**
  * @param {Gadget} gadget
- * @param {string[]} buttons
+ * @param {Cell} cell
+ * @returns {Element | null}
+ */
+function keyCap(gadget, cell) {
+  const text = capOf(cell.id);
+  if (text !== "") {
+    const cap = made("span", /^[abxy]$/.test(cell.id) ? "gg-cap gg-round" : "gg-cap", text);
+    cap.setAttribute("aria-hidden", "true");
+    return cap;
+  }
+  const many = cell.buttons.length > 1;
+  if (!many && !Object.hasOwn(middleMarks, cell.id)) return null;
+  const svg = drawn("svg", { class: "gg-cap-drawn", viewBox: "0 0 24 24", "aria-hidden": "true" });
+  if (many) for (const one of cell.buttons) svg.append(drawn("path", { d: (cell.id === "dpad" ? dpadShapes : wayShapes)[wayOf(one)], ...(setWords(gadget.buttons[one], moves, choices) === nothingSays ? { class: "gg-way-idle" } : {}) }));
+  else svg.append(drawn(cell.id === "share" ? "rect" : "circle", cell.id === "share" ? { x: 4, y: 6, width: 16, height: 12, rx: 4 } : { cx: 12, cy: 12, r: 9 }), drawn("path", { d: middleMarks[cell.id] }));
+  return svg;
+}
+
+/**
+ * @param {Gadget} gadget
+ * @param {Cell[]} list
  * @param {Map<string, Element[]>} keys
  * @returns {HTMLElement}
  */
-function cells(gadget, buttons, keys) {
-  const list = made("div", buttons.length > 12 ? "gg-list gg-many" : "gg-list");
-  for (const name of buttons) {
-    const one = made("button", "gg-cell");
+function cells(gadget, list, keys) {
+  const box = made("div", "gg-list");
+  let line = 0;
+  list.forEach((cell, at) => {
+    if (at > 0 && list[at - 1].group !== cell.group) line = at + (at % 2);
+    const does = cellSays(cell, gadget.buttons, (set) => setWords(set, moves, choices), (ref) => refWords(ref, moves, choices));
+    const changed = cell.buttons.some((name) => gadget.changed.includes(name)) ? " \u00b7 changed" : "";
+    const name = cellName(cell, nameOn(gadget, cell.buttons[0]));
+    const idle = does[0] === nothingSays && changed === "";
+    const one = made("button", `gg-cell${idle ? " gg-idle" : ""}${line > 0 && (at === line || at === line + 1) ? " gg-first" : ""}${at % 2 === 0 && at === list.length - 1 ? " gg-alone" : ""}`);
     one.type = "button";
     one.setAttribute("aria-expanded", "false");
-    one.append(made("span", "gg-cell-name", nameOn(gadget, name)), made("span", "gg-cell-does", `${setWords(gadget.buttons[name], moves, choices)}${gadget.changed.includes(name) ? " \u00b7 changed" : ""}`));
-    one.addEventListener("click", () => void openButton(gadget, name));
-    keys.set(name, [...(keys.get(name) ?? []), one]);
-    list.append(one);
-  }
-  return list;
+    one.setAttribute("aria-label", `${cell.buttons.length > 1 ? name : nameOn(gadget, cell.buttons[0])}: ${does.join(". ")}${changed}`);
+    const cap = keyCap(gadget, cell);
+    const words = made("span", "gg-cell-words");
+    words.append(made("span", capOf(cell.id) === "" ? "gg-cell-name" : "gg-cell-name gg-unseen", name), made("span", "gg-cell-does", `${does[0]}${changed}`), ...does.slice(1).map((text) => made("span", "gg-cell-held", text)));
+    one.append(...(cap === null ? [] : [cap]), words);
+    one.addEventListener("click", () => void openCell(gadget, cell));
+    for (const button of cell.buttons) keys.set(button, [...(keys.get(button) ?? []), one]);
+    box.append(one);
+  });
+  return box;
+}
+
+/**
+ * @param {Gadget} gadget
+ * @param {Cell} cell
+ */
+async function openCell(gadget, cell) {
+  const open = editing !== null && cardId(editing.gadget) === cardId(gadget) && cell.buttons.includes(editing.button) ? editing.button : null;
+  await openButton(gadget, open ?? cell.buttons[0]);
+}
+
+/**
+ * @param {Gadget} gadget
+ * @param {string} name
+ */
+function fillWays(gadget, name) {
+  const cell = cellsOf([...listedButtons(gadget), ...spareButtons(gadget)]).find((one) => one.buttons.includes(name));
+  const box = part("gadgets-ways");
+  const many = cell !== undefined && cell.buttons.length > 1;
+  box.hidden = !many;
+  box.replaceChildren(...(many ? cell.buttons : []).map((button) => {
+    const one = made("button", gadget.buttons[button] === undefined || setWords(gadget.buttons[button], moves, choices) === nothingSays ? "gg-way gg-idle" : "gg-way", wayOf(button));
+    one.type = "button";
+    one.setAttribute("aria-label", nameOn(gadget, button));
+    one.setAttribute("aria-pressed", String(button === name));
+    one.addEventListener("click", () => {
+      if (editing?.button === button) return;
+      void openButton(gadget, button);
+      /** @type {HTMLElement | undefined} */ ([...box.children].find((other) => other.getAttribute("aria-pressed") === "true"))?.focus({ preventScroll: true });
+    });
+    return one;
+  }));
 }
 
 /**
@@ -1531,11 +1601,15 @@ function gadgetRow(gadget, now) {
   if (waits) detail.append(...acts.splice(0, 1));
   if (gadget.parts?.length === 0 && plan !== null) detail.append(small(nothingFittedSays));
   if (acts.length > 0) detail.append(more);
-  if (listed.length > 0) detail.append(cells(gadget, listed, keys));
+  const every = cellsOf([...listed, ...spare]);
+  const idle = every.filter((cell) => !cell.buttons.some((name) => listed.includes(name)));
+  const folding = idle.length > spareInPlace;
+  const seen = folding ? every.filter((cell) => !idle.includes(cell)) : every;
+  if (seen.length > 0) detail.append(cells(gadget, seen, keys));
   const tags = tagsOf(gadget);
-  if (tags.length > 0 || gadget.parts?.includes("tags")) detail.append(made("h4", "quiet-label", "Its tags"), tags.length > 0 ? cells(gadget, tags, keys) : small(noTagsSays));
-  if (spare.length > 0) {
-    const fold = folded(spareSays, String(spare.length), cells(gadget, spare, keys));
+  if (tags.length > 0 || gadget.parts?.includes("tags")) detail.append(made("h4", "quiet-label", "Its tags"), tags.length > 0 ? cells(gadget, cellsOf(tags), keys) : small(noTagsSays));
+  if (folding) {
+    const fold = folded(spareSays, String(idle.length), cells(gadget, idle, keys));
     fold.addEventListener("toggle", () => {
       if (!fold.open && fold.contains(part("gadgets-form"))) closeButton();
     });
