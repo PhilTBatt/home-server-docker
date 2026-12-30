@@ -704,7 +704,7 @@ async function camera(given = {}) {
   const asked = [];
   /** @type {any[]} */
   const tracks = [];
-  const locks = { on: 0, off: 0 };
+  const locks = { on: 0, off: 0, lose: () => undefined };
   /** @type {(event?: unknown) => void} */
   let allowed = () => undefined;
   const drawn = new Paper();
@@ -745,7 +745,7 @@ async function camera(given = {}) {
     }, addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ run) => void (allowed = run) }) },
     ...(given.lock === false ? {} : { wakeLock: { request: async () => {
       locks.on += 1;
-      return { release: () => void (locks.off += 1), addEventListener: () => undefined };
+      return { release: () => void (locks.off += 1), addEventListener: (/** @type {string} */ _type, /** @type {() => undefined} */ run) => void (locks.lose = run) };
     } } }),
   };
   const page = await openPage({ html, script: "drive-camera.js", search: given.search ?? "", around: { navigator, localStorage, screen: { orientation: { angle: 0, addEventListener: () => undefined } }, isSecureContext: given.secure !== false, URLSearchParams }, otherwise: (/** @type {any} */ ask) => state.answer(ask) });
@@ -1067,6 +1067,24 @@ test("the tab hidden, a login gone, and a screen that won't stay on are each sai
   assert.deepEqual([page.text("dc-on-line"), page.shown("dc-login")], [troubleSays.login, true]);
   const link = page.byId("dc-login").querySelector("a");
   assert.deepEqual([link.getAttribute("href"), link.getAttribute("target")], ["/", "_blank"], "in a tab of its own, so this one carries on");
+});
+
+test("a screen the device stops keeping on is asked for again while it's a camera, and not once it's stopped", async () => {
+  const page = await camera({ search: "?as=robot", answer: () => told(1, true) });
+  await page.click("dc-go");
+  await page.pass(200);
+  await page.click("dc-go");
+  await page.pass(300, 50);
+  assert.equal(page.locks.on, 1);
+  page.locks.lose();
+  await page.pass(againMs[1] - 100);
+  assert.equal(page.locks.on, 1, "not at once, or one that's always taken back would be asked for without a pause");
+  await page.pass(200);
+  assert.equal(page.locks.on, 2);
+  page.locks.lose();
+  await page.click("dc-stop");
+  await page.pass(againMs[1] * 2);
+  assert.equal(page.locks.on, 2);
 });
 
 test("with its name taken, the page says who has it, offers it back by a tap, and lets the screen sleep", async () => {

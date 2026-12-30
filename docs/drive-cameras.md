@@ -43,6 +43,8 @@ Everything that says Paused carries on by itself once it's put right.
 
 On the robot the screen goes nearly black after 8 seconds to save the battery, with the word and Stop still there. Touch it to brighten it: that first touch does nothing else, unless it's on Stop.
 
+The page asks the device to keep its screen on, and asks again if the device takes that back. If it can't, it says so: turn the screen timeout up in the device's settings.
+
 ## A camera board (ESP32-CAM)
 
 A camera the size of a stamp that joins your Wi-Fi by itself. The program is for the AI Thinker ESP32-CAM, the common one, sitting on its USB base (sold as ESP32-CAM-MB).
