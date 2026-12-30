@@ -9,7 +9,7 @@ export const modelLinkStarts = /** @type {const} */ ({ printables: "https://www.
 export const searchWaitMs = 60_000;
 export const modelsEmptyWords = "Search to find something to print";
 export const modelsNoneWords = "Nothing found for that. Try other words, or ask Claude to design it.";
-export const makerWorldWords = "MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.";
+export const makerWorldWords = "Opens MakerWorld's own search: it won't let the hub look. Jarvis can add links by voice.";
 
 /**
  * @typedef {keyof typeof modelSourceNames} ModelSource

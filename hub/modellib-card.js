@@ -4,6 +4,7 @@ import { saveWaitMs } from "./half-typed.js";
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { addToProject } from "./making-card.js";
+import { createSeeAll } from "./see-all.js";
 import { printerWords } from "./share-file.js";
 
 export const libraryEmptyWords = "No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.";
@@ -413,11 +414,19 @@ async function remove() {
   await loadModelLibrary();
 }
 
+export const modelsFirst = 4;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+/** @type {LibraryReply | null} */
+let lastLibrary = null;
+
 /**
  * @param {LibraryReply} reply
  */
 function showLibrary(reply) {
   held = reply.models;
+  lastLibrary = reply;
+  seeAll ??= createSeeAll(part("modellib-all"), { most: modelsFirst, all: (total) => `See all ${total}`, redraw: () => (lastLibrary === null ? undefined : showLibrary(lastLibrary)) });
   if (reply.guest) void links.design?.look(true);
   part("modellib-guest").hidden = !reply.guest;
   part("modellib-add").hidden = reply.guest;
@@ -425,7 +434,7 @@ function showLibrary(reply) {
   part("modellib-count").textContent = reply.guest || reply.models.length === 0 ? "" : `${reply.models.length} ${reply.models.length === 1 ? "model" : "models"}${reply.room === null ? "" : `, ${sizeWords(reply.room.bytes)}`}`;
   part("modellib-full").hidden = reply.room?.full !== true;
   part("modellib-rows").replaceChildren(
-    ...reply.models.map((model) => {
+    ...seeAll.shown(reply.models).map((model) => {
       const row = made("li", "models-row");
       const open = /** @type {HTMLButtonElement} */ (made("button", "models-open"));
       open.type = "button";

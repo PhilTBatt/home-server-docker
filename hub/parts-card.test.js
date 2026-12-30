@@ -92,7 +92,7 @@ test("a drawer that couldn't be read stops saying it's loading, and one whose li
   page.replies["/api/parts"] = offline;
   await page.pass(31_000);
   assert.deepEqual([page.text("parts-summary"), page.text("parts-status")], [summary, "Couldn't reach the API."], "one that's been read stays, with why it isn't newer");
-  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<label id="parts-filter-label" for="parts-filter" hidden>/);
+  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<label id="parts-filter-label" for="parts-filter" class="unseen" hidden>/);
 });
 
 test("saving a part's name never puts back an old count, and a count he changed there is sent after any tap still going", async () => {

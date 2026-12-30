@@ -544,6 +544,7 @@ export function showPrinter(reply) {
     return item;
   }));
   part("printer-can").hidden = view.can.length === 0;
+  part("printer-takes").hidden = view.can.length === 0 && view.firmware === "";
   showControls(reply);
   showPower(reply);
   shownReply = reply;
