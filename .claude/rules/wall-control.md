@@ -25,6 +25,7 @@ paths:
   - "hub/pair-open.test.js"
   - "api/src/modules/wand/**"
   - "hub/wall-touch.js"
+  - "hub/wall-touch-back.js"
   - "hub/wall-touch-show.js"
   - "hub/src/wall-touch-view.tsx"
   - "hub/wall-touch.test.js"

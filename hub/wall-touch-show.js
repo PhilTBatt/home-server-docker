@@ -2,7 +2,8 @@
 
 import { newScreenId } from "./wall-controls.js";
 import { isTouchDrawer } from "./wall-preact.js";
-import { backPage, backRequest, backWords, createTouchReader, feltMs, feltOf, gestureGapMs, holdMs, noteWords, queued, requestsFor, stagePoint, touchOn, touchView } from "./wall-touch.js";
+import { backPage, backRequest, backWords } from "./wall-touch-back.js";
+import { createTouchReader, feltMs, feltOf, gestureGapMs, holdMs, noteWords, queued, requestsFor, stagePoint, touchOn, touchView } from "./wall-touch.js";
 
 /**
  * @typedef {import("./wall-touch.js").Touch} Touch

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { readyWords, talkAsleep, talkReady, typeReady } from "./shortcuts.js";
+import { readyWords, typeReady } from "./ready-words.js";
+import { talkAsleep, talkReady } from "./shortcuts.js";
 import { mostWritten, yesOrNo } from "./talk-type.js";
 
 const id = "00000000000000a1";
