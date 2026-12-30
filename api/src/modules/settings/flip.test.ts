@@ -77,7 +77,7 @@ test("every setting on the list has a rule for the phone: the 9 keep theirs, thi
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
   for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "SHARED", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
   for (const key of ["PROJECTOR"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
-  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "TRAINS_HOME"]) assert.equal(rule(key), "both", key);
+  for (const key of ["WALL_LOW_POWER", "ROADMAP", "TRAINS_HOME", "WALL_CITY_STANDBY"]) assert.equal(rule(key), "both", key);
   assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("ROADMAP", false), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
@@ -296,7 +296,7 @@ test("with flipping from the page on, the phone's login can't go round it by ask
 });
 
 test("the page is told which rows can be tapped and which way: never the desk's, the doors only while open, a warning where switching off costs something, and nothing at all for Jarvis's token", async () => {
-  const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_SURFACES: "on" });
+  const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_LOW_POWER: "on" });
   assert.ok(config.settings !== undefined);
   const page = settingsPage(config.settings.seen, config.features, null, true);
   assert.equal(page.tapping, true);
@@ -305,8 +305,8 @@ test("the page is told which rows can be tapped and which way: never the desk's,
   assert.deepEqual(rows.filter((one) => one.tap).map((one) => one.key).sort(), hubSettings.filter((entry) => phoneTap(entry.key, !(row(entry.key)?.on ?? false)).allowed).map((entry) => entry.key).sort(), "a button exactly where the route would take the opposite of how the switch is now");
   assert.ok(rows.filter((one) => one.tap).length >= phoneKeys("both").length, "every one the phone switches both ways, and the doors that are open");
   assert.deepEqual([row("CHORES")?.tap, row("SWITCHES")?.tap, row("SESSIONS")?.tap, row("TALK")?.tap, row("PROJECTOR")?.tap, row("DAILY_SUMMARY")?.tap, row("SHARED")?.tap, row("SETTINGS_FLIP")?.tap, row("REMINDERS")], [false, false, false, true, false, true, false, false, undefined]);
-  assert.deepEqual([row("ROADMAP")?.tap, row("WALL_SURFACES")?.tap, row("GMAIL")?.tap, row("GOOGLE_CALENDAR")?.tap, row("LOGIN_GUARD")?.tap, row("WALL_GLOW")?.tap, row("WALL_SPEAKING")?.tap, row("DEALS_AI")?.tap], [true, true, true, false, false, false, false, false], "one with no line can be switched on, a door that's open can be shut and one that's shut has no button, and the desk's never do");
-  assert.deepEqual([row("MORNING")?.warning, row("DAILY_SUMMARY")?.warning, row("DEALS")?.warning, row("GMAIL")?.warning, row("TALK")?.warning, row("WALL_SURFACES")?.warning], [flipRules.morning.offWarning, null, null, offOnlyWarning, offOnlyWarning, null], "a warning only when the tap would switch something off that says what stops, or that the phone can't switch back on");
+  assert.deepEqual([row("ROADMAP")?.tap, row("WALL_LOW_POWER")?.tap, row("GMAIL")?.tap, row("GOOGLE_CALENDAR")?.tap, row("LOGIN_GUARD")?.tap, row("WALL_GLOW")?.tap, row("WALL_SPEAKING")?.tap, row("DEALS_AI")?.tap], [true, true, true, false, false, false, false, false], "one with no line can be switched on, a door that's open can be shut and one that's shut has no button, and the desk's never do");
+  assert.deepEqual([row("MORNING")?.warning, row("DAILY_SUMMARY")?.warning, row("DEALS")?.warning, row("GMAIL")?.warning, row("TALK")?.warning, row("WALL_LOW_POWER")?.warning], [flipRules.morning.offWarning, null, null, offOnlyWarning, offOnlyWarning, null], "a warning only when the tap would switch something off that says what stops, or that the phone can't switch back on");
   assert.ok(rows.every((one) => one.tap || one.warning === null));
   assert.ok(rows.filter((one) => one.flip !== null).every((one) => featureOfSwitch(one.key) !== null), "what Jarvis can be asked to flip is still only the 10");
   const odd = settingsPage({ ...config.settings.seen, ROADMAP: { value: "set", given: true } }, config.features, null, true);
@@ -470,11 +470,11 @@ test("the check never repeats a value: every word of its answer is a setting's n
   assert.doesNotMatch(JSON.stringify(loud), /ZZTOP|planted|Planted|9zz|sk-/);
   let seen = 0;
   for (const name of settingNames) {
-    const answer = startCheck({ ...everything, [name]: planted }, [{ key: "ROADMAP", on: false }, { key: "WALL_SURFACES", on: false }]);
+    const answer = startCheck({ ...everything, [name]: planted }, [{ key: "ROADMAP", on: false }, { key: "WALL_LOW_POWER", on: false }]);
     seen += wordsOf(answer).length;
     assert.deepEqual(wordsOf(answer).filter((word) => !settingNames.has(word)), [], name);
     assert.doesNotMatch(JSON.stringify(answer), /ZZTOP|planted|Planted|9zz|sk-/, name);
-    for (const row of answer.rows) assert.ok(row.key === "ROADMAP" || row.key === "WALL_SURFACES", "a row is only ever one of the changes asked about");
+    for (const row of answer.rows) assert.ok(row.key === "ROADMAP" || row.key === "WALL_LOW_POWER", "a row is only ever one of the changes asked about");
   }
   assert.ok(seen > 1000, `${seen} names seen over every setting given a planted value in turn`);
   const { app, check, flip } = await hubWith({ LOCATION: "on", LOCATION_TOKEN: placesToken, MCP_PLACES: "on" });
@@ -564,7 +564,7 @@ test("the route fails closed: with no check to run or a queue that can't write l
 });
 
 test("a row with no button says why in plain words, from the rule the setting already has; a row with a button, and every row when nothing is tapped from the phone, says nothing", () => {
-  const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_SURFACES: "on" });
+  const config = readConfig({ ...fewest, TALK: "on", GMAIL: "on", GOOGLE_CLIENT_ID: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "GOCSPX-0123456789abcdef", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_LOW_POWER: "on" });
   assert.ok(config.settings !== undefined);
   const seen = { ...config.settings.seen, ROADMAP: { value: "set", given: true }, RECAP_SUNDAY: { value: "set", given: true } };
   const page = settingsPage(seen, config.features, null, true);
@@ -572,7 +572,7 @@ test("a row with no button says why in plain words, from the rule the setting al
   const why = (key: string) => rows.find((one) => one.key === key)?.why;
   assert.deepEqual([why("CHORES"), why("SWITCHES")], [noTapNever, noTapNever], "the two the hub couldn't switch back on");
   assert.deepEqual([why("SESSIONS"), why("GOOGLE_CALENDAR"), why("DIARY")], [noTapOffOnly, noTapOffOnly, noTapOffOnly], "a door that's shut, whether a main switch or not");
-  assert.deepEqual([why("TALK"), why("GMAIL"), why("DAILY_SUMMARY"), why("WALL_SURFACES")], [undefined, undefined, undefined, undefined], "a row with a button has no reason");
+  assert.deepEqual([why("TALK"), why("GMAIL"), why("DAILY_SUMMARY"), why("WALL_LOW_POWER")], [undefined, undefined, undefined, undefined], "a row with a button has no reason");
   assert.deepEqual([why("FORECAST_SOURCE"), why("WALL_GLOW"), why("WALL_SPEAKING"), why("XBOX_API_BASE")], [noTapChoice, noTapChoice, noTapChoice, noTapChoice], "a choice of words isn't on or off");
   assert.deepEqual([why("LOGIN_GUARD"), why("SETTINGS_FLIP"), why("DEALS_AI"), why("TRAIN_EXPLORER_STANDIN")], [noTapDesk, noTapDesk, noTapDesk, noTapDesk]);
   assert.deepEqual([why("ROADMAP"), why("RECAP_SUNDAY")], [noTapUnread, noTapUnread], "a line that isn't on or off, whichever way the phone could have switched it");

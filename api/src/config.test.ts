@@ -47,7 +47,7 @@ const complete = {
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY_CLIENT_ID: undefined, SPOTIFY_REDIRECT_URI: undefined, TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
-const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", wand: true, touch: true, remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", wand: true, touch: true, remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, surfaces: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false, page: true };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });
@@ -863,11 +863,12 @@ test("the wall has its new look unless WALL_LOOK says old, and anything else is 
   for (const value of ["on", "New", "2"]) assert.throws(() => readConfig({ ...complete, WALL_LOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOK (new or old)" }, value);
 });
 
-test("WALL_SURFACES is off unless set to on, left out of the settings while off, and anything else is refused", () => {
-  assert.equal("surfaces" in readConfig(complete).wall, false);
-  assert.equal("surfaces" in readConfig({ ...complete, WALL_SURFACES: "off" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_SURFACES: "on" }).wall.surfaces, true);
-  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_SURFACES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SURFACES (off or on)" }, value);
+test("a clock or a card beside the wall is there with the wall, left out without it, and a line left for it does nothing", () => {
+  assert.equal(readConfig(complete).wall.surfaces, true);
+  for (const value of ["on", "off", "yes", "2"]) {
+    assert.equal(readConfig({ ...complete, WALL_SURFACES: value }).wall.surfaces, true, value);
+    assert.equal("surfaces" in readConfig({ ...complete, WALL_TOKEN: "", WALL_SURFACES: value }).wall, false, value);
+  }
 });
 
 test("WALL_CAST_TALK is off unless set to on, left out of the settings while off, needs the wall and TALK, and anything else is refused", () => {

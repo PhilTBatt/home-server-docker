@@ -29,9 +29,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("96 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 96);
-  assert.equal(new Set(builtInHub).size, 96);
+test("97 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 97);
+  assert.equal(new Set(builtInHub).size, 97);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -146,6 +146,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["Kuma's monitors", (config) => config.kuma.on, kuma],
     ["the map of the UK", (config) => config.wall.map === true, wall],
     ["marks on the map", (config) => config.wall.mapMarks === true, wall],
+    ["a clock or a card beside the wall", (config) => config.wall.surfaces === true, wall],
     ["touching the wall", (config) => config.wall.touch === true, wall],
     ["the wand", (config) => config.wall.wand, wall],
     ["the deckbuilder", (config) => config.deckbuilder?.on === true, { DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" }],

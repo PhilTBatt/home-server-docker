@@ -46,7 +46,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_VOICE", name: "the projector's speaker says Jarvis's words", category: "wall", phone: "off-only" },
   { key: "WALL_GLOW", name: "the wall's glow", category: "wall", words: ["off", "dim", "on"], phone: "desk" },
   { key: "WALL_LOW_POWER", name: "low power for a slow screen", category: "wall", phone: "both" },
-  { key: "WALL_SURFACES", name: "a clock or card beside the wall", category: "wall", phone: "both" },
   { key: "WALL_CAST_TALK", name: "hold the cast wall to talk to Jarvis", category: "wall", phone: "off-only" },
   { key: "WALL_PAIR_WINDOW", name: "screens pair only after you ask on the phone", category: "wall", phone: "desk" },
   { key: "WALL_CITY_STANDBY", name: "the city asleep on standby", category: "scenes", phone: "both" },

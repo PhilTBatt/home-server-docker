@@ -368,7 +368,7 @@ test("the picture says which look the wall has only while it's the new one", asy
   assert.deepEqual({ ...now, look: undefined }, { ...old, look: undefined }, "nothing else changes");
 });
 
-test("with WALL_SURFACES the picture says so with surfaces true, and without it the key isn't there, so the picture is as before", async () => {
+test("with the extra surfaces the picture says so with surfaces true, and without it the key isn't there, so the picture is as before", async () => {
   const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
   assert.equal("surfaces" in off, false);
   assert.equal("surfaces" in (await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, surfaces: false }, morning)), false);

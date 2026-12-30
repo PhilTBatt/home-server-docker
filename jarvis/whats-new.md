@@ -327,6 +327,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers now, and how long ago I sent them, with nothing to switch on.
 - 2026-12-29 SPEND: Ask me how much I've cost today, this week or this month. I add it up all the time now. Your phone only hears about it if you've set me a limit.
 - 2026-12-29: Once I can read the server's own monitor, say show me the memory for what's using it. Your phone gets a message, one a day at most, if the server's nearly out.
+- 2026-12-29: You can put a clock or a card beside the wall. Open Fit to the wall on the screen or projector, and add one there.
 
 ## Already told
 

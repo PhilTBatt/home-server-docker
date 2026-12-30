@@ -22,6 +22,7 @@ export const builtInHub = [
   "SECURITY_UPDATES",
   "SPEND",
   "MEMORY_WATCH",
+  "WALL_SURFACES",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
