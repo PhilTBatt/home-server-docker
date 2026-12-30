@@ -15,12 +15,11 @@ import { lightTitle } from "./room-lights.js";
  * @typedef {import("./room-lights.js").Light} Light
  * @typedef {{ name: string, by: string, on: boolean }} Playing
  * @typedef {{ time: string, name: string, more: string, past: boolean }} DiaryRow
- * @typedef {{ leads: () => Leads, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, on: (card: string) => boolean, playing: () => Playing | null, go: (route: Route) => void, open: (tile: string, route: Route) => void, play: (button: HTMLButtonElement) => void, light: (id: string, on: boolean) => Promise<unknown>, now?: () => number }} Deps
+ * @typedef {{ leads: () => Leads, seen: (card: string) => { read: unknown, at?: string | null } | null | undefined, on: (card: string) => boolean, playing: () => Playing | null, go: (route: Route) => void, open: (tile: string, route: Route) => void, play: (button: HTMLButtonElement) => void, light: (id: string, on: boolean) => Promise<unknown>, well: () => boolean, calm: () => boolean, now?: () => number }} Deps
  */
 
 export const lifted = ["calendar", "weather"];
 export const inLeads = ["train", "bins", "deliveries"];
-export const diaryMost = 4;
 
 /** @param {string} id @returns {HTMLElement} */
 const byId = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -56,6 +55,43 @@ export function diaryOf(reply, now) {
   }));
   const why = reply.source.why ?? reply.accounts.find((one) => one.state !== "ok")?.why ?? null;
   return { rows, line: count === 0 ? "Nothing on" : count === 1 ? "1 thing on" : `${count} things on`, trouble: why === null ? "" : problemWords(why) };
+}
+
+/**
+ * @typedef {{ name: string, line: string, more: string, waiting: boolean, quiet: { chip: string } | null }} TodaySaid
+ */
+
+/**
+ * @param {{ read: unknown } | null | undefined} seen
+ * @param {number} now
+ * @returns {TodaySaid}
+ */
+export function todayOf(seen, now) {
+  const says = (/** @type {string} */ line, /** @type {Partial<TodaySaid>} */ more = {}) => ({ name: "Today", line, more: "", waiting: false, quiet: null, ...more });
+  if (seen === undefined) return says("Loading...", { waiting: true });
+  if (seen === null) return says("Couldn't read the hub");
+  const reply = /** @type {CalendarReply} */ (seen.read);
+  const { line, trouble } = diaryOf(reply, now);
+  if (trouble !== "") return says(trouble);
+  const today = reply.days.find((day) => day.date === reply.today);
+  const events = today?.events ?? [];
+  const unlisted = today?.more ?? 0;
+  const ahead = events.filter((event) => event.allDay || Date.parse(event.end) > now);
+  const timed = ahead.filter((event) => !event.allDay);
+  const next = timed.find((event) => Date.parse(event.start) > now) ?? timed[0] ?? ahead[0];
+  if (next === undefined) return unlisted > 0 ? says(line) : says(events.length === 0 ? line : "All done", { quiet: { chip: events.length === 0 ? "No plans" : "Plans done" } });
+  const [only] = diaryOf({ ...reply, days: [{ date: reply.today, events: [next], more: 0 }] }, now).rows;
+  const others = ahead.length - 1 + unlisted;
+  const name = next.allDay ? "Today" : Date.parse(next.start) > now ? only.time : "Now";
+  return says(only.name, { name, more: others === 0 ? "" : `+${others} more` });
+}
+
+/**
+ * @param {number} count
+ * @returns {boolean[]}
+ */
+export function flatOnes(count) {
+  return Array.from({ length: count }, (_, at) => count === 1 || count === 4 || (count > 4 && at >= 3));
 }
 
 /**
@@ -156,8 +192,8 @@ export function createHome(deps) {
   };
 
   const diary = tile("diary", "calendar", "Today", "calendar", () => deps.open("calendar", { page: "calendar", view: "calendar" }));
-  const rows = made("span", "diary-rows");
-  diary.append(rows);
+  const others = made("span", "now-more");
+  diary.append(others);
   const sky = tile("sky", "weather", "Weather", "cloud", () => deps.open("weather", { page: "weather", view: null }));
   const job = tile("job", "workshop", "The print", "printer", () => deps.go({ page: "workshop", view: "print" }));
   const song = tile("tune", "media", "", "music", () => deps.go({ page: "media", view: "listen" }));
@@ -197,17 +233,21 @@ export function createHome(deps) {
     const seen = deps.on("calendar-card") ? deps.seen("calendar-card") : null;
     const read = /** @type {CalendarReply | undefined} */ (seen?.read);
     const got = read === undefined ? null : diaryOf(read, now());
-    diary.hidden = !deps.on("calendar-card");
-    const ahead = got === null ? [] : got.rows.filter((one) => !one.past);
-    say(diary, "Today", got === null ? (seen === null ? "Couldn't read the hub" : "Loading...") : got.trouble !== "" ? got.trouble : got.rows.length > 0 && ahead.length === 0 ? "All done" : got.line, "calendar");
-    drawRows(rows, ahead.slice(0, diaryMost));
+    const said = todayOf(seen, now());
+    diary.hidden = !deps.on("calendar-card") || deps.calm();
+    say(diary, said.name, said.line, "calendar");
+    diary.setAttribute("aria-label", [said.name === "Today" ? "" : "Today", said.name, said.line, said.more].filter((one) => one !== "").join(", "));
+    if (others.textContent !== said.more) others.textContent = said.more;
     const box = byId("day-diary");
-    const wrong = got === null ? (seen === null && deps.on("calendar-card") ? "Couldn't load the calendar." : "") : got.rows.length === 0 ? got.trouble : "";
+    const wrong = got === null ? (seen === null && deps.on("calendar-card") ? "Couldn't load the calendar." : "") : got.trouble;
     const problem = byId("day-diary-wrong");
     problem.hidden = wrong === "";
     if (problem.textContent !== wrong) problem.textContent = wrong;
     box.hidden = wrong === "" && (got === null || got.rows.length === 0);
     drawRows(byId("day-diary-rows"), got === null ? [] : got.rows);
+    byId("day-diary-fold").hidden = got === null || got.rows.length === 0;
+    byId("day-diary-count").textContent = got === null ? "" : `${got.line} today`;
+    byId("day-diary-next").textContent = got === null || got.rows.length === 0 ? "" : said.quiet !== null ? "All done" : got.trouble !== "" ? "" : said.name === "Today" ? said.line : `${said.name} ${said.line}`;
   }
 
   function drawNow() {
@@ -227,9 +267,11 @@ export function createHome(deps) {
       play.setAttribute("aria-label", playing.on ? "Pause" : "Play");
     }
     drawLamp();
-    const small = [sky, job, tune, lamp].filter((one) => !one.hidden).length;
-    grid.dataset.small = String(small);
-    grid.hidden = small === 0 && diary.hidden;
+    const there = [diary, sky, job, tune, lamp].filter((one) => !one.hidden);
+    const flat = flatOnes(there.length);
+    for (const [at, one] of there.entries()) for (const each of one === tune ? [tune, song] : [one]) each.classList.toggle("is-flat", flat[at]);
+    grid.dataset.many = String(there.length);
+    grid.hidden = there.length === 0;
   }
 
   const flip = (/** @type {boolean} */ open) => {
@@ -237,17 +279,19 @@ export function createHome(deps) {
     list.hidden = !open;
     if (open) drawPictures(list);
   };
-  bar.addEventListener("click", () => {
-    if (deps.leads().needs.length === 0) return deps.go({ page: "jarvis", view: "inbox" });
-    flip(list.hidden === true);
-  });
+  bar.addEventListener("click", () => flip(list.hidden === true));
+
+  function drawClear() {
+    const { needs, asked: read } = deps.leads();
+    byId("ring-clear").hidden = !read || needs.length > 0 || !deps.well();
+  }
 
   function drawNeedsBar() {
     const { needs, known, asked: read } = deps.leads();
-    bar.hidden = !read;
+    bar.hidden = !read || needs.length === 0;
     count.textContent = needs.length === 0 ? "" : String(needs.length);
-    said.textContent = needs.length === 0 ? "Nothing needs you" : `for you: ${shorts(needs)}`;
-    bar.classList.toggle("is-clear", needs.length === 0);
+    said.textContent = needs.length === 0 ? "" : `for you: ${shorts(needs)}`;
+    drawClear();
     bar.classList.toggle("is-bad", needs.some((one) => one.bad));
     if (needs.length === 0 || !read) flip(false);
     drawNeeds(list, needs, deps.go);
@@ -258,6 +302,8 @@ export function createHome(deps) {
   }
 
   return {
+    clear: drawClear,
+    today: () => (deps.on("calendar-card") ? todayOf(deps.seen("calendar-card"), now()) : null),
     draw() {
       drawNeedsBar();
       drawNow();

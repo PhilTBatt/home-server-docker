@@ -98,7 +98,7 @@ test("every button on the bar is at least 44px each way at 320px wide, with the 
 
 test("everything new to press on the phone is at least 44px each way", () => {
   for (const name of [".menu-more", ".now-play"]) assert.ok(pxOf(ruleOf(name, look), "width") >= least && pxOf(ruleOf(name, look), "height") >= least, name);
-  for (const name of [".menu-back", ".menu-chip", ".for-you", ".need-act", ".talk-hold"]) assert.ok(pxOf(ruleOf(name, look), "min-height") >= least, name);
+  for (const name of [".menu-back", ".menu-chip", ".for-you", ".need-act", ".talk-hold", ".home-chip"]) assert.ok(pxOf(ruleOf(name, look), "min-height") >= least, name);
   assert.ok(pxOf(ruleOf(".top-train", look), "width") >= least && pxOf(ruleOf(".top-train", look), "height") >= least);
 });
 
@@ -110,6 +110,9 @@ test("a page ends above the bar, and above what's playing while that shows", () 
   assert.ok(usual && playing);
   assert.ok(Number(usual[1]) >= Number(bar[1]) + 20, "with a gap under the last thing");
   assert.ok(Number(playing[1]) >= Number(usual[1]) + 62);
+  const end = (/** @type {string} */ rule) => Number(/^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(valueOf(ruleOf(rule, look), "padding-bottom"))?.[1]);
+  assert.ok(end("\n#page-home") >= Number(bar[1]) + 6, "Home ends closer to the bar, still clear of it");
+  assert.ok(end("\n#dashboard:has(.now-playing:not([hidden])):not(:has(.robot-sign:not([hidden]))) #page-home") >= end("\n#page-home") + 70);
 });
 
 test("a section's back button and its tile are at least 44px each way", () => {

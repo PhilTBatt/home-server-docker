@@ -280,6 +280,10 @@ test("when the hub fails, the calendar and Your day's list both say the calendar
   await page.pass(6 * 60_000, 30_000);
   await page.open("day");
   assert.deepEqual([page.shown("day-diary"), page.shown("day-diary-wrong"), page.byId("day-diary-rows").children.length], [true, false, 3]);
+  assert.deepEqual([page.byId("day-diary-fold").open === true, page.text("day-diary-count"), page.text("day-diary-next")], [false, "3 things on today", "09:30 Stand-up"], "one short row, and the rest in its dropdown");
+  page.replies["/api/calendar"] = { ...good, accounts: [good.accounts[0], { ...good.accounts[1], state: "failed", why: "the sign-in has run out" }] };
+  await page.pass(6 * 60_000, 30_000);
+  assert.deepEqual([page.shown("day-diary-wrong"), page.text("day-diary-wrong"), page.shown("day-diary-fold")], [true, "The sign-in has run out", true]);
 });
 
 test("the calendar's times share one column wide enough for All day", () => {

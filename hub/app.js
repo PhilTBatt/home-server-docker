@@ -803,7 +803,7 @@ const kept = createKept({
   loggedIn: () => !dashboard.hidden,
   locked: hubLocked,
 });
-const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
+const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }), { chips: byId("home-quiet"), today: () => home.today() });
 letSheetsMove();
 onTileRead(readHeard);
 /** @type {ReturnType<typeof createLeads>} */
@@ -816,6 +816,7 @@ const leads = createLeads({
 });
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: (shown) => {
   homeTiles.show(shown);
+  home.draw();
   places.drew();
 }, brief: (page) => briefOf(page, leads.now()).says, drawn: pageDrawn, lifted: () => (leads.now().asked ? [...lifted, ...inLeads] : lifted) });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
@@ -839,6 +840,8 @@ const home = createHome({
     const wrong = await setLights(id, { on });
     if (wrong !== "") sayHome(wrong);
   },
+  well: () => healthFace(ringState).title === "All good",
+  calm: homeTiles.calm,
 });
 
 /** @param {string} page */
@@ -3124,6 +3127,7 @@ function showRing() {
   ringDots.hidden = services.length === 0;
   ringDots.replaceChildren(...services.map((check) => wordsIn("span", `status-dot service-${check.state}`, "")));
   ringWords.textContent = services.length === 0 ? "Tap for details" : servicesWords(services);
+  home.clear();
   showHealthCard();
 }
 
@@ -3706,7 +3710,6 @@ async function loadPlayTime() {
   byId("playtime-total").textContent = view.total;
   byId("playtime-last").textContent = [view.lastTotal, view.playing].filter((part) => part !== "").join(" \u00b7 ");
   byId("playtime-list").replaceChildren(
-    ...(view.empty ? [listItem("Nothing played this week or last.")] : []),
     ...view.rows.map((row) => {
       const item = document.createElement("li");
       item.className = `playtime-row playtime-${row.tone}`;

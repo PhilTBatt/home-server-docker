@@ -112,7 +112,7 @@ export function countdownAsk(name, date) {
  */
 export function countdownsTile(list) {
   const next = [...list.countdowns].sort((a, b) => a.days - b.days)[0];
-  if (next === undefined) return [{ is: "line", text: list.damaged === true ? "Your countdowns can't be read." : "Nothing counting down." }];
+  if (next === undefined) return [list.damaged === true ? { is: "line", text: "Your countdowns can't be read." } : { is: "quiet", text: "Nothing counting down.", chip: "No countdowns" }];
   const from = Date.parse((next.createdAt ?? "").slice(0, 10));
   const whole = Date.parse(next.date) - from;
   return [

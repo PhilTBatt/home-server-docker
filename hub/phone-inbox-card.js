@@ -95,7 +95,7 @@ export function emptyWords(list) {
 export function inboxTile(list, now) {
   if (list.guest === true) return [{ is: "line", text: "Hidden while the hub's in guest mode." }];
   const last = list.items[0];
-  if (last === undefined) return [{ is: "line", text: "Nothing waiting." }];
+  if (last === undefined) return [{ is: "quiet", text: "Nothing waiting.", chip: "No messages" }];
   const at = Date.parse(last.at);
   return [
     { is: "time", text: londonDay(at) === londonDay(now) ? londonClock(at) : whenWords(last.at) },
