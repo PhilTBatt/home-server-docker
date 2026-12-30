@@ -36,3 +36,16 @@ const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year:
 export function londonDay(at) {
   return date.format(new Date(at));
 }
+
+const dayAndTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const dayYearAndTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/**
+ * @param {number} at
+ * @param {number} now
+ * @returns {string}
+ */
+export function londonWhen(at, now) {
+  if (londonDay(at) === londonDay(now)) return `today, ${londonClock(at)}`;
+  return (londonDay(at).slice(0, 4) === londonDay(now).slice(0, 4) ? dayAndTime : dayYearAndTime).format(new Date(at));
+}

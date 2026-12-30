@@ -30,6 +30,8 @@ import { briefOf, createPlaces } from "./app-places.js";
 import { createTops } from "./app-tops.js";
 import { createTurns } from "./app-turn.js";
 import { createHomeTiles } from "./home-tiles.js";
+import { alertsNotRead, drawHealth, drawRoomLeft, roomLeft } from "./health-card.js";
+import { londonWhen } from "./london.js";
 import { healthFace, newRing, ringPicture, servicesWords, worstFirst } from "./ring.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
@@ -526,8 +528,7 @@ const wifiText = byId("wifi");
 const serverText = byId("server");
 const backupText = byId("backup");
 const alertsList = byId("alerts");
-const doctorSummary = byId("doctor-summary");
-const doctorChecks = byId("doctor-checks");
+const healthParts = { mark: byId("doctor-mark"), title: byId("doctor-summary"), line: byId("doctor-line"), faults: byId("doctor-checks"), alerts: alertsList };
 const explainer = explainCard({ card: byId("explain-card"), text: byId("explain-text"), when: byId("explain-when"), ask: /** @type {HTMLButtonElement} */ (byId("explain-ask")) });
 byId("explain-ask").addEventListener("click", () => void explainer.ask());
 const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")) }, {
@@ -759,6 +760,7 @@ const modeIcons = {
 };
 const ringState = newRing();
 /** @type {import("./ring.js").Check[]} */ let doctorsChecks = [];
+/** @type {import("./health-card.js").HealthSeen} */ const healthSeen = { checks: null, said: "Checking", alerts: null, backup: "unknown" };
 /** @type {{ locked: boolean | null, logins: number | null }} */ const securitySeen = { locked: null, logins: null };
 /** @type {Features | null} */ let knownFeatures = null;
 let modeRun = 0;
@@ -1053,7 +1055,7 @@ async function loadWifi() {
   const wifi = /** @type {WifiReconnects} */ (got.reply);
   const [last] = wifi.recent;
   const many = `${wifi.total} reconnect${wifi.total === 1 ? "" : "s"}`;
-  wifiText.textContent = wifi.total === 0 ? "No reconnects logged." : last === undefined ? `${many}, with no times kept.` : `${many}, last at ${new Date(last.time).toLocaleString()}.`;
+  wifiText.textContent = wifi.total === 0 ? "No reconnects logged." : last === undefined ? `${many}, with no times kept.` : `${many}, last ${londonWhen(Date.parse(last.time), Date.now())}`;
 }
 
 
@@ -1061,14 +1063,14 @@ async function loadServer() {
   const got = await fetchReply("/api/system/status", "Couldn't load the server status", healthWait());
   if ("text" in got) {
     serverText.textContent = got.text;
+    drawRoomLeft(byId("server-room"), []);
     ringState.diskFree = null;
     showRing();
     return false;
   }
   const status = /** @type {ServerStatus} */ (got.reply);
-  const memoryFree = (status.memoryAvailableMB / 1024).toFixed(1);
-  const memoryTotal = (status.memoryTotalMB / 1024).toFixed(1);
-  serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}. Memory: ${memoryFree} of ${memoryTotal} GB available. Disk: ${status.diskAvailableGB} of ${status.diskTotalGB} GB free.`;
+  serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}`;
+  drawRoomLeft(byId("server-room"), roomLeft(status));
   ringState.diskFree = status.diskTotalGB > 0 ? Math.round((status.diskAvailableGB / status.diskTotalGB) * 100) : null;
   showRing();
 }
@@ -1078,6 +1080,8 @@ async function loadBackup() {
   const look = "text" in got ? backupUnread : backupLook(/** @type {import("./backup-card.js").BackupState} */ (got.reply), Date.now());
   drawBackupIcon(byId("backup-icon"), look);
   ringState.backupOld = look.old;
+  healthSeen.backup = "text" in got ? "unread" : look.ring;
+  drawHealth(healthParts, healthSeen);
   if ("text" in got) {
     backupText.textContent = got.text;
     ringState.backup = "unread";
@@ -1094,7 +1098,9 @@ async function loadBackup() {
 async function loadAlerts() {
   const got = await fetchReply("/api/system/alerts", "Couldn't load alerts", healthWait());
   if ("text" in got) {
-    alertsList.replaceChildren(listItem(got.text));
+    healthSeen.alerts = "unread";
+    alertsNotRead(alertsList, got.text);
+    drawHealth(healthParts, healthSeen);
     ringState.alerts = "unread";
     ringState.alertsUp = null;
     showRing();
@@ -1104,11 +1110,8 @@ async function loadAlerts() {
   ringState.alerts = alerts.ok ? "ok" : "problem";
   ringState.alertsUp = alerts.ok ? 0 : alerts.problems.length;
   showRing();
-  if (alerts.ok) {
-    alertsList.replaceChildren(listItem("All good."));
-    return;
-  }
-  alertsList.replaceChildren(...alerts.problems.map((p) => listItem(p.message)));
+  healthSeen.alerts = alerts.ok ? [] : alerts.problems;
+  drawHealth(healthParts, healthSeen);
 }
 
 /**
@@ -1117,29 +1120,6 @@ async function loadAlerts() {
  */
 function isDoctorReport(reply) {
   return isObject(reply) && typeof reply.summary === "string" && Array.isArray(reply.checks) && reply.checks.every((check) => isObject(check) && typeof check.name === "string" && typeof check.state === "string" && typeof check.detail === "string" && (check.next === null || typeof check.next === "string"));
-}
-
-/**
- * @param {DoctorReport} report
- * @returns {HTMLLIElement[]}
- */
-function doctorItems(report) {
-  return worstFirst(report.checks).filter((check) => check.state !== "ok").map((check) => {
-    const item = document.createElement("li");
-    item.className = `doctor-${check.state}`;
-    const name = document.createElement("strong");
-    name.textContent = `${check.state === "problem" ? "Problem" : "Look at"}: ${check.name}`;
-    const detail = document.createElement("span");
-    detail.textContent = check.detail;
-    item.append(name, detail);
-    if (check.next !== null) {
-      const next = document.createElement("span");
-      next.className = "small";
-      next.textContent = `Try: ${check.next}`;
-      item.append(next);
-    }
-    return item;
-  });
 }
 
 /**
@@ -1157,8 +1137,8 @@ function foldNames(which, names) {
  * @param {string} text
  */
 function doctorNotRead(text) {
-  doctorSummary.textContent = text;
-  doctorChecks.replaceChildren();
+  Object.assign(healthSeen, { checks: null, said: text });
+  drawHealth(healthParts, healthSeen);
   doctorsChecks = [];
   foldNames("fine", []);
   foldNames("off", []);
@@ -1179,8 +1159,8 @@ async function loadDoctor() {
     doctorNotRead("Couldn't read the API's reply.");
     return false;
   }
-  doctorSummary.textContent = got.reply.summary;
-  doctorChecks.replaceChildren(...doctorItems(got.reply));
+  healthSeen.checks = got.reply.checks;
+  drawHealth(healthParts, healthSeen);
   doctorsChecks = got.reply.checks;
   foldNames("fine", got.reply.checks.filter((check) => check.state === "ok").map((check) => check.name));
   foldNames("off", got.reply.checks.filter((check) => check.state === "off").map((check) => check.name));

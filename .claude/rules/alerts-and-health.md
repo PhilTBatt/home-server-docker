@@ -19,6 +19,7 @@ paths:
   - "hub/wall-diagnostics.css"
   - "hub/wall-speed.js"
   - "hub/speed-*.js"
+  - "hub/health-card.js"
   - "hub/wall-cards.js"
   - "api/src/modules/kuma/**"
   - "api/src/modules/updates/**"
@@ -76,3 +77,5 @@ paths:
 - A page that can be left up never says "just now", and a clock time from another day has its day: `hub/wall-diagnostics.js` says when the run finished, and `copiedAt` in `hub/wall-mission.js` when the lab was copied. `hub/updates-card.js` counts "nothing newer" only of images whose `newer` isn't null.
 - `explain.ts` files one request at a time (`filing`): the id reaches the chores through `next`, so a second ask while the first is being filed would swap their ids and take away the facts its job needs. The checks run outside that queue, so a slow one never holds the next ask up.
 - The update watch's check fails when every registry did (`watchWhys.noneRead` in `imagewatch/watch.ts`): the old `checkedAt` stays, it's tried again in half an hour, and each row keeps its own why. One or two failing is still a good check.
+- The phone's Health page (`hub/health-card.js`): `healthVerdict` is one line from the doctor, the alerts and the backups together, and only says "Everything's OK" once all three are read. The doctor's words stay the API's, since the wall and Jarvis use them; the page picks from them in `faultOf` (the disk's and memory's numbers for the bar, and `next` without its obvious first sentence). An alert that a fault's words already hold isn't listed again (`alertsLeft`). `lineAt` is the doctor's `diskWarnFraction` (`health-card.test.js`).
+- A time on the phone goes through `londonWhen` (`hub/london.js`) or `"en-GB"` with `Europe/London`: a bare `toLocaleString()` follows the phone's language, which on an American English one gave 12/23/2026, 5:36:49 PM.

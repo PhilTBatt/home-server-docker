@@ -229,7 +229,12 @@ test("locking down shows on Security's tile without waiting for the next refresh
 test("Health shows what needs a look with what to try, and folds the fine and the switched-off away with their counts", async () => {
   const page = await openPage({ features: featuresOf("most"), replies: pageReplies() });
   await page.open("health");
-  assert.deepEqual(page.byId("doctor-checks").children.map((/** @type {any} */ one) => one.children.map((/** @type {any} */ part) => part.textContent)), [["Look at: Jellyfin", "Transcode folder is 23 GB.", "Try: Clear old transcodes in Jellyfin's dashboard."]]);
+  assert.deepEqual(page.byId("doctor-checks").children.map((/** @type {any} */ one) => one.children.map((/** @type {any} */ part) => part.textContent)), [["JellyfinTranscode folder is 23 GB.Clear old transcodes in Jellyfin's dashboard."]]);
+  const fault = () => page.byId("doctor-checks").querySelector("details");
+  assert.equal(fault().open, false, "what to try waits for a tap");
+  fault().open = true;
+  await page.pass(61_000);
+  assert.equal(fault().open, true, "and stays open while the page is read again");
   assert.deepEqual(["doctor-fine-count", "doctor-off-count"].map(page.text), ["Fine: 17", "Switched off: 4"]);
   assert.equal(page.byId("doctor-fine").open, false);
   assert.match(page.text("doctor-fine-all"), /^Caddy, AdGuard, .*Disk\.$/);

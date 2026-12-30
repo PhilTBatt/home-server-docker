@@ -330,6 +330,7 @@ export function createSpeedCard(sheets) {
     const view = reply.status === 200 ? speedFrom(reply.body) : null;
     if (view === null) {
       sayLoad(line, reply.status === 200 ? "Couldn't read the hub's reply." : "Couldn't read the speed checks.");
+      if (newest === null) part("speed-when").textContent = "Couldn't read the speed checks.";
       return false;
     }
     clearLoad(line);
