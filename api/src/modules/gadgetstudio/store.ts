@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { nameOrder } from "../../name-order.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { readGadget, type Gadget, type Problem } from "./format.js";
 
@@ -149,7 +150,7 @@ export function createGadgetStudioStore(options: { file?: string; note?: Gadgets
   };
   return {
     list() {
-      return inTurn(async () => [...(await loaded())].sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id)).map(summaryOf));
+      return inTurn(async () => [...(await loaded())].sort((a, b) => nameOrder(a.name, b.name) || a.id.localeCompare(b.id)).map(summaryOf));
     },
     get(id) {
       return inTurn(async () => (await loaded()).find((one) => one.id === id) ?? null);

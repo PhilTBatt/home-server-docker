@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { nameOrder } from "../../name-order.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { cutWhole } from "../../unseen.js";
 import { beats, challengeIds, challengeOf, type Challenge, type ChallengeId } from "./challenges.js";
@@ -189,7 +190,7 @@ export function createRobotStore(options: { file?: string; note?: RobotNote; sav
   return {
     async list() {
       const now = await loaded();
-      const robots = [...now.robots].sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id)).map(summaryOf);
+      const robots = [...now.robots].sort((a, b) => nameOrder(a.name, b.name) || a.id.localeCompare(b.id)).map(summaryOf);
       return { robots, open: now.open, most: mostRobots };
     },
     async things() {

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { nameOrder } from "../../name-order.js";
 import { saveAtomically } from "../auth/sessions.js";
 import type { GameNow } from "../games/now.js";
 import type { Playing } from "../spotify/client.js";
@@ -143,7 +144,7 @@ export function readPartyFile(text: string): PartyFile | null {
 }
 
 export function sameName(a: string, b: string): boolean {
-  return a.localeCompare(b, "en-GB", { sensitivity: "base" }) === 0;
+  return nameOrder(a, b) === 0;
 }
 
 export function neededVotes(guests: number): number {
@@ -251,7 +252,7 @@ export function tally(plays: readonly Play[], at: Date, playing: string | null):
 export function partyView(stored: PartyFile, night: Night | null, at: Date): PartyView {
   const all = tally(stored.played, at, night?.playing ?? null);
   const games = [...stored.games]
-    .sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id))
+    .sort((a, b) => nameOrder(a.name, b.name) || a.id.localeCompare(b.id))
     .map((game) => {
       const played = all.find((one) => sameName(one.name, game.name));
       return { ...game, plays: played?.plays ?? 0, last: played?.last ?? null };
