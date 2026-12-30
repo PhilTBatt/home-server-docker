@@ -69,14 +69,32 @@ test("the Sensors card is on House only while the sensors are on, with each boar
   assert.equal(rows[1].querySelector(".rl-line").classList.contains("rs-quiet"), true);
   assert.equal(rows[2].querySelector(".rl-line").textContent, neverHeardSays);
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("polyline").length), [1, 0, 0]);
-  assert.equal(page.byId("sensors-card").querySelectorAll("button, dialog").length, 0, "adding, a new token and removing are on the Gadgets page, and only there");
+  assert.deepEqual([page.byId("sensors-card").querySelectorAll("button, dialog").map((/** @type {any} */ one) => one.id), page.shown("sensors-all")], [["sensors-all"], false], "adding, a new token and removing are on the Gadgets page, and only there");
   assert.deepEqual([page.shown("sensors-empty"), page.shown("sensors-guest"), page.byId("sensors-manage").querySelector("a").getAttribute("href")], [false, false, "#gadgets"]);
+});
+
+test("fifteen boards show six with See all, a silent one always among them, and it stays open as they're read again", async () => {
+  const [room, windowBoard] = fromTheApi.boards;
+  const boards = Array.from({ length: 15 }, (_, at) => ({ ...(at === 12 ? windowBoard : room), id: `board-${at}`, name: `Board ${at}` }));
+  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards } } });
+  await page.open("room/sensors");
+  const names = () => page.byId("sensors-list").children.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent);
+  assert.deepEqual(names(), ["Board 12", "Board 0", "Board 1", "Board 2", "Board 3", "Board 4"]);
+  assert.deepEqual([page.shown("sensors-all"), page.text("sensors-all")], [true, "See all 15"]);
+  await page.click("sensors-all");
+  assert.deepEqual([names().length, page.text("sensors-all")], [15, "Show fewer"]);
+  await page.pass(120_000);
+  assert.equal(names().length, 15);
+  page.replies["/api/sensors"] = () => replied(423, { error: "The hub is locked down" });
+  await page.pass(120_000);
+  assert.deepEqual([names().length, page.shown("sensors-all")], [0, false], "a lockdown leaves nothing to open");
 });
 
 test("the three things the sensors do by themselves are listed with whether each is on, and the switch to set for one that's off; nothing here flips one", async () => {
   const page = await openPage({ features: { sensors: true }, replies: pageReplies() });
   await page.open("room/sensors");
   assert.equal(page.shown("sensors-rules"), true);
+  assert.deepEqual([page.byId("sensors-rules").tagName, page.byId("sensors-rules").open, page.text("sensors-rules-says")], ["DETAILS", false, "1 of 3 on"]);
   const rows = page.byId("sensors-rules-list").children;
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["Movement wakes the wall", "The door lights the room after dark", "A ping when the window's open and it's cold"]);
   assert.equal(rows[0].querySelector(".rl-line").textContent, "On. The wall rests once the room has been still for 20 minutes.");

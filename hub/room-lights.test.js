@@ -63,6 +63,7 @@ test("a tap sends one small ask and reads the lights again; a light that didn't 
   assert.equal(page.asked("/api/lights"), 4);
   assert.equal(page.text("lights-status"), "Done.");
   page.replies["POST /api/lights/set"] = { changed: ["big light", "strip"], silent: ["desk"] };
+  assert.equal(page.byId("lights-all").parentElement, page.byId("lights-heading").parentElement, "All off and All on sit on the heading's line");
   await page.click("lights-all-off");
   assert.equal(sent(page).at(-1), '{"target":"all","on":false}');
   assert.equal(page.text("lights-status"), "Done. One light isn't answering. Is the wall switch on?");

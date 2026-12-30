@@ -62,6 +62,7 @@ test("each scene is a button that sets it and says what the hub said, with a Cha
 
 test("a new scene is made in a sheet: each light left alone, off or as it is now, a TV, and music by a Spotify link", async () => {
   const page = await opened({ "POST /api/scenes": () => replied(201, { scene: fromTheApi.scenes[2] }) });
+  assert.equal(page.byId("scenes-new").parentElement, page.byId("scenes-heading").parentElement, "New scene sits on the heading's line");
   await page.click("scenes-new");
   assert.equal(page.byId("scene-sheet").open, true);
   assert.equal(page.text("scene-sheet-title"), "New scene");

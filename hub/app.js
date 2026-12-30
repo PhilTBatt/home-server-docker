@@ -582,11 +582,16 @@ const homeDevicesStatus = byId("home-devices-status");
 const homeExplorerCard = byId("home-explorer");
 const homeExplorerSummary = byId("home-explorer-summary");
 const homeExplorerList = byId("home-explorer-list");
+const homeExplorerLooks = byId("home-explorer-looks");
+const homeExplorerAll = byId("home-explorer-all");
+/** @type {import("./wall-explorer.js").HeardDevice[]} */
+let heardThere = [];
+const heardAll = createSeeAll(homeExplorerAll, { most: 6, all: (total) => `See all ${total}`, redraw: () => drawHeardThere() });
 const homeDevicesApp = byId("home-devices-app");
 /** @type {(() => void) | null} */
 let leaveDevice = null;
-/** @type {{ page: import("./wall-devices.js").DevicesPage | null, heard: import("./wall-explorer.js").HeardDevice[], screen: { kind: "list" } | { kind: "detail" | "name", id: string }, later: Set<string>, more: boolean }} */
-const devicesApp = { page: null, heard: [], screen: { kind: "list" }, later: new Set(), more: false };
+/** @type {{ page: import("./wall-devices.js").DevicesPage | null, heard: import("./wall-explorer.js").HeardDevice[], screen: { kind: "list" } | { kind: "detail" | "name", id: string }, later: Set<string>, more: boolean, moreAway: boolean }} */
+const devicesApp = { page: null, heard: [], screen: { kind: "list" }, later: new Set(), more: false, moreAway: false };
 const projectorCard = byId("projector-card");
 const castCard = byId("cast-card");
 const castFoundText = byId("cast-found");
@@ -1515,7 +1520,19 @@ function drawDevicesApp() {
     parts.push(here);
   }
   if (view.unknown.length > 0) parts.push(group("Can't tell if they're here", "muted", view.unknown));
-  if (view.away.length > 0) parts.push(group("Away", "muted", view.away));
+  if (view.away.length > 0) {
+    const away = group("Away", "muted", devicesApp.moreAway ? [...view.away, ...view.awayMore] : view.away);
+    if (view.awayLabel !== "" && !devicesApp.moreAway) {
+      const more = dvaMade("button", "dva-more", view.awayLabel);
+      more.setAttribute("type", "button");
+      more.addEventListener("click", () => {
+        devicesApp.moreAway = true;
+        drawDevicesApp();
+      });
+      away.append(more);
+    }
+    parts.push(away);
+  }
   if (view.empty !== "") parts.push(dvaMade("p", "small", view.empty));
   homeDevicesApp.replaceChildren(...parts);
 }
@@ -1735,6 +1752,8 @@ async function loadHomeExplorer() {
   const read = response.ok ? readExplorerPage(reply) : null;
   if (read === null) {
     homeExplorerList.replaceChildren();
+    homeExplorerAll.hidden = true;
+    homeExplorerLooks.textContent = "";
     homeExplorerSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load what's out there: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
     return false;
   }
@@ -1742,8 +1761,18 @@ async function loadHomeExplorer() {
   devicesApp.heard = page.devices;
   if (devicesApp.page !== null) drawDevicesApp();
   const found = page.lastLooked === null ? "" : `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use. `;
-  homeExplorerSummary.textContent = `${found}${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
-  homeExplorerList.replaceChildren(...(page.devices.length === 0 ? [listItem("Nothing heard yet.")] : page.devices.map(homeExplorerItem)));
+  const looked = lookedWords(page, Date.now());
+  const calm = page.lastLooked !== null && Object.values(page.looks).every((look) => look.state === "ok" && !look.cut);
+  const lead = calm ? looked.indexOf(".") + 1 : looked.length;
+  homeExplorerLooks.textContent = looked.slice(lead).trim();
+  homeExplorerSummary.textContent = `${found}${looked.slice(0, lead)}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
+  heardThere = page.devices;
+  drawHeardThere();
+}
+
+function drawHeardThere() {
+  const shown = heardAll.shown(heardThere);
+  homeExplorerList.replaceChildren(...(shown.length === 0 ? [listItem("Nothing heard yet.")] : shown.map(homeExplorerItem)));
 }
 
 /**

@@ -5,6 +5,7 @@ import { daySpans, guestName, hoursWords, isFresh, londonNow, nowPercent } from 
 import { useWords } from "./wall-explorer.js";
 
 export const hereShown = 7;
+export const awayShown = 4;
 export const noneSeenWords = "No devices seen yet. The scout, a small script on the server, looks every 5 minutes.";
 export const noneFoundWords = "No devices yet. The scout, a small script on the server, finds them: it looks every 5 minutes once its timer is on. To start it, follow \"Installing it\" under \"Every device\" in the README.";
 export const offersNote = "Found by the explorer. None of these are wired up yet.";
@@ -16,7 +17,7 @@ export const offersNote = "Found by the explorer. None of these are wired up yet
  * @typedef {import("./wall-devices-map.js").Span} Span
  * @typedef {{ id: string, name: string, seen: string, online: "on" | "off" | "unknown" }} AppRow
  * @typedef {{ id: string, name: string, line: string, spans: Span[] | null, nowPct: number | null, dayLabel: string }} AppFresh
- * @typedef {{ counts: string, fresh: AppFresh[], here: AppRow[], hereMore: AppRow[], moreLabel: string, away: AppRow[], unknown: AppRow[], empty: string }} DevicesAppView
+ * @typedef {{ counts: string, fresh: AppFresh[], here: AppRow[], hereMore: AppRow[], moreLabel: string, away: AppRow[], awayMore: AppRow[], awayLabel: string, unknown: AppRow[], empty: string }} DevicesAppView
  * @typedef {{ word: string, note: string }} Offer
  * @typedef {{ id: string, name: string, kindLine: string, seenText: string, online: boolean, spans: Span[] | null, nowPct: number | null, dayLabel: string, yesterday: string, firstSeen: string, address: string, offers: Offer[], offersNote: string, suggestions: string[] }} DeviceDetail
  */
@@ -60,6 +61,8 @@ export function devicesAppView(page, options) {
   const away = page.devices.filter((device) => device.online === false).map(row);
   const unknown = page.devices.filter((device) => device.online === null).map(row);
   const hereMore = here.slice(hereShown);
+  const awayMore = away.length > awayShown + 1 ? away.slice(awayShown) : [];
+  const moreSays = (/** @type {AppRow[]} */ rows) => (rows.length === 0 ? "" : `Show ${rows.length} more: ${rows.slice(0, 3).map((one) => one.name).join(", ")}${rows.length > 3 ? " and others" : ""}`);
   const awayCount = Math.max(0, page.counts.known - page.counts.online);
   return {
     counts: page.counts.known === 0 ? "" : page.scout.state === "ok" ? `${page.counts.online} here now · ${awayCount} away` : `${page.counts.known} known · here now not known`,
@@ -73,8 +76,10 @@ export function devicesAppView(page, options) {
     })),
     here: here.slice(0, hereShown),
     hereMore,
-    moreLabel: hereMore.length === 0 ? "" : `Show ${hereMore.length} more: ${hereMore.slice(0, 3).map((one) => one.name).join(", ")}${hereMore.length > 3 ? " and others" : ""}`,
-    away,
+    moreLabel: moreSays(hereMore),
+    away: away.slice(0, away.length - awayMore.length),
+    awayMore,
+    awayLabel: moreSays(awayMore),
     unknown,
     empty: page.devices.length > 0 ? "" : page.scout.state === "ok" ? noneSeenWords : page.scout.why === null || page.scout.why.startsWith("The scout hasn't run yet") ? noneFoundWords : `No devices yet. ${page.scout.why}.`,
   };

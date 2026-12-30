@@ -1893,14 +1893,16 @@
         <div id="segments-room" class="segments" role="group" aria-label="House" hidden></div>
         <div id="view-room-lights" class="stack view" hidden>
           <section id="lights-card" class="card" aria-labelledby="lights-heading" hidden>
-            <h2 id="lights-heading" class="card-label">Lights</h2>
+            <div class="rl-top">
+              <h2 id="lights-heading" class="card-label">Lights</h2>
+              <div id="lights-all" class="rl-all" hidden>
+                <button id="lights-all-off" class="rl-button" type="button">All off</button>
+                <button id="lights-all-on" class="rl-button" type="button">All on</button>
+              </div>
+            </div>
             <div id="lights-empty" hidden>
               <p>No lights are set up yet.</p>
               <p id="lights-waiting" class="small"></p>
-            </div>
-            <div id="lights-all" class="rl-all" hidden>
-              <button id="lights-all-off" class="rl-button" type="button">All off</button>
-              <button id="lights-all-on" class="rl-button" type="button">All on</button>
             </div>
             <ul id="lights-list" class="rl-list"></ul>
             <p id="lights-status" class="small" aria-live="polite"></p>
@@ -1912,10 +1914,12 @@
             <p id="wake-load" class="small" aria-live="polite"></p>
           </section>
           <section id="scenes-card" class="card" aria-labelledby="scenes-heading" hidden>
-            <h2 id="scenes-heading" class="card-label">Scenes</h2>
+            <div class="rl-top">
+              <h2 id="scenes-heading" class="card-label">Scenes</h2>
+              <button id="scenes-new" class="plain rl-button" type="button" aria-haspopup="dialog">New scene</button>
+            </div>
             <p id="scenes-guest" class="small" hidden>Scenes are hidden while the hub's in guest mode.</p>
             <ul id="scenes-list" class="rs-list"></ul>
-            <button id="scenes-new" class="plain rl-button" type="button" aria-haspopup="dialog">New scene</button>
             <p id="scenes-status" class="small" aria-live="polite"></p>
             <p id="scenes-load" class="small" aria-live="polite"></p>
             <dialog id="scene-sheet" class="sheet" aria-labelledby="scene-sheet-title">
@@ -1990,10 +1994,11 @@
             </div>
             <p id="sensors-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
             <ul id="sensors-list" class="rl-list"></ul>
-            <div id="sensors-rules" class="rs-rules" hidden>
-              <h3 class="quiet-label">Done by itself</h3>
+            <button id="sensors-all" class="see-all" type="button" hidden></button>
+            <details id="sensors-rules" class="fold rs-rules" hidden>
+              <summary><span class="fold-words"><span class="fold-name">Done by itself</span><span id="sensors-rules-says" class="fold-sub small"></span></span></summary>
               <ul id="sensors-rules-list" class="rl-list"></ul>
-            </div>
+            </details>
             <p id="sensors-manage" class="small"><a class="gp-link" href="#gadgets">Add or remove a board in Gadgets</a></p>
             <p id="sensors-load" class="small" aria-live="polite"></p>
           </section>
@@ -2377,7 +2382,12 @@
             <h2 id="home-explorer-heading">What's out there?</h2>
             <p id="home-explorer-summary" class="small"></p>
             <ul id="home-explorer-list" class="home-explorer"></ul>
-            <p class="small">Read-only: the hub only asks the questions devices answer anyway, once an hour. It never logs in, sends commands or checks ports.</p>
+            <button id="home-explorer-all" class="see-all" type="button" hidden></button>
+            <details id="home-explorer-how" class="fold">
+              <summary><span class="fold-words"><span class="fold-name">How it looks</span></span></summary>
+              <p id="home-explorer-looks" class="small"></p>
+              <p class="small">Read-only: the hub only asks the questions devices answer anyway, once an hour. It never logs in, sends commands or checks ports.</p>
+            </details>
           </section>
         </div>
         <div id="view-house-map" class="stack view" hidden>
@@ -2405,7 +2415,7 @@
         <div id="view-house-room" class="stack view" hidden>
           <section id="room-twin-card" class="card" aria-labelledby="room-twin-heading" hidden>
             <h2 id="room-twin-heading">Room in 3D</h2>
-            <p class="small">Your room built from your measurements: move furniture and devices, aim the projector and try layouts before moving anything.</p>
+            <p class="small">Try furniture, devices and the projector in new spots before moving anything.</p>
             <p><a href="room.html">Open the room in 3D</a></p>
           </section>
         </div>
