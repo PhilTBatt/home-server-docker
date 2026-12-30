@@ -43,7 +43,7 @@ export function TopBar(props: TopBarProps) {
   const short = props.status.words === fresh.words ? "New" : shortStatus(props.status);
   return (
     <header class="fg-top">
-      <a class="fg-round fg-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
+      <a class="fg-round fg-back" href="/#studios" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
       <button type="button" class={`fg-name${props.name.length > longName ? " fg-name-long" : ""}${props.name.length > wideName ? " fg-name-wide" : ""}`} aria-label={`${props.name}: ${short}. Saved designs`} onClick={props.onName}>

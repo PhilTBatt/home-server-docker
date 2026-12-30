@@ -7,7 +7,7 @@ A small sci-fi rover on three omni wheels, about 20 cm across. It goes any way w
 A step at a time, on the wall or your phone: "walk me through the rover". No printer yet? Go to **For now, without a printer** below.
 
 ## Where it is
-On your phone: Workshop, then the **Design studio**. Tap the three dots, then **Take things apart**.
+On your phone: Workshop, Studios, then **Design**. Tap the three dots, then **Take things apart**.
 - **Printed rover** is the whole thing put together, to look at, run and pull apart.
 - **Omni wheel** is one wheel on its motor. Run it and you can see how it slides sideways.
 - Under them are the nine files to print. Each one's name says how many times to print it.

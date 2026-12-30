@@ -561,7 +561,7 @@ test("something logged that the hub refuses or never answers is said on the card
   assert.equal(page.text("notebook-form-status"), "Saving...", "it's still going, so it isn't said to be unsaved");
   await page.back();
   await page.pass(saveWaitMs);
-  assert.equal(page.text("worklog-status"), "Couldn't reach the API. What you've typed is still here. Tap + to try again.");
+  assert.equal(page.text("worklog-status"), "Couldn't reach the API. What you've typed is still here. Tap Add a note to try again.");
   await page.click("notebook-new");
   assert.deepEqual([page.byId("notebook-title").value, page.text("notebook-form-status")], ["Blink board", halfTypedWords]);
   page.replies["POST /api/notebook"] = entry.reply;

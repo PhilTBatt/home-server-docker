@@ -31,7 +31,7 @@ export const worklogEveryMs = 60_000;
 export const worklogShownFirst = 6;
 export const entryPattern = /^[0-9a-f]{12}$/;
 export const photoPattern = /^[0-9a-f]{12}-[0-9a-f]{8}$/;
-export const emptyWords = "Nothing logged yet. Each print gets an entry when it ends, and so does each board you build with a walk-through. Tap + for anything else.";
+export const emptyWords = "Nothing logged yet. Each print gets an entry when it ends, and so does each board you build with a walk-through. Add a note for anything else.";
 export const damagedWords = "The hub couldn't read the prints and builds it logged itself, so those aren't here and can't be changed. Forget Your workshop log under What the hub knows about me to start them again.";
 export const marksDamagedWords = "The hub couldn't read which of the ones you logged by hand worked, so they show as not marked and can't be marked until its file is fixed.";
 export const handDamagedWords = "The hub couldn't read what you logged by hand, so none of that is here and nothing new is saved until its file is fixed.";
@@ -616,7 +616,7 @@ export function showWorklog(reply) {
   const view = logView(reply, filter);
   part("worklog-guest").hidden = !view.guest;
   part("worklog-count").textContent = view.count;
-  for (const id of ["worklog-find", "worklog-tools"]) part(id).hidden = view.guest;
+  for (const id of ["notebook-new", "worklog-find", "worklog-tools"]) part(id).hidden = view.guest;
   for (const chip of /** @type {HTMLElement[]} */ ([...part("worklog-kinds").children])) {
     chip.setAttribute("aria-pressed", String((chip.dataset.show ?? "") === (asked.show ?? "")));
     const show = /** @type {Show | undefined} */ (chip.dataset.show);
@@ -670,7 +670,7 @@ function hideEntries() {
   shown = null;
   part("worklog-count").textContent = "";
   for (const id of ["worklog-rows", "worklog-best"]) part(id).replaceChildren();
-  for (const id of ["worklog-find", "worklog-tools", "worklog-more", "worklog-best-head", "worklog-none", "worklog-unmarked", "worklog-empty", "worklog-damaged"]) part(id).hidden = true;
+  for (const id of ["notebook-new", "worklog-find", "worklog-tools", "worklog-more", "worklog-best-head", "worklog-none", "worklog-unmarked", "worklog-empty", "worklog-damaged"]) part(id).hidden = true;
   shutSheet();
 }
 

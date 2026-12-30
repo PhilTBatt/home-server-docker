@@ -663,25 +663,6 @@ details details {
   scroll-margin: 14px 0 20px;
 }
 
-.card.carry-on {
-  width: 100%;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-}
-
-.carry-on::after {
-  content: "";
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-  margin-right: 2px;
-  border-right: 2px solid var(--accent);
-  border-top: 2px solid var(--accent);
-  transform: rotate(45deg);
-}
-
 .door {
   width: 100%;
   border: none;
@@ -8643,50 +8624,6 @@ dialog::backdrop {
 
 #addto-form {
   margin-top: 14px;
-}
-
-.make-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.make-head:not(:has(> :not([hidden]))) {
-  display: none;
-}
-
-.make-all {
-  margin-block: -8px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 0.9rem;
-}
-
-.make-projects {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: 8px;
-}
-
-.make-projects:empty {
-  display: none;
-}
-
-.make-projects > .making-recent {
-  padding: 8px 10px;
-  gap: 8px;
-}
-
-.make-projects > .making-recent::after {
-  display: none;
-}
-
-#make-carry,
-#make-start {
-  padding-block: 8px;
 }
 
 .making-one {

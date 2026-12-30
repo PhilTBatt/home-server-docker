@@ -87,8 +87,16 @@ change hub/sections.js 'tab: "more", place: "security"' 'tab: "more", place: "sa
 check_has "a page of the app nothing leads to" "wrong phone: nothing opens the page What the hub knows about me" "$(fit)"
 restore hub/sections.js
 
+change hub/index.html 'data-doors="studios"' 'data-doors="studio"'
+check_has "a studio, once the Studios page has no tiles" "wrong phone: nothing opens the page Circuit studio" "$(fit)"
+restore hub/index.html
+
 change hub/index.html 'data-doors="workshop"' 'data-doors="workshops"'
-check_has "a studio, once the Workshop has no tiles" "wrong phone: nothing opens the page Circuit studio" "$(fit)"
+check_has "the Studios page, once the Workshop has no tiles" "wrong phone: nothing opens the page Studios" "$(fit)"
+restore hub/index.html
+
+change hub/index.html '<h1>Workshop</h1>' '<h1>Workshop</h1><a href="tiny.html">x</a>'
+check_has "a way to the tiny AI, which is hidden for now" "wrong phone: tiny.html is meant to be hidden for now, and the app has a way to it" "$(fit)"
 restore hub/index.html
 
 change hub/sections.js 'id: "circuits", tab: "workshop"' 'id: "circuits", tab: "more"'
@@ -108,7 +116,7 @@ output=$(fit)
 check_has "a tile that opens a file that isn't there" "wrong phone: the page Circuit studio opens circuit.html, which isn't there" "$output"
 restore hub/sections.js
 
-change hub/src/circuits/ui/top-bar.tsx 'href="/#workshop"' 'href="/#circuits"'
+change hub/src/circuits/ui/top-bar.tsx 'href="/#studios"' 'href="/#circuits"'
 check_has "a file a tile opens, whose way back only opens it again" "wrong phone: circuits.html is opened from workshop and goes back to circuits" "$(fit)"
 restore hub/src/circuits/ui/top-bar.tsx
 

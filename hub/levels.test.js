@@ -159,7 +159,7 @@ test("the leave nudge's link says he's on his way once, whether the app was open
 
 test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
   const sections = pages.filter((one) => !isTab(one.id));
-  const always = ["benchcam", "circuits", "drive", "explainer", "forge", "gadgets", "gadgetstudio", "health", "pc", "projects", "robots", "security", "uses", "wall"];
+  const always = ["benchcam", "circuits", "drive", "explainer", "forge", "gadgets", "gadgetstudio", "health", "pc", "projects", "robots", "security", "studios", "uses", "wall"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(tiles(none).sort(), always);
   const all = await openPage({ features: { ...featuresOf("all"), benchCamera: true }, replies: pageReplies() });
@@ -402,15 +402,19 @@ test("a sheet over the talk box, or one that's open when Jarvis asks something, 
   assert.deepEqual(open(), [true, false, 0]);
 });
 
-test("the Circuit studio's tile is in the Workshop and opens the studio straight away, with the Workshop under it, and its own page in the app is gone", async () => {
+test("the Circuit studio's tile is on the Studios page and opens the studio straight away, with that page under it and the Workshop under that, and its own page in the app is gone", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.click("tab-button-more");
   assert.equal(page.page.querySelector('#page-more [data-page="circuits"]'), null);
   await page.click("tab-button-workshop");
+  assert.equal(page.page.querySelector('#page-workshop [data-page="circuits"]'), null);
+  await page.click(page.page.querySelector('#page-workshop [data-page="studios"]'));
   page.view.scrollTo(0, 320);
-  await page.click(page.page.querySelector('#page-workshop [data-page="circuits"]'));
-  assert.deepEqual(page.view.left, [{ to: "circuits.html?from=app", instead: false, back: "/#workshop" }]);
-  assert.deepEqual([where(page), page.view.scrolled, page.view.location.hash], ["workshop", 320, "#workshop"], "the Workshop is as it was when you come back");
+  await page.click(page.page.querySelector('#page-studios [data-page="circuits"]'));
+  assert.deepEqual(page.view.left, [{ to: "circuits.html?from=app", instead: false, back: "/#studios" }]);
+  assert.deepEqual([where(page), page.view.scrolled, page.view.location.hash], ["studios", 320, "#studios"], "Studios is as it was when you come back");
+  await page.back();
+  assert.equal(where(page), "workshop");
   await page.click(page.page.querySelector('#page-workshop [data-page="parts"]'));
   assert.deepEqual([where(page), page.view.left.length], ["parts", 1], "and it still works");
   await page.back();
@@ -437,7 +441,7 @@ test("a page behind the Workshop or Security, opened by a link, has the page its
 test("an old link to the studio's page in the app opens the studio, with the app under it and never that link", async () => {
   const studio = "circuits.html?from=app";
   const opening = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#circuits" });
-  assert.deepEqual([opening.view.left, where(opening)], [[{ to: studio, instead: false, back: "/#workshop" }], "workshop"]);
+  assert.deepEqual([opening.view.left, where(opening)], [[{ to: studio, instead: false, back: "/#studios" }], "studios"]);
   const open = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await open.open("travel");
   await open.click("board-names").catch(() => undefined);
@@ -445,7 +449,7 @@ test("an old link to the studio's page in the app opens the studio, with the app
   await open.settle();
   assert.deepEqual(open.view.left, [{ to: studio, instead: true, back: "/#travel" }], "it takes the link's place, so back goes to where you were");
   const kept = await openPage({ features: featuresOf("all"), replies: pageReplies(), history: [{ state: { level: 0 }, hash: "#more" }, { state: { level: 1 }, hash: "#circuits" }] });
-  assert.deepEqual([kept.view.left, where(kept)], [[{ to: studio, instead: true, back: "/#more" }], "workshop"]);
+  assert.deepEqual([kept.view.left, where(kept)], [[{ to: studio, instead: true, back: "/#more" }], "studios"]);
   const forward = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#more" });
   forward.view.history.entries.push({ state: { level: 1 }, hash: "#circuits" });
   forward.view.history.go(1);

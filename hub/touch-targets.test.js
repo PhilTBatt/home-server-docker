@@ -158,7 +158,7 @@ test("every dropdown on a form is at least 44px tall, whatever its padding and f
 });
 
 test("no text on the phone's pages is under 12px, and your things' small buttons are at least 44px tall", () => {
-  for (const name of ["style.css", "board-card.css", "app-look.css", "gadgets-page.css", "page-look.css"]) {
+  for (const name of ["style.css", "board-card.css", "app-look.css", "gadgets-page.css", "page-look.css", "workshop-page.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?([\d.]+)(px|rem)\b/g)].map((one) => Number(one[1]) * (one[2] === "rem" ? 16 : 1));
     assert.ok(sizes.every((size) => size >= 12), `${name}: ${Math.min(...sizes)}px`);
@@ -249,7 +249,7 @@ test("whatever else is shown dimmer because it's over, gone, delivered or off st
 
 test("nothing on the page moves for someone who's asked their phone for less motion", () => {
   const moving = /(?:^|[;{\s])(?:animation|transition)(?:-[a-z]+)?\s*:/;
-  for (const name of ["style.css", "board-card.css", "app-look.css", "gadgets-page.css", "page-look.css"]) {
+  for (const name of ["style.css", "board-card.css", "app-look.css", "gadgets-page.css", "page-look.css", "workshop-page.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
     const still = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{\n[^]*?\n\}\n/g, "");
     assert.doesNotMatch(still, moving, name);

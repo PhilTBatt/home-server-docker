@@ -40,6 +40,8 @@ function linksTo(text) {
   return new Set([...text.matchAll(/["'`(/]([a-z-]+\.html)(?=["'`?#)])/g)].map((one) => one[1]));
 }
 
+const hiddenForNow = ["tiny.html"];
+
 async function phone() {
   const { pages, openIds, routeFrom, isTab } = await load("hub/sections.js");
   const { iconNames } = await load("hub/icons.js");
@@ -63,6 +65,10 @@ async function phone() {
     const own = name.replace(".html", ".js");
     const door = pages.find((page) => page.file === name);
     const elsewhere = scripts.some((script) => script !== own && linksTo(read(`hub/${script}`)).has(name)) || read("hub/manifest.webmanifest").includes(name) || filesIn("hub/src", /\.tsx$/).some((file) => read(`hub/src/${file}`).includes(name));
+    if (hiddenForNow.includes(name)) {
+      if (door !== undefined || doors.has(name)) wrong.push(`phone: ${name} is meant to be hidden for now, and the app has a way to it`);
+      continue;
+    }
     if (door === undefined && !doors.has(name)) {
       if (!elsewhere) wrong.push(`phone: nothing opens ${name}`);
       continue;

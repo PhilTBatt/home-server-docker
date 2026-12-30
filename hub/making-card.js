@@ -13,10 +13,9 @@ import { agoText } from "./projects.js";
  * @typedef {import("./making.js").Piece} Piece
  * @typedef {import("./make-card.js").ThingKind} ThingKind
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void, pick: (button: HTMLElement, choice: import("./sheets.js").Choice) => void }} Sheets
- * @typedef {{ sheets: Sheets, open: (piece: Pick<import("./make-card.js").Thing, "kind" | "id" | "now">) => Promise<string | null>, kinds: () => ThingKind[], all: () => void }} Deps
+ * @typedef {{ sheets: Sheets, open: (piece: Pick<import("./make-card.js").Thing, "kind" | "id" | "now">) => Promise<string | null>, kinds: () => ThingKind[] }} Deps
  */
 
-export const recentMost = 2;
 export const swapMs = 120;
 export const sureWords = "Tap again to delete it. The things in it stay where they are.";
 export const offWords = "Those can't be read just now, or that part of the hub is off.";
@@ -120,21 +119,6 @@ function projectCard(project, now) {
 }
 
 /**
- * @param {Making} project
- * @returns {HTMLElement}
- */
-function recentRow(project) {
-  const row = button("card carry-on making-recent");
-  const picture = made("span", "door-icon tone-accent");
-  picture.append(icon("folder"));
-  const words = made("span", "row-words");
-  words.append(made("span", "door-name", project.name), made("span", "row-sub", project.next === null ? piecesLine(project) : `Next: ${project.next.text}`));
-  row.append(picture, words);
-  row.addEventListener("click", () => openMaking(project.id, row));
-  return row;
-}
-
-/**
  * @param {{ guest: boolean, damaged: boolean, projects: Making[] }} reply
  */
 function show(reply) {
@@ -144,13 +128,7 @@ function show(reply) {
   part("making-damaged").hidden = !reply.damaged;
   part("making-empty").hidden = reply.guest || reply.damaged || held.length > 0;
   part("making-list").replaceChildren(...held.map((project) => projectCard(project, now)));
-  part("make-projects").replaceChildren(...held.slice(0, recentMost).map(recentRow));
-  part("make-projects-head").hidden = held.length === 0;
-  const all = part("make-all");
-  all.hidden = held.length <= recentMost;
-  all.textContent = `All ${held.length} projects`;
-  const start = part("make-start");
-  start.hidden = reply.guest || reply.damaged || held.length > 0;
+  part("make-start").hidden = reply.guest || reply.damaged;
   if (dialog("making-sheet").open && openId !== null) {
     const project = held.find((one) => one.id === openId);
     if (project === undefined) dialog("making-sheet").close();
@@ -250,7 +228,7 @@ function openPiece(link) {
   setTimeout(async () => {
     const problem = await deps?.open(link);
     if (typeof problem !== "string") return;
-    for (const id of ["making-status", "make-status"]) part(id).textContent = problem;
+    for (const id of ["making-status", "make-projects-status"]) part(id).textContent = problem;
   }, swapMs);
 }
 
@@ -491,7 +469,6 @@ export function showMakingCard(given) {
   part("making-empty").textContent = emptyMakingWords;
   part("making-damaged").textContent = damagedMakingWords;
   for (const id of ["making-new", "make-start"]) part(id).addEventListener("click", () => void addToProject(null, part(id)));
-  part("make-all").addEventListener("click", () => deps?.all());
   part("making-form").addEventListener("submit", (event) => void save(event));
   part("making-delete").addEventListener("click", () => void remove());
   part("making-add").addEventListener("click", pickKind);

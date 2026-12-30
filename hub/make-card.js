@@ -1,5 +1,5 @@
 // @ts-check
-import { icon } from "./icons.js";
+import { drawPictures } from "./app-picture.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { agoText } from "./projects.js";
 
@@ -7,7 +7,7 @@ import { agoText } from "./projects.js";
  * @typedef {"design" | "robot" | "circuit" | "pc" | "model" | "print" | "to-print" | "log" | "repo"} ThingKind
  * @typedef {{ kind: ThingKind, id: string, name: string, changed: string, now?: true }} Thing
  * @typedef {{ guest: boolean, last: Thing | null }} LastReply
- * @typedef {{ title: string, line: string, icon: string, tone: string }} Carry
+ * @typedef {{ title: string, line: string, art: string }} Carry
  */
 
 /** @type {Readonly<Record<ThingKind, { word: string, icon: string, tone: string }>>} */
@@ -22,6 +22,8 @@ export const kindLooks = {
   "log": { word: "Log entry", icon: "flask", tone: "mint" },
   "repo": { word: "Code", icon: "folder", tone: "accent" },
 };
+/** @type {Readonly<Record<ThingKind, string>>} */
+export const kindArt = { "design": "shapes", "robot": "robots", "circuit": "bench", "pc": "rack", "model": "shapes", "print": "printer", "to-print": "printer", "log": "steps", "repo": "folder" };
 export const makeEveryMs = 30_000;
 const idPattern = /^[a-z0-9][a-z0-9._/-]{0,79}$/;
 
@@ -58,7 +60,7 @@ export function carryView(thing, now) {
   const look = kindLooks[thing.kind];
   const when = agoText(thing.changed, now);
   const line = thing.kind === "print" ? (thing.now === true ? "Printing now" : `Print, ended ${when}`) : thing.kind === "model" ? `Model, added ${when}` : `${look.word}, changed ${when}`;
-  return { title: `Carry on: ${thing.name}`, line, icon: look.icon, tone: look.tone };
+  return { title: thing.name, line, art: kindArt[thing.kind] };
 }
 
 /**
@@ -86,12 +88,11 @@ function showCarry(thing) {
   deps?.says(null);
   if (thing === null) return;
   const view = carryView(thing, Date.now());
-  const picture = part("make-carry-icon");
-  picture.className = `door-icon tone-${view.tone}`;
-  picture.replaceChildren(icon(view.icon));
+  part("make-carry-pic").dataset.art = view.art;
   part("make-carry-title").textContent = view.title;
   part("make-carry-line").textContent = view.line;
-  deps?.says(view.title);
+  drawPictures(button);
+  deps?.says(`Carry on: ${view.title}`);
 }
 
 export async function loadMake() {

@@ -193,7 +193,7 @@ They're down the same side as the Nunchuk's own wires, and each is right beside 
 
    **You should see:** two wires on two opposite corners of the button, going to two pins next to each other on the Pico.
 
-6. **Power on, without touching the button.** One that's held down as the Pico starts doesn't count until you've let it go. Then on the phone: Wall, Trackpad, and at the bottom of the Nunchuk card open **I've added a button**. Press your button.
+6. **Power on, without touching the button.** One that's held down as the Pico starts doesn't count until you've let it go. Then on the phone: Workshop, Nunchuk (or Wall, Trackpad), and at the bottom of the card open **I've added a button**. Press your button.
 
    **You should see:** the light by Button 1 come on for about a second.
 

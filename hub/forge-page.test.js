@@ -31,7 +31,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="fg-page">/);
-  assert.match(html, /<p id="fg-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#workshop">Back to the app<\/a><\/p>/, "a way back to the workshop, where its tile is, even before the studio is built");
+  assert.match(html, /<p id="fg-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/, "a way back to the workshop, where its tile is, even before the studio is built");
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["fg-app", "fg-waiting"]);
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);
@@ -132,7 +132,7 @@ test("every button is a real button with a type, icon-only ones are named, and t
   assert.match(studio, /export const sheets: FgSheet\[\] = /);
   assert.match(studio, /export const panels: FgPanel\[\] = /);
   const top = sources.get("./src/forge/ui/top-bar.tsx") ?? "";
-  assert.match(top, /<a class="fg-round fg-back" href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}>/);
+  assert.match(top, /<a class="fg-round fg-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
   assert.match(sources.get("./src/forge/ui/sheet.tsx") ?? "", /<Shared prefix="fg" focusBack="\.fg-name"/);
 });
 

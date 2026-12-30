@@ -77,7 +77,7 @@ export function wireLogSomething(sheets, log) {
    */
   const notSaved = (words) => {
     formStatus.textContent = words;
-    if (!sheet.open) saveStatus.textContent = `${words} Tap + to try again.`;
+    if (!sheet.open) saveStatus.textContent = `${words} Tap Add a note to try again.`;
   };
 
   photos.addEventListener("change", () => {

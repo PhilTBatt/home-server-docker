@@ -443,7 +443,7 @@ test("the shelf has the films that come with the hub and his own, and tapping on
   assert.deepEqual(names(root, "xp-card"), ["How a lock knows its key", "How my hub works"]);
   assert.deepEqual(names(root, "xp-row-button"), ["Example film"]);
   assert.ok(offers(root, "Make one"));
-  assert.equal(find(root, "xp-back").attributes.href, "/#workshop");
+  assert.equal(find(root, "xp-back").attributes.href, "/#studios");
   await tap(root, "How a lock knows its key", 300);
   assert.equal(text(root, "xp-title"), "Example lock");
   assert.ok(offers(root, "Pause"), "it plays by itself, since a tap asked for it");

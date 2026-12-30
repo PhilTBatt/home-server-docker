@@ -52,7 +52,7 @@ A worker that errors, or that has said nothing for two minutes with something wa
 - `outlines.ts` makes the gear, rack, ratchet and cam outlines and the block letters; `pose.ts` is the 4 by 4 maths. Neither imports anything.
 
 ## The editor on the phone
-`hub/forge.html` loads `dist/forge.js` (`hub/src/forge.tsx`, then `hub/src/forge/ui/studio.tsx`). The tile is on the Workshop's Make tab; `forge.html?from=app&open=<id>` opens one design, and says so if it's gone and another is open instead. Back goes to the Workshop.
+`hub/forge.html` loads `dist/forge.js` (`hub/src/forge.tsx`, then `hub/src/forge/ui/studio.tsx`). The tile is on the Workshop's Studios page; `forge.html?from=app&open=<id>` opens one design, and says so if it's gone and another is open instead. Back goes to the Studios page.
 
 - **The bed** is the A1's, 256 mm square with a line every 10 mm and its full height drawn faintly, at real size. One finger on empty space (or on a part that isn't picked) turns the view, two fingers zoom and slide it, and the frame button fits everything in.
 - **Add** a shape from the tray: it lands in the middle of the bed, or beside what's there, never on top of it. Where things are is worked out from the design itself (`roughly.ts`), so shapes added faster than the engine draws them still get a place each.

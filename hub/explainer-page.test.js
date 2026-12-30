@@ -35,7 +35,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="xp-page">/);
-  assert.match(html, /<p id="xp-waiting" class="xp-waiting">If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#workshop">Back to the app<\/a><\/p>/, "a way back to the workshop, where its tile is, even before the page is built");
+  assert.match(html, /<p id="xp-waiting" class="xp-waiting">If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/, "a way back to the workshop, where its tile is, even before the page is built");
   assert.doesNotMatch(html, /offline-worker/, "the app's offline copy never stands in for this page");
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["xp-app", "xp-waiting"]);
@@ -150,7 +150,7 @@ test("every button is a real button with a type, icon-only ones are named, and t
     assert.doesNotMatch(text, /role="dialog"/, `${name}: every window is the shared sheet`);
   }
   const top = source("ui/top-bar.tsx");
-  assert.match(top, /<a class="xp-round xp-back" href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}>/);
+  assert.match(top, /<a class="xp-round xp-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
   assert.match(top, /import \{ goBack, useBack \} from "\.\.\/\.\.\/studio\/back\.js";/);
   assert.match(source("ui/sheets.tsx"), /<Shared prefix="xp" focusBack="\.xp-more \.xp-round, \.xp-make"/);
 });

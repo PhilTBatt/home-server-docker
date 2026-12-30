@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deliveriesFirst } from "./deliveries-card.js";
+import { pagesFound } from "./find-box.js";
 import { modelsFirst } from "./modellib-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -172,12 +173,12 @@ test("the log's What works best is a fold, there while it has anything to say", 
   for (const one of ["worklog-best", "worklog-unmarked"]) assert.equal(inFold(page.byId(one)), page.byId("worklog-best-head"));
 });
 
-test("the tiny AI is a row under Make's tiles, and not on the Workshop's other views", async () => {
+test("the tiny AI is nowhere in the app for now: no link on any page, and search finds nothing by its name", async () => {
   const page = await opened();
-  const door = page.page.querySelectorAll('#page-workshop a[href="tiny.html"]');
-  assert.equal(door.length, 1);
-  await page.open("workshop/make");
-  assert.equal(page.shown(door[0]), true);
-  await page.open("workshop/print");
-  assert.equal(page.shown(door[0]), false);
+  for (const one of ["workshop/make", "workshop/print", "studios"]) {
+    await page.open(one);
+    assert.deepEqual(page.page.querySelectorAll("a").filter((link) => (link.getAttribute("href") ?? "").includes("tiny")), [], one);
+  }
+  assert.doesNotMatch(page.page.querySelector("#dashboard").textContent, /tiny ai/i);
+  for (const typed of ["tiny", "tiny ai", "tiny AI trainer"]) assert.deepEqual(pagesFound(typed, featuresOf("all"), new Set()), [], typed);
 });

@@ -24,7 +24,7 @@ test("the page has no inline script or style, loads only the hub's own files, an
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="rb-page">/);
-  assert.match(html, /<p id="rb-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#workshop">Back to the app<\/a><\/p>/);
+  assert.match(html, /<p id="rb-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/);
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["rb-app", "rb-waiting"]);
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);
@@ -73,7 +73,7 @@ test("the studio keeps to the shared pieces: every window is the shared sheet, t
     assert.doesNotMatch(text, /localStorage|document\.cookie|innerHTML|dangerouslySetInnerHTML|eval\(|new Function/, name);
     assert.doesNotMatch(text, /@dimforge/, `${name} never imports the physics engine itself`);
   }
-  assert.match(sources.get("top-bar.tsx") ?? "", /<a class="rb-round rb-back" href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}>/);
+  assert.match(sources.get("top-bar.tsx") ?? "", /<a class="rb-round rb-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
   assert.match(sources.get("sheet.tsx") ?? "", /<Shared prefix="rb" focusBack="\.rb-name"/);
   assert.match(sources.get("stage.tsx") ?? "", /import\("\.\.\/\.\.\/physics\/world\.js"\)/);
   assert.doesNotMatch(sources.get("stage.tsx") ?? "", /^import [^;]*physics\/world/m, "a plain import would load the physics with the page");

@@ -148,10 +148,10 @@ test("a design that was asked for and has gone is said to have gone, with the on
   assert.equal(await asked({ hub: flaky("offline"), open: "0000000b" }), "The design you asked for couldn't be opened just now. This is 'First'.");
 });
 
-test("Back goes to the workshop, and Log in to the Design studio's own card", async (t) => {
+test("Back goes to the Studios page, and Log in to the Design studio's own card", async (t) => {
   const root = await studio(t, { hub: hubWith({}, { list: async () => ({ ok: false, why: "login", words: "" }) }) });
   const links = [classed("fg-back"), (/** @type {Thing} */ one) => one.nodeName === "a" && one.textContent === "Log in"].map((wanted) => root.find(wanted)?.attributes.href);
-  assert.deepEqual(links, ["/#workshop", "/#forge"]);
+  assert.deepEqual(links, ["/#studios", "/#forge"]);
 });
 
 test("opening something off the shelf says to press Run only when it has something to run: a file to print doesn't", async (t) => {

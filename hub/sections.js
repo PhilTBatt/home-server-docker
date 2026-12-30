@@ -4,7 +4,7 @@
  * @typedef {Record<string, unknown>} Flags
  * @typedef {"home" | "day" | "travel" | "room" | "media" | "workshop" | "more" | "jarvis" | "settings"} TabId
  * @typedef {{ id: string, name: string, cards: string[] }} View
- * @typedef {"tab" | "day" | "room" | "workshop" | "more" | "settings" | "security"} Place
+ * @typedef {"tab" | "day" | "room" | "workshop" | "studios" | "more" | "settings" | "security"} Place
  * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], file?: string, needs?: string, holds?: true }} Page
  * @typedef {{ page: string, view: string | null }} Route
  * @typedef {"" | "tall" | "wide"} Shape
@@ -102,6 +102,7 @@ export const cardRules = {
   "filament-card": (on) => on.printer === true,
   "worklog-card": always,
   "make-card": always,
+  "studios-card": always,
 };
 
 export const guestCards = [
@@ -116,6 +117,7 @@ export const guestCards = [
   "filament-card",
   "worklog-card",
   "make-card",
+  "studios-card",
   "making-card",
   "mail-card",
   "gadgets-card",
@@ -149,18 +151,19 @@ export const pages = [
   { id: "jarvis", tab: "jarvis", place: "tab", name: "Jarvis", about: "What he's sent, and what to say", icon: "mic", tone: "purple", views: [{ id: "say", name: "Say", cards: ["phrases-card"] }, { id: "inbox", name: "Inbox", cards: ["needs-card", "changes-card", "inbox-card", "shared-card", "cantdo-card"] }, { id: "routines", name: "Routines", cards: ["routines-card"] }, { id: "claude", name: "Claude", cards: ["canvas-card"] }] },
   { id: "day", tab: "day", place: "tab", name: "Your day", about: "Where you've been, and what happened", icon: "clock", tone: "yellow", holds: true, views: [{ id: "map", name: "Map", cards: ["daymap-card"] }, { id: "timeline", name: "Timeline", cards: ["today-card"] }, { id: "play", name: "Play time", cards: ["playtime-card"] }, { id: "year", name: "Year", cards: ["wrapped-card"] }] },
   { id: "deals", tab: "room", place: "room", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "hunt", name: "Hunt", cards: ["deals-hunt", "deals-ideas"] }, { id: "best", name: "Best", cards: ["deals"] }, { id: "type", name: "Types", cards: ["deals-types"] }, { id: "searches", name: "Searches", cards: ["deals-watching"] }, { id: "worth", name: "Worth", cards: ["deals-worth"] }] },
+  { id: "studios", tab: "workshop", place: "workshop", name: "Studios", about: "Circuits, parts, robots, PCs, gadgets, films", icon: "wrench", tone: "warm", holds: true, views: [{ id: "all", name: "Studios", cards: ["studios-card"] }] },
   { id: "projects", tab: "workshop", place: "workshop", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "making", name: "Making", cards: ["making-card"] }, { id: "list", name: "Code", cards: ["projects-card"] }, { id: "cards", name: "Card game", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
   { id: "parts", tab: "workshop", place: "workshop", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
   { id: "workshop", tab: "workshop", place: "tab", name: "Workshop", about: "Everything you make with", icon: "wrench", tone: "warm", holds: true, views: [{ id: "make", name: "Make", cards: ["make-card"] }, { id: "print", name: "Print", cards: ["printlist-card", "printer-card"] }, { id: "models", name: "Models", cards: ["modellib-card", "models-card"] }, { id: "filament", name: "Filament", cards: ["filament-card", "upkeep-card"] }, { id: "log", name: "Log", cards: ["worklog-card"] }] },
-  { id: "circuits", tab: "workshop", place: "workshop", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
-  { id: "pc", tab: "workshop", place: "workshop", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
-  { id: "forge", tab: "workshop", place: "workshop", name: "Design studio", about: "Design parts and machines, check they print, take things apart", icon: "cube", tone: "mint", views: [], file: "forge.html" },
-  { id: "robots", tab: "workshop", place: "workshop", name: "Robotics studio", about: "Build a robot, watch it learn to walk, make it for real", icon: "bolt", tone: "accent", views: [], file: "robots.html" },
-  { id: "explainer", tab: "workshop", place: "workshop", name: "Explainers", about: "Films of how things work", icon: "film", tone: "purple", views: [], file: "explainer.html" },
-  { id: "gadgetstudio", tab: "workshop", place: "workshop", name: "Gadget studio", about: "Cases to fit your parts", icon: "chip", tone: "yellow", views: [], file: "gadget.html" },
+  { id: "circuits", tab: "workshop", place: "studios", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
+  { id: "forge", tab: "workshop", place: "studios", name: "Design studio", about: "Design parts and machines, check they print, take things apart", icon: "cube", tone: "mint", views: [], file: "forge.html" },
+  { id: "robots", tab: "workshop", place: "studios", name: "Robotics studio", about: "Build a robot, watch it learn to walk, make it for real", icon: "bolt", tone: "accent", views: [], file: "robots.html" },
+  { id: "pc", tab: "workshop", place: "studios", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
+  { id: "gadgetstudio", tab: "workshop", place: "studios", name: "Gadget studio", about: "Cases to fit your parts", icon: "chip", tone: "yellow", views: [], file: "gadget.html" },
+  { id: "explainer", tab: "workshop", place: "studios", name: "Explainers", about: "Films of how things work", icon: "film", tone: "purple", views: [], file: "explainer.html" },
+  { id: "drive", tab: "workshop", place: "workshop", name: "Drive mode", about: "See through the robot, and drive it", icon: "pad", tone: "blue", views: [], file: "drive.html" },
   { id: "benchcam", tab: "workshop", place: "workshop", name: "Build with Jarvis", about: "A step at a time, with your phone watching the board", icon: "mic", tone: "purple", views: [], file: "benchcam.html" },
   { id: "benchlight", tab: "workshop", place: "workshop", name: "Bench light", about: "A projector lights up the hole you want", icon: "bulb", tone: "mint", views: [], file: "bench-light.html", needs: "benchCamera" },
-  { id: "drive", tab: "workshop", place: "workshop", name: "Drive mode", about: "See through the robot, and drive it", icon: "pad", tone: "blue", views: [], file: "drive.html" },
   { id: "room", tab: "room", place: "tab", name: "House", about: "Lights, scenes, the door, sensors and build walk-throughs", icon: "bulb", tone: "warm", holds: true, views: [{ id: "lights", name: "Lights", cards: ["lights-card", "wake-card", "scenes-card"] }, { id: "door", name: "Door", cards: ["door-card"] }, { id: "sensors", name: "Sensors", cards: ["sensors-card"] }, { id: "build", name: "Build", cards: ["guide-card"] }] },
   { id: "gadgets", tab: "room", place: "room", name: "Gadgets", about: "Game pads, your own gadgets and sensor boards", icon: "pad", tone: "purple", views: [{ id: "all", name: "Gadgets", cards: ["gadgets-card"] }] },
   { id: "health", tab: "more", place: "more", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "speed-card"] }] },
@@ -193,7 +196,7 @@ export const tabIds = ["home", "day", "travel", "room", "media", "workshop", "mo
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
 
-export const sheets = ["menu-sheet", "board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "speed-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet", "trainmap-sheet", "spotify-sheet"];
+export const sheets = ["menu-sheet", "board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "speed-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet", "trainmap-sheet", "spotify-sheet", "nunchuk-sheet"];
 
 export const tilesBefore = ["travel", "lists", "jarvis", "day"];
 
