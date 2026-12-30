@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GameNow } from "../games/now.js";
-import { dayAfter, joinGapMs, keptDays, londonMidnight, minutesIn, noteTick, playTickMs, playTimeView, pruned, readSessions, weekStartOf, type PlaySession } from "./log.js";
+import { dayAfter, joinGapMs, keptDays, londonMidnight, minutesIn, noteTick, playedMinutes, playTickMs, playTimeView, pruned, readSessions, weekStartOf, type PlaySession } from "./log.js";
 
 const min = 60_000;
 const at = (text: string) => Date.parse(text);
@@ -104,4 +104,29 @@ test("the log keeps a year, and a kept file is read strictly", () => {
   assert.equal(keptDays, 366);
   assert.deepEqual(readSessions({ sessions: [recent, { ...recent, platform: "psn" }, { ...recent, end: "2025-12-03T17:00:00.000Z" }, { ...recent, start: "yesterday" }, { ...recent, id: "" }, null, "x"] }), [recent]);
   for (const bad of [null, [], "x", { sessions: "x" }]) assert.deepEqual(readSessions(bad), []);
+});
+
+test("a session's times are read from its text once however often it's added up, and again when they change", () => {
+  const sessions = Array.from({ length: 50 }, (_, day) => ({ start: new Date(at("2026-01-01T20:00:00.000Z") + day * 86_400_000).toISOString(), end: new Date(at("2026-01-01T21:30:00.000Z") + day * 86_400_000).toISOString() }));
+  const from = at("2026-01-01T00:00:00.000Z");
+  const to = at("2027-01-01T00:00:00.000Z");
+  const early = at("2026-01-01T20:10:00.000Z");
+  const real = Date.parse;
+  let read = 0;
+  Date.parse = (text) => {
+    read += 1;
+    return real(text);
+  };
+  try {
+    for (let turn = 0; turn < 60; turn += 1) assert.equal(playedMinutes(sessions, from, to), 50 * 90);
+    assert.equal(minutesIn(sessions[0], from, to), 90);
+    assert.equal(read, 100);
+    sessions[0].end = "2026-01-01T22:00:00.000Z";
+    assert.equal(playedMinutes(sessions, from, to), 50 * 90 + 30);
+    assert.equal(minutesIn(sessions[0], from, early), 10);
+    assert.equal(read, 102);
+  } finally {
+    Date.parse = real;
+  }
+  assert.equal(playedMinutes([{ start: "never", end: "never" }], from, to), 0);
 });

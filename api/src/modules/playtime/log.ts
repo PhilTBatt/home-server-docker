@@ -38,14 +38,33 @@ export function weekStartOf(at: number): string {
   return dayAfter(london.day, -Math.max(0, weekdays.indexOf(london.weekday)));
 }
 
-export function minutesIn(session: { start: string; end: string }, from: number, to: number): number {
-  const start = Math.max(Date.parse(session.start), from);
-  const end = Math.min(Date.parse(session.end), to);
+type Times = { start: string; end: string };
+const readTimes = new WeakMap<Times, Times & { from: number; to: number }>();
+
+function timesOf(session: Times): { from: number; to: number } {
+  const kept = readTimes.get(session);
+  if (kept !== undefined && kept.start === session.start && kept.end === session.end) return kept;
+  const read = { start: session.start, end: session.end, from: Date.parse(session.start), to: Date.parse(session.end) };
+  readTimes.set(session, read);
+  return read;
+}
+
+export function minutesIn(session: Times, from: number, to: number): number {
+  const times = timesOf(session);
+  const start = Math.max(times.from, from);
+  const end = Math.min(times.to, to);
   return end > start ? (end - start) / 60_000 : 0;
 }
 
-export function playedMinutes(sessions: readonly { start: string; end: string }[], from: number, to: number): number {
-  const spans = sessions.map((one) => [Math.max(Date.parse(one.start), from), Math.min(Date.parse(one.end), to)] as const).filter(([start, end]) => end > start).sort((a, b) => a[0] - b[0]);
+export function playedMinutes(sessions: readonly Times[], from: number, to: number): number {
+  const spans: [number, number][] = [];
+  for (const one of sessions) {
+    const times = timesOf(one);
+    const start = Math.max(times.from, from);
+    const end = Math.min(times.to, to);
+    if (end > start) spans.push([start, end]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
   let total = 0;
   let upTo = -Infinity;
   for (const [start, end] of spans) {
