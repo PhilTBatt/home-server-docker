@@ -547,6 +547,7 @@ test("the studios' drawings fill their boxes, a door with nothing to carry on ke
   assert.match(plain?.body ?? "", /grid-template-rows: auto auto auto;/);
   const side = css.slice(css.indexOf("@media (orientation: landscape)"), css.indexOf("@media (min-width: 900px)"));
   assert.match(side, /\.stu-title-menu \{\s*right: auto;\s*width: 460px;/);
+  assert.match(css, /\n\.stu-title-menu \{[^}]*max-height: calc\(100dvh - 128px\);/, "a long list under the name ends above the bottom, also when the page starts below the phone's clock");
 });
 
 test("on a phone on its side the folded shelf keeps to the corner, off the middle of the stage", () => {

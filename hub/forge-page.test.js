@@ -85,7 +85,10 @@ test("everything tapped is at least 44 px, the 3D view takes touches itself, and
   for (const selector of [".fg-round", ".fg-tile", ".fg-pill", ".fg-action"]) assert.match(body(selector), /user-select: none;/, selector);
   assert.match(body(".fg-canvas"), /touch-action: none;/);
   assert.match(body(".fg-sketch"), /touch-action: none;/);
-  assert.match(body(".fg-studio"), /height: 100dvh;/);
+  assert.match(body(".fg-studio"), /height: 100%;/, "as tall as the page it's in, which can start below the phone's clock, not as the whole screen");
+  assert.doesNotMatch(body(".fg-studio"), /\d[sld]?vh/);
+  assert.match(body(".fg-sheet-full"), /height: 100%;/, "and so is a sheet that fills it");
+  assert.doesNotMatch(body(".fg-sheet-full"), /\d[sld]?vh/);
   const shape = rulesOf(shapeCss);
   for (const name of [".stu-work", ".stu-door"]) assert.match(shape.find((rule) => rule.selectors.includes(name))?.body ?? "", /env\(safe-area-inset-top, 0px\)/, name);
   const stage = sources.get("./src/forge/ui/stage.tsx") ?? "";

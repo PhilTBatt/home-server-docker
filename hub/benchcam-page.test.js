@@ -84,7 +84,8 @@ test("everything he taps is at least 44 px tall, the main ones more, and it fill
     assert.ok(found !== undefined && Number(found[1]) >= least, `${selector} is at least ${least} px`);
   }
   for (const [, height] of css.slice(css.indexOf("@media (orientation: landscape)")).matchAll(/\.bc-running \.bc-(?:main|button|stop) \{\n    min-height: (\d+)px;/g)) assert.ok(Number(height) >= 44, `${height} px on its side`);
-  assert.match(bodyOf(".bc-page"), /height: 100dvh;/);
+  assert.match(bodyOf(".bc-page"), /height: 100%;/, "as tall as the page it's in, which can start below the phone's clock, not as the whole screen");
+  assert.doesNotMatch(bodyOf(".bc-page"), /\d[sld]?vh/);
   assert.match(bodyOf(".bc-page"), /env\(safe-area-inset-bottom, 0px\)/);
   const side = /@media \(orientation: landscape\) and \(max-height: (\d+)px\) \{\n  \.bc-running \{\n    grid-template-areas: "stage top"/.exec(css);
   assert.ok(side !== null && Number(side[1]) >= 752 && Number(side[1]) < 1000, "a tablet on its side, 1280 by 752, has the board beside the step, and a big screen doesn't");

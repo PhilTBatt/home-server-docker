@@ -32,8 +32,7 @@
 }
 
 .xp-studio {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
 }
 
 .xp-news {

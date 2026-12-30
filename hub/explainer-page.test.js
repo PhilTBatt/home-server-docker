@@ -96,7 +96,8 @@ test("everything tapped is at least 44 px, the picture takes touches itself, and
   for (const rule of rules) for (const [, high] of rule.body.matchAll(/(?:^|\s)min-height: (\d+)px;/g)) if (rule.selectors.some((one) => /xp-(?:round|pill|small|menu-item|row-button|step|moment-head|text|input)$/.test(one))) assert.ok(Number(high) >= 44, rule.selectors.join(", "));
   assert.match(body(".xp-over"), /touch-action: none;/);
   assert.match(body(".xp-round"), /user-select: none;/);
-  assert.match(body(".xp-studio"), /height: 100dvh;/);
+  assert.match(body(".xp-studio"), /height: 100%;/, "as tall as the page it's in, which can start below the phone's clock, not as the whole screen");
+  assert.doesNotMatch(body(".xp-studio"), /\d[sld]?vh/);
   const room = (/** @type {string} */ name) => new RegExp(`\\n${name.replace(".", "\\.")} \\{[^}]*\\}`).exec(shapeCss)?.[0] ?? "";
   for (const side of ["top", "right", "bottom", "left"]) for (const part of [body(".xp-wide"), room(".stu-door"), `${room(".stu-work")}${room(".stu-rest")}`]) assert.ok(part.includes(`env(safe-area-inset-${side}, 0px)`), side);
 });
