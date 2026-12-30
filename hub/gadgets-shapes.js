@@ -3,7 +3,7 @@
 /**
  * @typedef {{ button: string, tag: string, at: Record<string, string | number>, letter?: [string, number, number], big?: boolean }} Shape
  * @typedef {{ look: "part" | "glass", tag: string, at: Record<string, string | number>, letter?: [string, number, number], tags?: boolean }} Still
- * @typedef {{ viewBox: string, body: string, marks: string, shapes: Shape[], still: Still[], full: boolean }} Drawing
+ * @typedef {{ viewBox: string, body: string, marks: string, shapes: Shape[], still: Still[], full: boolean, tight?: string }} Drawing
  * @typedef {{ kind: string, name: string, parts?: string[] }} Drawable
  * @typedef {(part: string) => string} NameOf
  */
@@ -128,6 +128,7 @@ const oldphone = {
     return { button: `b${number}`, tag: "rect", at: { x, y, width: 62, height: 60, rx: 10 }, letter: [String(number), x + 31, y + 38], big: true };
   }),
   full: false,
+  tight: "76 0 168 300",
 };
 
 /**
@@ -250,7 +251,7 @@ function board(parts, nameOf) {
     }
     tall += 48;
   }
-  return { viewBox: `0 0 320 ${tall}`, body: "M30 12H290Q302 12 302 24V104Q302 116 290 116H30Q18 116 18 104V24Q18 12 30 12Z", marks: `${pins(20)}${pins(108)}`, shapes: [], still, full: false };
+  return { viewBox: `0 0 320 ${tall}`, body: "M30 12H290Q302 12 302 24V104Q302 116 290 116H30Q18 116 18 104V24Q18 12 30 12Z", marks: `${pins(20)}${pins(108)}`, shapes: [], still, full: false, tight: "2 8 304 112" };
 }
 
 /**

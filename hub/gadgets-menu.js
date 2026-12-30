@@ -83,6 +83,15 @@ export function isUsual(now) {
 }
 
 /**
+ * @param {Order} now
+ * @returns {string}
+ */
+export function shownWords(now) {
+  const on = now.order.length - now.off.length;
+  return on === 0 ? "None shown" : `${on} shown`;
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -103,6 +112,20 @@ let missing = true;
 export const damagedWords = "The order you'd set can't be read, because its file is damaged, so this is the usual one. A change here starts it again, and the damaged file is kept on the server as api/data/wall-menu.json.bad.";
 
 /**
+ * @param {"up" | "down"} way
+ * @returns {SVGElement}
+ */
+function arrow(way) {
+  const space = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(space, "svg");
+  for (const [key, value] of [["class", "gg-arrow"], ["viewBox", "0 0 24 24"], ["aria-hidden", "true"]]) svg.setAttribute(key, value);
+  const line = document.createElementNS(space, "path");
+  line.setAttribute("d", way === "up" ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6");
+  svg.append(line);
+  return svg;
+}
+
+/**
  * @param {string} id
  * @param {"up" | "down"} way
  * @param {boolean} last
@@ -112,7 +135,7 @@ function mover(id, way, last) {
   const one = document.createElement("button");
   one.type = "button";
   one.className = "rl-button";
-  one.textContent = way === "up" ? "Up" : "Down";
+  one.append(arrow(way));
   one.disabled = last;
   one.dataset.moves = `${id} ${way}`;
   one.setAttribute("aria-label", `Move ${sectionNames[id]} ${way}`);
@@ -151,6 +174,7 @@ function draw() {
 
 function settled() {
   if (now === null) return;
+  part("gadgets-menu-sub").textContent = shownWords(now);
   part("gadgets-menu-usual").hidden = isUsual(now);
   part("gadgets-menu-none").hidden = now.off.length < now.order.length;
 }
@@ -215,7 +239,9 @@ export async function loadMenuOrder() {
   const status = part("gadgets-menu-status");
   const failed = (/** @type {string} */ words) => {
     missing = false;
-    if (now === null) status.textContent = words;
+    if (now !== null) return;
+    status.textContent = words;
+    part("gadgets-menu-sub").textContent = "Not loaded";
   };
   try {
     const response = await fetch(orderPath);

@@ -110,6 +110,19 @@ export function sumWords(reply) {
  * @param {BluetoothReply} reply
  * @returns {string}
  */
+export function shortWords(reply) {
+  if (reply.doing !== null && reply.doing.what === "pair") return "Pairing";
+  if (isStuck(reply)) return "Not set up";
+  if (reply.at === null) return reply.doing === null ? "Not looked at" : "Looking";
+  if (reply.on !== true) return "Off";
+  const joined = reply.pads.filter((one) => one.connected).length;
+  return joined === 0 ? "On" : `${joined} connected`;
+}
+
+/**
+ * @param {BluetoothReply} reply
+ * @returns {string}
+ */
 export function nowWords(reply) {
   if (isStuck(reply) || reply.on === null) return `${sumWords(reply)}.`;
   if (!reply.on) return "Bluetooth is off on the server.";
@@ -279,7 +292,7 @@ function draw(now) {
   const stuck = isStuck(shown);
   const busy = (sending && !quietly) || (shown.doing !== null && shown.doing.what !== "look");
   if (now - refusedAt >= refusalMs) refusal = "";
-  write("gadgets-bt-sub", sumWords(shown));
+  write("gadgets-bt-sub", shortWords(shown));
   write("gadgets-bt-now", nowWords(shown));
   const how = part("gadgets-bt-how");
   how.hidden = stuck || busy || shown.on !== true;

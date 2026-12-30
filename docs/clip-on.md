@@ -35,7 +35,7 @@ Kind `littlescreen`, part `follow`. Behind `PICO_GADGETS`, like every Pico gadge
 - **A wire that comes loose** costs the picture and nothing else. It's looked for once a second, and the picture's sent afresh every 5 seconds, so a screen whose power blinked comes back by itself.
 
 ### Showing something else
-Two ticks on its card on the Gadgets page, each taken up within a couple of seconds:
+Two ticks on the Gadgets page, behind its three dots, each taken up within a couple of seconds:
 
 | Tick | It shows |
 |---|---|
@@ -77,7 +77,7 @@ Kind `clipon`, with the parts `wire` (`part_wire.py`) and `follow`. The controll
 | View | What every button does |
 | LT, RT, Xbox, Share, the sticks pressed in | Nothing yet |
 
-All of them are changed on its card on the Gadgets page, like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. A can say yes when Jarvis asks something, and B no, by the same rules as a game pad: only what's on his short list, only once the TV shows the question, and never with guests or in a lockdown.
+All of them are changed on the Gadgets page (open its row and tap a button), like any other gadget's. The sticks themselves don't come down the wire. A button that does nothing says so on the small screen for 3 seconds. A can say yes when Jarvis asks something, and B no, by the same rules as a game pad: only what's on his short list, only once the TV shows the question, and never with guests or in a lockdown.
 
 ### Building it
 Say "walk me through the clip-on" and Jarvis takes you through it a step at a time on the wall, with what to see at each one. The case is in the Design studio, and [`clip-on-case.md`](clip-on-case.md) has the sizes to measure.

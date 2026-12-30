@@ -76,7 +76,7 @@ const fileShape = /^(?:[a-z-]{1,40}\.py|camera_key\.h|home-hub-drive\.json)$/;
 const codeShape = /^\d{8}$/;
 const hostShape = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i;
 const mostFile = 200_000;
-const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadgets-put", "gadgets-file", "gadgets-fitted-form", "gadgets-token", "gadgets-phone"];
+const panes = ["gadgets-add-form", "gadgets-setup-form", "gadgets-put", "gadgets-file", "gadgets-fitted-form", "gadgets-token", "gadgets-phone"];
 
 /**
  * @typedef {{ id: string, name: string, parts: string[], says?: string }} Kind

@@ -13,6 +13,32 @@ function pageOf(html) {
   return new PageDocument(html, {});
 }
 
+test("looking for something passes over every part of the page that can't hold it", () => {
+  const page = pageOf(`<html><body>${Array.from({ length: 50 }, (_, at) => `<section><div class="card"><p><b class="${at === 7 ? "rare" : "plain"}"></b></p></div></section>`).join("")}</body></html>`);
+  const fitted = mock.method(PageElement.prototype, "fitsChain");
+  const looking = (/** @type {string} */ selector) => {
+    const before = fitted.mock.callCount();
+    return [page.querySelectorAll(selector).length, fitted.mock.callCount() - before];
+  };
+  assert.deepEqual([looking(".rare"), looking("b"), looking("[data-late]")], [[1, 5], [50, 201], [0, 0]]);
+  const cards = page.querySelectorAll(".card");
+  const late = /** @type {any} */ (cards[20].querySelector("b"));
+  late.dataset.late = "yes";
+  assert.deepEqual([page.querySelectorAll("[data-late]"), cards[20].querySelector("[data-late]"), cards[21].querySelector("[data-late]")], [[late], late, null]);
+  const made = page.createElement("i");
+  late.append(made);
+  made.className = "deep";
+  assert.deepEqual([page.querySelectorAll(".deep"), page.querySelector("section i.deep")], [[made], made]);
+  cards[30].append(cards[20]);
+  assert.deepEqual([page.querySelectorAll(".card .card i"), looking(".card .card .deep")[0]], [[made], 1]);
+  const fragment = page.createElement("template");
+  fragment.innerHTML = '<u class="kept"></u>';
+  assert.equal(fragment.content.querySelector(".kept")?.tagName, "U");
+  page.body.append(fragment.content);
+  assert.equal(page.querySelectorAll("body > .kept").length, 1);
+  mock.restoreAll();
+});
+
 test("an id is found wherever it's gone, by the name it has now, and not once it's off the page", () => {
   const page = pageOf('<html><body><div id="one"><i id="in"></i></div><div id="two"></div></body></html>');
   const inside = /** @type {PageElement} */ (page.getElementById("in"));
@@ -163,32 +189,6 @@ test("copies and pages made from the same words change on their own", () => {
   ]);
   assert.deepEqual([one.textContent, two.textContent, copy.textContent, first.querySelectorAll(".a").length, second.querySelectorAll(".a").length], ["out", "in", "in", 0, 1]);
   assert.deepEqual([one.attributes.size, one.attributes.has("class"), one.attributes.get("class"), [...one.attributes.keys()], [...one.attributes.values()], one.attributes.delete("class")], [2, false, undefined, ["id", "title"], ["one", "changed"], false]);
-});
-
-test("looking for something passes over every part of the page that can't hold it", () => {
-  const page = pageOf(`<html><body>${Array.from({ length: 50 }, (_, at) => `<section><div class="card"><p><b class="${at === 7 ? "rare" : "plain"}"></b></p></div></section>`).join("")}</body></html>`);
-  const fitted = mock.method(PageElement.prototype, "fitsChain");
-  const looking = (/** @type {string} */ selector) => {
-    const before = fitted.mock.callCount();
-    return [page.querySelectorAll(selector).length, fitted.mock.callCount() - before];
-  };
-  assert.deepEqual([looking(".rare"), looking("b"), looking("[data-late]")], [[1, 5], [50, 201], [0, 0]]);
-  const cards = page.querySelectorAll(".card");
-  const late = /** @type {any} */ (cards[20].querySelector("b"));
-  late.dataset.late = "yes";
-  assert.deepEqual([page.querySelectorAll("[data-late]"), cards[20].querySelector("[data-late]"), cards[21].querySelector("[data-late]")], [[late], late, null]);
-  const made = page.createElement("i");
-  late.append(made);
-  made.className = "deep";
-  assert.deepEqual([page.querySelectorAll(".deep"), page.querySelector("section i.deep")], [[made], made]);
-  cards[30].append(cards[20]);
-  assert.deepEqual([page.querySelectorAll(".card .card i"), looking(".card .card .deep")[0]], [[made], 1]);
-  const fragment = page.createElement("template");
-  fragment.innerHTML = '<u class="kept"></u>';
-  assert.equal(fragment.content.querySelector(".kept")?.tagName, "U");
-  page.body.append(fragment.content);
-  assert.equal(page.querySelectorAll("body > .kept").length, 1);
-  mock.restoreAll();
 });
 
 test("adding an element that's already there moves it to the end, as a browser does", () => {

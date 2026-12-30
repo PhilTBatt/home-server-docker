@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileTokenNote } from "./gadgets-card.js";
 import { ownFiles, setupName } from "./gadgets-pico.js";
+import { picoDrawing } from "./gadgets-shapes.js";
 import { pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { openPage } from "./page-rig.js";
@@ -59,14 +60,18 @@ test("a camera board and a handheld are shown as what they are: no Pico drawn, n
   const update = { runs: null, heardAt: new Date().toISOString(), ready: false, allowed: 0, last: null, board: null };
   const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/gadgets": { ...fromTheApi, gadgets: all.map((one) => ({ ...one, update })) }, "/api/gadgets/pico": kinds } });
   await page.open("gadgets");
-  const cards = page.byId("gadgets-list").children.map((/** @type {any} */ card) => ({ words: card.textContent, drawn: card.querySelectorAll("svg").length, acts: card.querySelectorAll("button").map((/** @type {any} */ one) => one.textContent) }));
+  const cards = page.byId("gadgets-list").children.map((/** @type {any} */ card) => ({ words: card.textContent, small: card.querySelectorAll(".gg-pic-body").map((/** @type {any} */ one) => one.getAttribute("d")), drawn: card.querySelectorAll(".gg-draw svg").length, acts: card.querySelectorAll(".gg-acts button").map((/** @type {any} */ one) => one.textContent) }));
+  const pico = picoDrawing({ kind: "", name: "", parts: [] }).body;
+  assert.equal(new Set(cards.map((/** @type {any} */ card) => card.small[0])).size, 3, "each has a row picture of its own");
   for (const card of cards.slice(0, 2)) {
+    assert.equal(card.small.length, 1);
+    assert.notEqual(card.small[0], pico);
     assert.deepEqual([card.drawn, card.acts], [0, ["Set it up again", "New token", "Remove"]]);
     assert.doesNotMatch(card.words, /Pico|fitted|program|version|undefined/);
     assert.match(card.words, /On\./);
   }
   assert.deepEqual([cards[2].drawn, /newest program is version 2d277845a096/.test(cards[2].words)], [1, true], "a controller still is a Pico");
-  page.byId("gadgets-list").children[1].querySelectorAll("button")[0].click();
+  page.byId("gadgets-list").children[1].querySelectorAll(".gg-acts button")[0].click();
   await page.settle();
   page.byId("gadgets-address").value = "203.0.113.9";
   page.byId("gadgets-setup-form").requestSubmit();

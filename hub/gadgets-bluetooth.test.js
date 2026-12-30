@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { boxOf, doingWords, endWords, failedSays, isBluetoothReply, isStuck, lookOpenMs, lookShutMs, needWords, nowWords, onSays, pairSays, quickMs, quietAfterMs, setUpCommand, sumWords, troubleWords, waitsForPress } from "./gadgets-bluetooth.js";
+import { boxOf, doingWords, endWords, failedSays, isBluetoothReply, isStuck, lookOpenMs, lookShutMs, needWords, nowWords, onSays, pairSays, quickMs, quietAfterMs, setUpCommand, shortWords, sumWords, troubleWords, waitsForPress } from "./gadgets-bluetooth.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -91,12 +91,17 @@ test("it says it's working only once the hub has heard a button, and what to try
   assert.equal(doingWords({ ...doing, step: "asked" }), "Waiting for the server's runner to start.");
 });
 
-test("the controllers' cards come first and Bluetooth is one shut fold after them, with one main button", async () => {
+test("the dropdown says in a word or two how Bluetooth is, short enough for half a phone", () => {
+  const says = [like({}), like({ pads: [padB] }), like({ pads: [padA, { ...padB, connected: true }] }), like({ on: false }), like({ needs: ["switch"], on: false }), like({ at: null, on: null }), like({ at: null, on: null, doing: { what: "look", step: "asked", seconds: 0, others: 0 } }), like({ doing: { what: "pair", step: "looking", seconds: 9, others: 0 } })].map(shortWords);
+  assert.deepEqual(says, ["1 connected", "On", "2 connected", "Off", "Not set up", "Not looked at", "Looking", "Pairing"]);
+});
+
+test("Bluetooth is a shut dropdown before the gadgets, which grow, with one main button", async () => {
   const page = await opened();
-  const card = page.byId("gadgets-card").children.map((/** @type {any} */ one) => one.id);
-  assert.ok(card.indexOf("gadgets-bluetooth") === card.indexOf("gadgets-list") + 1);
+  const card = page.byId("gadgets-card").querySelectorAll("[id]").map((/** @type {any} */ one) => one.id);
+  assert.ok(card.indexOf("gadgets-bluetooth") >= 0 && card.indexOf("gadgets-bluetooth") < card.indexOf("gadgets-list"));
   const fold = page.byId("gadgets-bluetooth");
-  assert.deepEqual([page.shown("gadgets-bluetooth"), fold.open === true, fold.querySelector(".fold-name").textContent, words(page, "sub")], [true, false, "Bluetooth controllers", "On, with 1 controller paired, connected"]);
+  assert.deepEqual([page.shown("gadgets-bluetooth"), fold.open === true, fold.querySelector(".gg-set-name").textContent, words(page, "sub")], [true, false, "Bluetooth", "1 connected"]);
   assert.deepEqual([words(page, "now"), page.byId("gadgets-bt-go").hidden, words(page, "go"), page.byId("gadgets-bt-look").hidden, page.byId("gadgets-bt-needs").hidden, page.byId("gadgets-bt-how").hidden], ["Bluetooth is on. Paired with the server:", false, pairSays, true, true, false]);
   assert.deepEqual(rows(page), [["Example Pad", "Connected"]]);
   assert.equal(page.asked(`${route}/look`, "POST"), 0, "what the server said ten seconds ago isn't asked for again");
@@ -112,7 +117,7 @@ test("tapping Pair a controller follows it to the end, step by step, and then wa
   assert.equal(page.byId("gadgets-bt-pads").querySelector("button").disabled, true, "nothing's forgotten meanwhile");
   step = like({ doing: { what: "pair", step: "looking", seconds: 4, others: 2 } });
   await page.pass(quickMs);
-  assert.deepEqual([words(page, "said"), words(page, "sub")], ["Looking for a controller, for a minute at most. Its light should be flashing fast. 2 other things nearby, left alone.", "Looking for a controller"]);
+  assert.deepEqual([words(page, "said"), words(page, "sub")], ["Looking for a controller, for a minute at most. Its light should be flashing fast. 2 other things nearby, left alone.", "Pairing"]);
   step = { ...ended({ name: "Other Pad", at: new Date(now + 5_000).toISOString() }), pads: [padA, { ...padB, connected: true }] };
   await page.pass(quickMs);
   assert.deepEqual([words(page, "said"), page.byId("gadgets-bt-go").disabled, rows(page).length], ["Paired with Other Pad. Now press any button on it.", false, 2]);
@@ -134,7 +139,7 @@ test("Bluetooth that's off has Turn Bluetooth on as its one button, and somethin
   assert.deepEqual([stuck.byId("gadgets-bt-go").hidden, stuck.byId("gadgets-bt-look").hidden, stuck.byId("gadgets-bt-needs").children.map((/** @type {any} */ one) => one.textContent)], [true, false, [needWords.switch.say, "On the server, in ~/docker, run this:", setUpCommand]]);
   await stuck.byId("gadgets-bt-look").click();
   await stuck.settle();
-  assert.deepEqual([words(stuck, "sub"), stuck.byId("gadgets-bt-needs").hidden, stuck.byId("gadgets-bt-go").hidden], ["On, with 1 controller paired, connected", true, false]);
+  assert.deepEqual([words(stuck, "sub"), stuck.byId("gadgets-bt-needs").hidden, stuck.byId("gadgets-bt-go").hidden], ["1 connected", true, false]);
 });
 
 test("Forget asks first, names the one controller, and never sends anything but its id", async () => {
