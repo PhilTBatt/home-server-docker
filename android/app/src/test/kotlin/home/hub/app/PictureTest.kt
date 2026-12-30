@@ -123,6 +123,13 @@ class PictureTest {
     }
 
     @Test
+    fun `before Android 13 a widget is drawn for upright and for sideways, and one that says no size gets the usual one`() {
+        assertEquals((150 to 200) to (310 to 95), oldSizes(leastWide = 150, mostWide = 310, leastTall = 95, mostTall = 200))
+        assertEquals((270 to 190) to (270 to 190), oldSizes(0, 0, 0, 0))
+        assertEquals((150 to 200) to (270 to 190), oldSizes(leastWide = 150, mostWide = 0, leastTall = 95, mostTall = 200))
+    }
+
+    @Test
     fun `there's room for the train first, then the day, and nothing is squeezed in`() {
         val picture = samplePicture
         assertEquals(Room(foot = false, kick = true, leave = true, secondLine = false, more = false, head = false, rows = 0, tail = false), roomFor(310, 95, 1f, picture))
