@@ -161,6 +161,10 @@ run > /dev/null
 check_has "a refusal is written as the night's report, with its reason only" '"result":"refused","why":"not-lab"' "$(cat "$work/home/overnight/reports/"*.json)"
 
 fresh
+queue 201
+check_has "it says what the hours do: no task starts after them, and one that's going is left to finish" "10 minutes each, no new one after 1 hours, web off." "$(run)"
+
+fresh
 echo lab > "$work/root/etc/home-hub-lab/marker"
 chmod 0644 "$work/root/etc/home-hub-lab/marker"
 check_has "a marker that says anything else is refused" "refused (not-lab)" "$(run)"

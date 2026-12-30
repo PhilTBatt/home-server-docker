@@ -60,6 +60,9 @@ check "hub-post.sh with a body sends it as JSON" '{"title":"a","text":"b"}' "$(g
 check "hub-post.sh with a body says it's JSON" "1" "$(grep -cx 'Content-Type: application/json' "$CURL_ARGS")"
 check "hub-post.sh with a body asks the right path" "1" "$(grep -cx 'http://localhost/memory/inbox' "$CURL_ARGS")"
 
+output=$(run hub-post.sh /memory/inbox @api/.env)
+check "hub-post.sh refuses a body that starts with @, which curl would take as a file to send" "1|The body has to be JSON, so it can't start with @.|no" "$?|$output|$([ -e "$CURL_ARGS" ] && echo yes || echo no)"
+
 output=$(run hub-get.sh system/status)
 check "hub-get.sh refuses a path without a leading slash" "Usage: bash host/hub-get.sh /path (the path must start with /)" "$output"
 check "and never calls curl" "no" "$([ -e "$CURL_ARGS" ] && echo yes || echo no)"

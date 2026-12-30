@@ -66,6 +66,11 @@ typedef struct {
   counts counts;
 } hub;
 
+typedef struct {
+  int stop, start, menu;
+  char view[17];
+} errand;
+
 int hub_open(hub *h, const char *folder, int quick);
 void hub_look_again(hub *h);
 void hub_close(hub *h);
@@ -80,5 +85,6 @@ void hub_sleep(hub *h);
 void hub_wake(hub *h);
 void hub_scene(hub *h, scene *out);
 const picture *hub_picture(hub *h, int *fresh);
+errand hub_errand(hub *h);
 int hub_waits(hub *h, int refused, int64_t now);
 counts hub_counts(hub *h);

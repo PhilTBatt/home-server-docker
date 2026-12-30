@@ -224,7 +224,7 @@ if [ -z "$stopped" ]; then
   head=$(git -C "$clone" rev-parse --short=7 HEAD)
   for name in "${patches[@]}"; do
     file="$batch/$name"
-    invisible=$(LC_ALL=C.UTF-8 grep -cP '^\+(?!\+\+).*[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{00a0}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2064}\x{feff}]' "$file")
+    invisible=$(LC_ALL=C.UTF-8 grep -cP '^\+.*[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{00a0}\x{00ad}\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{206f}\x{feff}\x{e0000}-\x{e007f}]' "$file")
     [[ "$invisible" =~ ^[0-9]+$ ]] || invisible=1
     applied=false
     files=0

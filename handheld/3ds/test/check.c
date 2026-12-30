@@ -543,6 +543,24 @@ static void check_waits(void) {
   assert(!hub_waits(&h, 0, 2000) && !hub_waits(&h, 1, 2050) && !hub_waits(&h, 1, 2100));
 }
 
+static void check_errands(void) {
+  static hub h;
+  plat_lock_make(&h.lock);
+  hub_view(&h, "front");
+  hub_menu(&h, 0);
+  errand first = hub_errand(&h), second = hub_errand(&h), third = hub_errand(&h);
+  assert(strcmp(first.view, "front") == 0);
+  assert(second.view[0] == 0 && second.menu == -1);
+  assert(third.view[0] == 0 && third.menu == 0);
+  hub_view(&h, "front");
+  hub_menu(&h, 0);
+  h.want_start = 1;
+  first = hub_errand(&h);
+  h.want_start = 0;
+  second = hub_errand(&h);
+  assert(first.start == 1 && second.view[0] == 0 && second.menu == 0);
+}
+
 int main(int count, char **words) {
   assert(count >= 4);
   char folder[] = "/tmp/hub-3ds-XXXXXX";
@@ -553,6 +571,7 @@ int main(int count, char **words) {
   check_sight();
   check_forgotten();
   check_waits();
+  check_errands();
   check_buttons();
   check_tilt();
   check_look();

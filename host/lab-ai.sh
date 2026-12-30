@@ -156,7 +156,7 @@ ask_yes() {
 report_dir() {
   local out
   out="lab/reports/$(date -u +%Y%m%d-%H%M%S)-$1"
-  mkdir -p lab/reports && chmod 700 lab/reports && mkdir -m 700 "$out" || exit 1
+  mkdir -p lab/reports && chmod 700 lab/reports && mkdir -m 700 "$out" || { echo "Couldn't make a folder for the report in lab/reports, so nothing was run." >&2; exit 1; }
   echo "$out"
 }
 
@@ -332,7 +332,7 @@ run_kits() {
   echo "${#kit_names[@]} kit(s), $cases case(s): $skill_runs skill run(s) and $grader_runs grader run(s), $((skill_runs + grader_runs)) claude -p runs on your Claude plan."
   echo "Roughly $((tokens / 1000)) thousand tokens (an estimate: Claude Code's own instructions are most of each run). How much of your plan that is shows in Claude's settings under Usage; this can't see it."
   ask_yes
-  out=$(report_dir kits)
+  out=$(report_dir kits) || exit 1
   work=$(mktemp -d) || exit 1
   trap "rm -rf -- $(printf '%q' "$work")" EXIT
   report="$out/report.md"
@@ -420,7 +420,7 @@ run_jarvis() {
   fi
   cat "$work/plan"
   ask_yes
-  out=$(report_dir "$title")
+  out=$(report_dir "$title") || exit 1
   : > "$out/runs.jsonl"
   for n in $(seq 1 "$runs"); do
     for value in "${values[@]}"; do

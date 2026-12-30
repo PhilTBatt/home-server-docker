@@ -593,6 +593,17 @@ for wake in On yes 1 true; do
   check_has "saying what it must be: $wake" "EARS_WAKE is $wake in ears/.env, but it must be on or off." "$output"
 done
 
+for stuck in "EARS_WAKE=onSOME_KEY=abc" "EARS_WAKE=onSOME_KEY: abcdefghijklmnop" "EARS_WAKE_THRESHOLD=0.5SOME_KEY=abc" "EARS_VOICE_ID=offSOME_KEY=abc" "EARS_VOICE_OWNER=mainSOME_KEY=abc" "EARS_NIGHT_VOICE=offSOME_KEY=abc"; do
+  fresh
+  fake_model
+  mkdir -p "$work/repo/ears"
+  printf 'EARS_TOKEN=x\nEARS_MICROPHONE=pretend\nEARS_WAKE=on\nEARS_VOICE_ID=%s\n%s\n' "$([[ "$stuck" == EARS_VOICE_OWNER* ]] && echo observe)" "$stuck" > "$work/repo/ears/.env"
+  output=$(with_fakes start)
+  check "a line with another setting stuck to it stops start before Docker: '$stuck'" "1|" "$?|$(cat "$DOCKER_LOG")"
+  check_has "naming the setting: '$stuck'" "${stuck%%=*} in ears/.env must be " "$output"
+  check "and never what's stuck to it, which could be a key: '$stuck'" "0" "$(grep -c SOME_KEY <<< "$output")"
+done
+
 fresh
 fake_model
 mkdir -p "$work/repo/ears"

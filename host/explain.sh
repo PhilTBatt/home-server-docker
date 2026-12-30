@@ -66,8 +66,9 @@ while IFS='|' read -r service state health code; do
   printf 'container %s %s health %s exit %s\n' "$service" "$state" "$health" "$code" >> "$work/containers"
   counts=()
   for since in 1h 24h; do
-    read -r errors lines < <(timeout --kill-after=5 "$docker_seconds" docker compose --ansi never logs --no-color --no-log-prefix --since "$since" "$service" 2> /dev/null | LC_ALL=C awk '{ n++; l = tolower($0); if (l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/) e++ } END { printf "%d %d\n", e, n }')
-    counts+=("${errors:-0}" "${lines:-0}")
+    counted=$(set -o pipefail; timeout --kill-after=5 "$docker_seconds" docker compose --ansi never logs --no-color --no-log-prefix --since "$since" "$service" 2> /dev/null | LC_ALL=C awk '{ n++; l = tolower($0); if (l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/) e++ } END { printf "%d %d\n", e, n }') || counted="unknown unknown"
+    read -r errors lines <<< "$counted"
+    counts+=("$errors" "$lines")
   done
   printf 'logs %s errors-last-hour %s lines-last-hour %s errors-last-day %s lines-last-day %s\n' "$service" "${counts[0]}" "${counts[1]}" "${counts[2]}" "${counts[3]}" >> "$work/logs"
 done < "$work/ps"
@@ -78,7 +79,7 @@ rm -f "$work/ps"
   cat "$work/hub"
   printf '\nContainers from docker compose ps (service, state, health, last exit code):\n'
   cat "$work/containers"
-  printf '\nError-level log lines per service, counted by a pattern on the server (the text was never read or kept):\n'
+  printf '\nError-level log lines per service, counted by a pattern on the server (the text was never read or kept; unknown means the log could not be read to its end, not that there were none):\n'
   cat "$work/logs"
 } > "$work/facts"
 

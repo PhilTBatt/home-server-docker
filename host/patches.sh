@@ -694,6 +694,7 @@ step_words() {
     jarvis-packages) echo "Jarvis's packages" ;;
     jarvis-check) echo "checking Jarvis's engine" ;;
     pages) echo "building the pages" ;;
+    apps) echo "moving the ready-made apps to their new versions" ;;
     jarvis-start) echo "starting Jarvis" ;;
   esac
 }
@@ -1239,7 +1240,7 @@ tell_hub() {
         why=$(sed -n "s/.*{\"name\":\"$name\",\"patches\":[0-9]*,\"why\":\"\(clashes\|fails a test\)\"}.*/\1/p" <<< "$before")
         if [ -n "${left_kind[$name]:-}" ]; then why="${left_kind[$name]}"
         elif [ -n "$why" ] && ! [ "${batch_zip[$name]}" -nt "$data/waiting.json" ]; then :
-        elif [ -n "$(missing_need "$name")" ]; then why="needs another"
+        elif [ -n "$(missing_need "$name")" ] || [ -n "${batch_why[$name]:-}" ]; then why="needs another"
         elif [ "$(git rev-parse 'HEAD^{tree}')" = "${batch_base_tree[$name]}" ]; then why="ready"
         else why="builds on"
         fi
@@ -1289,7 +1290,7 @@ apply_batch() {
     [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$value" =~ ^[0-9]+$ ]] || continue
     [ "$kind" = patch ] && [ -z "${token[@@PATCH:$key@@]:-}" ] && token["@@PATCH:$key@@"]="$value"
     [ "$kind" = record ] && [ -z "${token[@@RECORD:$key@@]:-}" ] && token["@@RECORD:$key@@"]="$value"
-  done < <(plain_file read "$numbers" "$data_most" 2> /dev/null)
+  done < <({ plain_file read "$numbers" "$data_most" 2> /dev/null; echo; } | tac)
   local sed_args=()
   for key in "${!token[@]}"; do sed_args+=(-e "s/$key/${token[$key]}/g"); done
   for patch in ${batch_patches[$name]}; do
@@ -1311,9 +1312,10 @@ apply_batch() {
         fi
       fi
     fi
-    local changed_file target found
-    while IFS= read -r changed_file; do
-      [ -n "$changed_file" ] || continue
+    local was changed_file target found
+    while IFS=$'\t' read -r _ was changed_file; do
+      [ -n "$was" ] || continue
+      changed_file="${changed_file:-$was}"
       target="$changed_file"
       for key in "${!token[@]}"; do target="${target//$key/${token[$key]}}"; done
       if [ "$target" != "$changed_file" ]; then
@@ -1321,7 +1323,7 @@ apply_batch() {
       fi
       grep -qI '@@\(PATCH\|RECORD\):' "$trial/$target" 2> /dev/null || continue
       sed -i "${sed_args[@]}" "$trial/$target"
-      found=$(grep -o '@@\(PATCH\|RECORD\):[a-z0-9-]*@@' "$trial/$target" | grep -vxF -f <(git -C "$trial" show "HEAD:$changed_file" 2> /dev/null | grep -o '@@\(PATCH\|RECORD\):[a-z0-9-]*@@') | head -n 1)
+      found=$(grep -o '@@\(PATCH\|RECORD\):[a-z0-9-]*@@' "$trial/$target" | grep -vxF -f <(git -C "$trial" show "HEAD:$was" 2> /dev/null | grep -o '@@\(PATCH\|RECORD\):[a-z0-9-]*@@') | head -n 1)
       if [ -n "$found" ]; then
         git -C "$trial" reset -q --hard "$start"
         git -C "$trial" clean -qfd
@@ -1329,7 +1331,7 @@ apply_batch() {
         return 1
       fi
       git -C "$trial" add -- "$target"
-    done < <(git -C "$trial" diff --cached --name-only --diff-filter=AM)
+    done < <(git -C "$trial" diff --cached --name-status -M --diff-filter=AMR)
     number=${token[@@PATCH:$patch@@]}
     if git -C "$trial" diff --cached --quiet; then
       git -C "$trial" reset -q --hard "$start"
@@ -1382,15 +1384,16 @@ keep_numbers() {
   local line
   mkdir -p "$data" 2> /dev/null || return 0
   while IFS= read -r line; do
-    [ -n "$line" ] && ! plain_file read "$numbers" "$data_most" 2> /dev/null | grep -qxF -- "$line" && { plain_file add "$numbers" "$line" 2> /dev/null; told "$numbers" || return 0; }
+    [ -n "$line" ] && [ "$(plain_file read "$numbers" "$data_most" 2> /dev/null | grep -F -- "${line%$'\t'*}"$'\t' | awk -F'\t' -v name="${line%%$'\t'*}" '$1 == name' | tail -n 1)" != "$line" ] && { plain_file add "$numbers" "$line" 2> /dev/null; told "$numbers" || return 0; }
   done <<< "$job_numbers"
 }
 
 forget_numbers() {
-  local kept
+  local kept gone number='s|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*|\1|p'
+  gone=$(git diff --name-only --no-renames --diff-filter=D "$job_from" HEAD -- docs/decisions | sed -n "$number" | grep -vxF -f <(git ls-files docs/decisions | sed -n "$number") | tr '\n' ' ')
   kept=$(plain_file read "$numbers" "$data_most" 2> /dev/null)
   told "$numbers" || return 0
-  kept=$(awk -F'\t' -v first="$job_first" -v last="$job_last" '$0 != "" && !(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' <<< "$kept") || return 0
+  kept=$(awk -F'\t' -v first="$job_first" -v last="$job_last" -v gone=" $gone" '$0 != "" && !($2 == "record" && index(gone, " " $3 " ")) && !(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' <<< "$kept") || return 0
   plain_file whole "$numbers" "$kept" 2> /dev/null
   told "$numbers" || true
 }
@@ -1570,6 +1573,7 @@ resume() {
   finish_job "$(date +%s)" '"batches":0,"builtOn":0,"leftOut":0,"resumed":true,'
   local went=$?
   load_batches > /dev/null
+  order_batches
   tell_hub
   clean_up
   finished=yes
@@ -1654,7 +1658,7 @@ try_waiting() {
     return 1
   fi
   local kept_out
-  changed=$(git diff --name-only "$before" "$tip")
+  changed=$(git diff --name-only --no-renames "$before" "$tip")
   kept_out=$(git diff --name-only --no-renames --diff-filter=A "$before" "$tip" | sed 's|^|./|' | git check-ignore --no-index --stdin 2> /dev/null | head -n 5 | tr '\n' ' ')
   if [ -n "$kept_out" ]; then
     say "Nothing was changed: these patches add a file that .gitignore keeps out of git, which would write over your own copy of it: $(cat -v <<< "${kept_out% }")"
@@ -1705,7 +1709,7 @@ mend_tests() {
     went=$?
     if [ "$went" -eq 0 ]; then
       say "  That passes. Testing everything that changed once more, now that it's in:"
-      run_suites "$trial" "$(git -C "$trial" diff --name-only "$before" HEAD)"
+      run_suites "$trial" "$(git -C "$trial" diff --name-only --no-renames "$before" HEAD)"
       went=$?
     fi
     [ "$went" -eq 1 ] || return "$went"
@@ -1751,6 +1755,9 @@ apply() {
       waiting) todo+=("$name") ;;
     esac
   done
+  for name in "${batches[@]:-}"; do
+    [ -n "$name" ] && [ -n "${batch_why[$name]:-}" ] && [ "$(batch_state "$name")" != applied ] && part_in+=("$name: ${batch_why[$name]}.")
+  done
   if [ ${#todo[@]} -eq 0 ] && [ ${#part_in[@]} -eq 0 ]; then
     say "Nothing is waiting."
     clean_up
@@ -1781,7 +1788,7 @@ apply() {
     fi
     if [ "$went" -eq 0 ]; then
       tip=$(git -C "$trial" rev-parse HEAD)
-      changed=$(git diff --name-only "$before" "$tip")
+      changed=$(git diff --name-only --no-renames "$before" "$tip")
       break
     fi
     if [ "$went" -eq 2 ]; then
@@ -1952,6 +1959,7 @@ undo() {
   finish_job "$started" ""
   local went=$?
   load_batches > /dev/null
+  order_batches
   tell_hub
   clean_up
   return "$went"

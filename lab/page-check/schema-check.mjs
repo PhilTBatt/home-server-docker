@@ -23,5 +23,6 @@ async function makeRoute(repo) {
 export async function checkEnvelope(repo, envelope) {
   route ??= await makeRoute(repo);
   const reply = await route.inject({ method: "POST", url: "/check", payload: envelope });
-  return reply.json().problems;
+  const said = reply.json();
+  return said.problems ?? [`the hub would answer ${reply.statusCode}: ${said.message}`];
 }

@@ -14,6 +14,14 @@ setting() {
 
 not_shown="What it says now isn't shown, since a line with two settings stuck together can hold a key."
 
+wrong_value() {
+  if [ ${#2} -gt 20 ] || [[ "$2" == *=* ]]; then
+    echo "$1 in ears/.env must be $3. $not_shown" >&2
+  else
+    echo "$1 is $2 in ears/.env, but it must be $3." >&2
+  fi
+}
+
 card_of() {
   local dir=${SOUND_DIR:-/dev/snd} name target control number
   name=$(setting "$1" "$2")
@@ -63,7 +71,7 @@ mic_channel() {
     return 0
   fi
   if [[ ! "$channel" =~ ^(0|[1-9][0-9]?)$ ]]; then
-    echo "EARS_MIC_CHANNEL is $channel in ears/.env, but it must be all, or one channel's number counting from 0, like 1." >&2
+    wrong_value EARS_MIC_CHANNEL "$channel" "all, or one channel's number counting from 0, like 1"
     return 1
   fi
   count=$(card_channels "$1") || return 1
@@ -99,7 +107,7 @@ voice_owner() {
   owner=$(setting EARS_VOICE_OWNER)
   owner=${owner:-voiceprint}
   if [[ ! "$owner" =~ ^[a-z0-9-]{1,20}$ ]]; then
-    echo "EARS_VOICE_OWNER is $owner in ears/.env, but it must be the name of a voiceprint, 1 to 20 of a to z, 0 to 9 and -." >&2
+    wrong_value EARS_VOICE_OWNER "$owner" "the name of a voiceprint, 1 to 20 of a to z, 0 to 9 and -"
     return 1
   fi
   printf '%s' "$owner"
@@ -1079,7 +1087,7 @@ if [ "$1" = start ]; then
     threshold=$(setting EARS_WAKE_THRESHOLD)
     threshold=${threshold:-0.5}
     if [[ ! "$threshold" =~ ^0\.[0-9]{1,3}$ ]] || [[ "$threshold" =~ ^0\.0+$ ]]; then
-      echo "EARS_WAKE_THRESHOLD is $threshold in ears/.env, but it must be a number above 0 and below 1, with up to 3 decimal places, like 0.5 or 0.65." >&2
+      wrong_value EARS_WAKE_THRESHOLD "$threshold" "a number above 0 and below 1, with up to 3 decimal places, like 0.5 or 0.65"
       exit 1
     fi
     export WAKE_THRESHOLD="$threshold"
@@ -1087,7 +1095,7 @@ if [ "$1" = start ]; then
     with_card="Whisper, and openWakeWord at threshold $threshold"
     without_card=", Whisper and openWakeWord at threshold $threshold"
   elif [ -n "$wake" ] && [ "$wake" != off ]; then
-    echo "EARS_WAKE is $wake in ears/.env, but it must be on or off." >&2
+    wrong_value EARS_WAKE "$wake" "on or off"
     exit 1
   fi
   voice=$(setting EARS_VOICE_ID)
@@ -1102,13 +1110,13 @@ if [ "$1" = start ]; then
     with_card="$with_card, with your voiceprint"
     without_card="$without_card, with your voiceprint"
   elif [ -n "$voice" ] && [ "$voice" != off ]; then
-    echo "EARS_VOICE_ID is $voice in ears/.env, but it must be off, observe or require." >&2
+    wrong_value EARS_VOICE_ID "$voice" "off, observe or require"
     exit 1
   fi
   night=$(setting EARS_NIGHT_VOICE)
   if [ -n "$night" ] && [ "$night" != off ]; then
     if [[ ! "$night" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || [ "${night%-*}" = "${night#*-}" ]; then
-      echo "EARS_NIGHT_VOICE is $night in ears/.env, but it must be off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00." >&2
+      wrong_value EARS_NIGHT_VOICE "$night" "off, or the night's hours on a 24-hour clock in London time, from-to, like 23:00-07:00"
       exit 1
     fi
     if [ "$voice" != observe ] && [ "$voice" != require ]; then
