@@ -30,7 +30,7 @@ test("the page shows this week's total, last week's, a bar per game with last we
   assert.deepEqual(view.bars[7], { label: "30 Nov", minutes: "3 h 10", pct: 100, now: true });
   assert.equal(view.bars[0].minutes, "");
   assert.match(view.playing, /^Playing Test Racer now, since \d\d:\d\d$/);
-  assert.equal(view.check, "Steam's own two-week minutes agree.");
+  assert.equal(view.check, "", "Steam's count is only worth a line when it differs");
   assert.equal(playTimeShown({ ...fromTheApi, check: [{ id: "440", name: "Test Fortress", ours: 60, steam: 155 }] }).check, "Steam counts 2 h 35 of Test Fortress in two weeks; the hub saw 1 h.");
   assert.equal(playTimeShown({ ...fromTheApi, week: { ...fromTheApi.week, games: [] } }).empty, true);
 });
