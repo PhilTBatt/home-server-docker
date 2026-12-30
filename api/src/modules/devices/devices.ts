@@ -116,9 +116,11 @@ export function devicesPage(state: TrackState, names: Names, read: ScoutRead | n
   const online = new Set(fresh && read !== null ? seenNow(read).map((entry) => entry.mac) : []);
   const today = londonTime(new Date(now)).day;
   const days = Array.from({ length: shownDays }, (_, i) => dayBefore(today, shownDays - 1 - i));
+  const newestAt = new Map<string, string>();
+  for (const { ip, lastSeen } of state.devices) if (lastSeen > (newestAt.get(ip) ?? "")) newestAt.set(ip, lastSeen);
   const view = (device: Tracked): DeviceView => {
     const own = names[device.id];
-    const hint = hints.get(device.ip);
+    const hint = device.lastSeen === newestAt.get(device.ip) ? hints.get(device.ip) : undefined;
     return {
       id: device.id,
       name: own?.name ?? ((guest ? hint?.guestName : hint?.name) || unnamed),

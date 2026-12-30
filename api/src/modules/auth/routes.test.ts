@@ -493,6 +493,22 @@ test("a log-out that can't be saved is a 500 and the device stays listed, for on
   assert.notEqual(await sessions.keyOf(laptop.value), null);
 });
 
+test("logging out when the login can't be ended on the hub is a 500 that says so, never logged out, and this browser's cookies are still cleared", async () => {
+  const disk = { failing: false };
+  const { app, sessions } = await buildWithSessions({ disk });
+  const phone = await sessionLogin(app);
+  disk.failing = true;
+  const response = await app.inject({ method: "POST", url: "/auth/logout", headers: https, cookies: { hub_session: phone.value } });
+  assert.equal(response.statusCode, 500);
+  assert.match(response.json().error, /couldn't be saved/);
+  const setCookies = ([] as string[]).concat(response.headers["set-cookie"] ?? []);
+  for (const name of ["hub_session", "hub_token"]) assert.ok(setCookies.some((line) => line.startsWith(`${name}=;`) && line.includes("Expires=Thu, 01 Jan 1970")), name);
+  assert.equal((await sessions.list(null)).length, 1, "it's still listed, so it can be ended from another device");
+  disk.failing = false;
+  const again = await app.inject({ method: "POST", url: "/auth/logout", headers: https, cookies: { hub_session: phone.value } });
+  assert.deepEqual([again.statusCode, again.json(), (await sessions.list(null)).length], [200, { status: "logged out" }, 0]);
+});
+
 test("a login or logout body up to its small limit works as before, and one byte more is a 413 before it's read as JSON, so no token is checked or counted", async () => {
   const counted: string[] = [];
   const app = Fastify();

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,6 +54,17 @@ test("while a request waits for the runner, another is refused", async () => {
   assert.deepEqual(await kept.request("pull-images", new Date()), { refused: "A chore is already waiting for the runner to pick it up", status: 409 });
   assert.ok(logs.some((line) => line.message === "chore refused: one is waiting for the runner"));
   assert.deepEqual((await kept.result("0123456789abcdef"))?.state, "waiting");
+});
+
+test("two chores asked for at the same moment, by one part of the hub or two, leave one request, and the other is told at once that one is waiting", async () => {
+  const dir = await folder();
+  const { kept } = setUp(dir);
+  const images = createChores({ dir: `${dir}/`, jobs: (job) => job === "image-digests", makeId: () => "00000000000000bb" });
+  const waiting = { refused: "A chore is already waiting for the runner to pick it up", status: 409 };
+  const [first, ...rest] = await Promise.all([kept.request("rebuild-api", new Date()), kept.request("rebuild-api", new Date()), images.request("image-digests", new Date())]);
+  assert.equal("id" in first && first.id, "0123456789abcdef");
+  assert.deepEqual(rest, [waiting, waiting]);
+  assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
 });
 
 test("a request the runner never picks up is removed after 2 minutes, says why, and lets the next through", async () => {
@@ -289,6 +300,20 @@ test("a request is only called dropped when it really was removed, and a result 
   await utimes(join(dir, "other", "keep.job"), old, old);
   assert.equal(await chores.result("../other/keep"), null);
   assert.deepEqual(await readdir(join(dir, "other")), ["keep.job"], "a made-up id can't reach a file outside the requests folder");
+});
+
+test("a chore the runner has just taken, before it writes that it's running, still counts as waiting, and only one still gone after its two minutes is unknown", async () => {
+  const dir = await folder();
+  const chores = createChores({ dir, makeId: () => "0123456789abcdef" });
+  const asked = new Date();
+  await chores.request("run-tests", asked);
+  await rename(join(dir, "requests", "0123456789abcdef.job"), join(dir, "results", ".request-0123456789abcdef"));
+  assert.equal((await chores.result("0123456789abcdef", new Date(asked.getTime() + 2_000)))?.state, "waiting");
+  await writeFile(join(dir, "results", "0123456789abcdef.json"), JSON.stringify({ id: "0123456789abcdef", job: "run-tests", state: "running", startedAt: "2026-11-27T11:50:00Z", limitSeconds: 2400 }));
+  assert.equal((await chores.result("0123456789abcdef", new Date(asked.getTime() + 4_000)))?.state, "running");
+  await rename(join(dir, "results", "0123456789abcdef.json"), join(dir, "lost.json"));
+  assert.equal(await chores.result("0123456789abcdef", new Date(asked.getTime() + pickUpMs + 60_000)), null);
+  assert.equal(await chores.result("fedcba9876543210", asked), null, "one nobody asked for is still unknown at once");
 });
 
 test("while paused every request is refused before anything is written, and once it's lifted they go again", async () => {

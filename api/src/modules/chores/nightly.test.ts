@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { createChores, type ChoreResult } from "./chores.js";
+import { createChores, pauseChoresWith, type ChoreResult } from "./chores.js";
 import { createNightly, createNightlyStore, failedSuites, nightlyNotification, readNightlyAt, readRun, suiteNames, waitingMostMs, type NightlyRun, type NightlyStore } from "./nightly.js";
 import { nightlyOff, nightlyRoutes } from "./nightly-routes.js";
 import type { Notification } from "../notify/notifier.js";
@@ -36,7 +36,7 @@ function memoryStore(start: NightlyRun | "missing" | null = "missing"): NightlyS
   };
 }
 
-async function setUp(options: { store?: NightlyStore & { saved: NightlyRun[] }; sendFails?: () => boolean } = {}) {
+async function setUp(options: { store?: NightlyStore & { saved: NightlyRun[] }; sendFails?: () => boolean; at?: number } = {}) {
   const dir = await folder();
   const ids = ["0123456789abcdef", "fedcba9876543210", "00000000000000aa"];
   const chores = createChores({ dir, makeId: () => ids.shift() ?? "ffffffffffffffff" });
@@ -44,7 +44,7 @@ async function setUp(options: { store?: NightlyStore & { saved: NightlyRun[] }; 
   const sent: Notification[] = [];
   const logs: { message: string; fields: Record<string, unknown> }[] = [];
   const nightly = createNightly({
-    settings: { on: true, at: 4 * 60 },
+    settings: { on: true, at: options.at ?? 4 * 60 },
     chores,
     store,
     send: async (notification) => {
@@ -176,6 +176,53 @@ test("once the other chore is done within the hour, the tests are asked for", as
   await unlink(join(dir, "requests", "aaaaaaaaaaaaaaaa.job"));
   await nightly.tick(new Date("2026-11-30T04:20:00.000Z"));
   assert.deepEqual([nightly.view(at0400).state, await readdir(join(dir, "requests")), sent], ["waiting", ["0123456789abcdef.job"], []]);
+});
+
+test("a night the hub was locked down is missed as that, never as another chore running, and still says so after a restart", async () => {
+  let down = true;
+  const { nightly, sent, logs, store } = await setUp({ sendFails: () => down });
+  pauseChoresWith(() => true);
+  try {
+    await nightly.tick(at0400);
+    await nightly.tick(new Date("2026-11-30T05:00:10.000Z"));
+  } finally {
+    pauseChoresWith(undefined);
+  }
+  assert.deepEqual([nightly.view(at0400).state, nightly.view(at0400).missed, sent], ["missed", null, []]);
+  assert.ok(logs.some((line) => line.message === "the nightly tests wait: the hub is locked down"));
+  assert.ok(!logs.some((line) => line.message.includes("another chore")));
+  const kept = readRun(JSON.stringify(store.saved.at(-1)));
+  const again = await setUp({ store: memoryStore(kept) });
+  await again.nightly.tick(new Date("2026-11-30T09:00:00.000Z"));
+  assert.deepEqual(again.sent, [{ title: "Home Hub: last night's tests didn't run", message: "The tests didn't run: the hub was locked down.", tags: "test_tube" }]);
+  down = false;
+  await nightly.tick(new Date("2026-11-30T09:00:00.000Z"));
+  assert.deepEqual(sent, again.sent);
+});
+
+test("a start time late in the evening keeps its whole hour past midnight, as the same night, and is missed if the runner's still busy then", async () => {
+  const late = new Date("2026-11-30T23:30:10.000Z");
+  const busy = async (dir: string) => {
+    await writeFile(join(dir, "requests", "aaaaaaaaaaaaaaaa.job"), "rebuild-api\n");
+    await utimes(join(dir, "requests", "aaaaaaaaaaaaaaaa.job"), late, late);
+  };
+  const missed = await setUp({ at: 23 * 60 + 30 });
+  await busy(missed.dir);
+  await missed.nightly.tick(late);
+  await writeFile(join(missed.dir, "results", "bbbbbbbbbbbbbbbb.json"), JSON.stringify({ id: "bbbbbbbbbbbbbbbb", job: "rebuild-api", state: "running", startedAt: "2026-11-30T23:30:00Z", limitSeconds: 7200 }));
+  await missed.nightly.tick(new Date("2026-12-01T00:20:00.000Z"));
+  assert.deepEqual([missed.nightly.view(late).state, missed.sent], ["none", []]);
+  const over = new Date("2026-12-01T00:30:10.000Z");
+  await missed.nightly.tick(over);
+  assert.deepEqual([missed.nightly.view(over).day, missed.nightly.view(over).fresh, missed.nightly.view(over).missed, missed.sent.length], ["2026-11-30", true, "busy", 1]);
+  await missed.nightly.tick(new Date("2026-12-01T04:00:00.000Z"));
+  assert.equal(missed.sent.length, 1);
+  const asked = await setUp({ at: 23 * 60 + 30 });
+  await busy(asked.dir);
+  await asked.nightly.tick(late);
+  await unlink(join(asked.dir, "requests", "aaaaaaaaaaaaaaaa.job"));
+  await asked.nightly.tick(new Date("2026-12-01T00:10:00.000Z"));
+  assert.deepEqual([asked.nightly.view(over).day, await readdir(join(asked.dir, "requests"))], ["2026-11-30", ["0123456789abcdef.job"]]);
 });
 
 test("a run that goes past its limit is missed as stopped, and a result that disappears is missed as lost", async () => {

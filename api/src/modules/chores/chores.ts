@@ -39,6 +39,7 @@ export function choreJobFor(sessions: boolean, switches = false): (job: string) 
 }
 export const pickUpMs = 2 * 60 * 1000;
 export const runningSlackMs = 2 * 60 * 1000;
+const takenMs = 10 * 1000;
 export const outputMostBytes = 4_000;
 
 export type ChoreState = "waiting" | "running" | "done" | "refused" | "dropped";
@@ -136,6 +137,8 @@ export function outputLines(text: string): string[] {
 }
 
 const droppedByDir = new Map<string, Map<string, string>>();
+const askedByDir = new Map<string, Map<string, number>>();
+const turnByDir = new Map<string, Promise<unknown>>();
 
 export function createChores(options: { dir: string; jobs?: (job: string) => boolean; apply?: boolean; makeId?: () => string; log?: ChoreLog }): Chores {
   const requests = join(options.dir, "requests");
@@ -145,7 +148,15 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
   const dir = resolve(options.dir);
   const dropped = droppedByDir.get(dir) ?? new Map<string, string>();
   droppedByDir.set(dir, dropped);
+  const asked = askedByDir.get(dir) ?? new Map<string, number>();
+  askedByDir.set(dir, asked);
   const { log } = options;
+
+  function inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const mine = (turnByDir.get(dir) ?? Promise.resolve()).then(run, run);
+    turnByDir.set(dir, mine.catch(() => undefined));
+    return mine;
+  }
 
   async function stillWaiting(id: string, now: Date): Promise<boolean> {
     const path = join(requests, `${id}.job`);
@@ -204,13 +215,14 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
       log?.warn?.({ job }, "a chore request couldn't be written");
       return { refused: "Couldn't write the request: is chores/requests there and mounted?", status: 500 };
     }
+    asked.set(id, now.getTime());
     log?.info?.({ id, job }, "chore requested");
     return { id, job, requestedAt: now.toISOString() };
   }
 
   return {
-    request: (job, now) => queue(job, isJob(job) ? [] : null, now),
-    apply: (changes, now) => queue(applyJob, options.apply === true ? applyLines(changes) : null, now),
+    request: (job, now) => inTurn(() => queue(job, isJob(job) ? [] : null, now)),
+    apply: (changes, now) => inTurn(() => queue(applyJob, options.apply === true ? applyLines(changes) : null, now)),
     async latest(job) {
       const names = (await readdir(results).catch(() => [] as string[])).filter((name) => /^[0-9a-f]{16}\.json$/.test(name));
       let best: Omit<ChoreResult, "output"> | null = null;
@@ -237,7 +249,8 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
       if (await stillWaiting(id, now)) return { ...empty, id, state: "waiting" };
       const why = dropped.get(id);
       if (why !== undefined) return { ...empty, id, state: "dropped", why };
-      return null;
+      const askedAt = asked.get(id);
+      return askedAt !== undefined && now.getTime() - askedAt < pickUpMs + takenMs ? { ...empty, id, state: "waiting" } : null;
     },
   };
 }

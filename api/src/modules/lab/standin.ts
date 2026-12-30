@@ -27,11 +27,12 @@ export function serveStandin(options: { now?: () => Date } = {}): { server: Serv
       if (size <= standinBodyMost) chunks.push(chunk);
     });
     request.on("end", () => {
-      const url = new URL(request.url ?? "/", "http://lab-standin.invalid");
+      const url = URL.parse(request.url ?? "/", "http://lab-standin.invalid");
       const send = (status: number, text: string, type: string) => {
         response.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(text) });
         response.end(request.method === "HEAD" ? undefined : text);
       };
+      if (url === null) return send(400, "{}", "application/json");
       if (request.method === "GET" && url.pathname === countsPath) return send(200, JSON.stringify(counts), "application/json");
       if (size > standinBodyMost) return send(413, "{}", "application/json");
       const header = request.headers[labTargetHeader];

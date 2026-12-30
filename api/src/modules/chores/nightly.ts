@@ -3,7 +3,7 @@ import { dayBefore } from "../events/feed.js";
 import { codeSuites, readSuites } from "../wall/code.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import type { Notification } from "../notify/notifier.js";
-import { pickUpMs, runningSlackMs, type ChoreResult, type Chores } from "./chores.js";
+import { choresLockedWhy, pickUpMs, runningSlackMs, type ChoreResult, type Chores } from "./chores.js";
 import type { NightlySettings } from "./nightly-settings.js";
 
 export { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./nightly-settings.js";
@@ -11,6 +11,7 @@ export { defaultNightlyAt, readNightlyAt, type NightlySettings } from "./nightly
 export const nightlyJob = "run-tests";
 export const nightlyTickMs = 30_000;
 export const startWindowMinutes = 60;
+const dayMinutes = 24 * 60;
 export const waitingMostMs = pickUpMs + runningSlackMs;
 export const nightlyStates = ["waiting", "running", "passed", "failed", "missed"] as const;
 export const missedWhys = ["busy", "runner", "refused", "unwritten", "stopped", "lost"] as const;
@@ -102,7 +103,7 @@ export function nightlyNotification(run: NightlyRun): Notification | null {
     const what = run.failed.length > 0 ? `${suiteNames(run.failed)} failed${run.timedOut ? ", out of time" : ""}.` : run.timedOut ? "The tests ran out of time." : "The tests didn't pass.";
     return { title: "Home Hub: last night's tests failed", message: `${what} The code page and get_nightly_tests have the counts.`, tags: "test_tube" };
   }
-  if (run.state === "missed" && run.missed !== null) return { title: "Home Hub: last night's tests didn't run", message: `The tests didn't run: ${missedWords[run.missed]}.`, tags: "test_tube" };
+  if (run.state === "missed") return { title: "Home Hub: last night's tests didn't run", message: `The tests didn't run: ${run.missed === null ? "the hub was locked down" : missedWords[run.missed]}.`, tags: "test_tube" };
   return null;
 }
 
@@ -110,6 +111,7 @@ export function createNightly(options: { settings: NightlySettings; chores: Chor
   const { settings, chores, store, send, log } = options;
   let run: NightlyRun | null = null;
   let busyDay: string | null = null;
+  let locked = false;
   let ticking = false;
 
   const keep = async (next: NightlyRun) => {
@@ -173,8 +175,10 @@ export function createNightly(options: { settings: NightlySettings; chores: Chor
       return;
     }
     if (asked.status === 409) {
-      if (busyDay !== day) log?.info?.({ nightly: { day } }, "the nightly tests wait: another chore is going");
+      const lockedNow = asked.refused === choresLockedWhy;
+      if (busyDay !== day || locked !== lockedNow) log?.info?.({ nightly: { day } }, lockedNow ? "the nightly tests wait: the hub is locked down" : "the nightly tests wait: another chore is going");
       busyDay = day;
+      locked = lockedNow;
       return;
     }
     await end(fresh, { state: "missed", missed: "unwritten" }, now);
@@ -198,18 +202,17 @@ export function createNightly(options: { settings: NightlySettings; chores: Chor
       try {
         if (run !== null && !finished.includes(run.state)) await follow(run, now);
         if (run !== null) await tell(run);
-        const london = londonNow(now);
-        if (run !== null && run.day === london.day) return;
-        if (london.minutes < settings.at) return;
-        if (london.minutes >= settings.at + startWindowMinutes) {
-          if (busyDay === london.day) {
+        const day = expectedDay(now);
+        if (run !== null && run.day === day) return;
+        if ((londonNow(now).minutes - settings.at + dayMinutes) % dayMinutes >= startWindowMinutes) {
+          if (busyDay === day) {
             busyDay = null;
-            await end({ day: london.day, id: null, state: "missed", askedAt: now.toISOString(), endedAt: null, failed: [], timedOut: false, missed: "busy", told: false }, {}, now);
+            await end({ day, id: null, state: "missed", askedAt: now.toISOString(), endedAt: null, failed: [], timedOut: false, missed: locked ? null : "busy", told: false }, {}, now);
             if (run !== null) await tell(run);
           }
           return;
         }
-        await start(london.day, now);
+        await start(day, now);
       } finally {
         ticking = false;
       }

@@ -48,6 +48,14 @@ test("a patch that didn't apply, a failed pull, a refused night, loose files and
   assert.equal(needsFor({ ...files, nights: [many] }).length, mostNeeds, "at most twelve");
 });
 
+test("a host test that stopped before counting anything says it didn't finish, never that nought failed", () => {
+  const hostTests = [{ name: "runner.test.sh", ok: false, passed: 40, failed: 3, seconds: 12 }, { name: "scout.test.sh", ok: false, passed: 0, failed: 0, seconds: 900 }, { name: "lab-try.test.sh", ok: true, passed: 40, failed: 0, seconds: 12 }];
+  assert.deepEqual(needsFor({ ...files, tries: [{ ...latestTry, patches: [], suites: [], hostTests, pages: { ran: false, why: "no-chrome", pages: 0, shots: 0, cspErrors: 0, scriptErrors: 0 } }], nights: [] }), [
+    { kind: "host-test-failed", ref: "runner.test.sh", words: "runner.test.sh failed 3 in the lab." },
+    { kind: "host-test-failed", ref: "scout.test.sh", words: "scout.test.sh didn't finish in the lab." },
+  ]);
+});
+
 test("the night's counts only take what started in the window, and with nothing from the lab they're all nought", () => {
   const window = sleptWindow(new Date(at));
   assert.deepEqual(sleptOf(files, window, 6), { ...window, tries: 1, patchesTested: 2, patchesApplied: 2, suites: 2, suitesPassed: 1, nights: 1, tasks: 2, patchesMade: 1, needsYou: 6 });

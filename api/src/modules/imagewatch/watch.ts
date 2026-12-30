@@ -38,6 +38,7 @@ export const watchWhys = {
   notRunning: "Not running",
   notChecked: "Not checked yet",
   unknownService: "That container isn't on the update watch's list",
+  noneRead: "None of the registries could be read, so the check tries again in half an hour",
   nothingNewer: "Nothing newer is known for that container: the daily check says when there is",
 } as const;
 
@@ -188,6 +189,11 @@ export function createImageWatch(options: { chores: Chores; registry: Registry; 
         fails += 1;
         state.why[image.service] = error instanceof RegistryFailed ? error.message : "couldn't read the registry";
       }
+    }
+    if (fails === asks) {
+      await save(state);
+      log("warn", { asked: asks, failed: fails }, "none of the registries could be read");
+      return failed(now, watchWhys.noneRead);
     }
     state.checkedAt = now.toISOString();
     const fresh = watchedImages
