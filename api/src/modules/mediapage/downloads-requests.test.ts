@@ -260,12 +260,16 @@ test("every way qBittorrent and Seerr can fail is said in fixed words of at most
 
 test("a source that doesn't answer is given up on after 5 seconds", async (t) => {
   assert.equal(mediaCallMs, 5_000);
+  const limits: number[] = [];
+  const limitOf = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => (limits.push(ms), limitOf(ms / 25)));
   const { url } = await standIn(t, () => undefined);
   const started = Date.now();
   const [qbit, seerrWhy] = await Promise.all([readQbit({ url, key }).then(() => "", (e: Error) => e.message), readSeerrRequests({ url, key }).then(() => "", (e: Error) => e.message)]);
   assert.deepEqual([qbit, seerrWhy], [qbitWhys[8], seerrWhys[8]]);
   const took = Date.now() - started;
-  assert.ok(took >= 4_900 && took < 7_000, String(took));
+  assert.ok(took >= 190 && took < 3_000, String(took));
+  assert.ok(limits.length >= 2 && limits.every((ms) => ms === 5_000), `each is given 5 seconds: ${limits}`);
 });
 
 test("every call goes through the passed fetcher with redirects refused and a time limit", async () => {

@@ -239,13 +239,17 @@ test("the fetcher given is used, and every call carries redirect error and a 5 s
 });
 
 test("a Jellyfin that doesn't answer is given up on after 5 seconds, for the read and the poster", async (t) => {
+  const limits: number[] = [];
+  const limitOf = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => (limits.push(ms), limitOf(ms / 25)));
   const { url } = await standIn(t, () => undefined);
   const started = Date.now();
   const [read, poster] = await Promise.all([why(readJellyfin({ url, key })), why(jellyfinPoster({ url, key, itemId: filmId }))]);
   assert.equal(read, "Jellyfin didn't answer within 5 seconds");
   assert.equal(poster, "Jellyfin didn't answer within 5 seconds");
   const took = Date.now() - started;
-  assert.ok(took >= 4900 && took < 8000, `took ${took} ms`);
+  assert.ok(took >= 190 && took < 3_000, `took ${took} ms`);
+  assert.ok(limits.length >= 2 && limits.every((ms) => ms === 5_000), `each is given 5 seconds: ${limits}`);
 });
 
 test("a poster is fetched as the item's Primary image, sized for the wall, with the key in the header only", async (t) => {

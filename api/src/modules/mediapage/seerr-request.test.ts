@@ -185,10 +185,14 @@ test("a request that's redirected isn't followed, and an unreachable Seerr is a 
 });
 
 test("a Seerr that never answers times out after 5 seconds: a search throws, a request says it may or may not have gone in", async (t) => {
+  const limits: number[] = [];
+  const limitOf = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => (limits.push(ms), limitOf(ms / 25)));
   const { url } = await standIn(t, () => undefined);
   const started = Date.now();
   const [search, request] = await Promise.all([searchSeerr({ url, key, query: "Northern Lights" }).then(() => null, (error: unknown) => error), requestSeerr({ url, key, mediaId: 101, kind: "series" })]);
-  assert.ok(Date.now() - started >= 4_900);
+  assert.ok(Date.now() - started >= 190);
+  assert.ok(limits.length >= 2 && limits.every((ms) => ms === 5_000), `each is given 5 seconds: ${limits}`);
   assert.ok(search instanceof SourceFailed);
   assert.equal(search.message, "Seerr didn't answer within 5 seconds");
   assert.deepEqual(request, { ok: false, why: requestWhys.timeout });

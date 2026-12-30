@@ -104,9 +104,14 @@ test("the last thing that fits, saved again, isn't told there's no room, and one
   const drawer = createDrawer({ file: join(dir, "parts.json") });
   await drawer.add({ name: "LED", code: "ABC" }, at, "0000000a");
   await drawer.count("0000000a", 2, at);
-  for (let index = 1; index < mostParts; index++) await drawer.add({ name: "LED" }, at);
-  await assert.rejects(drawer.add({ name: "One more" }, at, "0000000b"), PartsFull);
-  assert.deepEqual([(await drawer.add({ name: "LED", code: "abc", count: 5 }, new Date(at.getTime() + 1000), "0000000a")).added, (await drawer.view()).kinds], [at.toISOString(), mostParts]);
+  await drawer.add({ name: "LED" }, at);
+  const { parts } = JSON.parse(await readFile(join(dir, "parts.json"), "utf8")) as { parts: { id: string }[] };
+  const [other] = parts.filter((part) => part.id !== "0000000a");
+  await writeFile(join(dir, "parts.json"), JSON.stringify({ parts: [...parts, ...Array.from({ length: mostParts - 3 }, (_, index) => ({ ...other, id: `1${String(index).padStart(7, "0")}` }))] }));
+  const full = createDrawer({ file: join(dir, "parts.json") });
+  await full.add({ name: "LED" }, at);
+  await assert.rejects(full.add({ name: "One more" }, at, "0000000b"), PartsFull);
+  assert.deepEqual([(await full.add({ name: "LED", code: "abc", count: 5 }, new Date(at.getTime() + 1000), "0000000a")).added, (await full.view()).kinds], [at.toISOString(), mostParts]);
   const stock = createStock({ file: join(dir, "filament.json"), now: () => at.getTime() });
   await stock.load();
   await stock.add(white, "0000000a");

@@ -78,7 +78,7 @@ test("taking a file off the printer again is one DELE on the same checked connec
 test("the real runner starts the program with no shell and a bare environment, hands it the settings on its input only, and stops one that runs on or says too much", async () => {
   const dir = await mkdtemp(join(tmpdir(), "pretend-curl-"));
   const script = join(dir, "curl");
-  await writeFile(script, `#!/bin/sh\nprintf '%s\\n' "$#" "$@" > "${dir}/args"\nenv > "${dir}/env"\ncat > "${dir}/input"\nif grep -q 'slow' "${dir}/input"; then sleep 30; fi\nif grep -q 'loud' "${dir}/input"; then head -c 200000 /dev/zero; fi\nif grep -q 'refuse' "${dir}/input"; then exit 67; fi\nexit 0\n`);
+  await writeFile(script, `#!/bin/sh\nprintf '%s\\n' "$#" "$@" > "${dir}/args"\nenv > "${dir}/env"\ncat > "${dir}/input"\nif grep -q 'slow' "${dir}/input"; then exec sleep 30; fi\nif grep -q 'loud' "${dir}/input"; then head -c 200000 /dev/zero; fi\nif grep -q 'refuse' "${dir}/input"; then exit 67; fi\nexit 0\n`);
   await chmod(script, 0o755);
   const run = nodeRunner(script);
   process.env.PRETEND_SECRET = "must-not-leak";
@@ -91,8 +91,10 @@ test("the real runner starts the program with no shell and a bare environment, h
   for (const secret of [rigCode, rigHost, rigSerial, "must-not-leak"]) assert.ok(!everything.includes(secret), "neither the command line nor the environment holds a secret");
   assert.match(await readFile(join(dir, "input"), "utf8"), new RegExp(`^user = "bblp:${rigCode}"$`, "m"));
   assert.deepEqual(await run(["x"], "refuse\n", { ms: 5000, mostOutput }), { code: 67, timedOut: false, tooMuch: false });
+  const from = performance.now();
   const slow = await run(["x"], "slow\n", { ms: 300, mostOutput });
   assert.deepEqual([slow.timedOut, resultOf(slow)], [true, "timed out"]);
+  assert.ok(performance.now() - from < 15_000, "stopped, not waited for until it ends by itself");
   const loud = await run(["x"], "loud\n", { ms: 5000, mostOutput: 1000 });
   assert.deepEqual([loud.tooMuch, resultOf(loud)], [true, "failed"]);
   assert.deepEqual(await nodeRunner(join(dir, "no-such-program"))(["x"], "", { ms: 1000, mostOutput }), { code: null, timedOut: false, tooMuch: false });

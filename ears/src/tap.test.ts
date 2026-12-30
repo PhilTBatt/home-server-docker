@@ -53,8 +53,12 @@ test("a tap ends itself at its time limit", { timeout: 5_000 }, async () => {
 });
 
 test("a tap stopped early cancels its time limit, so nothing keeps the process waiting", { timeout: 5_000 }, async () => {
+  const limits = () => process.getActiveResourcesInfo().filter((one) => one === "Timeout").length;
+  const before = limits();
   const tap = startTap({ by: "push", limitMs: 60_000 });
+  assert.equal(limits(), before + 1);
   await tap.stop("asked to stop");
+  assert.equal(limits(), before);
 });
 
 test("a tap that's pushed more than its limit allows keeps what fitted and ends", { timeout: 5_000 }, async () => {
@@ -429,6 +433,7 @@ test("unsure words keep the usual pause, and a look that fails or answers too la
   await stale.settle();
   await stale.quiet(8);
   assert.equal(stale.ended(), null, "the stale answer didn't shorten the new pause");
+  await stale.tap.stop("asked to stop");
   const ending = wordsTap();
   await ending.speak();
   await ending.quiet(4);
