@@ -43,26 +43,23 @@ async function appWith(env: Record<string, string>, guest = false) {
   return buildApp({ logger: false, config, modes, steam, playTime, location, github, wrapped, wrappedNow: () => now });
 }
 
-test("WRAPPED is left out unless set to on, anything else is refused, and on it makes the page private in guest mode", () => {
-  assert.equal(readConfig(fewest).wrapped, undefined);
-  assert.equal(readConfig({ ...fewest, WRAPPED: "off" }).wrapped, undefined);
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wrapped, { on: true });
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wall.privatePages, ["wrapped", "roadmap", "model", ...alwaysPrivate]);
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on", WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model", ...alwaysPrivate]);
-  assert.deepEqual(readConfig(fewest).wall.privatePages, ["roadmap", "model", ...alwaysPrivate]);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, WRAPPED: value }), { message: "Settings in api/.env with a value that isn't allowed: WRAPPED (off or on)" }, value);
+test("the year is always there and private in guest mode, and a line left for it does nothing", () => {
+  for (const value of ["on", "off", "yes", "1"]) assert.deepEqual(readConfig({ ...fewest, WRAPPED: value }), readConfig(fewest), value);
+  assert.deepEqual(readConfig(fewest).wrapped, { on: true });
+  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model", ...alwaysPrivate]);
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["wrapped", "roadmap", "model", ...alwaysPrivate]);
 });
 
-test("with WRAPPED off, GET /wrapped is a 404 that says how, the page isn't listed, and the features list leaves it out, whatever else is on", async () => {
-  const app = await appWith({ ...steamOn, ...locationOn, ...githubOn });
+test("a hub built without the year answers GET /wrapped with a 404 that says so, lists no page and leaves it out of the features", async () => {
+  const app = await buildApp({ logger: false, config: { ...readConfig({ ...fewest, ...steamOn }), wrapped: undefined } });
   const reply = await app.inject({ method: "GET", url: "/wrapped", headers: hub });
   assert.deepEqual([reply.statusCode, reply.json()], [404, wrappedOff]);
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "wrapped"));
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().wrapped, undefined);
 });
 
-test("with WRAPPED on and nothing else, the year is there with every source off and the slots still waiting", async () => {
-  const app = await appWith({ WRAPPED: "on" });
+test("with nothing else on, the year is there with every source off and the slots still waiting", async () => {
+  const app = await appWith({});
   const reply = await app.inject({ method: "GET", url: "/wrapped", headers: hub });
   assert.equal(reply.statusCode, 200);
   assert.equal(reply.headers["cache-control"], "no-store");
@@ -73,7 +70,7 @@ test("with WRAPPED on and nothing else, the year is there with every source off 
 });
 
 test("with every source on, the hub's token reads the year; places are left out unless asked for with places=on; the wall's token can't read it", async () => {
-  const app = await appWith({ WRAPPED: "on", ...steamOn, ...locationOn, ...githubOn });
+  const app = await appWith({ ...steamOn, ...locationOn, ...githubOn });
   const plain = (await app.inject({ method: "GET", url: "/wrapped", headers: hub })).json();
   assert.deepEqual(plain.places, { state: "not shared" });
   assert.ok(!JSON.stringify(plain).includes("Example Pitch"));
@@ -90,14 +87,14 @@ test("with every source on, the hub's token reads the year; places are left out 
 });
 
 test("only this year or last can be asked for, and places is on or off", async () => {
-  const app = await appWith({ WRAPPED: "on" });
+  const app = await appWith({});
   assert.equal((await app.inject({ method: "GET", url: "/wrapped?year=2025", headers: hub })).json().year, 2025);
   for (const year of ["2024", "2027", "x", "2026&year=2025"]) assert.deepEqual((await app.inject({ method: "GET", url: `/wrapped?year=${year}`, headers: hub })).json(), notYear, year);
   for (const places of ["yes", "ON", "", "on&places=on"]) assert.deepEqual((await app.inject({ method: "GET", url: `/wrapped?places=${places}`, headers: hub })).json(), notPlaces, places);
 });
 
 test("the year's page has gone from the wall: nothing opens or reads it, and GET /wrapped is as it was", async () => {
-  const app = await appWith({ WRAPPED: "on", ...steamOn, ...locationOn });
+  const app = await appWith({ ...steamOn, ...locationOn });
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("show me my year"));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "wrapped", by: "words" } })).statusCode, 404);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/wrapped", ...wall })).statusCode, 404);
@@ -105,7 +102,7 @@ test("the year's page has gone from the wall: nothing opens or reads it, and GET
 });
 
 test("in guest mode GET /wrapped?places=on leaves places out, as if not asked, and the rest of the year is still there", async () => {
-  const app = await appWith({ WRAPPED: "on", ...steamOn, ...locationOn, ...githubOn }, true);
+  const app = await appWith({ ...steamOn, ...locationOn, ...githubOn }, true);
   const reply = await app.inject({ method: "GET", url: "/wrapped?places=on", headers: hub });
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(reply.json().places, { state: "not shared" });

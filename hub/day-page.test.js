@@ -113,3 +113,19 @@ test("the year in numbers stays on the page while it's read again, and a day's m
   await map.settle();
   assert.equal(map.text("daymap-stats"), "Loading...");
 });
+
+test("the year with nothing to add up yet, or with a source that can't be read, is a card that says so in each tile", async () => {
+  const year = pageReplies()["/api/wrapped"];
+  const off = { state: "off" };
+  const page = await openPage({ features: { wrapped: true }, replies: { ...pageReplies(), "/api/wrapped": { ...year, play: off, places: { state: "failed" }, commits: off } } });
+  await page.open("day");
+  assert.equal(page.shown("wrapped-card"), true);
+  const tiles = page.byId("wrapped-tiles").children.map((/** @type {any} */ one) => one.textContent);
+  assert.equal(tiles.length, 4);
+  assert.equal(tiles.filter((/** @type {string} */ one) => /^-.*: switched off$/.test(one)).length, 2, tiles.join(" | "));
+  assert.equal(tiles.filter((/** @type {string} */ one) => /^-.*: couldn't be read just now$/.test(one)).length, 2, tiles.join(" | "));
+  assert.equal(page.byId("wrapped-tops").children.length, 0);
+  const broken = await openPage({ features: { wrapped: true }, replies: { ...pageReplies(), "/api/wrapped": () => replied(500, { error: "no" }) } });
+  await broken.open("day");
+  assert.equal(broken.text("wrapped-note"), "Couldn't load this card.");
+});

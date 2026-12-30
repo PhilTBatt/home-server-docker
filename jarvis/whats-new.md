@@ -328,6 +328,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 SPEND: Ask me how much I've cost today, this week or this month. I add it up all the time now. Your phone only hears about it if you've set me a limit.
 - 2026-12-29: Once I can read the server's own monitor, say show me the memory for what's using it. Your phone gets a message, one a day at most, if the server's nearly out.
 - 2026-12-29: You can put a clock or a card beside the wall. Open Fit to the wall on the screen or projector, and add one there.
+- 2026-12-29: Your day on your phone has a Year tab, with your games, places and commits added up so far.
 
 ## Already told
 

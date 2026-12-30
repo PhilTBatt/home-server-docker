@@ -16,7 +16,7 @@ async function featuresOf(more: Partial<typeof config>): Promise<Record<string, 
   return reply.json() as Record<string, unknown>;
 }
 
-const always = { devices: true, explorer: true, houseMap: true, spend: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true, canvas: true };
+const always = { devices: true, explorer: true, houseMap: true, spend: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true, canvas: true, wrapped: true };
 
 test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
   assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });

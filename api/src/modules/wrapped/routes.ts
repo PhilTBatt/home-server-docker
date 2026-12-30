@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { readYear } from "./year.js";
 import type { Wrapped } from "./wrapped.js";
 
-export const wrappedOff = { error: "Your year, wrapped, is switched off: set WRAPPED to on in api/.env" };
+export const wrappedOff = { error: "Your year, wrapped, is switched off" };
 export const notYear = { error: "Ask for this year or last year, like ?year=2026, or leave year out" };
 export const notPlaces = { error: "places is on or off" };
 

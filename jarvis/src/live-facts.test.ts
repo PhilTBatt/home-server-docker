@@ -474,7 +474,7 @@ test("the house map adds nothing to his live facts, so with HOUSE_MAP off his in
   assert.ok(!liveFacts(all).includes("house map"));
 });
 
-test("the year, wrapped, adds nothing to his live facts, so with WRAPPED off his instructions are as they were; he answers about Phil's year only when asked, through the hub's get_wrapped tool", () => {
+test("the year, wrapped, adds nothing to his live facts, so his instructions are as they were; he answers about Phil's year only when asked, through the hub's get_wrapped tool", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("wrapped"));
   assert.ok(!liveFacts(all).includes("get_wrapped"));
 });

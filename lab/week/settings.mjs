@@ -98,7 +98,6 @@ export const settings = {
   DIARY: "on",
   NOTIFY_BATCH: "on",
   RECAP_SUNDAY: "on",
-  WRAPPED: "on",
   REMINDERS_LATER: "on",
   DOG_LOG: "off",
   LOCKDOWN: "on",
