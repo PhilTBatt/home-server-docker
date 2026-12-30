@@ -4,18 +4,19 @@ import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
 import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, phoneJoined, phoneKind, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, stuckBox, updateBox, wirePico } from "./gadgets-pico.js";
+import { choices, errorText, fillMoves, isMovesReply, isObject, isRef, isWords, kindShape, loadChoices, loadPlaylists, nothingSays, offered, playlistsDue, refFrom, refWords, showTakes, tryPlaylistsAgain, turnWords, withParts } from "./gadgets-choose.js";
 import { capOf, cellName, cellsOf, cellSays, wayOf } from "./gadgets-groups.js";
 import { justNowMs, kindLine, plainFor, rowPicture, stateOf } from "./gadgets-row.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { damagedWords as boardsDamaged, emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
+
+export { goneFromSpotify, goneFromWall, goneSays, isMovesReply, noNameSays, noPlaylistsSays, nothingSays, offered, pagesFrom, playlistsEach, playlistsFrom, refFrom, refWords, scenesFrom, spotifyOffSays, turnWords, underHeadings } from "./gadgets-choose.js";
 
 export const gadgetsMost = 16;
 export const noGadgetsSays = "No gadgets yet.";
 export const damagedWords = "The hub's file of your gadgets is damaged, so none show, none of them work and none can be added. It's been left as it is until api/data/gadgets.json is put right or back from a backup, and the hub's restarted.";
 export const guestSays = "Hidden while the hub's in guest mode.";
 export const neverHeardSays = "Not heard from since the hub last started. Press a button on it.";
-export const nothingSays = "Does nothing";
-export const goneSays = "Something that's no longer on the list";
 export const spareInPlace = 2;
 export const spareSays = "Buttons that do nothing yet";
 export const liveGapMs = 150;
@@ -31,19 +32,12 @@ export const litLeastMs = 300;
 export const backlogMs = 1000;
 export const joinCommand = "bash host/pad.sh join";
 export const kindNames = /** @type {Record<string, string>} */ ({ pad: "a game pad" });
-export const groupNames = /** @type {Record<string, string>} */ ({ tv: "On the wall", wall: "Pages and tabs", house: "Rooms and music", jarvis: "Jarvis" });
-export const stepsBack = ["close", "home"];
 export const everyButton = "what-buttons-do";
-export const goneFromWall = "not on the wall now";
 export const joinsAgain = ["pad"];
-export const takesLabels = /** @type {Record<string, string>} */ ({ page: "Which page", scene: "Which scene", playlist: "Which playlist", minutes: "How many minutes (1 to 180)", percent: "What percent (0 to 100)" });
-export const turnNames = /** @type {Record<string, string>} */ ({ "lights-dim": "Dim the lights", "music-volume": "Music volume", louder: "Jarvis's volume", quieter: "Jarvis's volume, the other way round" });
 export const tapOneSays = "Tap a button to change it.";
 export const lightsSays = "Press a button on it and it lights up here.";
 export const nothingFittedSays = "Nothing's fitted to it.";
 export const noTagsSays = "Tap a tag or the fob on the reader and it shows up here.";
-export const goneFromSpotify = "a playlist that's gone (not in your Spotify now)";
-export const noNameSays = "a playlist with no name";
 export const eachItsOwnSays = "Each controller below has its own buttons. Two of the same name share theirs.";
 export const quietSays = "The pad service on the server has gone quiet, so nothing counts as connected. On the server, bash host/pad.sh status says what's wrong.";
 export const notToldSays = "The server hasn't said what's plugged in yet. If this stays for more than a minute, the pad service needs putting in again. On the server, in ~/docker: sudo install host/pad.py /usr/local/bin/home-hub-pad, then sudo systemctl restart home-hub-pad@$USER.service.";
@@ -51,33 +45,21 @@ export const padsFullSays = "That's as many controllers as the hub keeps. Forget
 export const plainSays = "One that gives no name, or that there's no room for, uses these buttons, and so does a new one to begin with.";
 export const notPressedSays = "Nothing pressed on it since the hub last started.";
 export const padsMost = 32;
-export const playlistsWaitSays = "Asking Spotify for your playlists";
-export const noPlaylistsSays = "You have no playlists on Spotify to pick from yet";
-export const spotifyOffSays = "Spotify is switched off, so there are no playlists to pick from";
-export const playlistsEach = 50;
-export const playlistsMost = 500;
 
 const svgSpace = "http://www.w3.org/2000/svg";
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const idShape = /^[a-z0-9-]{1,24}$/;
 const buttonShape = /^[a-z0-9-]{1,24}$/;
-const moveShape = /^[a-z0-9-]{1,32}$/;
-const kindShape = /^[a-z]{1,20}$/;
 const askShape = /^[A-Za-z0-9_-]{22}$/;
 const tokenShape = /^[A-Za-z0-9_-]{43}$/;
-const pageShape = /^[a-z]{1,20}$/;
-const sceneShape = /^[a-z0-9]+(?:-[a-z0-9]+){0,2}$/;
-const playlistShape = /^spotify:playlist:[A-Za-z0-9]{22}$/;
 const padIdShape = /^[0-9a-f]{8}$/;
-const suits = ["press", "hold", "dial"];
 
 /**
  * @typedef {import("./gadgets-groups.js").Cell} Cell
  * @typedef {{ move: string, choice: string, number: string }} Picked
  * @typedef {{ press: Picked, hold: Picked, turn: string }} Draft
  * @typedef {{ gadget: Gadget, button: string, ways: string[], drafts: Map<string, Draft>, saved: Map<string, ButtonSet>, busy: boolean }} Editing
- * @typedef {{ move: string, with?: string | number }} Ref
+ * @typedef {import("./gadgets-choose.js").Ref} Ref
  * @typedef {{ press?: Ref, hold?: Ref, turn?: Ref }} ButtonSet
  * @typedef {"press" | "hold" | "turn"} How
  * @typedef {{ id: string, name: string, connected: number, heardAt: string | null, seen: string[], changed: string[], buttons: Record<string, ButtonSet> }} Pad
@@ -85,10 +67,10 @@ const suits = ["press", "hold", "dial"];
  * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], stuck?: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & PadSide & import("./gadgets-pico.js").PicoSide} Gadget
  * @typedef {{ ask: string, code: string, kind: string, name: string, seconds: number, allowed: boolean }} Asking
  * @typedef {{ gadgets: Gadget[], most: number, asking: Asking | null, guest?: boolean, damaged?: boolean }} GadgetsReply
- * @typedef {{ id: string, name: string, suits: string[], takes?: string, group: string, there: boolean, notFor?: string[] }} Move
- * @typedef {{ moves: Move[], never: string[] }} MovesReply
- * @typedef {{ id: string, name: string }} Choice
- * @typedef {{ pages: Choice[], scenes: Choice[], playlists?: Choice[] | null }} Choices
+ * @typedef {import("./gadgets-choose.js").Move} Move
+ * @typedef {import("./gadgets-choose.js").MovesReply} MovesReply
+ * @typedef {import("./gadgets-choose.js").Choice} Choice
+ * @typedef {import("./gadgets-choose.js").Choices} Choices
  * @typedef {{ seq: number, presses: { button: string, action: string, pad?: string }[], heardAt: string | null }} LiveReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {import("./gadgets-shapes.js").Shape} Shape
@@ -97,37 +79,10 @@ const suits = ["press", "hold", "dial"];
 
 /**
  * @param {unknown} value
- * @returns {value is Record<string, unknown>}
- */
-function isObject(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * @param {unknown} value
- * @param {number} most
- * @returns {value is string}
- */
-function isWords(value, most) {
-  return typeof value === "string" && value !== "" && [...value].length <= most && !hidden.test(value);
-}
-
-/**
- * @param {unknown} value
  * @returns {value is string}
  */
 function isStamp(value) {
   return typeof value === "string" && stamp.test(value) && Number.isFinite(Date.parse(value));
-}
-
-/**
- * @param {unknown} value
- * @returns {value is Ref}
- */
-function isRef(value) {
-  if (!isObject(value) || Object.keys(value).some((key) => key !== "move" && key !== "with")) return false;
-  if (typeof value.move !== "string" || !moveShape.test(value.move)) return false;
-  return value.with === undefined || (typeof value.with === "string" && value.with.length <= 64 && !hidden.test(value.with)) || (typeof value.with === "number" && Number.isInteger(value.with));
 }
 
 /**
@@ -208,21 +163,6 @@ export function isGadgetsReply(reply) {
   if (new Set(reply.gadgets.map((one) => one.id)).size !== reply.gadgets.length || typeof reply.most !== "number") return false;
   if (!(reply.asking === null || isAsking(reply.asking))) return false;
   return [reply.guest, reply.damaged].every((one) => one === undefined || one === true);
-}
-
-/**
- * @param {unknown} reply
- * @returns {reply is MovesReply}
- */
-export function isMovesReply(reply) {
-  if (!isObject(reply) || !Array.isArray(reply.moves) || reply.moves.length > 200 || !Array.isArray(reply.never)) return false;
-  if (!reply.never.every((word) => typeof word === "string" && /^[a-z]{1,20}$/.test(word))) return false;
-  return reply.moves.every((move) => {
-    if (!isObject(move) || typeof move.id !== "string" || !moveShape.test(move.id) || !isWords(move.name, 80)) return false;
-    if (!Array.isArray(move.suits) || !move.suits.every((one) => suits.includes(one)) || typeof move.group !== "string" || typeof move.there !== "boolean") return false;
-    if (move.notFor !== undefined && !(Array.isArray(move.notFor) && move.notFor.every((kind) => typeof kind === "string" && kindShape.test(kind)))) return false;
-    return move.takes === undefined || typeof move.takes === "string";
-  });
 }
 
 /**
@@ -325,47 +265,6 @@ function drawingOf(gadget, off = false) {
 const partName = (/** @type {string} */ id) => picoRead?.reply?.parts.find((one) => one.id === id)?.name ?? id;
 
 /**
- * @param {Move[]} moves
- * @param {string[]} never
- * @param {"press" | "hold" | "dial"} how
- * @param {string} [kind]
- * @param {string} [button]
- * @returns {Move[]}
- */
-export function offered(moves, never, how, kind = "", button = "") {
-  const refused = new RegExp(`(^|-)(${never.length === 0 ? "\\b\\B" : never.join("|")})(-|$)`);
-  return moves.filter((move) => move.suits.includes(how) && !refused.test(move.id) && move.notFor?.includes(kind) !== true && !(isTag(button) && move.notFor?.includes("tag") === true) && (move.takes === undefined || move.takes in takesLabels));
-}
-
-/**
- * @param {Move[]} list
- * @returns {[string, Move[]][]}
- */
-export function underHeadings(list) {
-  const headingOf = (/** @type {Move} */ move) => (stepsBack.includes(move.id) ? groupNames.tv : (groupNames[move.group] ?? move.group));
-  const headings = [...new Set([...Object.values(groupNames), ...list.map(headingOf)])];
-  return headings.map((heading) => /** @type {[string, Move[]]} */ ([heading, list.filter((move) => headingOf(move) === heading)])).filter(([, under]) => under.length > 0);
-}
-
-/**
- * @param {Ref} ref
- * @param {Move[]} moves
- * @param {Choices} choices
- * @returns {string}
- */
-export function refWords(ref, moves, choices) {
-  const move = moves.find((one) => one.id === ref.move);
-  if (move === undefined) return goneSays;
-  if (move.takes === undefined || ref.with === undefined) return move.name;
-  if (move.takes === "playlist") return choices.playlists == null ? move.name : `${move.name}: ${playlistWords(String(ref.with), choices.playlists)}`;
-  if (move.takes === "page") return `${move.name}: ${pageWords(String(ref.with), choices.pages)}`;
-  if (move.takes === "scene") return `${move.name}: ${choices.scenes.find((one) => one.id === ref.with)?.name ?? String(ref.with)}`;
-  if (move.takes === "minutes") return `${move.name}: ${ref.with} ${ref.with === 1 ? "minute" : "minutes"}`;
-  if (move.takes === "percent") return `${move.name} ${ref.with}%`;
-  return move.name;
-}
-
-/**
  * @param {ButtonSet | undefined} set
  * @param {Move[]} moves
  * @param {Choices} choices
@@ -378,25 +277,6 @@ export function setWords(set, moves, choices) {
   if (press === null && hold === null) return nothingSays;
   if (press === hold || hold === null) return /** @type {string} */ (press);
   return press === null ? `Hold: ${hold}` : `Press: ${press} \u00b7 Hold: ${hold}`;
-}
-
-/**
- * @param {Ref} ref
- * @param {Move[]} moves
- * @returns {string}
- */
-export function turnWords(ref, moves) {
-  const move = moves.find((one) => one.id === ref.move);
-  return move === undefined ? goneSays : (turnNames[move.id] ?? move.name);
-}
-
-/**
- * @param {string} uri
- * @param {Choice[]} playlists
- * @returns {string}
- */
-function playlistWords(uri, playlists) {
-  return playlists.find((one) => one.id === uri)?.name ?? (playlists.length >= playlistsMost ? "a playlist" : goneFromSpotify);
 }
 
 /**
@@ -513,76 +393,9 @@ function heardWords(gadget, now, off) {
   return now - Date.parse(heardAt) < justNowMs ? `Heard just now${named}` : `Last heard ${sensorWhen(heardAt, now)}${named}`;
 }
 
-/**
- * @param {string} moveId
- * @param {string} choice
- * @param {string} number
- * @param {Move[]} moves
- * @returns {Ref | null | string}
- */
-export function refFrom(moveId, choice, number, moves) {
-  if (moveId === "") return null;
-  const move = moves.find((one) => one.id === moveId);
-  if (move === undefined) return "Pick something from the list.";
-  if (move.takes === undefined) return { move: move.id };
-  if (move.takes === "page") return pageShape.test(choice) ? { move: move.id, with: choice } : "Pick which page.";
-  if (move.takes === "scene") return sceneShape.test(choice) ? { move: move.id, with: choice } : "Pick which scene.";
-  if (move.takes === "playlist") return playlistShape.test(choice) ? { move: move.id, with: choice } : "Pick which playlist.";
-  const amount = /^\d{1,3}$/.test(number.trim()) ? Number(number.trim()) : null;
-  if (move.takes === "minutes") return amount !== null && amount >= 1 && amount <= 180 ? { move: move.id, with: amount } : "Minutes are a whole number from 1 to 180.";
-  if (move.takes === "percent") return amount !== null && amount <= 100 ? { move: move.id, with: amount } : "A percent is a whole number from 0 to 100.";
-  return "Pick something from the list.";
-}
-
-/**
- * @param {unknown} reply
- * @returns {Choice[]}
- */
-export function pagesFrom(reply) {
-  if (!isObject(reply) || !Array.isArray(reply.pages)) return [];
-  return reply.pages.flatMap((page) => (isObject(page) && typeof page.id === "string" && pageShape.test(page.id) && isWords(page.title, 60) && page.listed !== false ? [{ id: page.id, name: page.title }] : [])).slice(0, 120);
-}
-
-/**
- * @param {unknown} reply
- * @returns {Choice[]}
- */
-export function scenesFrom(reply) {
-  if (!isObject(reply) || !Array.isArray(reply.scenes)) return [];
-  return reply.scenes.flatMap((scene) => (isObject(scene) && typeof scene.id === "string" && scene.id.length <= 26 && sceneShape.test(scene.id) && isWords(scene.name, 40) ? [{ id: scene.id, name: scene.name }] : [])).slice(0, 40);
-}
-
-/**
- * @param {unknown} reply
- * @returns {{ playlists: Choice[], more: boolean } | null}
- */
-export function playlistsFrom(reply) {
-  if (!isObject(reply) || !Array.isArray(reply.playlists)) return null;
-  const playlists = reply.playlists.flatMap((one) => (isObject(one) && typeof one.uri === "string" && playlistShape.test(one.uri) && typeof one.name === "string" ? [{ id: one.uri, name: isWords(one.name, 200) ? one.name : noNameSays }] : []));
-  return { playlists, more: reply.more === true };
-}
-
 export const tokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. Put it where this gadget keeps its token.";
 export const fileTokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. Set it up again is easier: it makes a new token and the file that holds it.";
 export const picoTokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. On the Pico it's the TOKEN line in secrets.py. Set it up again is easier: it makes a new token and the file that puts it on.";
-
-/**
- * @param {string} id
- * @param {Choice[]} pages
- * @returns {string}
- */
-export function pageWords(id, pages) {
-  return pages.find((one) => one.id === id)?.name ?? (pages.length === 0 ? id : `${id} (${goneFromWall})`);
-}
-
-/**
- * @param {unknown} reply
- * @param {number} status
- * @returns {string}
- */
-function errorText(reply, status) {
-  return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
-}
 
 /**
  * @param {string} id
@@ -640,9 +453,6 @@ let moves = [];
 /** @type {string[]} */
 let never = [];
 /** @type {Choices} */
-const choices = { pages: [], scenes: [], playlists: null };
-let playlistsSay = "";
-let playlistsAt = Number.NEGATIVE_INFINITY;
 /** @type {{ at: number, off: boolean, reply: import("./gadgets-pico.js").PicoReply | null } | null} */
 let picoRead = null;
 /** @type {Map<string, { text: string, since: number }>} */
@@ -891,27 +701,9 @@ const suitOf = (/** @type {How} */ how) => (how === "turn" ? "dial" : how);
  * @param {How} how
  * @param {Ref | undefined} now
  */
-function fillMoves(box, how, now) {
-  const none = made("option", "", how === "hold" ? "Nothing more" : nothingSays);
-  none.value = "";
-  const list = offered(moves, never, suitOf(how), editing?.gadget.kind, editing?.button);
-  const words = (/** @type {Move} */ move) => (how === "turn" ? turnWords({ move: move.id }, moves) : move.name);
-  box.replaceChildren(none, ...underHeadings(list).map(([heading, under]) => {
-    const set = document.createElement("optgroup");
-    set.label = heading;
-    set.append(...under.map((move) => {
-      const option = made("option", "", move.there ? words(move) : `${words(move)} (isn't here yet)`);
-      option.value = move.id;
-      return option;
-    }));
-    return set;
-  }));
-  if (now !== undefined && !list.some((move) => move.id === now.move)) {
-    const kept = made("option", "", how === "turn" ? turnWords(now, moves) : refWords(now, moves, choices));
-    kept.value = now.move;
-    box.append(kept);
-  }
-  box.value = now?.move ?? "";
+function fillBox(box, how, now) {
+  const turned = how === "turn";
+  fillMoves(box, offered(moves, never, suitOf(how), editing?.gadget.kind, editing?.button), { none: how === "hold" ? "Nothing more" : nothingSays, now, words: (move) => (turned ? turnWords({ move: move.id }, moves) : move.name), kept: (ref) => (turned ? turnWords(ref, moves) : refWords(ref, moves, choices)) });
 }
 
 /**
@@ -919,35 +711,10 @@ function fillMoves(box, how, now) {
  * @param {string | number | undefined} [value]
  */
 function showWith(how, value) {
-  const move = moves.find((one) => one.id === /** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)).value);
-  const takes = move?.takes;
-  const choice = /** @type {HTMLSelectElement} */ (part(`gadgets-${how}-choice`));
-  const number = /** @type {HTMLInputElement} */ (part(`gadgets-${how}-number`));
-  const picks = takes === "page" || takes === "scene" || takes === "playlist";
-  const counts = takes === "minutes" || takes === "percent";
-  part(`gadgets-${how}-with`).hidden = !picks && !counts;
-  part(`gadgets-${how}-choice-label`).hidden = !picks;
-  choice.hidden = !picks;
-  part(`gadgets-${how}-number-label`).hidden = !counts;
-  number.hidden = !counts;
-  if (picks) {
-    const list = takes === "page" ? choices.pages : takes === "scene" ? choices.scenes : (choices.playlists ?? []);
-    const none = takes === "page" ? "The wall has no pages to pick from right now" : takes === "scene" ? "There are no scenes to pick from: make one on House" : playlistsSay || playlistsWaitSays;
-    part(`gadgets-${how}-choice-label`).textContent = list.length === 0 ? none : takesLabels[takes];
-    const known = typeof value === "string" && !list.some((one) => one.id === value) ? [{ id: value, name: takes === "page" ? pageWords(value, list) : takes === "scene" ? value : choices.playlists === null ? "the playlist it has now" : playlistWords(value, list) }] : [];
-    choice.replaceChildren(...[...known, ...list].map((one) => {
-      const option = made("option", "", one.name);
-      option.value = one.id;
-      return option;
-    }));
-    if (typeof value === "string") choice.value = value;
-  }
+  const move = moves.find((one) => one.id === field(`gadgets-${how}`).value);
+  showTakes(withParts(`gadgets-${how}`), move?.takes, value);
   if (how === "hold") part("gadgets-hold-note").hidden = move === undefined;
-  if (takes === "playlist" && Date.now() - playlistsAt >= kindsEveryMs) void askPlaylists();
-  if (counts) {
-    part(`gadgets-${how}-number-label`).textContent = takesLabels[takes];
-    number.value = typeof value === "number" ? String(value) : takes === "minutes" ? "10" : "50";
-  }
+  if (move?.takes === "playlist" && playlistsDue()) void askPlaylists();
 }
 
 /**
@@ -1039,13 +806,13 @@ function fillForm(mine) {
   part("gadgets-turn-row").hidden = !isDial(name) && set.turn === undefined;
   part("gadgets-hold-row").hidden = isTag(name);
   part("gadgets-press-label").textContent = isTag(name) ? "Tapped" : "Pressed";
-  fillMoves(/** @type {HTMLSelectElement} */ (part("gadgets-turn")), "turn", set.turn);
+  fillBox(/** @type {HTMLSelectElement} */ (part("gadgets-turn")), "turn", set.turn);
   if (draft !== undefined) field("gadgets-turn").value = draft.turn;
   part("gadgets-form-status").textContent = "";
   part("gadgets-usual").textContent = `${changed ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
   part("gadgets-one-default").hidden = !changed;
   for (const how of /** @type {const} */ (["press", "hold"])) {
-    fillMoves(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)), how, set[how]);
+    fillBox(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)), how, set[how]);
     if (draft === undefined) showWith(how, set[how]?.with);
     else {
       field(`gadgets-${how}`).value = draft[how].move;
@@ -1089,10 +856,7 @@ async function openButton(gadget, name) {
   /** @type {Editing} */
   const mine = { gadget, button: name, ways, drafts: new Map(), saved: new Map(), busy: false };
   editing = mine;
-  if (choices.playlists === null) {
-    playlistsSay = "";
-    playlistsAt = Number.NEGATIVE_INFINITY;
-  }
+  tryPlaylistsAgain();
   sayBusy(false);
   fillForm(mine);
   placeForm(gadget, name);
@@ -1132,46 +896,6 @@ function listCame(takes) {
     showWith(how, held !== "" ? held : set[how]?.move === move.id ? set[how]?.with : undefined);
   }
   sayDrafts();
-}
-
-/**
- * @param {string[]} [paths]
- */
-async function loadChoices(paths = ["/api/wall/pages", "/api/scenes"]) {
-  const ask = async (/** @type {string} */ path) => {
-    try {
-      const response = await fetch(path);
-      return response.ok ? await response.json().catch(() => null) : null;
-    } catch {
-      return null;
-    }
-  };
-  const [pages, scenes] = await Promise.all(["/api/wall/pages", "/api/scenes"].map((path) => (paths.includes(path) ? ask(path) : null)));
-  if (pages !== null) choices.pages = pagesFrom(pages);
-  if (scenes !== null) choices.scenes = scenesFrom(scenes);
-}
-
-async function loadPlaylists() {
-  /** @type {Choice[]} */
-  const found = [];
-  playlistsAt = Date.now();
-  try {
-    for (let offset = 0; offset < playlistsMost; offset += playlistsEach) {
-      const response = await fetch(`/api/spotify/playlists?limit=${playlistsEach}&offset=${offset}`);
-      /** @type {unknown} */
-      const reply = await response.json().catch(() => null);
-      if (response.status === 404) return void (playlistsSay = spotifyOffSays);
-      if (!response.ok) return void (playlistsSay = errorText(reply, response.status));
-      const read = playlistsFrom(reply);
-      if (read === null) return void (playlistsSay = "Couldn't read the API's reply");
-      found.push(...read.playlists.filter((one) => !found.some((kept) => kept.id === one.id)));
-      if (!read.more) break;
-    }
-    choices.playlists = found;
-    playlistsSay = found.length === 0 ? noPlaylistsSays : "";
-  } catch {
-    playlistsSay = "Couldn't reach the API";
-  }
 }
 
 async function askPlaylists() {

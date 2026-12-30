@@ -66,7 +66,7 @@ import { loadCantDo, showCantDo } from "./cantdo-card.js";
 import { createFindBox } from "./find-box.js";
 import { loadInbox as loadPhoneInbox, showInbox, whenWords } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
-import { showNunchuk } from "./nunchuk-card.js";
+import { loadAirMoves, showNunchuk } from "./nunchuk-card.js";
 import { showRobotSign } from "./robot-sign.js";
 import { showTrackpad } from "./trackpad.js";
 import { loadBins, showBins } from "./bins-card.js";
@@ -3373,6 +3373,7 @@ const cardLoads = {
   "sensors-card": { every: 60_000, load: () => loadSensors() },
   "guide-card": { every: leastEveryMs, load: () => loadGuide() },
   "gadgets-card": { every: leastEveryMs, load: () => loadGadgets() },
+  "nunchuk-card": { every: leastEveryMs, load: () => loadAirMoves() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },

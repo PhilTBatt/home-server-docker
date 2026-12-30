@@ -8,7 +8,7 @@ def move(now):
     fore = lean(now, 2, 25) + lean(now, 3, -60)
     x = 1 if between(now, 5.2, 5.6) else 0
     y = 1 if between(now, 8.1, 8.3) else -1 if between(now, 8.5, 8.7) else 0
-    c = between(now, 6, 6.2) or between(now, 6.5, 7.7) or between(now, 7.9, 8.9)
+    c = between(now, 6.15, 6.35) or between(now, 6.5, 7.7) or between(now, 7.9, 8.9)
     return fore, lean(now, 4, 25), 0, x, y, c, now > 1.5 and not between(now, 5.7, 5.9)
 bus, pad = play(move, 9.1`;
 

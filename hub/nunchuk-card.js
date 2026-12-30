@@ -1,4 +1,5 @@
 // @ts-check
+import { createAirMoves, lookMs } from "./air-moves.js";
 import { boardPins, drawGuide, extraNames, handPath, isHandNow, pinNames, pinsFor, setNames } from "./nunchuk-guide.js";
 import { nunchukPlugged, passNunchuk } from "./nunchuk-pass.js";
 
@@ -154,12 +155,21 @@ let appHand = null;
 /** @type {Promise<AppHand | null> | null} */
 let coming = null;
 
+/** @type {ReturnType<typeof createAirMoves> | null} */
+let air = null;
+
+export function loadAirMoves() {
+  air?.tick();
+}
+
 /** @param {boolean} on @param {Parameters<typeof import("./nunchuk-app.js").createAppHand>[0]} levels */
 export function showNunchuk(on, levels) {
   part("nunchuk-card").hidden = !on;
   if (!on || wired) return;
   wired = true;
+  air = createAirMoves(() => seen() && !part("nunchuk-card").hidden);
   passNunchuk({
+    drew: air.drew,
     came(set) {
       if (seen()) void ask();
       if (set !== "app") appHand?.unlight();
@@ -174,6 +184,7 @@ export function showNunchuk(on, levels) {
     refused: () => void (seen() && ask()),
   });
   draw();
+  setInterval(air.tick, lookMs);
   setInterval(() => {
     if (seen()) void ask();
   }, everyMs);

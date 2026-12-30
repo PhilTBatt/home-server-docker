@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { buttons, calm, times } from "./drive-shared.js";
-import { createSticks, extraOf, isNunchuk, kindNames, levelOf, padName, pushOf, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
+import { createSticks, evenly, extraOf, isNunchuk, kindNames, levelOf, padName, pushOf, readNunchuk, sticksRules, thumbOf, tiltOf, unknownPad, upOf } from "./drive-sticks.js";
 
 /** @typedef {import("./drive-shared.js").Sticks} Sticks */
 const { swap, menu, slower, faster, leave } = buttons;
@@ -451,6 +451,178 @@ test("an extra button on the Nunchuk comes in the beat's own sizes: one press is
     pad.axes[3] = beatOf(n, step / 7);
     assert.equal(extraOf(pad), 0, "no push of the stick is a button");
   }
+});
+
+/** @param {any} pad */
+function drawnPage(pad) {
+  const { page, go, seen, pads } = openPage({ pads: [pad] });
+  /** @type {any[]} */
+  const got = [], moves = [];
+  const answer = { set: "menus" };
+  let looks = 0;
+  const sticks = createSticks({ send: () => null, hand: async (one) => (got.push(one), { ...answer }), drawn: (one) => void moves.push(one), only: true }, { page, now: () => Date.now() + (looks += 1) / 1e6 });
+  let beats = 0;
+  const beat = (/** @type {number} */ size) => void (pad.axes[5] = ((beats++ % 2 === 0 ? 1 : -1) * size) / 127);
+  const rest = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 40) {
+      pad.axes.splice(0, 3, 0, 0, 0);
+      pad.axes[5] = beatOf(beats++);
+      await go(40);
+    }
+  };
+  const draw = async (/** @type {number} */ count, every = 20, from = 0) => {
+    for (let n = from; n < from + count; n += 1) {
+      pad.axes.splice(0, 3, (n * every) / 20 / 127, -(n * every) / 20 / 127, 50 / 127);
+      beat(17);
+      await go(every);
+    }
+  };
+  return { page, pads, seen, go, sticks, got, moves, answer, beat, rest, draw };
+}
+
+test("a drawn move comes in the beat's own size: it's handed over whole as it ends, evenly spaced though the page was slow to look, and all the while the page says still", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  const { sticks, got, moves, rest, draw, go } = drawnPage(pad);
+  sticks.start();
+  await rest(200);
+  press(pad, 7, true);
+  await rest(80);
+  press(pad, 7, false);
+  await rest(200);
+  const from = got.length;
+  await draw(50);
+  assert.deepEqual([moves.length, sticks.now()], [0, { kind: "nunchuk", name: "Nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0 }]);
+  const during = got.slice(from);
+  assert.ok(during.length >= 2 && during.length <= 3 && during.every((one) => one.drawing === true && !one.go && one.drive === 0 && one.slide === 0 && one.spin === 0 && one.y === 0 && one.buttons === 0), "twice a second, not 20");
+  await rest(600);
+  assert.equal(moves.length, 1);
+  assert.deepEqual([moves[0].boot, moves[0].n, moves[0].every], [got[0].boot, 1, 20]);
+  assert.ok(Math.abs(moves[0].felt.length - 50) <= 1, `${moves[0].felt.length}`);
+  for (const [i, one] of moves[0].felt.entries()) assert.ok(Math.abs(one[0] - i) <= 1 && one[1] === -one[0] && one[2] === 50, `${i}: ${String(one)}`);
+  assert.equal(got.at(-1).drawing, undefined);
+
+  await draw(10);
+  pad.axes[5] = (-Math.sign(pad.axes[5]) * 17) / 127;
+  await go(60);
+  await draw(10, 20, 13);
+  await draw(20, 40, 12);
+  await rest(80);
+  assert.deepEqual([moves.length, moves[1].n], [2, 2]);
+  assert.ok(moves[1].felt.length >= 60, "a slower one's as long as it took");
+  await draw(260);
+  await rest(80);
+  assert.equal(moves[2].felt.length, 200, "and never more than the hub takes");
+  for (let n = 0; n < 50; n += 1) await draw(1, 20, 0);
+  await rest(80);
+  assert.ok(moves[3].felt.length >= 49, `held still it's as long as it took, not ${moves[3].felt.length}`);
+  sticks.stop();
+});
+
+test("readings seen at any old times come out one every 20 ms, on the line between the two beside them", () => {
+  /** @param {number} at @returns {[number, number, number]} */
+  const line = (at) => [at / 10, -at / 10, 7];
+  const times = [0, 11, 40, 47, 90, 100, 160];
+  assert.deepEqual(evenly(times.map((at) => ({ at: at + 5000, felt: line(at) }))), [0, 20, 40, 60, 80, 100, 120, 140, 160].map((at) => [Math.round(at / 10), Math.round(-at / 10) + 0, 7]));
+  assert.deepEqual([evenly([]), evenly([{ at: 3, felt: [1, 2, 3] }])], [[], [[1, 2, 3]]]);
+});
+
+test("a move is dropped if the page loses the focus or is hidden, the Nunchuk's pulled out, goes quiet, says it was lost or an extra button cuts it short, and one that was half over when the page came isn't one", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  const { page, sticks, got, moves, rest, draw, go, seen, beat } = drawnPage(pad);
+  beat(17);
+  sticks.start();
+  await draw(20);
+  await rest(200);
+  assert.equal(moves.length, 0, "it was on when the page opened");
+  const cuts = /** @type {[string, () => void | Promise<void>, () => void][]} */ ([
+    ["the focus", () => void (seen.focus = false), () => void (seen.focus = true)],
+    ["a blur too quick for a look", () => void page.dispatchEvent(new Event("blur")), () => undefined],
+    ["hidden", () => (page.document.visibilityState = "hidden", void page.document.dispatchEvent(new Event("visibilitychange"))), () => void (page.document.visibilityState = "visible")],
+    ["pulled out", () => void (pad.connected = false), () => void (pad.connected = true)],
+    ["quiet", () => go(sticksRules.beatOldMs + 60), () => undefined],
+  ]);
+  for (const [name, cut, back] of cuts) {
+    await draw(20);
+    await cut();
+    await go(40);
+    back();
+    await draw(10);
+    await rest(200);
+    assert.equal(moves.length, 0, name);
+  }
+  for (const size of [16, 21, 24]) {
+    await draw(20);
+    beat(size);
+    await go(40);
+    await rest(200);
+    assert.equal(moves.length, 0, `the beat at ${size}`);
+  }
+  await draw(20);
+  sticks.stop();
+  sticks.start();
+  await rest(200);
+  assert.equal(moves.length, 0);
+  await draw(20);
+  await rest(80);
+  assert.deepEqual([moves.length, moves[0].n], [1, 1], "and the next whole one counts");
+  assert.ok(got.every((one) => !one.go));
+  sticks.stop();
+});
+
+test("Z down just before C never picks what's lit: said already, the let-go says it's a move, and not said yet, it never is", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16);
+  const { sticks, got, moves, rest, draw, go, beat } = drawnPage(pad);
+  sticks.start();
+  await rest(400);
+  press(pad, 7, true);
+  await rest(80);
+  press(pad, 7, false);
+  assert.equal(got.at(-1).go, true);
+  const from = got.length;
+  await draw(20);
+  assert.deepEqual([got[from].go, got[from].drawing, got.slice(from).some((one) => one.go)], [false, true, false]);
+  await rest(200);
+  got.length = 0;
+  while (got.length === 0) {
+    beat(41);
+    await go(10);
+  }
+  got.length = 0;
+  pad.buttons[7] = { pressed: true, value: 1 };
+  mock.timers.tick(10);
+  pad.buttons[7] = { pressed: false, value: 0 };
+  await draw(30);
+  await rest(200);
+  assert.equal(got.some((one) => one.go), false, "a tap of Z that was the start of a move isn't sent late");
+  assert.equal(moves.length, 2);
+  sticks.stop();
+});
+
+test("a move drawn on a Nunchuk doesn't take the robot from another controller, and a page that doesn't want moves says still and no more", async () => {
+  const pad = padOf("Home Hub Nunchuk", 6, 16), other = { ...xbox(), index: 1 };
+  const { sticks, go, last, sent } = openPage({ pads: [pad, other] });
+  sticks.start();
+  let beats = 0;
+  const alive = async (/** @type {number} */ ms, /** @type {number} */ size) => {
+    for (let gone = 0; gone < ms; gone += 20) {
+      pad.axes[5] = ((beats++ % 2 === 0 ? 1 : -1) * size) / 127;
+      await go(20);
+    }
+  };
+  await alive(100, 41);
+  press(other, 3, true);
+  await alive(60, 41);
+  press(other, 3, false);
+  other.axes[1] = -1;
+  assert.equal(sticks.now()?.kind, "pad");
+  pad.axes.splice(0, 3, 1, 1, 1);
+  await alive(200, 17);
+  assert.equal(sticks.now()?.kind, "pad", "tilting it about as it's drawn isn't picking it up");
+  press(other, 7, true);
+  await alive(200, 17);
+  assert.deepEqual([last().kind, last().go, last().drive], ["pad", true, 1]);
+  assert.ok(sent.every((one) => !("drawing" in one.body)));
+  sticks.stop();
 });
 
 test("an extra button is heard while another controller is driving from the same page, and that one stops for a moment and no more", async () => {

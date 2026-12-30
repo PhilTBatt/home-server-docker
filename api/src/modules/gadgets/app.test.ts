@@ -272,7 +272,7 @@ test("a gadget's token reaches the routes in the one list and no other, found by
     for (const who of ["a Pico gadget over https", "a Pico gadget through the server's own door"] as const) assert.deepEqual([...new Set(reached[who])].sort(), pico === "on" ? all : [], `${who}, PICO_GADGETS ${pico}`);
     await app.close();
   }
-  for (const route of gadgetRoutes) assert.ok(/^(GET|POST) \/gadgets\//.test(route) || driveModeKeys.includes(route), "a gadget's routes are its own module's, and drive mode's, which has its own table of which kind may use which");
+  for (const route of gadgetRoutes) assert.ok(/^(GET|POST) \/gadgets\//.test(route) || driveModeKeys.includes(route) || route === "POST /air-moves/drawn", "a gadget's routes are its own module's, the one a Nunchuk sends what it drew to, and drive mode's, which has its own table of which kind may use which");
 });
 
 test("in guest mode the list is blanked and nothing joins; locked down every gadget route but a gadget's own read says so", async () => {

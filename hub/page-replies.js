@@ -218,6 +218,7 @@ function eachReply() {
     "/api/gadgets/bluetooth": () => ({ ...fixture("gadgets-bluetooth", "fromTheApi"), at: new Date().toISOString() }),
     "/api/gadgets/pico": fixture("gadgets-pico", "kinds"),
     "/api/drive/hand": { pin: "auto", steer: "tilt", set: "menus", driving: false, heardMs: 40, usedMs: 40, does: [{ on: "Tap Z", does: "Pick" }, { on: "Tap C", does: "Back" }], music: true, pointer: false, said: null, sightMs: null },
+    "/api/air-moves": { moves: [], needs: 5, mostTakes: 12, mostMoves: 12, lesson: null, alike: [], last: null },
     "/api/controls/order": { order: ["favourites", "pages", "music", "lights", "scenes", "timer", "nunchuk", "jarvis"], off: [] },
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },

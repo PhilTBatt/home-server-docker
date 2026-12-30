@@ -19,6 +19,10 @@ BEAT_LEAST = 26
 OLD_BEATS = (40, 55)
 MENU_BEAT = 18
 EXTRA_BEAT = 21
+DRAW_BEAT = 17
+DROP_BEAT = 16
+DRAW_MS = 20
+DRAW_LATE_MS = 40
 STEPS = 7
 GO, SWAP, MENU, SLOWER, FASTER = 1 << 7, 1 << 6, 1 << 11, 1 << 13, 1 << 14
 HUB_MENU, HUB_SLOWER, HUB_FASTER = 1 << 8, 1 << 9, 1 << 15
@@ -104,6 +108,7 @@ class Usb:
     told = None
     extra = 0
     extra_at = None
+    draw_at = None
 
     def __init__(self, hub=False):
         self.hub = hub
@@ -183,7 +188,23 @@ class Usb:
             self.extra_at = now
         return self.extra
 
+    def draw(self, now, drawn):
+        if self.draw_at is None:
+            self.draw_at = time.ticks_add(self.sent, DRAW_MS)
+        late = time.ticks_diff(now, self.draw_at)
+        if self.busy or late < 0:
+            return False
+        self.draw_at = time.ticks_add(now if late > DRAW_LATE_MS else self.draw_at, DRAW_MS)
+        self.beat = (self.beat + 1) % 4
+        self.push = 0
+        self.told = None
+        right, ahead, up = drawn.recent()
+        return self.report(now, 0, right, ahead, up, pressing(self.beat, 1, DRAW_BEAT))
+
     def tell(self, now, held, extras=None):
+        if held.drawing:
+            return self.draw(now, held.drawn)
+        self.draw_at = None
         tap = self.shown(held.taps, now)
         down = GO if held.go else 0
         code = 0
@@ -194,6 +215,7 @@ class Usb:
         what = down, share(held.slide), share(-held.drive), share(held.spin)
         push = max(-STEPS, min(STEPS, round(held.y * STEPS)))
         gone = since(now, self.sent)
+        dropped = held.dropped is not None and since(now, held.dropped) < TAP_MS
         was = self.extra
         extra = self.pressed(extras, now) if extras is not None and not code and gone >= SOON_MS and not self.busy else was
         changed = extra != was or what != self.told or push != self.push
@@ -202,8 +224,10 @@ class Usb:
         self.beat = (self.beat + 1) % 4
         self.push = push
         self.told = what
-        beat = pressing(self.beat, code, MENU_BEAT) if code else pressing(self.beat, extra) if extra else beaten(self.beat, push)
-        lean, fore, spin = what[1:]
+        beat = pressing(self.beat, code, MENU_BEAT) if code else pressing(self.beat, extra) if extra else pressing(self.beat, 1, DROP_BEAT) if dropped else beaten(self.beat, push)
+        return self.report(now, *what, beat)
+
+    def report(self, now, down, lean, fore, spin, beat):
         self.last = struct.pack("<H8b", down, 0, 0, spin, beat, lean, fore, fore, lean) if self.hub else struct.pack("<H4b", down, lean, fore, spin, beat)
         self.sent = now
         self.busy = True

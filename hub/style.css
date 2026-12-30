@@ -8029,9 +8029,293 @@ dialog::backdrop {
   box-shadow: 0 0 10px var(--accent);
 }
 
+.air-moves {
+  margin-top: 10px;
+}
+
+.air-moves > .air-main {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+}
+
+.air-shape {
+  flex: 0 0 64px;
+  display: block;
+  width: 64px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--ground);
+}
+
+.air-shape:empty {
+  border: 1px dashed var(--line);
+  background: none;
+}
+
+.air-shape > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.air-shape path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.air-side {
+  stroke: var(--accent);
+}
+
+.air-ahead {
+  stroke: var(--warm);
+}
+
+.air-up {
+  stroke: var(--mint);
+}
+
+.air-main > .air-list {
+  margin: 0 -14px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.air-main > .air-list[hidden] {
+  display: none;
+}
+
+.air-list > .air-move {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.air-move > .air-row {
+  margin: 0;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.air-row[aria-expanded="true"] {
+  background: var(--chosen);
+}
+
+.air-name {
+  font-weight: 600;
+}
+
+.air-alike {
+  color: var(--warm);
+}
+
+.air-last {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.air-last[hidden] {
+  display: none;
+}
+
+.air-last > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.air-last[data-did="not"] > p {
+  color: var(--muted);
+}
+
+.air-form + .air-add {
+  margin-top: 8px;
+}
+
+.air-add {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.air-form {
+  margin-top: 12px;
+}
+
+.air-move > .air-form {
+  margin: 0;
+  padding: 10px 14px 14px;
+  background: var(--chosen);
+}
+
+.air-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px 14px;
+}
+
+.air-fields input,
+.air-fields select {
+  margin-bottom: 0;
+}
+
+.air-with {
+  margin-top: 10px;
+}
+
+.air-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.air-names[hidden] {
+  display: none;
+}
+
+.air-chip {
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.air-form > .primary {
+  margin-top: 12px;
+}
+
+.air-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.air-acts > button {
+  flex: 1 1 40%;
+  width: auto;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 0.9rem;
+}
+
+.air-lesson {
+  text-align: center;
+}
+
+.air-lesson > h3 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 1.05rem;
+  outline: none;
+}
+
+.air-big {
+  margin: 6px 0 14px;
+  font-family: var(--heading);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.air-dots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.air-dots[hidden] {
+  display: none;
+}
+
+.air-dot {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--chosen-line);
+  border-radius: 50%;
+}
+
+.air-dot[data-on="true"] {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.air-said {
+  margin: 12px 0 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.air-said[data-tone="good"] {
+  color: var(--mint);
+}
+
+.air-said[data-tone="bad"] {
+  color: var(--warm);
+}
+
+.air-felt {
+  margin: 0 0 10px;
+}
+
+.air-felt > .air-shape {
+  width: 100%;
+  max-width: 30rem;
+  height: 84px;
+  margin: 0 auto;
+  padding: 6px;
+}
+
+.air-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+}
+
+.air-key-side {
+  color: var(--accent);
+}
+
+.air-key-ahead {
+  color: var(--warm);
+}
+
+.air-key-up {
+  color: var(--mint);
+}
+
 @media (max-width: 345px) {
   .trackpad-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 345px) {
+  .air-move > .air-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .air-row > .row-words {
+    flex-basis: 8rem;
+  }
+
+  .air-row > .pill {
+    margin-left: 76px;
   }
 }
 

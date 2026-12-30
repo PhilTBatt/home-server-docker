@@ -217,7 +217,7 @@ test("the same parts ticked in another order are the same gadget, so saving them
 });
 
 test("the registry, the manifest and the set-up file hold together", () => {
-  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "GET /gadgets/page", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys]);
+  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "GET /gadgets/page", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", "POST /air-moves/drawn", ...driveModeKeys]);
   assert.equal(new Set(gadgetParts.map((part) => part.id)).size, gadgetParts.length);
   for (const part of gadgetParts) assert.match(part.id, /^[a-z]{1,12}$/);
   assert.deepEqual(readParts(["oled", "tags"], "shortcuts"), ["oled", "tags"]);

@@ -44,7 +44,7 @@ export type ControlsWiring = {
   missedFile?: string;
   polled?: () => void;
 };
-export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null>; step: (what: StepDo, gadget: Gadget, by: By) => Promise<RunDone> | null; told: (name: string, away: boolean, by?: By) => void };
+export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null>; step: (what: StepDo, gadget: Gadget, by: By) => Promise<RunDone> | null; told: (name: string, away: boolean, by?: By) => void; first: (ask: RunAsk, by: By) => Promise<RunDone> | RunDone | null };
 
 export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): ControlsSetUp {
   const now = wiring.now ?? (() => Date.now());
@@ -92,15 +92,19 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   };
   const buttonsOf = (ask: RunAsk) => byOf(ask.gadget.kind, gadgets.presses.buttonsOf(ask.gadget, ask.pad ?? null));
 
+  const stepOf = (id: string): StepDo | undefined => screenDos[id] ?? (controls.places(now()) ? placeDos[id] : undefined);
+  const stepFor = (what: StepDo, ask: RunAsk, by?: By): Promise<RunDone> | RunDone | null => {
+    if (controls.lead(now()) === null && controls.seenLately(now(), screenAwayMs)) return { ok: false, why: "nothing there", said: noScreen.error };
+    if (what === "more" && gadgets.wallNow()?.at().more === false && controls.drawer(now()) === null) return null;
+    return step(what, ask.gadget, ask.button, { ...(by === undefined ? {} : { by }), ago: ask.ago });
+  };
+
   gadgets.onScreen({
     first(ask) {
-      const what = screenDos[ask.move.id] ?? (controls.places(now()) ? placeDos[ask.move.id] : undefined);
+      const what = stepOf(ask.move.id);
       if (what === undefined && (ask.how === "press" || ask.how === "hold") && toldKinds.includes(ask.gadget.kind) && twice.already("service", ask.move.id)) return Promise.resolve({ ok: true, said: "" });
       if (what === undefined || ask.how === "let-go" || ask.how === "lost") return null;
-      if (controls.lead(now()) === null && controls.seenLately(now(), screenAwayMs)) return { ok: false, why: "nothing there", said: noScreen.error };
-      if (what === "more" && gadgets.wallNow()?.at().more === false && controls.drawer(now()) === null) return null;
-      if (!toldKinds.includes(ask.gadget.kind)) return step(what, ask.gadget, ask.button, { ago: ask.ago });
-      return step(what, ask.gadget, ask.button, { by: buttonsOf(ask), ago: ask.ago });
+      return stepFor(what, ask, toldKinds.includes(ask.gadget.kind) ? buttonsOf(ask) : undefined);
     },
     after(ask, done) {
       if (!done.ok || !toldKinds.includes(ask.gadget.kind) || notTold.includes(ask.move.id) || ask.how === "let-go" || ask.how === "lost") return;
@@ -145,6 +149,10 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     menu,
     step: (what, gadget, by) => step(what, gadget, touchButton, { by }),
     told,
+    first(ask, by) {
+      const what = stepOf(ask.move.id);
+      return what === undefined ? null : stepFor(what, { ...ask, button: touchButton }, by);
+    },
     over: () => controls.lead(now()) !== null && (controls.drawer(now()) !== null || asking() !== null),
     wall: {
       polled(screen, at) {

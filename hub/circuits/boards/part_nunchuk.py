@@ -1,4 +1,5 @@
 import binascii
+import gc
 import os
 import time
 
@@ -16,6 +17,7 @@ HOST_MS = 1500
 AFTER_MS = 60
 STEP_MS = 4
 PLAIN_MS = 60000
+MOVE_OLD_MS = 3000
 EXTRAS = 9, 10, 13, 14
 
 link = None
@@ -36,6 +38,8 @@ last_tap = 0
 last_extra = 0
 playing = False
 let_go = None
+streamed = False
+moves = 0
 
 
 def begin(the_link, mine):
@@ -75,14 +79,17 @@ def plug():
 
 
 def once(now):
-    global let_go
+    global let_go, streamed
     held.step(now)
     extras.step(now)
+    if any(extras.waiting):
+        held.drop(now)
     choose()
     if held.go:
         let_go = now
     if usb is None or not usb.there(now):
         return False
+    streamed = streamed or held.drawing
     usb.tell(now, held, extras)
     return True
 
@@ -102,7 +109,7 @@ def early(the_link, mine):
         now = time.ticks_ms()
         once(now)
         waited = waited or time.ticks_diff(end, now) <= 0
-        if waited and not driving(now) and link.joined():
+        if waited and not driving(now) and not held.drawing and link.joined():
             break
         link.feed()
         time.sleep_ms(STEP_MS)
@@ -120,7 +127,7 @@ def tidy(value):
 
 
 def pushed():
-    return bool(pad.x or pad.y)
+    return not held.drawing and bool(pad.x or pad.y)
 
 
 def busy():
@@ -140,11 +147,13 @@ def body():
     }
     if last_extra:
         says["extra"] = last_extra
+    if held.drawing and plain is None:
+        says["drawing"] = True
     return says
 
 
 def send(now):
-    global count, sent, wait, last_tap, last_extra, plain, playing
+    global count, sent, wait, last_tap, last_extra, last_go, plain, playing
     count += 1
     last_tap = 0 if last_tap or not held.taps else held.taps.pop(0)
     sent = now
@@ -156,7 +165,9 @@ def send(now):
     status, reply = link.ask("POST", "/drive/hand", body)
     playing = isinstance(reply, dict) and reply.get("set") == "game"
     extras.heard(status == 200 or plain is not None, now)
-    if status == 400 and last_extra:
+    if held.drawing and (status == 0 or status == 400 and plain is None):
+        last_go = True
+    if status == 400 and (last_extra or held.drawing) and plain is None:
         plain = now
         extras.heard(True, now)
         wait = 0
@@ -164,19 +175,54 @@ def send(now):
     wait = OFF_MS if status == 404 else REFUSED_MS if 400 <= status < 500 and status != 429 else 0
 
 
+def move():
+    return {"v": 1, "boot": boot, "n": moves, "from": "nunchuk", "every": nunchuk.DRAW_MS, "felt": held.drawn.felt()}
+
+
+def tell_move():
+    global moves
+    moves += 1
+    for _ in range(2):
+        if nunchuk.since(time.ticks_ms(), held.drawn.ended) > MOVE_OLD_MS:
+            break
+        gc.collect()
+        try:
+            status, _ = link.ask("POST", "/air-moves/drawn", move)
+        except MemoryError:
+            link.close()
+            print("no room to send that move")
+            break
+        if 0 < status < 500:
+            break
+    gc.collect()
+
+
+def due(now, least):
+    return sent is None or nunchuk.since(now, sent) >= max(wait, least)
+
+
 def step(now):
-    global sent
-    while once(now) and driving(now):
+    global sent, streamed
+    here = once(now)
+    while held.drawing or here and driving(now):
+        if not here and last_go and due(now, SOON_MS) and link.joined():
+            send(now)
         link.feed()
         time.sleep_ms(STEP_MS)
         now = time.ticks_ms()
-    if usb is not None and usb.there(now):
+        here = once(now)
+    drew = held.drawn.ready and not streamed
+    held.drawn.ready = streamed = False
+    if drew and not here and link.joined():
+        tell_move()
+        now = time.ticks_ms()
+        here = once(now)
+    if here:
         sent = None
         extras.forget()
         return
     if not link.joined():
         return
-    gone = nunchuk.LONG_AGO if sent is None else nunchuk.since(now, sent)
     soon = held.go != last_go or held.taps or pushed() != last_push or extras.soon()
-    if gone >= max(wait, SOON_MS if soon else HELD_MS if busy() else REST_MS):
+    if due(now, SOON_MS if soon else HELD_MS if busy() else REST_MS):
         send(now)

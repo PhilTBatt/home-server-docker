@@ -6,7 +6,7 @@ import type { Session } from "../drive/session.js";
 import type { GadgetsSetUp } from "../gadgets/setup.js";
 import type { Gadget } from "../gadgets/gadgets.js";
 import { notInGuestSaid } from "../gadgets/house-moves.js";
-import { moveOf, type MoveEntry, type RunAsk, type RunDone, type Runner } from "../gadgets/moves.js";
+import { moveOf, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runner } from "../gadgets/moves.js";
 import { lockedSaid } from "../gadgets/presses.js";
 import { createTurns } from "../gadgets/turns.js";
 import type { Room } from "../lights/room.js";
@@ -34,7 +34,7 @@ export const musicWentOn = (why: string): string => `The robot's stopped, but th
 export type NunchukWiring = {
   file?: string;
   gadgets: Pick<GadgetsSetUp, "register" | "runnerOf" | "levels">;
-  controls: () => Pick<ControlsSetUp, "controls" | "step" | "told">;
+  controls: () => Pick<ControlsSetUp, "controls" | "step" | "told" | "first">;
   desk: Pick<JarvisDesk, "view">;
   room?: () => Room | undefined;
   music: Pick<SpotifyClient, "playing" | "save" | "pause"> | undefined;
@@ -44,7 +44,7 @@ export type NunchukWiring = {
   locked: () => boolean;
   game?: Pick<Maze, "hold" | "tap">;
 };
-export type NunchukSetUp = { hand: (session: Session) => Hand; kept: KeptChoice; extras: KeptExtras; heard: () => boolean; lights: () => boolean; pickedLight: () => string | null; swapAllLights: () => Promise<RunDone> };
+export type NunchukSetUp = { hand: (session: Session) => Hand; kept: KeptChoice; extras: KeptExtras; heard: () => boolean; lights: () => boolean; pickedLight: () => string | null; swapAllLights: () => Promise<RunDone>; driving: () => boolean; runFor: (ref: MoveRef, from: Pick<HandFrom, "id" | "name">, name: string) => Promise<RunDone> };
 
 export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): NunchukSetUp {
   const kept = createKeptChoice({ file: wiring.file, note: (line) => app.log.warn({ nunchuk: { event: "choices" } }, line) });
@@ -130,6 +130,17 @@ export function setUpNunchuk(app: FastifyInstance, wiring: NunchukWiring): Nunch
     lights: lights.on,
     pickedLight: lights.picked,
     swapAllLights: lights.swapAll,
+    driving: () => made?.view().driving === true,
+    async runFor(ref, from, name) {
+      const move = moveOf(ref.move);
+      if (move === null) return { ok: false, why: "nothing there", said: "The hub can't do that any more" };
+      if (move.id.startsWith("music-") && wiring.music === undefined) return { ok: false, why: "switched off", said: musicOff };
+      const gadget = gadgetOf(from), more = ref.with === undefined ? {} : { with: ref.with };
+      const stepped = await wiring.controls().first({ move, how: "press", gadget, button: "z", ...more }, by);
+      const done = stepped ?? (await run(move, gadget, more));
+      wiring.controls().told(`${name}: ${done.ok ? move.name : done.said}`, stepped === null && done.ok && move.group === "wall");
+      return done;
+    },
     hand(session) {
       made = createHand({
         session,

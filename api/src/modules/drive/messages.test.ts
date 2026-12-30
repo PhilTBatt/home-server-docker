@@ -26,6 +26,8 @@ test("the Nunchuk's extra buttons are four bits or left out, and nothing else is
   for (const extra of [-1, 16, 1.5, "1", null, true, [1]]) assert.equal(readHand({ ...hand, extra }), null, JSON.stringify(extra));
   for (const bad of [{ ...hand, extra: 1, more: 1 }, { ...hand, extra: 1, kind: "pad" }]) assert.equal(readHand(bad), null);
   assert.equal(readSticks({ ...sticks, extra: 1 }), null, "only the Nunchuk's own way in");
+  assert.deepEqual(readHand({ ...hand, drawing: true }), { ...hand, drawing: true });
+  for (const drawing of [false, 1, "true", null]) assert.equal(readHand({ ...hand, drawing }), null, JSON.stringify(drawing));
 });
 
 test("a robot's report is read exactly", () => {
