@@ -325,3 +325,14 @@ test("the hints go once a touch has been made, and with only two on the orbit a 
   for (let i = 1; i <= 10; i++) out.push(...reader.move(1, { x: 640 + 440 * Math.cos((i / 10) * (Math.PI / 3)), y: 375 + 245 * Math.sin((i / 10) * (Math.PI / 3)) }, i * 10, two));
   assert.deepEqual(out, [{ kind: "twist", turns: 0.1667 }]);
 });
+
+test("on a tablet the wall fills the screen, so the hints and Back go in its empty edges and not over the clock, and Back keeps a 44 px tap", () => {
+  const css = readFileSync(new URL("./wall-touch.css", import.meta.url), "utf8");
+  const tablet = css.slice(css.indexOf("@media (min-width: 700px) and (min-height: 600px) and (pointer: coarse) {"));
+  assert.ok(tablet.startsWith("@media"), "the tablet's own part, which no phone on its side is tall enough for");
+  assert.match(tablet, /\.tw-felt-box \{\s*top: auto;\s*bottom: 4px;/);
+  assert.match(tablet, /\.tw-hints \{\s*flex-direction: row;/);
+  assert.match(tablet, /\.tw-back \{\s*left: 4px;\s*top: 4px;\s*padding: 2px 8px;/);
+  assert.match(tablet, /\.tw-back::after \{\s*content: "";\s*position: absolute;\s*inset: -5px -5px -20px;/);
+  assert.match(tablet, /\.tw-note \{\s*bottom: 40px;/, "a note sits above the hints");
+});

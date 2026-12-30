@@ -242,6 +242,12 @@
   left: calc(var(--drv-x) + var(--drv-sticks) + 14px);
 }
 
+@media (min-width: 1000px) {
+  .drv-touch .drv:not(.drv-tall) .drv-map {
+    left: calc(var(--drv-x) + var(--drv-sticks) + 4.5vw);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .drv-next,
   .drv-facts,

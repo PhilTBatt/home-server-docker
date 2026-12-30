@@ -472,6 +472,11 @@ test("the wall and the page use the one view, and no class of its is another pag
   for (const name of read("drive.css").matchAll(/\.([a-z][\w-]*)/g)) if (!/^(?:woff2|lk-canvas|lk-frame|lk-caption)$/.test(name[1])) assert.match(name[1], /^drv(?:-|$)/, name[1]);
 });
 
+test("on a tablet the map stays clear of the left stick, which sits 5% in from the edge of the sticks' own box", () => {
+  const { left } = /@media \(min-width: 1000px\) \{\s*\.drv-touch \.drv:not\(\.drv-tall\) \.drv-map \{\s*left: calc\(var\(--drv-x\) \+ var\(--drv-sticks\) \+ (?<left>[\d.]+)vw\);/.exec(read("drive.css"))?.groups ?? {};
+  assert.ok(Number(left) >= 0.05 * 90, left);
+});
+
 /** @param {Partial<import("./drive-race.js").Race>} more */
 const raceOf = (more) => ({ v: 1, n: 1, racing: true, lined: true, start: { x: 0, y: 120, turn: 0 }, finish: null, rings: [{ x: 0, y: 600 }], next: 0, lapMs: 1000, best: { ms: 4000, top: 60, path: [[0, 0, 120, 0], [4000, 400, 620, 10]] }, last: null, laps: 1, ...more });
 
