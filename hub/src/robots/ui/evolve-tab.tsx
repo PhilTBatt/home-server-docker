@@ -8,12 +8,13 @@ import type { FromEvolve, ToEvolve } from "../../robots-worker.js";
 import { plans, rooms } from "../rooms.js";
 import { rollsOnly } from "../../physics/rolling.js";
 import { challenges } from "../challenges.js";
-import { Choice, Note, Panel, saveFirst, Slide, type Say } from "./bits.js";
+import { Choice, Fold, Note, Panel, saveFirst, Slide, type Say } from "./bits.js";
 
 export type Line = { id: string; name: string; local: boolean; state: "running" | "done" | "stopped" | "failed"; why: string | null; gen: number; untilGen: number; base: Robot; settings: Settings; tree: TreeNode[]; branches: Omit<Branch, "pool" | "ranks">[]; perMinute: number | null; memory: number | null; parent: { run: string; node: string } | null };
 export type EvolveProps = {
   on: boolean;
   away: boolean;
+  guests: boolean;
   robot: Robot;
   robotId: string | null;
   robotName: string;
@@ -115,10 +116,12 @@ export function EvolveTab(props: EvolveProps) {
   useEffect(() => setSettings((before) => (before.kind === brainKind && before.hidden === brainHidden ? before : { ...before, kind: brainKind, hidden: brainHidden })), [brainKind, brainHidden]);
   const [generations, setGenerations] = useState(10);
   const [hours, setHours] = useState(0);
-  const [local, setLocal] = useState<{ run: Run; base: Robot; going: boolean; stopping: boolean; until: number; perMinute: number | null } | null>(null);
-  const [runs, setRuns] = useState<{ runs: RunSummary[]; going: string | null; paused: boolean; down: boolean } | null>(null);
+  const [localRun, setLocal] = useState<{ run: Run; base: Robot; going: boolean; stopping: boolean; until: number; perMinute: number | null; guests: boolean } | null>(null);
+  const [runsRead, setRuns] = useState<{ runs: RunSummary[]; going: string | null; paused: boolean; down: boolean } | null>(null);
   const [shown, setShown] = useState<string>("local");
-  const [view, setView] = useState<RunView | null>(null);
+  const [viewRead, setView] = useState<RunView | null>(null);
+  const runs = props.guests ? null : runsRead;
+  const view = props.guests ? null : viewRead;
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forkGoal, setForkGoal] = useState<GoalId>("push");
@@ -127,8 +130,10 @@ export function EvolveTab(props: EvolveProps) {
   const [binning, setBinning] = useState(false);
   const [lost, setLost] = useState<string | null>(null);
   const worker = useRef<Worker | null>(null);
-  const localNow = useRef(local);
-  localNow.current = local;
+  const local = localRun !== null && props.guests && !localRun.guests ? null : localRun;
+  const kept = localRun !== null && local === null;
+  const localNow = useRef(localRun);
+  localNow.current = localRun;
 
   useEffect(() => () => worker.current?.terminate(), []);
 
@@ -158,16 +163,23 @@ export function EvolveTab(props: EvolveProps) {
     void loadRuns();
   };
   useEffect(() => {
-    if (!props.on) return undefined;
+    if (!props.on || props.guests) return undefined;
     void loadRuns();
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       void loadRuns();
     }, pollMs * 2);
     return () => window.clearInterval(timer);
-  }, [props.away, props.on]);
+  }, [props.away, props.on, props.guests]);
   useEffect(() => {
-    if (shown === "local" || !props.on) return undefined;
+    if (props.guests) {
+      setRuns(null);
+      setView(null);
+      show("local");
+    }
+  }, [props.guests]);
+  useEffect(() => {
+    if (shown === "local" || !props.on || props.guests) return undefined;
     void loadView(shown);
     const timer = window.setInterval(() => {
       if (!document.hidden && runs?.going === shown) void loadView(shown);
@@ -181,7 +193,7 @@ export function EvolveTab(props: EvolveProps) {
     worker.current?.terminate();
     const made = new Worker("dist/robots-worker.js", { type: "module" });
     worker.current = made;
-    setLocal({ run, base, going: true, stopping: false, until: run.gen + count, perMinute: null });
+    setLocal({ run, base, going: true, stopping: false, until: run.gen + count, perMinute: null, guests: props.guests });
     show("local");
     made.onmessage = (event: MessageEvent<FromEvolve>) => {
       const message = event.data;
@@ -265,25 +277,16 @@ export function EvolveTab(props: EvolveProps) {
 
   if (!props.on) return null;
   return (
-    <div class="rb-tray rb-tray-tall" aria-label="Evolve">
+    <div class="rb-tray" aria-label="Evolve">
       {cantEvolve !== null ? <Note tone="warn">{cantEvolve}</Note> : null}
       <Panel title="What to get good at">
-        <Choice label="Goal" value={settings.goal} options={goals.map((goal) => ({ id: goal.id, name: goal.name }))} onPick={(goal) => setSettings({ ...settings, goal })} />
+        <Choice label="Goal" named={false} value={settings.goal} options={goals.map((goal) => ({ id: goal.id, name: goal.name }))} onPick={(goal) => setSettings({ ...settings, goal })} />
         <Note>{goalOf(settings.goal)?.say ?? ""}</Note>
         {settings.goal === "explore" && blind(robot, settings) ? <Note tone="warn">{blindWords}</Note> : null}
         {settings.goal === "explore" && !rollsOnly(robot) ? <Note tone="warn">{slowWords}</Note> : null}
-        <Choice label="Brain" value={settings.kind} options={[{ id: "pattern", name: "Pattern" }, { id: "net", name: "Net" }]} onPick={(kind) => setSettings({ ...settings, kind })} />
-        <label class="rb-tick">
-          <input type="checkbox" checked={settings.bodies} onChange={(event) => setSettings({ ...settings, bodies: (event.target as HTMLInputElement).checked })} />
-          <span>Change the body too: the length of its beams and the size of its wheels</span>
-        </label>
-        <Slide label="Seed" value={settings.seed} min={1} max={99} step={1} onInput={(seed) => setSettings({ ...settings, seed })} />
-        <Note>{`The same seed gives the same answer every time, here or on the server. Each branch tries ${settings.size} robots a generation.`}</Note>
-      </Panel>
-      <Panel title="Run it">
         <Slide label="Here" value={generations} min={5} max={50} step={5} shown={`${generations} generations`} onInput={setGenerations} />
-        <div class="rb-row">
-          <button type="button" class="rb-pill rb-main" disabled={cantEvolve !== null || local?.going === true} onClick={startLocal}>
+        <div class="rb-row rb-wrap">
+          <button type="button" class="rb-pill rb-main rb-grow" disabled={cantEvolve !== null || kept || local?.going === true} onClick={startLocal}>
             Evolve here
           </button>
           {local !== null ? (
@@ -297,22 +300,36 @@ export function EvolveTab(props: EvolveProps) {
             </button>
           ) : null}
         </div>
+        {kept ? <Note tone="warn">The owner has a run on this page, so nothing new can start here until guest mode is off.</Note> : null}
         <Note>A run here lasts as long as this page stays open. It carries on while you use the other tabs.</Note>
-        <Slide label="Server" value={hours} min={0} max={12} step={1} shown={hours === 0 ? `${Math.max(10, generations * 10)} generations` : `${Math.max(10, generations * 10)} generations or ${hours} h`} onInput={setHours} />
-        <div class="rb-row">
-          <button type="button" class="rb-pill rb-main" disabled={cantEvolve !== null || busy || runs?.going != null} onClick={startServer}>
-            Run on the server
-          </button>
-          {runs?.going != null ? (
-            <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.stop(runs.going as string), (run) => props.say(`Stopped ${run.name} at generation ${run.gen}.`))}>
-              Stop the server's run
-            </button>
-          ) : null}
-        </div>
-        {runs?.down === true ? <Note tone="warn">The evolver isn't answering. The run carries on from its last generation when it's back.</Note> : null}
-        {runs?.paused === true ? <Note>Paused while Jarvis is talking.</Note> : null}
-        <Note>The server evolves one run at a time, in its own locked container, and carries on while you sleep. It pings your phone when it ends or finds something much better.</Note>
       </Panel>
+      <Fold title="More choices">
+        <Choice label="Brain" value={settings.kind} options={[{ id: "pattern", name: "Pattern" }, { id: "net", name: "Net" }]} onPick={(kind) => setSettings({ ...settings, kind })} />
+        <label class="rb-tick">
+          <input type="checkbox" checked={settings.bodies} onChange={(event) => setSettings({ ...settings, bodies: (event.target as HTMLInputElement).checked })} />
+          <span>Change the body too: the length of its beams and the size of its wheels</span>
+        </label>
+        <Slide label="Seed" value={settings.seed} min={1} max={99} step={1} onInput={(seed) => setSettings({ ...settings, seed })} />
+        <Note>{`The same seed gives the same answer every time, here or on the server. Each branch tries ${settings.size} robots a generation.`}</Note>
+      </Fold>
+      {props.guests ? null : (
+        <Fold title="On the server, while you sleep" open={runs?.going != null || runs?.down === true}>
+          <Slide label="Server" value={hours} min={0} max={12} step={1} shown={hours === 0 ? `${Math.max(10, generations * 10)} generations` : `${Math.max(10, generations * 10)} generations or ${hours} h`} onInput={setHours} />
+          <div class="rb-row rb-wrap">
+            <button type="button" class="rb-pill rb-grow" disabled={cantEvolve !== null || busy || runs?.going != null} onClick={startServer}>
+              Run on the server
+            </button>
+            {runs?.going != null ? (
+              <button type="button" class="rb-pill" disabled={busy} onClick={() => void act(() => hub.stop(runs.going as string), (run) => props.say(`Stopped ${run.name} at generation ${run.gen}.`))}>
+                Stop the server's run
+              </button>
+            ) : null}
+          </div>
+          {runs?.down === true ? <Note tone="warn">The evolver isn't answering. The run carries on from its last generation when it's back.</Note> : null}
+          {runs?.paused === true ? <Note>Paused while Jarvis is talking.</Note> : null}
+          <Note>The server evolves one run at a time, in its own locked container, and carries on while you sleep. It pings your phone when it ends or finds something much better.</Note>
+        </Fold>
+      )}
       <Panel title="Lines">
         <div class="rb-lines" role="list">
           {local !== null ? (
@@ -331,8 +348,8 @@ export function EvolveTab(props: EvolveProps) {
               </button>
             </div>
           ))}
-          {unread !== null ? <Note tone="warn">{unread}</Note> : runs === null ? <Note>Reading the server's lines…</Note> : null}
-          {local === null && runs !== null && runs.runs.length === 0 ? <Note>No lines yet. Evolve here for a few generations, or start one on the server.</Note> : null}
+          {props.guests ? local === null ? <Note>No lines yet. Evolve here for a few generations.</Note> : null : unread !== null ? <Note tone="warn">{unread}</Note> : runs === null ? <Note>Reading the server's lines…</Note> : null}
+          {!props.guests && local === null && runs !== null && runs.runs.length === 0 ? <Note>No lines yet. Evolve here for a few generations, or start one on the server.</Note> : null}
         </div>
       </Panel>
       {line === null && shown !== "local" ? (

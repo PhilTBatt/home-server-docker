@@ -5,15 +5,15 @@ import { challenges, type Challenge } from "../challenges.js";
 import type { Robot } from "../model.js";
 import { pla } from "../parts.js";
 import { rangeWords, strengthOf, strengthSays } from "../strength.js";
-import { Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
+import { Fold, Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
 
-export type ChallengesProps = { away: boolean; robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onWatch: (challenge: Challenge) => void; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
+export type ChallengesProps = { away: boolean; guests: boolean; robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onWatch: (challenge: Challenge) => void; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
 
 export function boardOf(boards: readonly Board[] | null, challenge: Challenge): TryRow[] {
   return boards?.find((one) => one.id === challenge.id)?.board ?? [];
 }
 
-export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPrint, say }: ChallengesProps) {
+export function ChallengesTab({ away, guests, robot, robotId, dirty, hub, onWatch, onPrint, say }: ChallengesProps) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<{ id: string; words: string } | null>(null);
@@ -25,7 +25,10 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
   };
   const live = useRef(true);
   useEffect(() => () => void (live.current = false), []);
-  useEffect(() => void load(), [away]);
+  useEffect(() => {
+    if (guests) setBoards(null);
+    else void load();
+  }, [away, guests]);
   const attempt = async (challenge: Challenge): Promise<void> => {
     const need = challenge.needs(robot);
     if (need !== null) return setLast({ id: challenge.id, words: need });
@@ -50,18 +53,18 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
   };
   const strength = strengthOf(robot, 5000);
   return (
-    <div class="rb-tray rb-tray-tall" aria-label="Challenges">
+    <div class="rb-tray" aria-label="Challenges">
       {challenges.map((challenge) => {
         const rows = boardOf(boards, challenge);
         return (
-          <Panel title={challenge.name}>
+          <Panel title={challenge.name} aside={challenge.mark === null ? undefined : `The mark: ${challenge.mark} ${challenge.unit}`}>
             <ul class="rb-list">
               {challenge.rules.map((rule) => (
                 <li>{rule}</li>
               ))}
             </ul>
             {challenge.id === "hold" ? (
-              <>
+              <Fold title="What 5 kg does to it">
                 <Note>{strength.weakest === null ? "With 5 kg on its body, no printed part of this robot is bent." : `With 5 kg on its body, this robot's weakest part (${strength.weakest.part}) could take ${rangeWords(strength.weakest.low, strength.weakest.high)} that load before it breaks.`}{strength.busiest !== null && strength.busiest.share > 1 ? ` Its servo ${strength.busiest.joint} would need ${strength.busiest.share.toFixed(1)} times its stall torque to hold it.` : ""}{strength.tips ? " Its weight sits outside its feet, so it would tip." : ""}</Note>
                 <Note>{strengthSays}</Note>
                 <p class="rb-source">
@@ -69,20 +72,19 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
                   {" · "}
                   <a href={plaAlso} rel="noreferrer noopener" target="_blank">Prusament's PLA sheet</a>
                 </p>
-              </>
+              </Fold>
             ) : null}
             <div class="rb-row">
-              <button type="button" class="rb-pill rb-main" disabled={busy !== null} onClick={() => void attempt(challenge)}>
+              <button type="button" class="rb-pill rb-grow" disabled={busy !== null || guests} onClick={() => void attempt(challenge)}>
                 {busy === challenge.id ? "Trying…" : "Try my robot"}
               </button>
-              {challenge.mark !== null ? <span class="rb-facts">{`The mark: ${challenge.mark} ${challenge.unit}`}</span> : null}
             </div>
             {last !== null && last.id === challenge.id ? (
               <p class="rb-said" role="status">
                 {last.words}
               </p>
             ) : null}
-            {boards === null ? (
+            {guests ? null : boards === null ? (
               <Note tone={problem === null ? "plain" : "warn"}>{problem ?? "Reading the scores…"}</Note>
             ) : rows.length === 0 ? (
               <Note>Nobody has scored yet.</Note>
@@ -104,6 +106,7 @@ export function ChallengesTab({ away, robot, robotId, dirty, hub, onWatch, onPri
           </Panel>
         );
       })}
+      {guests ? <Note>Scores are kept for the owner's saved robots, so tries are off while guests are here.</Note> : null}
       <Note>The score that counts is the server's: it runs your saved robot through the same physics, so the board can't be talked into anything. What you watch here is the same run, worked out on this page.</Note>
     </div>
   );

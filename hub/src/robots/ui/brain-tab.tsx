@@ -18,7 +18,7 @@ export type BrainProps = {
   onCode: (source: string) => void;
   onRunCode: () => void;
   onStopCode: () => void;
-  onPad: () => void;
+  onEvolve: () => void;
 };
 
 export function beatWords(hz: number): string {
@@ -36,21 +36,23 @@ export function BrainTab(props: BrainProps) {
     else props.onBrain({ kind: "code", source: starterFor(robot) }, "switched to its own code");
   };
   return (
-    <div class="rb-tray rb-tray-tall" aria-label="Brain">
+    <div class="rb-tray" aria-label="Brain">
       {names.length === 0 ? <Note>It has no motors yet, so there's nothing for a brain to move. Add a leg, an arm or a wheel in Build.</Note> : null}
       <Choice label="Who drives" value={props.drive === "hand" ? "hand" : "brain"} options={[{ id: "brain", name: "Its brain" }, { id: "hand", name: "By hand" }]} onPick={props.onDrive} />
-      <div class="rb-row">
-        <button type="button" class="rb-pill" onClick={props.onPad}>
-          Drive it on the TV
-        </button>
-        <span class="rb-facts">With your game controller</span>
-      </div>
+      {names.length > 0 && props.drive !== "hand" && !isLearnt(brain) ? (
+        <div class="rb-row">
+          <Note>Its brain does nothing yet, so it stands still.</Note>
+          <button type="button" class="rb-pill" onClick={props.onEvolve}>
+            Evolve one
+          </button>
+        </div>
+      ) : null}
       {props.drive === "hand" ? (
         <Panel title="Drive it by hand">
           {names.map((name, at) => (
             <Slide label={name} value={props.hand[at] ?? 0} min={-1} max={1} step={0.05} shown={`${Math.round((props.hand[at] ?? 0) * 100)}%`} onInput={(value) => props.onHand(at, value)} />
           ))}
-          <Note>Press play, then move a slider: a servo goes to that share of its range, a wheel turns at that share of its top speed.</Note>
+          <Note>Press Play, then move a slider: a servo goes to that share of its range, a wheel turns at that share of its top speed.</Note>
         </Panel>
       ) : (
         <>

@@ -6,7 +6,7 @@ import { TroubleContext, TroubleLine } from "./bits.js";
 export function Sheet({ title, onClose, children, full = false }: { title: string; onClose: () => void; children: ComponentChildren; full?: boolean }) {
   const trouble = useContext(TroubleContext);
   return (
-    <Shared prefix="rb" focusBack=".rb-name" title={title} onClose={onClose} full={full}>
+    <Shared prefix="rb" focusBack=".stu-title-button" title={title} onClose={onClose} full={full}>
       {trouble === null ? null : <TroubleLine {...trouble} />}
       {children}
     </Shared>

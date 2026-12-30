@@ -2,14 +2,16 @@ import { echoSource, motorSources, omniSource, plaSource, pulseSources } from ".
 import { useState } from "preact/hooks";
 import { createHub as createCircuits } from "../../circuits/api.js";
 import { readKept } from "../../studio/autosave.js";
-import type { Robot } from "../model.js";
+import { gramsOf, type Robot } from "../model.js";
 import { fixed, grip, motors, pla } from "../parts.js";
 import { wiredUp } from "../circuit.js";
 import { hasUnsaved, keptCircuitKey, openWiring, unsavedWords, type Outcome, type Which } from "../open-wiring.js";
-import { centringOf, hasServos, leftOut, microPython, partsList, safety, tuning, walkThrough, wiringOf } from "../real.js";
-import { Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
+import { centringOf, hasServos, leftOut, microPython, safety, tuning, walkThrough, wiringOf } from "../real.js";
+import { Thumb, type Thumbs } from "../../studio/thumb.js";
+import { buysIn, countOf, printedIn, printWords, type Drawer } from "../groups.js";
+import { Fold, Note, Panel, saveFirst, type Say, type Told } from "./bits.js";
 
-export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
+export type RealProps = { robot: Robot; robotId: string | null; dirty: boolean; drawer: Drawer; thumbs: Thumbs; rev: number; guests: boolean; name: string; onPrint: (robot: Robot, name: string) => Promise<Told>; say: Say };
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -20,7 +22,7 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps) {
+export function RealTab({ robot, robotId, dirty, drawer, thumbs, rev, guests, name, onPrint, say }: RealProps) {
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
   const [asked, setAsked] = useState<Extract<Outcome, { did: "ask" }> | null>(null);
@@ -43,22 +45,46 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
   };
   const wiring = wiringOf(robot);
   const code = microPython(robot);
+  const prints = printedIn(robot);
+  const buys = buysIn(robot, drawer);
+  const grams = Math.round(prints.reduce((sum, group) => sum + group.parts.reduce((all, part) => all + gramsOf(part), 0), 0));
+  const plastic = prints.length === 0 ? null : `About ${grams} g of ${pla.name}`;
   const used = [...new Set(robot.joints.flatMap((joint) => (joint.motor === null ? [] : [joint.motor])))];
   return (
-    <div class="rb-tray rb-tray-tall" aria-label="Build it for real">
-      <Panel title="What you need">
-        <ul class="rb-list">
-          {partsList(robot).map((line) => (
-            <li>
-              <strong>{`${line.count} × ${line.what}`}</strong>
-              {line.note === "" ? "" : `: ${line.note}`}
-            </li>
+    <div class="rb-tray" aria-label="Build it for real">
+      <Panel title="Print" aside={plastic === null ? "Nothing" : plastic}>
+        <div class="rb-things">
+          {prints.map((group) => (
+            <div key={group.key} class="rb-thing">
+              <span class="rb-thing-picture">
+                <Thumb thumbs={thumbs} id={`part:${group.parts[0]?.id ?? ""}`} rev={rev} />
+              </span>
+              <span class="rb-thing-words">
+                <strong>{countOf(group) === 1 ? group.name : `${group.name} × ${countOf(group)}`}</strong>
+                <span class="rb-facts">{printWords(group)}</span>
+              </span>
+            </div>
           ))}
-        </ul>
-        <div class="rb-row">
+        </div>
+        {guests || prints.length === 0 ? null : (
           <button type="button" class="rb-pill rb-main" disabled={busy} onClick={() => (setBusy(true), void onPrint(robot, name).then((done) => (say(done.words, done.bad), setBusy(false))))}>
-            Printed parts to the library and print list
+            {busy ? "Sending…" : "Send to the print list"}
           </button>
+        )}
+        {prints.length === 0 ? <Note>It has no printed parts.</Note> : null}
+      </Panel>
+      <Panel title="Get">
+        <div class="rb-things">
+          {buys.map((buy) => (
+            <div key={buy.what} class="rb-thing">
+              <span class="rb-thing-picture">{buy.group === null ? null : <Thumb thumbs={thumbs} id={buy.group.motor === null ? `part:${buy.group.parts[0]?.id ?? ""}` : `motor:${buy.group.motor}`} rev={buy.group.motor === null ? rev : 0} />}</span>
+              <span class="rb-thing-words">
+                <strong>{`${buy.count} × ${buy.what}`}</strong>
+                {buy.have === null ? null : <span class={`rb-facts${buy.have.how === "sure" ? " rb-got" : ""}`}>{buy.have.words}</span>}
+                {buy.note === "" ? null : <span class="rb-facts">{buy.note}</span>}
+              </span>
+            </div>
+          ))}
         </div>
       </Panel>
       <Panel title="Keep it safe">
@@ -71,7 +97,7 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
       </Panel>
       <Panel title="Wiring">
         <div class="rb-row">
-          <button type="button" class="rb-pill rb-main" data-wiring disabled={opening || "problem" in wired} onClick={() => void toStudio(null)}>
+          <button type="button" class="rb-pill rb-grow" data-wiring disabled={opening || "problem" in wired} onClick={() => void toStudio(null)}>
             {opening ? "Opening…" : "Open the wiring in the Circuit studio"}
           </button>
         </div>
@@ -109,28 +135,33 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
             ))}
           </>
         )}
-        <ul class="rb-list">
-          {wiring.pins.map((pin) => (
-            <li>
-              <strong>{`GP${pin.gp}`}</strong>
-              {` ${pin.what}${pin.note === "" ? "" : `. ${pin.note}`}`}
-            </li>
-          ))}
-        </ul>
-        <ul class="rb-list">
-          {wiring.power.map((line) => (
-            <li>{line}</li>
-          ))}
-        </ul>
         {wiring.short.map((line) => (
           <Note tone="warn">{line}</Note>
         ))}
+        {wiring.pins.length === 0 ? null : (
+          <Fold title="Which wire goes where">
+            <ul class="rb-list">
+              {wiring.pins.map((pin) => (
+                <li>
+                  <strong>{`GP${pin.gp}`}</strong>
+                  {` ${pin.what}${pin.note === "" ? "" : `. ${pin.note}`}`}
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+        <Fold title="Power" open>
+          <ul class="rb-list">
+            {wiring.power.map((line) => (
+              <li>{line}</li>
+            ))}
+          </ul>
+        </Fold>
       </Panel>
-      <Panel title="Its brain, as MicroPython">
-        <textarea class="rb-code" readOnly aria-label="MicroPython for a real Pico" value={code}></textarea>
-        <div class="rb-row">
+      <Panel title="Its brain on a real Pico">
+        <div class="rb-row rb-wrap">
           <button type="button" class="rb-pill" onClick={() => void copy(code).then((done) => say(done ? "Copied the program." : "Couldn't copy it. Select the program and copy it by hand.", !done))}>
-            Copy it
+            Copy the program
           </button>
           {hasServos(robot) ? (
             <button type="button" class="rb-pill" onClick={() => void copy(centringOf(robot)).then((done) => say(done ? "Copied the centring program." : "Couldn't copy it.", !done))}>
@@ -145,8 +176,11 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
           <a href={pulseSources.narrow} rel="noreferrer noopener" target="_blank">Another SG90 sheet</a>
           {" says 1 ms and 2 ms for the same two ends, so try yours in the air first."}
         </p>
+        <Fold title="See the program">
+          <textarea class="rb-code" readOnly aria-label="MicroPython for a real Pico" value={code}></textarea>
+        </Fold>
       </Panel>
-      <Panel title="Putting it together">
+      <Fold title="Putting it together">
         <ol class="rb-list">
           {walkThrough(robot).map((step) => (
             <li>
@@ -154,8 +188,8 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
             </li>
           ))}
         </ol>
-      </Panel>
-      <Panel title="What the simulator leaves out">
+      </Fold>
+      <Fold title="What the simulator leaves out">
         <ul class="rb-list">
           {leftOut.map((step) => (
             <li>
@@ -163,8 +197,8 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
             </li>
           ))}
         </ul>
-      </Panel>
-      <Panel title="It walks worse than on screen">
+      </Fold>
+      <Fold title="It walks worse than on screen">
         <ul class="rb-list">
           {tuning.map((step) => (
             <li>
@@ -172,8 +206,8 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
             </li>
           ))}
         </ul>
-      </Panel>
-      <Panel title="Where the numbers come from">
+      </Fold>
+      <Fold title="Where the numbers come from">
         <ul class="rb-list">
           {used.map((id) => (
             <li>
@@ -198,9 +232,10 @@ export function RealTab({ robot, robotId, dirty, name, onPrint, say }: RealProps
               {`: ${fixed.distance.says}. In a room it hears whatever is nearest in a 15 degree cone each side, about 15 times a second.`}
             </li>
           ) : null}
+          {(["battery", "tilt", "touch"] as const).map((kind) => (robot.parts.some((part) => part.kind === kind) ? <li>{`${fixed[kind].name}: ${fixed[kind].says}.`}</li> : null))}
           <li>{`Grip: ${grip.says}.`}</li>
         </ul>
-      </Panel>
+      </Fold>
     </div>
   );
 }

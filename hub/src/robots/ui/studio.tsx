@@ -1,44 +1,64 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { startPico, type PicoClient } from "../../circuits/pico-client.js";
-import { keepIn, readKept, retryDelay, saveAfterMs, saved, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { keepIn, readKept, retryDelay, saveAfterMs, saved, saveStatus, shortStatus, useSaveNews } from "../../studio/autosave.js";
 import { useLeaving } from "../../studio/leaving.js";
-import { createHub, loginWords, sentence, uploadModel, type Hub, type Reach } from "../api.js";
+import { useBack } from "../../studio/back.js";
+import { FrontDoor, type DoorPiece } from "../../studio/front.js";
+import { useGuests } from "../../studio/guests.js";
+import { BackIcon, RedoIcon, TickIcon, UndoIcon } from "../../studio/icons.js";
+import { useKeysRoom } from "../../studio/keys.js";
+import { usePlace, type Place, type Tabs } from "../../studio/place.js";
+import { savedOrder } from "../../studio/saved.js";
+import { Shelf, useShelf } from "../../studio/shelf.js";
+import { StudioStrip } from "../../studio/strip.js";
+import { StudioTabs, type StudioTab } from "../../studio/tabs.js";
+import { Thumb, useThumbs } from "../../studio/thumb.js";
+import { TitleMenu } from "../../studio/title.js";
+import { studios } from "../../studios/drawn.js";
+import { createHub, loginWords, sentence, uploadModel, type Hub, type Reach, type Summary } from "../api.js";
 import type { Challenge } from "../challenges.js";
 import { flat, type Scene } from "../goals.js";
 import { againWords, binnedWords, createKeeper, dirtyOf, fromKept, goneWords, heldOf, isBlank, keptKey, lookEveryMs, newDoc, toKeep, type Doc, type Held, type Saving } from "../keeper.js";
+import { buildWords, realWords, type Drawer } from "../groups.js";
 import { isPrinted, type Part, type Robot } from "../model.js";
 import { createSenseFeed, imusOf, type SenseFeed } from "../pico-bridge.js";
 import { emptyRobot, starters } from "../starters.js";
 import { stlName, stlOf } from "../stl.js";
 import * as store from "../store.js";
 import type { Pad, State } from "../store.js";
-import { TroubleContext, TroubleLine, type Told, type Trouble } from "./bits.js";
+import type { MotorId } from "../parts.js";
+import { TroubleContext, TroubleLine, TroubleWords, type Told, type Trouble } from "./bits.js";
 import { BrainTab } from "./brain-tab.js";
 import { BuildTab, summaryWords } from "./build-tab.js";
 import { ChallengesTab } from "./challenges-tab.js";
+import { WrenchIcon, PlayIcon } from "./icons.js";
+import { drawShot, ownId, readShot } from "./pictures.js";
 import { DriveSheet } from "./drive-sheet.js";
 import { EvolveTab } from "./evolve-tab.js";
 import { RealTab } from "./real-tab.js";
 import { Sheet } from "./sheet.js";
-import { AddSheet, ModelSheet, SavedSheet, StartersSheet } from "./sheets.js";
+import { ModelSheet, SavedSheet, StartersSheet } from "./sheets.js";
 import { Stage, type Tap } from "./stage.js";
-import { TopBar } from "./top-bar.js";
+import { BackLink } from "./top-bar.js";
+import { TryLead, useReadings, views, type TryView } from "./try-tab.js";
 
-export type TabId = "build" | "brain" | "evolve" | "challenges" | "real";
-export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "drive" } | { kind: "starters"; note?: string } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
+export type TabId = "build" | "try" | "real";
+export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "drive" } | { kind: "starters"; note?: string } | { kind: "model" } | null;
 export type Watch = { robots: Robot[]; label: string; scene: Scene };
 
-export const tabs: readonly { id: TabId; name: string }[] = [
-  { id: "build", name: "Build" },
-  { id: "brain", name: "Brain" },
-  { id: "evolve", name: "Evolve" },
-  { id: "challenges", name: "Challenges" },
-  { id: "real", name: "For real" },
+export const tabIds: Tabs<TabId> = ["build", "try", "real"];
+export const tabs: readonly StudioTab<TabId>[] = [
+  { id: "build", name: "Build", icon: <WrenchIcon /> },
+  { id: "try", name: "Try it", icon: <PlayIcon /> },
+  { id: "real", name: "For real", icon: <TickIcon prefix="rb" /> },
 ];
+export const startInside: Place<TabId> = { inside: true, tab: "build", moved: false };
 export const firstRobot = (starters[0] as (typeof starters)[number]).robot;
 export const tellMs = 10_000;
 export const slowMs = 700;
+export const listAgainMs = 2000;
+const restId = "stu-shelf-rest";
 export const wallSaidMs = 30_000;
 export const awayWords = "Can't reach the hub. You can keep building: it saves by itself when the hub's back.";
 export const awayUnsavedWords = "Can't reach the hub, so this isn't saved yet. Keep going: it saves by itself when the hub's back.";
@@ -78,8 +98,26 @@ export async function sendToPrint(hub: Pick<Hub, "toPrintList" | "linkPrint">, u
   return { words: `${made.length} ${made.length === 1 ? "part is" : "different parts are"} in the model library and on the print list. Print each as many times as the list says.`, bad: false };
 }
 
-export function Studio({ open, hub: givenHub, project }: { open: string | null; hub?: Hub; project?: (doc: Doc) => ComponentChildren }) {
-  const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
+export function Studio({ open, start = startInside, hub: givenHub, project }: { open: string | null; start?: Place<TabId>; hub?: Hub; project?: (doc: Doc) => ComponentChildren }) {
+  const [list, setList] = useState<Summary[] | null>(null);
+  const listedAt = useRef(0);
+  const hub = useMemo<Hub>(() => {
+    const made = givenHub ?? createHub();
+    const listed = <T extends Awaited<ReturnType<Hub["list"]>>>(got: T): T => {
+      if (got.ok) setList(got.value.robots);
+      listedAt.current = Date.now();
+      return got;
+    };
+    return Object.assign(Object.create(made) as Hub, { list: () => made.list().then(listed), remove: (id: string) => made.remove(id).then(listed) });
+  }, [givenHub]);
+  const place = usePlace<TabId>(start);
+  const { inside, tab } = place;
+  const guests = useGuests();
+  const his = guests === "none";
+  const shelf = useShelf();
+  const readings = useReadings();
+  const [entered, setEntered] = useState(inside);
+  if (inside && !entered) setEntered(true);
   const restored = useMemo(() => readKept(keptKey, fromKept), []);
   const [held, setHeld] = useState<Held>(() => restored ?? heldOf(firstRobot, newDoc(), false));
   const now = useRef(held);
@@ -90,10 +128,15 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   const { state, doc } = held;
   const setState = (next: State): void => write({ ...now.current, state: next });
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState<TabId>("build");
+  const [view, setView] = useState<TryView>("brain");
   const [evolved, setEvolved] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
-  const places = useRef<Partial<Record<TabId, number>>>({});
+  const work = useRef<HTMLDivElement>(null);
+  const places = useRef<Record<string, number>>({});
+  const [padAsked, setPad] = useState<Pad | null>(null);
+  const [motorAsked, setMotor] = useState<MotorId | null>(null);
+  const [drawer, setDrawer] = useState<Drawer>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const forGuests = useRef(false);
   const [sheet, setSheet] = useState<SheetOpen>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -139,12 +182,17 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
           setWatch(null);
           setPlaying(false);
           setHand([]);
+          setPad(null);
+          setMotor(null);
+          forGuests.current = false;
           stopped.current();
         },
       }),
     [hub],
   );
 
+  const insideNow = useRef(inside);
+  insideNow.current = inside;
   const missed = useRef(false);
   const flying = useRef(sending);
   flying.current = sending;
@@ -156,7 +204,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
         if (!live) return;
         setLoaded(true);
         missed.current = hub.reach.now() !== "there" && isBlank(now.current);
-        if (did !== "shown") setSheet({ kind: "starters", note: did === "gone" ? `${goneWords}.` : undefined });
+        if (did !== "shown" && insideNow.current) setSheet({ kind: "starters", note: did === "gone" ? `${goneWords}.` : undefined });
       });
     };
     const quietly = hub.reach.listen((next) => {
@@ -209,15 +257,39 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
   });
 
   const picoAsk = useRef(0);
-  const turnTo = (next: TabId): void => {
-    if (body.current !== null) places.current[tab] = body.current.scrollTop;
-    if (next === "evolve") setEvolved(true);
-    setTab(next);
+  const part = state.selected?.what === "part" ? state.selected.id : null;
+  const pad = padAsked !== null && padAsked.part === part && store.padsOf(state.robot, padAsked.part).some((one) => one.face === padAsked.face && one.at.every((place, k) => place === padAsked.at[k])) ? padAsked : null;
+  const motor = motorAsked !== null && state.robot.joints.some((joint) => joint.motor === motorAsked) ? motorAsked : null;
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  const spot = tab === "try" ? `try ${view}` : tab === "build" ? `build ${pad !== null ? "add" : (part ?? motor ?? "")}` : tab;
+  const scroller = (): Element | null => work.current?.querySelector(`#${restId}`) ?? null;
+  const spotNow = useRef(spot);
+  spotNow.current = spot;
+  const keepSpot = (): void => {
+    const box = scroller();
+    if (box !== null) places.current[spotNow.current] = box.scrollTop;
   };
   useLayoutEffect(() => {
-    if (body.current !== null) body.current.scrollTop = places.current[tab] ?? 0;
-  }, [tab]);
-
+    const box = scroller();
+    if (box !== null) box.scrollTop = spot.startsWith("build ") && spot !== "build " ? 0 : (places.current[spot] ?? 0);
+  }, [spot]);
+  const halt = (): void => {
+    setPlaying(false);
+    setWatch(null);
+  };
+  const turnTo = (next: TabId, look: TryView = view): void => {
+    keepSpot();
+    if (next !== "try") {
+      halt();
+      if (pico?.state === "booting" || pico?.state === "running") stopPico();
+      setSaid((before) => (before.words.trim() === physicsWords ? quiet : before));
+    }
+    if (next === "try" && look === "evolve") setEvolved(true);
+    setPad(null);
+    setView(look);
+    place.enter(next);
+  };
   const stopPico = (): void => {
     picoAsk.current += 1;
     picoClient.current?.close();
@@ -271,6 +343,49 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
       .catch(() => (picoAsk.current === asked ? setPico({ state: "off", text: "", error: "The simulated Pico's files didn't load." }) : undefined));
   };
 
+  useLayoutEffect(() => {
+    if (inside) {
+      if (place.moved) work.current?.querySelector<HTMLElement>(".stu-title-button")?.focus({ preventScroll: true });
+      return;
+    }
+    halt();
+    stopPico();
+    setSheet(null);
+    setMenuOpen(false);
+    setPad(null);
+    setMotor(null);
+  }, [inside]);
+  const madeHere = isBlank(held) || forGuests.current;
+  useLayoutEffect(() => {
+    if (guests !== "here") return void (forGuests.current = false);
+    halt();
+    setSaid(quiet);
+    setSheet(null);
+    setMenuOpen(false);
+    setDrawer(null);
+  }, [guests]);
+  useLayoutEffect(() => {
+    if (guests !== "here") return;
+    if (madeHere) forGuests.current = true;
+    else if (inside) place.toDoor();
+  }, [guests, madeHere, inside]);
+  const unsure = inside && guests === "unknown" && !madeHere;
+  useEffect(() => {
+    if (!his || !inside || drawer !== null || reach !== "there") return;
+    void hub.drawer().then((got) => (got.ok ? setDrawer(got.value) : undefined));
+  }, [his, inside, reach, tab]);
+  useEffect(() => {
+    if (!his || !loaded || (inside && !menuOpen) || (list !== null && Date.now() - listedAt.current < listAgainMs)) return;
+    void hub.list();
+  }, [his, loaded, inside, menuOpen, reach]);
+  const revs = useRef({ robot: state.robot, rev: 0 });
+  if (revs.current.robot !== state.robot) revs.current = { robot: state.robot, rev: revs.current.rev + 1 };
+  const { rev } = revs.current;
+  const thumbs = useThumbs(readShot(hub, () => now.current.state.robot), drawShot);
+  useKeysRoom(work);
+  useBack(inside && tab === "build" && (part !== null || motor !== null), () => pick(null));
+  useBack(inside && pad !== null, () => setPad(null));
+
   const sensed = (senses: readonly number[]): void => {
     const client = picoClient.current;
     if (client === null || client.state() !== "running") return;
@@ -297,19 +412,48 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     hold();
     say(`Your robot ${words}. Undo puts it back.`);
   };
+  const pick = (id: string | null, turning: MotorId | null = null): void => {
+    keepSpot();
+    setPad(null);
+    setMotor(turning);
+    change(store.select(now.current.state, id === null ? null : { what: "part", id }));
+  };
   const tapped = (tap: Tap): void => {
     if (tab !== "build" || watch !== null) return;
-    if (tap === null) return change(store.select(state, null));
-    if ("pad" in tap) return setSheet({ kind: "add", pad: tap.pad });
-    change(store.select(state, { what: "part", id: tap.part }));
+    if (tap === null) return pick(null);
+    shelf.raise();
+    if ("pad" in tap) return setPad(tap.pad);
+    pick(tap.part);
   };
   const openSaved = (id: string): void => {
     setSheet(null);
-    void keeper.open(id);
+    if (id === doc.id) place.enter();
+    if (inside || id === doc.id) return void keeper.open(id);
+    const name = list?.find((one) => one.id === id)?.name ?? "it";
+    setOpening(`Opening ${name}…`);
+    void keeper.open(id).then((did) => {
+      setOpening((before) => (before === `Opening ${name}…` ? null : before));
+      if (did) place.enter();
+    });
   };
-  const fresh = (robot: Robot, name?: string): void => {
+  const fresh = (robot: Robot, name?: string, next: TabId = "build", look?: TryView): void => {
     setSheet(null);
-    void keeper.fresh(robot, name).then((did) => (did ? setTab("build") : undefined));
+    void keeper.fresh(robot, name).then((did) => {
+      if (!did) return;
+      forGuests.current = guests === "here";
+      turnTo(next, look);
+    });
+  };
+  const toChallenges = (): void => {
+    const first = starters[0] as (typeof starters)[number];
+    if (guests === "here" && !madeHere) fresh(first.robot, first.name, "try", "challenges");
+    else turnTo("try", "challenges");
+  };
+  const watchRun = (next: Watch): void => {
+    if (!insideNow.current || tabNow.current !== "try") return;
+    setWatch(next);
+    setRunKey((before) => before + 1);
+    setPlaying(true);
   };
   const play = (on: boolean): void => {
     if (on) setSaid((before) => (before.words.trim() === physicsWords ? quiet : before));
@@ -332,102 +476,213 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
 
   const shownRobot = watch === null ? state.robot : (watch.robots[0] as Robot);
   const rivals = watch === null ? [] : watch.robots.slice(1);
-  const selected = watch === null && tab === "build" && state.selected?.what === "part" ? state.selected.id : null;
+  const selected = watch === null && tab === "build" ? part : null;
   const pads = selected === null || playing ? [] : store.padsOf(state.robot, selected);
   const label = watch !== null ? watch.label : `${doc.name}: ${summaryWords(state.robot)}`;
 
-  return (
-    <TroubleContext.Provider value={trouble}>
-      <div class="rb-studio">
-        <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} onDrive={onDrive} onProject={project === undefined ? undefined : () => (setMenuOpen(false), setSheet({ kind: "project" }))} />
-        <nav class="rb-tabs" role="tablist" aria-label="Robotics studio">
-          {tabs.map((one) => (
-            <button type="button" role="tab" class={`rb-tab${tab === one.id ? " rb-on" : ""}`} aria-selected={tab === one.id ? "true" : "false"} data-tab={one.id} onClick={() => turnTo(one.id)}>
-              {one.name}
-            </button>
-          ))}
-        </nav>
-        <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} onStuck={() => (setPlaying(false), say(physicsWords, true))} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} />
-        <div class="rb-controls" role="toolbar" aria-label="Play">
-          <button type="button" class={`rb-pill rb-play${playing ? " rb-on" : ""}`} aria-pressed={playing ? "true" : "false"} data-play onClick={() => play(!playing)}>
-            {playing ? "Stop" : "Play"}
-          </button>
-          <button type="button" class="rb-pill" onClick={() => (setRunKey(runKey + 1), play(true))}>
-            From the start
-          </button>
-          <button type="button" class={`rb-pill${slow ? " rb-on" : ""}`} aria-pressed={slow ? "true" : "false"} onClick={() => setSlow(!slow)}>
-            Slow
-          </button>
-          <button type="button" class={`rb-pill${trail ? " rb-on" : ""}`} aria-pressed={trail ? "true" : "false"} onClick={() => setTrail(!trail)}>
-            Trail
-          </button>
-          {watch !== null ? (
-            <button type="button" class="rb-pill rb-main" onClick={() => (setWatch(null), setPlaying(false))}>
+  const quietly = said === "" || (!bad && said.trim() === saved.words);
+  const known = loaded || !isBlank(held);
+  const last: DoorPiece | null = !known ? { id: ownId, name: "", picture: null } : isBlank(held) ? null : { id: ownId, name: doc.name, picture: <Thumb thumbs={thumbs} id={ownId} rev={rev} big /> };
+  const yours: DoorPiece[] = savedOrder(list ?? []).map((one) => ({ id: one.id, name: one.id === doc.id ? doc.name : one.name, picture: <Thumb thumbs={thumbs} id={one.id === doc.id ? ownId : one.id} rev={one.id === doc.id ? rev : one.rev} /> }));
+  const doorGuests = his && !known ? "unknown" : guests;
+  const doorNote = guests === "here" ? null : trouble !== null ? (
+    <>
+      {TroubleWords(trouble)}
+      {bad ? <span>{` ${said}`}</span> : null}
+    </>
+  ) : opening !== null ? opening : !loaded && slowly ? "Loading your robots…" : bad || [binnedWords, againWords].includes(said.trim()) ? said || null : null;
+  const plainDoor = guests === "here" || last === null;
+  const strip = <StudioStrip studios={studios} on="robots" onHere={place.toDoor} />;
+  const lead =
+    tab !== "try" ? undefined : (
+      <TryLead readings={readings} race={rivals.length > 0} playing={playing} slow={slow} trail={trail} onPlay={play} onStart={() => (setRunKey(runKey + 1), play(true))} onSlow={() => setSlow(!slow)} onTrail={() => setTrail(!trail)} />
+    );
+  const stage = (
+    <>
+      <Stage robot={shownRobot} scene={watch === null ? flat : watch.scene} playing={playing} speed={slow ? 0.25 : 1} drive={watch === null ? drive : "brain"} hand={hand} rivals={rivals} selected={selected} pads={pads} trail={trail} runKey={runKey} label={label} onStuck={() => (setPlaying(false), say(physicsWords, true))} pins={() => picoClient.current?.pins() ?? []} onSenses={sensed} onTap={tapped} onRead={readings.show} />
+      <div class="rb-over">
+        {trouble !== null && sheet === null && inside ? <TroubleLine {...trouble} /> : null}
+        {!loaded && slowly && trouble === null ? <p class="rb-wait">Loading your robots…</p> : null}
+        {watch === null ? null : (
+          <div class="rb-watch">
+            <span class="rb-watch-name">{watch.label}</span>
+            <button type="button" class="rb-pill" onClick={halt}>
               Back to my robot
             </button>
-          ) : null}
-        </div>
-        <div class="rb-says">
-          {trouble !== null && sheet === null ? <TroubleLine {...trouble} /> : null}
-          {!loaded && slowly && trouble === null ? <p class="rb-wait">Loading your robots…</p> : null}
-          <p class={`rb-live${bad ? " rb-live-bad" : ""}`} role="status" aria-live="polite">
-            {said}
-          </p>
-        </div>
-        <div ref={body} class="rb-body" role="tabpanel">
-          {tab === "build" ? <BuildTab state={state} onResize={(id, k, value) => edit((before) => store.resize(before, id, k, value))} onJoint={(id, fields) => edit((before) => store.setJoint(before, id, fields))} onGrams={(id, grams) => edit((before) => store.setGrams(before, id, grams))} onRemove={(id) => edit((before) => store.remove(before, id))} onMirror={(mirror) => setState(store.setMirror(state, mirror))} onStarters={() => setSheet({ kind: "starters" })} onModel={() => setSheet({ kind: "model" })} /> : null}
-          {tab === "brain" ? (
-            <BrainTab
-              robot={state.robot}
-              hand={hand}
-              drive={drive}
-              pico={pico}
-              onBrain={(brain, words, merge) => (stopPico(), change(store.setBrain(state, brain, words, merge)))}
-              onWave={(at, fields) => change(store.setWave(state, at, fields))}
-              onHz={(hz) => change(store.setHz(state, hz))}
-              onDrive={(next) => (stopPico(), setDrive(next), setWatch(null))}
-              onHand={(at, value) => {
-                const next = [...hand];
-                next[at] = value;
-                setHand(next);
-              }}
-              onCode={(source) => change(store.setBrain(state, { kind: "code", source }, "changed the code", "code"))}
-              onRunCode={runCode}
-              onStopCode={() => (stopPico(), setPlaying(false))}
-              onPad={onDrive}
-            />
-          ) : null}
-          {evolved || tab === "evolve" ? <EvolveTab on={tab === "evolve"} away={trouble !== null} robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words, scene) => (setWatch({ robots, label: words, scene }), setRunKey(runKey + 1), setPlaying(true))} onTake={take} onOpenRobot={(id) => void keeper.open(id)} say={say} /> : null}
-          {tab === "challenges" ? <ChallengesTab away={trouble !== null} robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onWatch={(challenge: Challenge) => (setWatch({ robots: [state.robot], label: challenge.name, scene: challenge.scene }), setRunKey(runKey + 1), setPlaying(true))} onPrint={print} say={say} /> : null}
-          {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} name={doc.name} onPrint={print} say={say} /> : null}
-        </div>
-        {sheet?.kind === "add" ? <AddSheet robot={state.robot} pad={sheet.pad} onAdd={(kind) => (setSheet(null), edit((before) => store.add(before, sheet.pad, kind)))} onClose={() => setSheet(null)} /> : null}
-        {sheet?.kind === "starters" ? <StartersSheet note={sheet.note} onPick={(starter) => fresh(starter.robot, starter.name)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
-        {sheet?.kind === "model" ? <ModelSheet hub={hub} onAdd={(ref, size, grams) => (setSheet(null), edit((before) => store.addModel(before, ref, size, grams)))} onClose={() => setSheet(null)} /> : null}
-        {sheet?.kind === "project" && project !== undefined ? (
-          <Sheet title="Add to a project" onClose={() => setSheet(null)}>
-            {project(doc)}
-          </Sheet>
-        ) : null}
-        {sheet?.kind === "drive" ? <DriveSheet robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onClose={() => setSheet(null)} say={say} /> : null}
-        {sheet?.kind === "saved" ? (
-          <SavedSheet
-            hub={hub}
-            openId={doc.id}
-            name={doc.name}
-            onOpen={openSaved}
-            onRename={(name) => write({ ...now.current, doc: { ...now.current.doc, name } })}
-            onNew={() => setSheet({ kind: "starters" })}
-            onGone={(id) => {
-              if (id !== doc.id) return;
-              keeper.binned(firstRobot);
-              setSheet(null);
-              setTab("build");
-            }}
-            onClose={() => setSheet(null)}
-          />
-        ) : null}
+          </div>
+        )}
+        <p class={`rb-live${bad ? " rb-live-bad" : ""}${quietly ? " rb-live-quiet" : ""}`} role="status" aria-live="polite">
+          {said}
+        </p>
       </div>
+    </>
+  );
+
+  return (
+    <TroubleContext.Provider value={trouble}>
+      {inside ? null : (
+        <FrontDoor
+          title="Robotics studio"
+          back={<BackLink />}
+          strip={strip}
+          guests={doorGuests}
+          last={last}
+          tabs={tabs}
+          onCarry={(next) => (next === undefined ? place.enter() : turnTo(next))}
+          ways={[
+            { id: "starters", name: "Ready-made", line: "Open one", picture: <Thumb thumbs={thumbs} id="starter:two-wheeler" rev={0} big={plainDoor} />, onOpen: () => setSheet({ kind: "starters" }) },
+            { id: "challenges", name: "Challenges", line: "Test one", picture: <Thumb thumbs={thumbs} id="starter:arm" rev={0} big={plainDoor} />, onOpen: toChallenges },
+            { id: "empty", name: "Empty", line: "Start fresh", picture: <Thumb thumbs={thumbs} id="starter:empty" rev={0} big={plainDoor} />, onOpen: () => fresh(emptyRobot()) },
+          ]}
+          yours={yours}
+          onYours={openSaved}
+          onAll={() => setSheet({ kind: "saved" })}
+          note={doorNote}
+          focused={place.moved}
+        />
+      )}
+      {unsure && slowly ? <p class="rb-waiting">Loading your robots…</p> : null}
+      {entered ? (
+        <div ref={work} class={`stu-work${unsure ? " rb-unsure" : ""}`} hidden={!inside} aria-busy={unsure ? "true" : undefined}>
+          <TitleMenu
+            name={doc.name}
+            back={
+              <button type="button" class="stu-back" aria-label="Back to the front of the studio" onClick={place.toDoor}>
+                <BackIcon prefix="stu" />
+              </button>
+            }
+            status={shortStatus(status)}
+            tools={
+              <>
+                <button type="button" class="stu-tool" aria-label="Undo" disabled={state.past.length === 0 || watch !== null} onClick={() => edit(store.undo)}>
+                  <UndoIcon prefix="stu" />
+                </button>
+                <button type="button" class="stu-tool" aria-label="Redo" disabled={state.future.length === 0 || watch !== null} onClick={() => edit(store.redo)}>
+                  <RedoIcon prefix="stu" />
+                </button>
+              </>
+            }
+            open={menuOpen}
+            onOpen={setMenuOpen}
+            guests={guests}
+            yours={yours.slice(0, 6)}
+            on={doc.id}
+            onPick={openSaved}
+            strip={strip}
+          >
+            <div class="rb-menu">
+              {!his ? null : (
+                <button type="button" class="rb-pill" onClick={() => (setMenuOpen(false), setSheet({ kind: "saved" }))}>
+                  All your robots
+                </button>
+              )}
+              <button type="button" class="rb-pill" onClick={() => (setMenuOpen(false), setSheet({ kind: "starters" }))}>
+                New robot
+              </button>
+              {!his ? null : (
+                <>
+                  <button type="button" class="rb-pill" onClick={onDrive}>
+                    Drive it on the TV
+                  </button>
+                  <button type="button" class="rb-pill" onClick={onWall}>
+                    Watch runs on the TV
+                  </button>
+                  {project === undefined ? null : (
+                    <button type="button" class="rb-pill" onClick={() => (setMenuOpen(false), setSheet({ kind: "project" }))}>
+                      Add to a project
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </TitleMenu>
+          <StudioTabs label="Robotics studio" tabs={tabs} on={tab} onTab={(next) => turnTo(next)} />
+          <Shelf shelf={shelf} tab={tab} title={tab === "build" ? buildWords(state.robot, drawer) : tab === "try" ? "Results" : realWords(state.robot, drawer)} stage={stage} lead={lead}>
+            {tab === "build" ? (
+              <BuildTab
+                state={state}
+                drawer={drawer}
+                thumbs={thumbs}
+                rev={rev}
+                pad={pad}
+                motor={motor}
+                onPart={(id) => pick(id)}
+                onMotor={(kind) => pick(null, kind)}
+                onAdd={(kind) => {
+                  const at = pad;
+                  setPad(null);
+                  if (at !== null) edit((before) => store.add(before, at, kind));
+                }}
+                onNoPad={() => setPad(null)}
+                onResize={(id, k, value) => edit((before) => store.resize(before, id, k, value))}
+                onJoint={(id, fields) => edit((before) => store.setJoint(before, id, fields))}
+                onGrams={(id, grams) => edit((before) => store.setGrams(before, id, grams))}
+                onRemove={(id) => edit((before) => store.remove(before, id))}
+                onMirror={(mirror) => setState(store.setMirror(state, mirror))}
+                onModel={guests === "here" ? undefined : () => setSheet({ kind: "model" })}
+              />
+            ) : null}
+            {tab === "try" ? (
+              <div class="rb-choice rb-joined rb-views" role="group" aria-label="What to try">
+                {views.map((one) => (
+                  <button key={one.id} type="button" class={`rb-pill${view === one.id ? " rb-on" : ""}`} aria-pressed={view === one.id ? "true" : "false"} data-view={one.id} onClick={() => turnTo("try", one.id)}>
+                    {one.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {tab === "try" && view === "brain" ? (
+              <BrainTab
+                robot={state.robot}
+                hand={hand}
+                drive={drive}
+                pico={pico}
+                onBrain={(brain, words, merge) => (stopPico(), change(store.setBrain(state, brain, words, merge)))}
+                onWave={(at, fields) => change(store.setWave(state, at, fields))}
+                onHz={(hz) => change(store.setHz(state, hz))}
+                onDrive={(next) => (stopPico(), setDrive(next), setWatch(null))}
+                onHand={(at, value) => {
+                  const next = [...hand];
+                  next[at] = value;
+                  setHand(next);
+                }}
+                onCode={(source) => change(store.setBrain(state, { kind: "code", source }, "changed the code", "code"))}
+                onRunCode={runCode}
+                onStopCode={() => (stopPico(), setPlaying(false))}
+                onEvolve={() => turnTo("try", "evolve")}
+              />
+            ) : null}
+            {evolved ? <EvolveTab on={inside && tab === "try" && view === "evolve"} away={trouble !== null} guests={!his} robot={state.robot} robotId={doc.id} robotName={doc.name} hub={hub} dirty={dirty || sending} onReplay={(robots, words, scene) => watchRun({ robots, label: words, scene })} onTake={take} onOpenRobot={(id) => void keeper.open(id)} say={say} /> : null}
+            {tab === "try" && view === "challenges" ? <ChallengesTab away={trouble !== null} guests={!his} robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onWatch={(challenge: Challenge) => watchRun({ robots: [state.robot], label: challenge.name, scene: challenge.scene })} onPrint={print} say={say} /> : null}
+            {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} drawer={drawer} thumbs={thumbs} rev={rev} guests={guests === "here"} name={doc.name} onPrint={print} say={say} /> : null}
+          </Shelf>
+        </div>
+      ) : null}
+      {sheet?.kind === "starters" ? <StartersSheet note={sheet.note} thumbs={thumbs} onPick={(starter) => fresh(starter.robot, starter.name)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "model" ? <ModelSheet hub={hub} onAdd={(ref, size, grams) => (setSheet(null), edit((before) => store.addModel(before, ref, size, grams)))} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "project" && project !== undefined ? (
+        <Sheet title="Add to a project" onClose={() => setSheet(null)}>
+          {project(doc)}
+        </Sheet>
+      ) : null}
+      {sheet?.kind === "drive" ? <DriveSheet robot={state.robot} robotId={doc.id} dirty={dirty || sending} hub={hub} onClose={() => setSheet(null)} say={say} /> : null}
+      {sheet?.kind === "saved" ? (
+        <SavedSheet
+          hub={hub}
+          openId={doc.id}
+          name={doc.name}
+          onOpen={openSaved}
+          onRename={(name) => write({ ...now.current, doc: { ...now.current.doc, name } })}
+          onNew={() => setSheet({ kind: "starters" })}
+          onGone={(id) => {
+            if (id !== doc.id) return;
+            keeper.binned(firstRobot);
+            setSheet(null);
+            if (inside) turnTo("build");
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
     </TroubleContext.Provider>
   );
 }

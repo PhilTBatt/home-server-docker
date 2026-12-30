@@ -261,10 +261,10 @@ export function walkThrough(robot: Robot): GuideStep[] {
   const printedParts = robot.parts.filter((part: Part) => isPrinted(part.kind)).length;
   return [
     { title: "Print the parts", say: `${printedParts} printed parts. Send them to the model library from here, then to the print list. Print legs and arms lying flat, so the layers run along their length: a beam printed standing up snaps between layers.` },
-    ...(servos === 0 ? [] : [{ title: "Centre every servo first", say: "Before any horn goes on, run the centring program below with each servo plugged in, so its shaft is at its middle. Then push the horn on pointing the way the robot stands on screen." }]),
+    ...(servos === 0 ? [] : [{ title: "Centre every servo first", say: "Before any horn goes on, run the centring program above with each servo plugged in, so its shaft is at its middle. Then push the horn on pointing the way the robot stands on screen." }]),
     { title: geared === 0 ? "Fit the servos" : "Fit the motors", say: `${motorsOn.length} motors.${servos === 0 ? "" : ` ${horns}`}${geared === 0 ? "" : ` ${boxes}`}` },
     { title: "Wire it", say: `${servos === 0 ? "Follow the pin list." : "Follow the pin list, or open the wiring in the Circuit studio and follow it wire by wire."}${servos === 0 ? "" : ` ${bySignal}`}${geared === 0 ? "" : ` ${byDriver}`} The Pico itself runs from USB. Unplug both before you move a wire.` },
-    { title: "Load the brain", say: "Copy the MicroPython below into Thonny and save it to the Pico as main.py." },
+    { title: "Load the brain", say: "Copy the program above into Thonny and save it to the Pico as main.py." },
     { title: "First run, off the ground", say: `Hold the robot in the air or sit its body on a mug. Check each joint moves the way it does on screen. One that goes the wrong way is only facing the other way, as legs on the two sides of a body do: change the sign of both its last two numbers in MOTORS.${facing}` },
     { title: "Put it down", say: `It weighs about ${Math.round(totalGrams(robot))} g on screen. Weigh the real one: if it's much heavier, type the real weights into the parts here and evolve again.` },
   ];
