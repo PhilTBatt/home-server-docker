@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
+type Steps = Pick<History, "state" | "back" | "go">;
 type View = {
-  history: Pick<History, "state" | "pushState" | "back">;
+  history: Steps & Pick<History, "pushState">;
   addEventListener: (type: "popstate", work: () => void) => void;
   setTimeout: (work: () => void, ms: number) => unknown;
 };
@@ -9,9 +10,15 @@ type View = {
 type Arrived = { location: Pick<Location, "pathname" | "search" | "hash">; history: Pick<History, "state" | "replaceState">; addEventListener?: (type: "click", work: (event: MouseEvent) => void, first: boolean) => void };
 
 export const oneTapMs = 1000;
+export const stayedMs = 3000;
 export const backLink = 'a[aria-label="Back to the hub"]';
 
 const isOver = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { over?: unknown }).over === true;
+const deepOf = (state: unknown): number => {
+  if (!isOver(state)) return 0;
+  const { deep } = state as { deep?: unknown };
+  return typeof deep === "number" && Number.isInteger(deep) && deep > 1 ? deep : 1;
+};
 const isInApp = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { app?: unknown }).app === true;
 
 export function arrive(view: Arrived): void {
@@ -29,39 +36,74 @@ export function arrive(view: Arrived): void {
   view.addEventListener?.("click", once, true);
 }
 
+let after: (() => void) | null = null;
+
+const takeBack = (history: Steps, by: number): void => {
+  if (by === 1) history.back();
+  else history.go(-by);
+};
+
+export function pastOver(view: { history: Steps }, work: () => void): void {
+  const deep = deepOf(view.history.state);
+  if (deep === 0) {
+    work();
+    return;
+  }
+  after = work;
+  takeBack(view.history, deep);
+}
+
 export function stepsToApp(state: unknown): number | null {
-  return !isInApp(state) ? null : isOver(state) ? -2 : -1;
+  return !isInApp(state) ? null : -1 - deepOf(state);
 }
 
 export function createBack(view: View) {
-  const layers: { close: () => void }[] = [];
-  let step = isOver(view.history.state);
+  const layers: { close: () => void; asked: boolean }[] = [];
+  let step = deepOf(view.history.state);
   let leaving = false;
   const settle = () => {
-    if (leaving || step === layers.length > 0) return;
-    if (step) {
-      step = false;
+    if (leaving) return;
+    for (const layer of layers) layer.asked = false;
+    if (step > layers.length) {
+      const by = step - layers.length;
+      step = layers.length;
       leaving = true;
-      view.history.back();
-    } else {
-      step = true;
-      view.history.pushState(isInApp(view.history.state) ? { over: true, app: true } : { over: true }, "");
+      takeBack(view.history, by);
+      return;
+    }
+    while (step < layers.length) {
+      step += 1;
+      view.history.pushState({ over: true, ...(step > 1 ? { deep: step } : {}), ...(isInApp(view.history.state) ? { app: true } : {}) }, "");
     }
   };
   const later = () => {
     view.setTimeout(settle, 0);
   };
   view.addEventListener("popstate", () => {
-    if (!leaving) {
-      step = isOver(view.history.state);
-      layers[layers.length - 1]?.close();
-    }
+    const was = step;
+    step = deepOf(view.history.state);
     leaving = false;
+    if (after !== null) {
+      if (step > 0) {
+        takeBack(view.history, step);
+        return;
+      }
+      const work = after;
+      after = null;
+      work();
+      view.setTimeout(settle, stayedMs);
+      return;
+    }
+    const up = layers.filter((layer) => !layer.asked);
+    for (const layer of was > step ? up.slice(step - was).reverse() : []) {
+      layer.asked = true;
+      layer.close();
+    }
     later();
   });
-  if (step) later();
+  if (step > 0) later();
   return (close: () => void): (() => void) => {
-    const layer = { close };
+    const layer = { close, asked: false };
     layers.push(layer);
     later();
     return () => {
@@ -77,7 +119,7 @@ let opened: ReturnType<typeof createBack> | null = null;
 export function useBack(open: boolean, close: () => void): void {
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
+  useLayoutEffect(() => {
     opened ??= createBack(window);
     if (!open) return undefined;
     return opened(() => latest.current());
