@@ -114,7 +114,7 @@ test("an app the doctor also can't reach still counts as down, one that's ill is
 
 test("without Beszel nothing is ever called up: the city goes grey and says why", async () => {
   const off = await page({ beszel: undefined });
-  assert.deepEqual([bodyOn(off, "server").big, bodyOn(off, "server").sub, bodyOn(off, "server").tone], ["Can’t see the apps", "Switch on SERVER_BESZEL to see the apps.", "stone"]);
+  assert.deepEqual([bodyOn(off, "server").big, bodyOn(off, "server").sub, bodyOn(off, "server").tone], ["Can’t see the apps", "The hub needs Beszel’s login to see the apps.", "stone"]);
   assert.equal(drawn(off, "server").buildings.filter((one) => one.state === "unknown").length, 19);
   assert.ok(bodyOn(off, "server").rows.every(([name]) => name !== "Running"));
   assert.deepEqual(drawn(off, "health").cells[0], { name: "Apps", says: "can’t see them", tone: "stone" });

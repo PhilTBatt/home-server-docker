@@ -16,10 +16,10 @@ test("GET /containers gives Beszel's read as it is, kept from the browser's cach
   assert.deepEqual(Object.keys(reply.json()), ["source", "host", "containers", "dropped", "stale"]);
 });
 
-test("GET /containers is a 404 saying how to switch it on while SERVER_BESZEL is off", async () => {
+test("GET /containers is a 404 saying what it needs without Beszel's login", async () => {
   const app = Fastify();
   app.register(containers, { prefix: "/containers" });
   const reply = await app.inject({ method: "GET", url: "/containers" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Container states are switched off: set SERVER_BESZEL to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Container states are switched off: they need BESZEL_USER and BESZEL_PASSWORD in api/.env" }]);
   assert.deepEqual(containersOff, reply.json());
 });

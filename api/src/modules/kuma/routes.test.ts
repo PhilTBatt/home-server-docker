@@ -16,10 +16,10 @@ test("GET /monitors gives Kuma's read as it is, kept from the browser's cache", 
   assert.deepEqual(Object.keys(reply.json()), ["source", "title", "monitors", "up", "down", "pending", "maintenance", "unknown", "incident", "dropped"]);
 });
 
-test("GET /monitors is a 404 saying how to switch it on while HEALTH_KUMA is off", async () => {
+test("GET /monitors is a 404 saying what it needs without a status page", async () => {
   const app = Fastify();
   app.register(monitors, { prefix: "/monitors" });
   const reply = await app.inject({ method: "GET", url: "/monitors" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Kuma's monitors are switched off: set HEALTH_KUMA to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Kuma's monitors are switched off: they need KUMA_STATUS_PAGE in api/.env" }]);
   assert.deepEqual(monitorsOff, reply.json());
 });

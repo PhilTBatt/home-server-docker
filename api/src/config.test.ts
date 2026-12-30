@@ -924,79 +924,56 @@ test("the network's sources don't join the hub's own switch list, so the switch 
 });
 
 const beszelDefaults = { on: false, url: "http://beszel:8090", user: "", password: "", system: "" };
-const beszelOn = { SERVER_BESZEL: "on", BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass" };
+const beszelOn = { BESZEL_USER: "hub@example.org", BESZEL_PASSWORD: "fake-beszel-pass" };
 
-test("container states from Beszel are off by default, and nothing else of Beszel's is read while they're off", () => {
+test("container states from Beszel are off without the read-only user's login, and nothing else of Beszel's is looked at until it's there", () => {
   assert.deepEqual(readConfig(complete).beszel, beszelDefaults);
-  assert.deepEqual(readConfig({ ...complete, SERVER_BESZEL: "off" }).beszel, beszelDefaults);
-  assert.deepEqual(readConfig({ ...complete, BESZEL_URL: "not a url", BESZEL_USER: "no at sign", BESZEL_PASSWORD: "bell\u0007", BESZEL_SYSTEM: "tab\tname" }).beszel, beszelDefaults);
+  const bare = readConfig({ ...complete, BESZEL_URL: "not a url", BESZEL_SYSTEM: "tab\tname" });
+  assert.deepEqual([bare.beszel, bare.leftOff], [beszelDefaults, undefined]);
 });
 
-test("SERVER_BESZEL=on needs the read-only user's email and password, and takes Beszel's address and the system's name if given", () => {
-  assert.throws(() => readConfig({ ...complete, SERVER_BESZEL: "on" }), { message: "Missing settings in api/.env: BESZEL_USER, BESZEL_PASSWORD" });
-  assert.deepEqual(readConfig({ ...complete, ...beszelOn }).beszel, { on: true, url: "http://beszel:8090", user: "hub@example.org", password: "fake-beszel-pass", system: "" });
+test("Beszel is read whenever its email and password are there, whatever a line left for its old switch says, and takes its address and the system's name if given", () => {
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, ...beszelOn, SERVER_BESZEL: left }).beszel, { on: true, url: "http://beszel:8090", user: "hub@example.org", password: "fake-beszel-pass", system: "" }, String(left));
+  assert.deepEqual(readConfig({ ...complete, SERVER_BESZEL: "on" }).beszel, beszelDefaults);
   assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_URL: "https://beszel.example:8443/", BESZEL_SYSTEM: "your-server" }).beszel, { on: true, url: "https://beszel.example:8443", user: "hub@example.org", password: "fake-beszel-pass", system: "your-server" });
+  assert.equal(readConfig({ ...complete, ...beszelOn }).leftOff, undefined);
 });
 
-test("Beszel's settings are refused in the usual words when they can't be right, never showing the value", () => {
-  const refused = (env: Record<string, string>, named: string) => {
-    const value = Object.values(env)[0];
-    assert.throws(() => readConfig({ ...complete, ...beszelOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+test("half of Beszel's login, or a line of its that can't be right, leaves it off and is named, and never stops a start", () => {
+  const off = (env: Record<string, string>, names: string[]) => {
+    const config = readConfig({ ...complete, ...env });
+    assert.deepEqual([config.beszel, config.leftOff], [beszelDefaults, names], JSON.stringify(env));
   };
-  for (const value of ["yes", "On", "1", "true"]) refused({ SERVER_BESZEL: value }, "SERVER_BESZEL");
-  assert.throws(() => readConfig({ ...complete, SERVER_BESZEL: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SERVER_BESZEL (off or on)" });
-  for (const value of ["beszel:8090", "ftp://beszel", "http://user:pass@beszel:8090", "http://beszel:8090/?x=1", "http://beszel:8090/#x", "http://bes zel", "javascript:alert(1)"]) refused({ BESZEL_URL: value }, "BESZEL_URL");
-  for (const value of ["hub", "hub@@example.org", "hub @example.org", "@example.org", "hub@", `${"x".repeat(200)}@example.org`]) refused({ BESZEL_USER: value }, "BESZEL_USER");
-  for (const value of ["line\nbreak", "bell\u0007", "y".repeat(201)]) refused({ BESZEL_PASSWORD: value }, "BESZEL_PASSWORD");
-  for (const value of ["tab\tname", "s".repeat(81)]) refused({ BESZEL_SYSTEM: value }, "BESZEL_SYSTEM");
-  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_URL: "ftp://beszel" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_URL (Beszel's own address, http or https, with no user, password, ?, # or spaces, like http://beszel:8090)" });
-  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_USER: "hub" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_USER (the email of the hub's read-only Beszel user: 3 to 200 printable characters with one @ and no spaces)" });
-  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_PASSWORD: "a\nb" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_PASSWORD (up to 200 characters with no control characters)" });
-  assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_SYSTEM: "a\tb" }), { message: "Settings in api/.env with a value that isn't allowed: BESZEL_SYSTEM (the system's name in Beszel: up to 80 characters with no control characters)" });
-});
-
-test("SERVER_BESZEL doesn't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn }).features).length, featureCount);
-  assert.ok(!Object.keys(readConfig({ ...complete, ...beszelOn }).features).some((key) => /beszel/i.test(key)));
+  off({ BESZEL_USER: "hub@example.org" }, ["BESZEL_PASSWORD"]);
+  off({ BESZEL_PASSWORD: "fake-beszel-pass" }, ["BESZEL_USER"]);
+  for (const value of ["beszel:8090", "ftp://beszel", "http://user:pass@beszel:8090", "http://beszel:8090/?x=1", "http://beszel:8090/#x", "http://bes zel", "javascript:alert(1)"]) off({ ...beszelOn, BESZEL_URL: value }, ["BESZEL_URL"]);
+  for (const value of ["hub", "hub@@example.org", "hub @example.org", "@example.org", "hub@", `${"x".repeat(200)}@example.org`]) off({ ...beszelOn, BESZEL_USER: value }, ["BESZEL_USER"]);
+  for (const value of ["line\nbreak", "bell\u0007", "y".repeat(201)]) off({ ...beszelOn, BESZEL_PASSWORD: value }, ["BESZEL_PASSWORD"]);
+  for (const value of ["tab\tname", "s".repeat(81)]) off({ ...beszelOn, BESZEL_SYSTEM: value }, ["BESZEL_SYSTEM"]);
 });
 
 const kumaDefaults = { on: false, url: "http://kuma:3001", slug: "" };
-const kumaOn = { HEALTH_KUMA: "on", KUMA_STATUS_PAGE: "home" };
+const kumaOn = { KUMA_STATUS_PAGE: "home" };
 
-test("Kuma's monitors and the update count are off by default, and nothing else of theirs is read while they're off", () => {
-  assert.deepEqual([readConfig(complete).kuma, readConfig(complete).updates], [kumaDefaults, { on: false }]);
-  assert.deepEqual([readConfig({ ...complete, HEALTH_KUMA: "off", SECURITY_UPDATES: "off" }).kuma, readConfig({ ...complete, SECURITY_UPDATES: "off" }).updates], [kumaDefaults, { on: false }]);
-  assert.deepEqual(readConfig({ ...complete, KUMA_URL: "not a url", KUMA_STATUS_PAGE: "Not A Slug" }).kuma, kumaDefaults);
+test("Kuma's monitors are read whenever the status page's slug is there, whatever a line left for their old switch says, and take Kuma's address if given", () => {
+  for (const env of [{}, { HEALTH_KUMA: "on" }, { KUMA_URL: "not a url" }]) assert.deepEqual([readConfig({ ...complete, ...env }).kuma, readConfig({ ...complete, ...env }).leftOff], [kumaDefaults, undefined]);
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, ...kumaOn, HEALTH_KUMA: left }).kuma, { on: true, url: "http://kuma:3001", slug: "home" }, String(left));
+  assert.deepEqual(readConfig({ ...complete, ...kumaOn, KUMA_URL: "https://kuma.example:8443/", KUMA_STATUS_PAGE: "my-page-2" }).kuma, { on: true, url: "https://kuma.example:8443", slug: "my-page-2" });
 });
 
-test("HEALTH_KUMA=on needs the status page's slug, and takes Kuma's address if given; SECURITY_UPDATES=on needs nothing more", () => {
-  assert.throws(() => readConfig({ ...complete, HEALTH_KUMA: "on" }), { message: "Missing settings in api/.env: KUMA_STATUS_PAGE" });
-  assert.deepEqual(readConfig({ ...complete, ...kumaOn }).kuma, { on: true, url: "http://kuma:3001", slug: "home" });
-  assert.deepEqual(readConfig({ ...complete, ...kumaOn, KUMA_URL: "https://kuma.example:3443/", KUMA_STATUS_PAGE: "home-hub-2" }).kuma, { on: true, url: "https://kuma.example:3443", slug: "home-hub-2" });
-  assert.deepEqual(readConfig({ ...complete, ...kumaOn, KUMA_STATUS_PAGE: "Home-Hub" }).kuma.slug, "home-hub", "Kuma lowercases a slug, so the hub does too");
-  assert.deepEqual(readConfig({ ...complete, SECURITY_UPDATES: "on" }).updates, { on: true });
-  assert.deepEqual(readConfig({ ...complete, SECURITY_UPDATES: "on" }).kuma, kumaDefaults);
-});
-
-test("Kuma's and the update count's settings are refused in the usual words when they can't be right, never showing the value", () => {
-  const refused = (env: Record<string, string>, named: string) => {
-    const value = Object.values(env)[0];
-    assert.throws(() => readConfig({ ...complete, ...kumaOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+test("a line of Kuma's that can't be right leaves the monitors off and is named, and never stops a start", () => {
+  const off = (env: Record<string, string>, names: string[]) => {
+    const config = readConfig({ ...complete, ...kumaOn, ...env });
+    assert.deepEqual([config.kuma, config.leftOff], [kumaDefaults, names], JSON.stringify(env));
   };
-  for (const value of ["yes", "On", "1", "true"]) refused({ HEALTH_KUMA: value }, "HEALTH_KUMA");
-  for (const value of ["yes", "On", "1", "true"]) refused({ SECURITY_UPDATES: value }, "SECURITY_UPDATES");
-  assert.throws(() => readConfig({ ...complete, HEALTH_KUMA: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HEALTH_KUMA (off or on)" });
-  assert.throws(() => readConfig({ ...complete, SECURITY_UPDATES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SECURITY_UPDATES (off or on)" });
-  for (const value of ["kuma:3001", "ftp://kuma", "http://user:pass@kuma:3001", "http://kuma:3001/?x=1", "http://kuma:3001/#x", "http://ku ma", "javascript:alert(1)"]) refused({ KUMA_URL: value }, "KUMA_URL");
-  for (const value of ["-home", "home-", "ho--me", "ho_me", "ho me", "home/x", "../x", "h\u00f3me", "a".repeat(65)]) refused({ KUMA_STATUS_PAGE: value }, "KUMA_STATUS_PAGE");
-  assert.throws(() => readConfig({ ...complete, ...kumaOn, KUMA_URL: "ftp://kuma" }), { message: "Settings in api/.env with a value that isn't allowed: KUMA_URL (Uptime Kuma's own address, http or https, with no user, password, ?, # or spaces, like http://kuma:3001)" });
-  assert.throws(() => readConfig({ ...complete, ...kumaOn, KUMA_STATUS_PAGE: "ho--me" }), { message: "Settings in api/.env with a value that isn't allowed: KUMA_STATUS_PAGE (the slug of Kuma's status page, the part after /status/ in its address: up to 64 letters and digits, with single dashes between, like home)" });
+  for (const value of ["kuma:3001", "ftp://kuma", "http://user:pass@kuma:3001", "http://kuma:3001/?x=1", "http://kuma:3001/#x", "http://ku ma", "javascript:alert(1)"]) off({ KUMA_URL: value }, ["KUMA_URL"]);
+  for (const value of ["-home", "home-", "ho--me", "ho_me", "ho me", "home/x", "../x", "h\u00f3me", "a".repeat(65)]) off({ KUMA_STATUS_PAGE: value }, ["KUMA_STATUS_PAGE"]);
+  off({ KUMA_URL: "ftp://kuma", KUMA_STATUS_PAGE: "ho--me" }, ["KUMA_URL", "KUMA_STATUS_PAGE"]);
 });
 
-test("HEALTH_KUMA and SECURITY_UPDATES don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
-  const features = Object.keys(readConfig({ ...complete, ...kumaOn, SECURITY_UPDATES: "on" }).features);
-  assert.equal(features.length, featureCount);
-  assert.ok(!features.some((key) => /kuma|update/i.test(key)));
+test("SECURITY_UPDATES is off unless set to on, and anything else is refused", () => {
+  assert.deepEqual([readConfig(complete).updates, readConfig({ ...complete, SECURITY_UPDATES: "off" }).updates, readConfig({ ...complete, SECURITY_UPDATES: "on" }).updates], [{ on: false }, { on: false }, { on: true }]);
+  assert.throws(() => readConfig({ ...complete, SECURITY_UPDATES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: SECURITY_UPDATES (off or on)" });
 });
 
 const mediaDefaults = { jellyfin: true, jellyfinUrl: "http://jellyfin:8096", sonarr: false, sonarrUrl: "http://sonarr:8989", sonarrKey: "", radarr: false, radarrUrl: "http://radarr:7878", radarrKey: "", qbit: true, qbitUrl: "http://qbittorrent:8081", seerr: false, seerrUrl: "http://seerr:5055", seerrKey: "", requests: false };
@@ -1041,7 +1018,7 @@ const fakeMetofficeKey = "fake-metoffice-key-0123456789abcdef";
 
 test("the forecast is off until home's latitude and longitude are set, and nothing else of the forecast's is read till then", () => {
   assert.deepEqual(readConfig(complete).forecast, forecastDefaults);
-  for (const left of ["on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, FORECAST: left }).forecast, forecastDefaults, left);
+  for (const left of ["on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, FORECAST: left }).forecast, forecastDefaults, String(left));
   assert.deepEqual(readConfig({ ...complete, FORECAST_SOURCE: "nowhere", METOFFICE_API_KEY: "has space" }).forecast, forecastDefaults);
 });
 
@@ -1252,11 +1229,11 @@ test("BACKUP_EXPECTED is left out unless set to on, takes BACKUP_STALE_DAYS (2 u
   assert.equal(Object.keys(readConfig({ ...complete, BACKUP_EXPECTED: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
 });
 
-test("MEMORY_WATCH is left out unless set to on, needs SERVER_BESZEL, and isn't a switch chore", () => {
+test("MEMORY_WATCH is left out unless set to on, needs Beszel's login, and isn't a switch chore", () => {
   assert.ok(!("memoryWatch" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("memoryWatch" in readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "off" })));
   assert.deepEqual(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "on" }).memoryWatch, { on: true });
-  assert.throws(() => readConfig({ ...complete, MEMORY_WATCH: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (on needs SERVER_BESZEL=on too)" });
+  assert.throws(() => readConfig({ ...complete, MEMORY_WATCH: "on" }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (on needs BESZEL_USER and BESZEL_PASSWORD set too)" });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: value }), { message: "Settings in api/.env with a value that isn't allowed: MEMORY_WATCH (off or on)" }, value);
   assert.equal(Object.keys(readConfig({ ...complete, ...beszelOn, MEMORY_WATCH: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
 });

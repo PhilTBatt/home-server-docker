@@ -77,7 +77,7 @@ test("every setting on the list has a rule for the phone: the 9 keep theirs, thi
   assert.equal(rule("WALL_WEATHER_TOP"), "desk", "three words, though the list doesn't spell them out");
   for (const key of ["GMAIL", "GOOGLE_CALENDAR", "LOCATION", "MCP_CANVAS", "MCP_PLACES", "SHARED", "EXPLAIN", "REMINDERS_LATER", "DEVICES_PING", "MISSION", "UPDATE_WATCH"]) assert.equal(rule(key), "off-only", `${key}: a script on the server reads this one from api/.env too, so switching it on from the phone would start something outside the hub`);
   for (const key of ["PROJECTOR"]) assert.deepEqual([rule(key), phoneTap(key, true).allowed, phoneTap(key, false)], ["off-only", false, { allowed: true, warning: offOnlyWarning }], `${key}: its other half is Jarvis's and was only ever switched on at the desk, so a tap never switches it on`);
-  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "SERVER_BESZEL"]) assert.equal(rule(key), "both", key);
+  for (const key of ["WALL_LOW_POWER", "WALL_SURFACES", "ROADMAP", "TRAINS_HOME"]) assert.equal(rule(key), "both", key);
   assert.deepEqual(phoneTap("ROADMAP", true), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("ROADMAP", false), { allowed: true, warning: null });
   assert.deepEqual(phoneTap("GMAIL", false), { allowed: true, warning: offOnlyWarning }, "switching off one the phone can't switch back on says so first");
@@ -346,7 +346,7 @@ test("a list of changes is one chore with a line each, in the order sent, a swit
   const second = await flip(one("WALL_LOW_POWER", false));
   assert.deepEqual([second.statusCode, second.json()], [409, { error: "A chore is already waiting for the runner to pick it up" }]);
   await app.close();
-  const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", KUMA_STATUS_PAGE: "home", BESZEL_USER: "hub@example.com", BESZEL_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key", ROOM_TWIN: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
+  const ready = { ...trainsSet, WALL_STANDBY: "20", WALL_GLOW: "dim", ADGUARD_USER: "hub", ADGUARD_PASSWORD: "not-a-real-password", WLED_URL: "http://192.168.1.40", SONARR_API_KEY: "not-a-real-key", RADARR_API_KEY: "not-a-real-key", SEERR_API_KEY: "not-a-real-key", ROOM_TWIN: "on", SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
   const set = { ...fewest, ...ready };
   const on = phoneKeys("both").filter((key) => switchState(key, readConfig(set).features, readConfig(set).settings?.seen ?? {}) === false && startCheck(set, [{ key, on: true }]).ok).map((key) => ({ key, on: true })).slice(0, applyMost);
   const off = phoneKeys("off-only").filter((key) => startCheck(set, [{ key, on: true }]).ok).slice(0, applyMost - on.length).map((key) => ({ key, on: false }));
@@ -365,13 +365,13 @@ test("the check says which settings a list would leave missing or not allowed, u
   const { app, waiting, check, flip } = await hubWith({ ...trainsSet, LOCATION: "on", LOCATION_TOKEN: placesToken, MCP_PLACES: "on" });
   const fine = await check(one("DAILY_SUMMARY", true));
   assert.deepEqual([fine.statusCode, fine.json(), fine.headers["cache-control"]], [200, { ok: true, rows: [], general: null }, "no-store"]);
-  const beszel = { key: "SERVER_BESZEL", missing: ["BESZEL_PASSWORD", "BESZEL_USER"], wrong: [], with: [], other: false };
+  const deals = { key: "DEALS", missing: ["DEALS_AI", "EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "EBAY_ENVIRONMENT"], wrong: [], with: [], other: false };
   const home = { key: "TRAINS_HOME", missing: [], wrong: ["TRAINS_HOME"], with: ["TRAIN_ALERTS"], other: false };
-  const three = { changes: [{ key: "SERVER_BESZEL", on: true }, { key: "ROADMAP", on: true }, { key: "TRAINS_HOME", on: true }] };
+  const three = { changes: [{ key: "DEALS", on: true }, { key: "ROADMAP", on: true }, { key: "TRAINS_HOME", on: true }] };
   const found = await check(three);
-  assert.deepEqual([found.statusCode, found.json()], [200, { ok: false, rows: [beszel, home], general: null }], "each problem under the change that brings it, and nothing under the one that's fine");
+  assert.deepEqual([found.statusCode, found.json()], [200, { ok: false, rows: [deals, home], general: null }], "each problem under the change that brings it, and nothing under the one that's fine");
   const refused = await flip(three);
-  assert.deepEqual([refused.statusCode, refused.json()], [409, { ...flipWontStart, check: { ok: false, rows: [beszel, home], general: null } }]);
+  assert.deepEqual([refused.statusCode, refused.json()], [409, { ...flipWontStart, check: { ok: false, rows: [deals, home], general: null } }]);
   assert.deepEqual(await waiting(), [], "nothing is queued, so nothing restarts, for a list that can't start");
   const off = await check(one("LOCATION", false));
   assert.deepEqual(off.json(), { ok: false, rows: [{ key: "LOCATION", missing: [], wrong: ["MCP_PLACES"], with: [], other: false }], general: null }, "switching off something another switch needs is caught the same way");

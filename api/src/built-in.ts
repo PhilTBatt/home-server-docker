@@ -18,6 +18,7 @@ export const builtInHub = [
   "NETWORK_ADGUARD", "NETWORK_TAILSCALE",
   "DEALS_PAGE", "DEALS_SEEN",
   "API_QUIET_LOGS",
+  "SERVER_BESZEL", "HEALTH_KUMA",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -48,9 +49,11 @@ export const tailscaleNeeds = ["TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET"]
 export const steamNeeds = ["STEAM_API_KEY", "STEAM_ID"] as const;
 export const libraryNeeds = ["LIBRARY_JELLYFIN_USER", "LIBRARY_JELLYFIN_TOKEN"] as const;
 export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
+export const beszelNeeds = ["BESZEL_USER", "BESZEL_PASSWORD"] as const;
+export const kumaNeeds = ["KUMA_STATUS_PAGE"] as const;
 
 export function notThere(env: Readonly<Record<string, string | undefined>>): string[] {
-  const needed = [...Object.values(featureNeeds).flat(), ...forecastNeeds, ...binsNeeds, ...leaveNudgeNeeds];
+  const needed = [...Object.values(featureNeeds).flat(), ...forecastNeeds, ...binsNeeds, ...leaveNudgeNeeds, ...beszelNeeds, ...kumaNeeds];
   return [...new Set(needed)].filter((name) => !there(env, name));
 }
 
@@ -65,6 +68,10 @@ export function builtInLine(env: Readonly<Record<string, string | undefined>>): 
   const scouts = left.filter((name) => scoutRead.includes(name));
   const keep = scouts.length === 0 ? "" : `. Keep ${scouts.join(" and ")} until the new home-hub-scout is installed, since the one from before still reads ${scouts.length === 1 ? "it" : "them"}: bash host/hub-update.sh offers it`;
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}${keep}`;
+}
+
+export function leftOffLine(names: readonly string[] | undefined): string | null {
+  return names === undefined || names.length === 0 ? null : `Left off for now, since ${names.length === 1 ? "this line in api/.env is missing or can't" : "these lines in api/.env are missing or can't"} be used: ${names.join(", ")}`;
 }
 
 const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES", spotify: "SPOTIFY" } as const;
