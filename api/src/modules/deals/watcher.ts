@@ -324,8 +324,10 @@ const sourceWide = ["keys", "access", "busy", "down"];
 const pausesOptions = ["keys", "access", "busy"];
 const worstFirst = ["keys", "access", "busy", "request", "reply", "stopped", "down"];
 
+const londonHands = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 function londonMinutes(now: Date): number {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const parts = londonHands.formatToParts(now);
   const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value ?? "0");
   return part("hour") * 60 + part("minute");
 }
