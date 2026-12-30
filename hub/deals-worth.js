@@ -9,6 +9,7 @@ import { dealCaps, historyText, isDealWatchPage, money, unreadWords, verdictWord
  */
 
 export const mostWorthRows = 300;
+export const worthFirst = 6;
 
 /**
  * @param {unknown} value
@@ -22,6 +23,16 @@ export function isDealPageReply(value) {
   const asWall = { kind: reply.kind, guest: false, at: reply.at, watching: reply.watching, worth: reply.worth, great: reply.great, more: 0, wide: reply.wide };
   for (let at = 0; at < rows.length; at += dealCaps.rows) if (!isDealWatchPage({ ...asWall, rows: rows.slice(at, at + dealCaps.rows) })) return false;
   return isDealWatchPage({ ...asWall, rows: [] });
+}
+
+/**
+ * @param {WorthLine[]} lines
+ * @returns {WorthLine[]}
+ */
+export function worthOrder(lines) {
+  if (lines.length <= worthFirst) return lines;
+  const first = ["great", "under"];
+  return [...first.flatMap((tone) => lines.filter((line) => line.tone === tone)), ...lines.filter((line) => !first.includes(line.tone))];
 }
 
 /**

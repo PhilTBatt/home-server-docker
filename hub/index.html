@@ -1037,8 +1037,10 @@
         <div id="view-deals-hunt" class="stack view" hidden>
           <section id="deals-hunt" class="stack" aria-labelledby="deals-hunt-heading" hidden>
             <h2 id="deals-hunt-heading" class="unseen">Hunt</h2>
-            <button id="hunt-for" class="pick" type="button" aria-haspopup="dialog" hidden></button>
-            <button id="hunt-go" class="primary" type="button" disabled>Have a look</button>
+            <div class="pick-row deals-top">
+              <button id="hunt-for" class="pick" type="button" aria-haspopup="dialog" hidden></button>
+              <button id="hunt-go" class="primary" type="button" disabled>Have a look</button>
+            </div>
             <p id="hunt-status" class="small" aria-live="polite"></p>
             <div class="rows">
               <ul id="hunt-list" class="rows-in" hidden></ul>
@@ -1048,7 +1050,7 @@
           </section>
           <section id="deals-ideas" class="stack" aria-labelledby="deals-ideas-heading" hidden>
             <h2 id="deals-ideas-heading">Ideas</h2>
-            <p class="small">Cheap things worth having, robot parts first. Tap one for what's inside and what to mind, and its star to save it.</p>
+            <p class="small">Cheap things worth having. Tap a star to save one.</p>
             <button id="ideas-for" class="pick" type="button" aria-haspopup="dialog" hidden></button>
             <div class="rows">
               <ul id="ideas-list" class="rows-in" hidden></ul>
@@ -1087,11 +1089,12 @@
             <h2>Worth it?</h2>
             <p id="deals-worth-summary">Loading...</p>
             <ul id="deals-worth-list" class="worth-list"></ul>
+            <button id="deals-worth-all" class="see-all" type="button" hidden></button>
             <details class="fold">
               <summary>Normal price history</summary>
               <ul id="deals-worth-steps"></ul>
+              <p id="deals-worth-wide" class="worth-wide"></p>
             </details>
-            <p id="deals-worth-wide" class="worth-wide"></p>
           </section>
         </div>
         <dialog id="deal-sheet" class="sheet" aria-labelledby="deal-title">
