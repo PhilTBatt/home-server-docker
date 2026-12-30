@@ -170,10 +170,17 @@ test("a person's stick, a Nunchuk, the menu or a new set-up takes it back, with 
         await hand(2, 0.9);
         await hand(3, 0);
       }],
+      ["one of a Nunchuk's extra buttons", async () => {
+        const hand = (n: number, extra: number) => send("nunchuk", "POST", "/drive/hand", { v: 1, boot: "0badf00e", n, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0, extra });
+        assert.equal((await hand(1, 0)).code, 200);
+        await hand(2, 1);
+        await hand(3, 0);
+      }],
       ["the menu", async () => {
         await send("login", "POST", "/drive/menu", { open: true });
         await send("login", "POST", "/drive/menu", { open: false });
       }],
+      ["the wiring, from a controller", () => send("controller", "POST", "/drive/wiring", { on: true })],
       ["the set-up", () => send("login", "PUT", "/drive/setup", setup)],
       ["a pad's button", () => send("pad", "POST", "/gadgets/presses", { boot: "bootbootboot", n: 1, ago: 5, button: "a", action: "down" })],
     ];

@@ -116,7 +116,7 @@ test("the build makes one minified ES module per page for es2020 into the git-ig
 
 test("the hub's sources, packages and settings are never served, only what's built", () => {
   const caddy = readFileSync(new URL("../caddy/Caddyfile", import.meta.url), "utf8");
-  assert.match(caddy, /\n\t\tfile_server \{\n\t\t\thide caddy-root\.crt node_modules src package\.json package-lock\.json tsconfig\.json\n\t\t\}/);
+  assert.match(caddy, /\n\t\tfile_server \{\n\t\t\thide caddy-root\.crt node_modules src package\.json package-lock\.json tsconfig\.json secrets\.py\n\t\t\}/);
 });
 
 test("CI installs the hub's packages, without their install scripts, before the hub's tests, which need esbuild", () => {

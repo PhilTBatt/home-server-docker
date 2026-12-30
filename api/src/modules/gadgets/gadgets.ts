@@ -21,6 +21,7 @@ export type GadgetAdded = { gadget: Gadget; token: string } | "full" | "not save
 export type Gadgets = {
   load(): Promise<void>;
   readable?(): boolean;
+  whole?(): boolean;
   list(): Gadget[];
   find(id: string): Gadget | null;
   add(ask: { name: string; kind: GadgetKind }, now: Date, taken?: (id: string) => boolean): Promise<GadgetAdded>;
@@ -144,6 +145,7 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
       await loadPhones();
     },
     readable: () => !damaged,
+    whole: () => !damaged && !phonesDamaged,
     list: () => held.map(shown),
     find(id) {
       const gadget = held.find((one) => one.id === id);

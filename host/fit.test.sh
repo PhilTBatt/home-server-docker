@@ -91,9 +91,9 @@ change hub/index.html 'data-doors="workshop"' 'data-doors="workshops"'
 check_has "a studio, once the Workshop has no tiles" "wrong phone: nothing opens the page Circuit studio" "$(fit)"
 restore hub/index.html
 
-change hub/src/circuits/ui/top-bar.tsx 'href="/#workshop"' 'href="/#more"'
-check "a studio that goes back to the tab its tile's page is under" "" "$(fit | grep '^wrong ')"
-restore hub/src/circuits/ui/top-bar.tsx
+change hub/sections.js 'id: "circuits", tab: "workshop"' 'id: "circuits", tab: "more"'
+check "a studio that goes back to the place its tile is in, with its tab another" "" "$(fit | grep '^wrong ')"
+restore hub/sections.js
 
 change hub/sections.js 'icon: "bin"' 'icon: "dustbin"'
 check_has "a page whose picture doesn't exist" "wrong phone: the page Bins has no picture called dustbin" "$(fit)"
@@ -109,7 +109,7 @@ check_has "a tile that opens a file that isn't there" "wrong phone: the page Cir
 restore hub/sections.js
 
 change hub/src/circuits/ui/top-bar.tsx 'href="/#workshop"' 'href="/#circuits"'
-check_has "a file a tile opens, whose way back only opens it again" "wrong phone: circuits.html is opened from more and goes back to circuits" "$(fit)"
+check_has "a file a tile opens, whose way back only opens it again" "wrong phone: circuits.html is opened from workshop and goes back to circuits" "$(fit)"
 restore hub/src/circuits/ui/top-bar.tsx
 
 change hub/index.html 'id="page-bins"' 'id="page-dustbins"'

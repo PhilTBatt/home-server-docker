@@ -175,7 +175,8 @@ test("the map's file and only it is git-ignored, and the backup leaves it out, s
   const ignored = readFileSync(new URL("../.gitignore", import.meta.url), "utf8").split("\n");
   assert.ok(ignored.includes("hub/map/tiles/"));
   const backup = readFileSync(new URL("../host/backup.sh", import.meta.url), "utf8");
-  assert.equal(backup.split('--exclude "$docker_dir/hub/map/tiles"').length, 3, "the dry run and the real run both leave it out");
+  assert.match(backup, /^skipped=\(.*--exclude "\$docker_dir\/hub\/map\/tiles".*\)$/m);
+  assert.deepEqual([...backup.matchAll(/^ *restic backup .*$/gm)].map(([line]) => line.includes('"${skipped[@]}"')), [true, true], "the dry run and the real run both leave it out");
   assert.ok(existsSync(new URL("./map/fonts/OFL.txt", import.meta.url)));
 });
 
