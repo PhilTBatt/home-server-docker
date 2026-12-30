@@ -445,3 +445,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29 HUB: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out, and you can say make it 5 millimetres taller.
 - 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.
 - 2026-12-29 DRIVE_MODE: If the robot's camera phone slips onto its side, tap Turn picture on the drive screen until it's the right way up. It works from wherever you're driving.
+- 2026-12-30 DRIVE_MODE: With the robot's picture on the TV and the Nunchuk on your phone, the phone shows a small copy at the top. Tap it for full screen.

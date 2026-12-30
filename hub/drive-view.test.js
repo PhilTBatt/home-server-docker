@@ -267,24 +267,30 @@ afterEach(() => {
 });
 
 /** @param {{ changes?: boolean, w?: number, h?: number, hidden?: () => boolean, wiring?: () => Promise<any> }} [more] */
-function viewed({ changes = false, w = 1280, h = 720, hidden = () => false, wiring } = {}) {
+function viewed({ changes = false, small = false, w = 1280, h = 720, hidden = () => false, wiring } = {}) {
   const page = new PageDocument("<!doctype html><html><body><main id=\"host\"></main></body></html>", /** @type {any} */ (new PageTarget()));
   /** @type {Map<string, ReturnType<typeof fakeCanvas>>} */
   const canvases = new Map();
   Object.assign(PageElement.prototype, {
     /** @this {any} */
     getContext() {
-      const kept = canvases.get(this.className) ?? fakeCanvas();
-      canvases.set(this.className, kept);
+      const [name] = this.className.split(" ");
+      const kept = canvases.get(name) ?? fakeCanvas();
+      canvases.set(name, kept);
       return kept.context;
     },
   });
   for (const [name, value] of Object.entries({ document: page, getComputedStyle: () => ({ getPropertyValue: () => "" }) })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   const time = fakeClock();
   const hub = fakeHub();
+  const peek = small ? page.createElement("canvas") : undefined;
+  if (peek !== undefined) {
+    peek.className = "small";
+    page.body.append(peek);
+  }
   /** @type {any[]} */
   const troubles = [];
-  const view = createView({ host: /** @type {any} */ (page.getElementById("host")), ask: hub.ask, clock: time.clock, changes, hidden, size: () => ({ w, h, sharp: 1 }), troubled: (is) => troubles.push(is), wiring });
+  const view = createView({ host: /** @type {any} */ (page.getElementById("host")), ask: hub.ask, clock: time.clock, changes, hidden, size: () => ({ w, h, sharp: 1 }), troubled: (is) => troubles.push(is), wiring, peek: /** @type {any} */ (peek) });
   after.push(() => view.stop());
   view.start();
   const one = (/** @type {string} */ name) => /** @type {any} */ (page.querySelector(`.${name}`));
@@ -743,4 +749,37 @@ test("Jarvis starting to drive moves the wiring on the wall and puts it away on 
     await time.pass(200);
     assert.deepEqual([now(), one("drv-picture").style.height], [[false, false, "wires"], `${h}px`]);
   }
+});
+
+test("on the buttons the small picture's the view the big screen has, asked for one at a time, greyed when it's old and blanked with the page", async () => {
+  let away = false;
+  const { view, look, picture, one, drawn, last, hub, time } = viewed({ small: true, hidden: () => away });
+  await look({ n: 2, stopped: null });
+  await picture("robot", 11);
+  assert.deepEqual(drawn("small"), [], "only the big one while it's showing");
+  view.blind(true);
+  await time.pass(200);
+  assert.deepEqual([hub.open("/robot/frame").length, hub.open("/room/frame").length], [1, 0]);
+  await picture("robot", 12);
+  assert.deepEqual([drawn("small").length, drawn("drv-picture").length], [1, 1]);
+  assert.equal(one("small").width / one("small").height, 16 / 9);
+  view.turn();
+  await time.pass(20);
+  assert.equal(drawn("small").length, 2, "it's turned here too");
+  await time.pass(times.pictureOldMs + 100);
+  assert.equal(one("small").classList.contains("drv-peek-old"), true);
+  await time.pass(times.pictureForgetMs);
+  assert.equal(last("small"), "fillRect", "one nobody's renewed isn't kept");
+  view.take(lookOf({ n: 3, stopped: null }));
+  await time.pass(100);
+  await picture("robot", 13);
+  assert.ok(drawn("small").length === 3 && last("small") !== "fillRect");
+  away = true;
+  document.dispatchEvent(/** @type {any} */ (pageEvent("visibilitychange", {})));
+  assert.equal(last("small"), "fillRect");
+  away = false;
+  document.dispatchEvent(/** @type {any} */ (pageEvent("visibilitychange", {})));
+  view.blind(false);
+  await time.pass(200);
+  assert.equal(hub.open("/robot/frame").length, 2);
 });

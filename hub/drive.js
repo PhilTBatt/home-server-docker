@@ -196,6 +196,7 @@ const view = createView({
   again: heldOn,
   himStop: stopHim,
   himChanged: () => show(),
+  peek: part("drv-hand-shot"),
 });
 
 const wander = createWander({ box: part("drv-wander"), big: part("drv-wander-big"), small: part("drv-wander-small"), button: part("drv-wander-stop"), ask, say });
@@ -426,6 +427,7 @@ function showHand(look) {
   const slow = screenMs !== null && screenMs > slowFromMs;
   const sight = look.view === null || !plugged() ? "" : screenMs === null ? "No other screen is showing the picture, so it goes slowly. Open drive mode on the one you're watching" : slow ? `The screen you're watching is ${delayWords(screenMs)} behind, so it goes slower` : "";
   for (const [id, says] of [["drv-hand-big", words.big || "Driving"], ["drv-hand-small", words.big === againWords ? "" : words.small], ["drv-hand-sight", sight], ["drv-hand-facts", factsOf(look)], ["drv-hand-set", handNow === null ? "" : `What it does now: ${setNames[set].toLowerCase()}`]]) if (part(id).textContent !== says) part(id).textContent = says;
+  part("drv-hand-none").textContent = look.view === null ? "No camera is on" : view.ageMs() === null ? "Waiting for a picture" : "";
   drawGuide(part("drv-hand-does"), handNow?.does ?? []);
 }
 
@@ -874,12 +876,16 @@ part("drv-hand-stop").addEventListener("keydown", (/** @type {KeyboardEvent} */ 
 });
 part("drv-hand-stop").addEventListener("click", () => isOn() && void stopNow());
 part("drv-hand-menu").addEventListener("click", () => void tell("/menu", { open: !menuUp }));
-for (const [id, here] of /** @type {[string, boolean][]} */ ([["drv-hand-picture", true], ["drv-hand-back", false]])) {
-  part(id).addEventListener("click", () => {
-    pictureHere = here;
-    show();
-  });
-}
+handBack.addEventListener("click", () => {
+  pictureHere = false;
+  show();
+});
+part("drv-hand-view").addEventListener("click", () => {
+  part("drv-hand-view").blur();
+  pictureHere = true;
+  fullScreen();
+  show();
+});
 for (const type of ["gamepadconnected", "gamepaddisconnected"]) window.addEventListener(type, show);
 part("drv-start").addEventListener("click", () => void start("real"));
 part("drv-pretend").addEventListener("click", () => void start("pretend"));

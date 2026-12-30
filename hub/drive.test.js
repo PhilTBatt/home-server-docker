@@ -728,7 +728,7 @@ test("the controllers file is given what the contract says: how old the picture 
 /** @param {number | null} ms @returns {(one?: any) => Response} */
 const sighted = (ms) => () => new Response(JSON.stringify({ v: 1, on: true, yours: true, top: 60, wheels: "two", menu: false, view: "robot", stopped: null, near: null }), { headers: { "content-type": "application/json", ...(ms === null ? {} : { "x-sight-ms": String(ms) }) } });
 
-test("a phone with the Nunchuk plugged in is only a controller: no picture's asked for, a big Stop, and the picture's a tap away", async () => {
+test("a phone with the Nunchuk plugged in is a controller: a small picture that isn't counted as a screen, a big Stop, and full screen a tap away", async () => {
   const drive = await openDrive({ look: {}, touch: true });
   const pictures = () => drive.asks.filter((one) => one.path.includes("/frame")).length;
   drive.replies["/api/drive/cameras/robot/frame"] = (/** @type {any} */ asked, /** @type {AbortSignal} */ signal) => (asked.path.endsWith("=-1") ? pictured(3, 90) : new Promise((_done, failed) => signal.addEventListener("abort", () => failed(new Error("aborted")))));
@@ -747,20 +747,27 @@ test("a phone with the Nunchuk plugged in is only a controller: no picture's ask
   assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-sticks"), drive.text("drv-hand-big"), drive.text("drv-hand-small")], [true, false, "Hold to drive", "Hold Z, and tilt it"]);
   assert.equal(drive.asks.filter((one) => one.path === "/api/drive" && one.screen !== undefined).length, 1, "the hub's told this screen has stopped showing it");
   const before = pictures();
+  drive.replies["/api/drive/cameras/robot/frame"] = () => pictured(before + pictures(), 90);
+  const from = drive.asks.length;
   await drive.pass(1000, 50);
-  assert.equal(pictures(), before);
+  const small = drive.asks.slice(from).filter((one) => one.path.includes("/frame"));
+  assert.ok(small.length >= 2 && small.length <= 5, `${small.length} in a second`);
+  assert.ok(small.every((one) => one.screen === undefined), "or the hub would take this for the screen he's watching");
+  assert.deepEqual([drive.shown("drv-hand-view"), drive.text("drv-hand-none")], [true, ""]);
   drive.set({ stopped: null });
   await drive.pass(100, 20);
   assert.equal(drive.text("drv-hand-big"), "Driving");
   await drive.click("drv-hand-menu");
   await drive.pass(100, 20);
   assert.deepEqual([drive.sent("/menu"), drive.shown("drv-menu")], [[{ open: true }], true]);
-  await drive.click("drv-hand-picture");
+  const filled = drive.full();
+  await drive.click("drv-hand-view");
   await drive.pass(300, 20);
-  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back"), pictures() > before], [false, true, true]);
+  assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back"), drive.full()], [false, true, filled + 1]);
+  assert.ok(drive.asks.slice(from).some((one) => one.path.includes("/frame") && one.screen !== undefined), "now this is the screen he's watching");
   await drive.click("drv-hand-back");
   assert.deepEqual([drive.shown("drv-hand"), drive.shown("drv-hand-back")], [true, false]);
-  await drive.click("drv-hand-picture");
+  await drive.click("drv-hand-view");
   for (const plugged of [false, true]) {
     drive.sticks.plugged = plugged;
     await drive.pass(300, 20);
@@ -781,6 +788,20 @@ test("a phone with the Nunchuk plugged in is only a controller: no picture's ask
   laptop.sticks.plugged = true;
   await laptop.pass(300, 20);
   assert.equal(laptop.shown("drv-hand"), false, "a laptop is the screen he's watching");
+});
+
+test("the small picture keeps its place with no camera on, so Stop doesn't move when one joins or goes", async () => {
+  const drive = await openDrive({ look: { cameras: [], view: null }, touch: true });
+  drive.sticks.plugged = true;
+  await drive.pass(300, 20);
+  const box = () => [drive.shown("drv-hand"), drive.shown("drv-hand-view"), drive.text("drv-hand-none")];
+  assert.deepEqual(box(), [true, true, "No camera is on"]);
+  drive.set({ cameras: lookOf().cameras, view: "robot" });
+  await drive.pass(300, 20);
+  assert.deepEqual(box(), [true, true, "Waiting for a picture"]);
+  drive.set({ cameras: [], view: null });
+  await drive.pass(300, 20);
+  assert.deepEqual(box(), [true, true, "No camera is on"]);
 });
 
 test("Stop lets go here first, so it works with the hub gone, and what's held has to be let go before it drives again", async () => {

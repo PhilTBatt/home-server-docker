@@ -436,7 +436,7 @@ function say(element, words) {
  *   hold?: () => Hold | null, holds?: (kind: SticksKind) => Hold, again?: () => boolean, hidden?: () => boolean, wiring?: () => Promise<WiringFile>, size?: () => { w: number, h: number, sharp: number },
  * }} parts
  */
-export function createView({ host, ask: askHub, clock = ownClock(), changes = false, heard, troubled, himStop, himChanged, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, wiring = () => import(wiringFile), size }) {
+export function createView({ host, ask: askHub, clock = ownClock(), changes = false, heard, troubled, himStop, himChanged, hold = () => null, holds = (kind) => kind, again = () => false, hidden = () => document.hidden, wiring = () => import(wiringFile), size, peek }) {
   const root = made("div", "drv");
   const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
   const over = made("div", "drv-over");
@@ -490,6 +490,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   let ticker = null;
   let drawnPicture = "";
   let drawnNext = "";
+  let drawnPeek = "";
   let mapOwed = true;
   let smoothMs = 0;
   let slow = false;
@@ -581,14 +582,34 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     k.setTransform(1, 0, 0, 1, 0, 0);
   };
 
+  /** @param {string | null} id @returns {Shot | null} */
+  const freshOf = (id) => {
+    const shot = eyes.shot(id);
+    if (id === null || shot === null || ageOf(shot, clock.now()) <= times.pictureForgetMs) return shot;
+    eyes.forget(id);
+    return null;
+  };
+
+  const paintPeek = () => {
+    if (peek === undefined) return;
+    const view = look?.on === true ? look.view : null;
+    const shot = freshOf(view);
+    const wide = Math.max(1, Math.round((peek.clientWidth || 320) * Math.min(2, box.sharp)));
+    const high = Math.round((wide * 9) / 16);
+    const key = `${view} ${shot?.n ?? ""} ${turnOf(view)} ${wide}`;
+    if (key !== drawnPeek) {
+      drawnPeek = key;
+      if (peek.width !== wide || peek.height !== high) Object.assign(peek, { width: wide, height: high });
+      paintShot(peek, shot, { x: 0, y: 0, w: wide, h: high }, turnOf(view));
+    }
+    peek.classList.toggle("drv-peek-old", shot !== null && ageOf(shot, clock.now()) > times.pictureOldMs);
+  };
+
   const paintPictures = () => {
+    if (blind) return paintPeek();
     const now = clock.now();
     const view = look?.on === true ? look.view : null;
-    let shot = eyes.shot(view);
-    if (shot !== null && ageOf(shot, now) > times.pictureForgetMs) {
-      eyes.forget(/** @type {string} */ (view));
-      shot = null;
-    }
+    const shot = freshOf(view);
     const key = `${view} ${shot?.n ?? ""} ${turnOf(view)}`;
     if (key !== drawnPicture) {
       const first = shot !== null && drawnPicture.split(" ")[0] !== String(view);
@@ -601,11 +622,7 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
     }
     root.classList.toggle("drv-old", shot !== null && ageOf(shot, now) > times.pictureOldMs);
     const beside = look?.on === true ? nextEye(look) : null;
-    let nextShot = eyes.shot(beside?.id ?? null);
-    if (nextShot !== null && beside !== null && ageOf(nextShot, now) > times.pictureForgetMs) {
-      eyes.forget(beside.id);
-      nextShot = null;
-    }
+    const nextShot = freshOf(beside?.id ?? null);
     const old = nextShot !== null && ageOf(nextShot, now) > times.pictureOldMs;
     const nextKey = beside === null ? "" : `${beside.id} ${nextShot?.n ?? ""} ${turnOf(beside.id)} ${beside.name}`;
     if (nextKey !== drawnNext) {
@@ -823,7 +840,8 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
 
   /** @returns {Watched[]} */
   const wanted = () => {
-    if (look === null || !look.on || blind || hidden() || (trouble === "lost" && clock.now() - troubleSince > lostAfterMs)) return [];
+    if (look === null || !look.on || hidden() || (trouble === "lost" && clock.now() - troubleSince > lostAfterMs)) return [];
+    if (blind) return peek === undefined || look.view === null ? [] : [{ id: look.view, lanes: 1, gapMs: nextGapMs }];
     const beside = nextEye(look);
     return [
       ...(look.view === null ? [] : [{ id: look.view, lanes: viewLanes, gapMs: 0 }]),
@@ -899,6 +917,10 @@ export function createView({ host, ask: askHub, clock = ownClock(), changes = fa
   const eyes = createEyes({ ask, clock, trips, screen, heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
   const rest = () => {
     himself.rest(hidden(), blind);
+    if (peek !== undefined && (!blind || hidden())) {
+      drawnPeek = "";
+      paintShot(peek, null, { x: 0, y: 0, w: peek.width, h: peek.height });
+    }
     if (!blind && !hidden()) return wake();
     eyes.away();
     paintWires();
