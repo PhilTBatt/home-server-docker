@@ -1211,6 +1211,22 @@ html {
   font-size: 0.75rem;
 }
 
+.now-unread {
+  display: block;
+  color: var(--warm);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.now-unread[hidden] {
+  display: none;
+}
+
+.now-wrong .pic-line {
+  display: block;
+  color: var(--warm);
+}
+
 .home-now .pic-tile[hidden],
 .now-song[hidden] {
   display: none;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { deliveriesFirst } from "./deliveries-card.js";
 import { modelsFirst } from "./modellib-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
-import { offline, openPage } from "./page-rig.js";
+import { offline, openPage, replied } from "./page-rig.js";
 import { partsFirst } from "./parts-card.js";
 import { printFirst } from "./printlist-card.js";
 import { topSaysIt } from "./train-rows.js";
@@ -86,6 +86,42 @@ test("the parts drawer shows its first few and every one that's missing, and See
   assert.equal(page.text("parts-all"), "See all 60");
   await page.click("parts-all");
   assert.equal(names(), 60);
+});
+
+test("a part just added is there at once, though its name puts it past the first few and the search was for something else", async () => {
+  const drawer = pageReplies()["/api/parts"];
+  const [part] = drawer.parts;
+  const parts = many(20, (index) => ({ ...part, id: id(index), name: `Part ${index}`, missing: false, want: null }));
+  const added = { ...parts[0], id: id(99), name: "Zener diode" };
+  const page = await opened({ "/api/parts": { ...drawer, parts, kinds: 20, missing: 0 }, "POST /api/parts": replied(201, { part: added, view: { ...drawer, parts: [...parts, added], kinds: 21, missing: 0 } }) });
+  await page.open("parts");
+  page.byId("parts-filter").value = "part 3";
+  await page.click("parts-new");
+  page.byId("parts-name").value = "Zener diode";
+  await page.click("parts-save");
+  assert.deepEqual([page.byId("parts-list").querySelectorAll(".parts-item").length, page.text("parts-all"), page.byId("parts-filter").value], [partsFirst + 1, "See all 21", ""]);
+  assert.match(page.text("parts-list"), /Zener diode/);
+});
+
+test("a thing just added to print is there at once, past the first few", async () => {
+  const print = pageReplies()["/api/print-list"];
+  let items = many(7, (index) => ({ ...print.items[0], id: id(index), text: `Thing ${index}` }));
+  const page = await opened({ "/api/print-list": () => replied(200, { ...print, items }), "POST /api/print-list": (/** @type {any} */ ask) => {
+    const item = { ...print.items[0], id: id(50 + items.length), text: ask.body.text };
+    items = [...items, item];
+    return replied(201, { item, items: items.length, again: false });
+  } });
+  await page.open("workshop/print");
+  const add = async (/** @type {string} */ words) => {
+    page.byId("printlist-text").value = words;
+    page.byId("printlist-form").requestSubmit();
+    await page.settle();
+    return [page.byId("printlist-rows").children.length, page.byId("printlist-rows").children.at(-1).querySelector(".printlist-what").textContent, page.text("printlist-all")];
+  };
+  assert.deepEqual(await add("a vase"), [printFirst + 1, "a vase", "See all 8"]);
+  items = items.slice(3);
+  assert.equal((await add("a peg"))[1], "a peg");
+  assert.deepEqual([page.byId("printlist-rows").children.length, page.shown("printlist-all")], [6, false], "nothing's behind it, so there's no See all");
 });
 
 test("deliveries fold after a few, and one coming today is there wherever it falls", async () => {

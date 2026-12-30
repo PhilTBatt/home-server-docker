@@ -140,6 +140,8 @@ export function redrawPrintList() {
 export const printFirst = 5;
 /** @type {ReturnType<typeof createSeeAll> | null} */
 let seeAll = null;
+/** @type {string | null} */
+let addedId = null;
 
 /**
  * @param {PrintListReply} reply
@@ -153,7 +155,7 @@ function showPrintList(reply) {
   part("printlist-empty").hidden = guest || reply.items.length > 0;
   part("printlist-count").textContent = guest ? "" : printCount(reply.items);
   part("printlist-rows").replaceChildren(
-    ...seeAll.shown(printOrder(reply.items)).map((item) => {
+    ...seeAll.shown(printOrder(reply.items), (item) => item.id === addedId).map((item) => {
       const made = item.done !== null;
       const row = document.createElement("li");
       row.className = made ? "lists-row printlist-made" : "lists-row";
@@ -281,6 +283,7 @@ async function addToPrintList(event) {
       status.textContent = `Couldn't add it: ${errorText(reply, response.status)}.`;
       return;
     }
+    if (isObject(reply) && isObject(reply.item) && typeof reply.item.id === "string") addedId = reply.item.id;
     status.textContent = response.status === 201 ? "Added." : "That was already on it.";
     if (box.value === typed) box.value = "";
   } catch {

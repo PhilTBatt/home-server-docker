@@ -46,6 +46,7 @@ test("names go in only as text, cancelling asks first, and the card is wired int
 test("a damaged file is said to be damaged on the card and Home's tile, never as nothing counting down", async () => {
   const page = await openPage({ features: { countdowns: true }, replies: { ...pageReplies(), "/api/countdowns": { ...fromTheApi, countdowns: [], damaged: true } } });
   assert.match(page.text("page-home"), /Your countdowns can't be read\./);
+  assert.equal(page.page.querySelector('#home-tiles [data-tile="countdowns"] .tile-look')?.textContent, "Your countdowns can't be read.", "a warning, which isn't cut after two lines");
   assert.doesNotMatch(page.text("page-home"), /Nothing counting down/);
   await page.open("lists");
   await page.settle();

@@ -45,7 +45,29 @@ test("Today's tile has the next to start and how many more, then what's on, and 
   assert.deepEqual(said(seen([over])), ["Today", "All done", "", false, "Plans done"]);
   assert.deepEqual(said(seen([over], 2)), ["Today", "3 things on", "", false, null], "there are some it can't list");
   assert.deepEqual(said(seen([], 0, "signed out")), ["Today", "Signed out", "", false, null]);
+  const failing = (/** @type {any[]} */ events, /** @type {any} */ source = { state: "ok", why: null }, accounts = [{ id: "a", label: "Home", state: "ok", why: null }, { id: "b", label: "Work", state: "failed", why: "Google said no" }]) => ({ read: { ...seen(events).read, source, accounts } });
+  const tea = at("Tea", "17:00", "18:00");
+  assert.deepEqual([said(failing([over, tea])), todayOf(failing([over, tea]), now).trouble], [["17:00", "Tea", "", false, null], "Couldn't read Work"], "one account failing doesn't take today away");
+  assert.equal(todayOf(failing([tea], { state: "failed", why: "Google said no" }), now).trouble, "Couldn't read every calendar");
+  assert.equal(todayOf(failing([tea], undefined, [{ id: "a", label: /** @type {any} */ (null), state: "failed", why: "Google said no" }]), now).trouble, "Couldn't read every calendar");
+  for (const events of [[], [over]]) assert.deepEqual([said(failing(events)), todayOf(failing(events), now).trouble], [["Today", "Google said no", "", false, null], ""], "never quiet while there's trouble");
+  assert.equal(todayOf(seen([tea]), now).trouble, "");
   assert.deepEqual([said(null), said(undefined)], [["Today", "Couldn't read the hub", "", false, null], ["Today", "Loading...", "", true, null]]);
+});
+
+test("with one calendar unread, Home keeps today's next thing with what's wrong under it, and says all of what's wrong when there's nothing next", async () => {
+  const reply = /** @type {any} */ (pageReplies()["/api/calendar"]);
+  const why = "That Google account isn't signed in: open google.html on the hub and sign in";
+  const accounts = [reply.accounts[0], { ...reply.accounts[1], state: "failed", why }];
+  const page = await open({ ...looks(), "/api/calendar": { ...reply, accounts } });
+  const diary = () => page.page.querySelector(".now-diary");
+  assert.deepEqual([said(page, "diary"), diary().querySelector(".now-unread").textContent, page.shown(diary().querySelector(".now-unread")), diary().classList.contains("now-wrong")], [["09:30", "Stand-up"], "Couldn't read Work", true, false]);
+  assert.match(diary().getAttribute("aria-label"), /Stand-up.*Couldn't read Work$/);
+  assert.deepEqual([page.text("day-diary-wrong"), page.text("day-diary-next")], [why, "09:30 Stand-up"]);
+  const none = await open({ ...looks(), "/api/calendar": { ...reply, accounts, days: [] } });
+  const bare = none.page.querySelector(".now-diary");
+  assert.deepEqual([said(none, "diary"), bare.hidden, bare.querySelector(".now-unread").hidden, bare.classList.contains("now-wrong")], [["Today", why], false, true, true]);
+  assert.match(readFileSync(new URL("./app-look.css", import.meta.url), "utf8"), /\n\.now-wrong \.pic-line \{\n {2}display: block;/, "all of it, not its first two lines");
 });
 
 test("however many tiles there are at the top, each row of them is full", () => {

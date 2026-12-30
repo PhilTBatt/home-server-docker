@@ -14,13 +14,15 @@ export function createSeeAll(button, how) {
     /**
      * @template T
      * @param {T[]} rows
+     * @param {(row: T) => boolean} [always]
      * @returns {T[]}
      */
-    shown(rows) {
-      button.hidden = rows.length <= how.most;
+    shown(rows, always = () => false) {
+      const few = rows.filter((row, index) => index < how.most || always(row));
+      button.hidden = few.length === rows.length;
       button.textContent = all ? "Show fewer" : how.all(rows.length);
       button.setAttribute("aria-expanded", String(all));
-      return all ? rows : rows.slice(0, how.most);
+      return all ? rows : few;
     },
     fewer() {
       all = false;
