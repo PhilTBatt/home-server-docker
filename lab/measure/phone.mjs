@@ -12,7 +12,7 @@ const stuckMs = 12_000;
 const mostMs = 60_000;
 
 function readArgs(argv) {
-  const args = { hub: join(repo, "hub"), caddyfile: join(repo, "caddy/Caddyfile"), times: 1, compress: "off", fresh: "off", slow: 4, api: null, json: null, look: null, only: ["first", "second", "places", "none", "silent"] };
+  const args = { hub: join(repo, "hub"), caddyfile: join(repo, "caddy/Caddyfile"), times: 1, compress: "off", fresh: "on", slow: 4, api: null, json: null, look: null, only: ["first", "second", "places", "none", "silent"] };
   for (const one of argv) {
     const [, name, value] = /^--(\w+)=(.*)$/.exec(one) ?? [];
     if (!(name in args)) throw new Error(`unknown option ${one}. One of: ${Object.keys(args).map((key) => `--${key}=`).join(" ")}`);

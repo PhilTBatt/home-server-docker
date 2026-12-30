@@ -22,8 +22,8 @@ test("the measuring server keeps the Caddyfile's own rules, and stops at one it 
   assert.match(plain.headersFor("/")["Content-Security-Policy"], /script-src 'self';/);
   assert.match(plain.headersFor("/dist/forge-worker.js")["Content-Security-Policy"], /script-src 'self' 'wasm-unsafe-eval'/);
   assert.equal(plain.headersFor("/robots-wall.html")["X-Frame-Options"], "SAMEORIGIN");
-  assert.equal(plain.headersFor("/app.js")["Cache-Control"], undefined);
-  assert.equal(hubRules(text, { HUB_FRESH: "on" }).headersFor("/app.js")["Cache-Control"], "no-cache");
+  assert.equal(plain.headersFor("/app.js")["Cache-Control"], "no-cache");
+  assert.equal(hubRules(text, { HUB_FRESH: "off" }).headersFor("/app.js")["Cache-Control"], undefined);
   assert.equal(plain.squash.when("/app.js"), true);
   assert.equal(plain.squash.when("/map/tiles/uk.pmtiles"), false);
   assert.ok(plain.hidden.includes("package.json"));
