@@ -9,7 +9,6 @@ export const madeUp = /^(?:circuit|starter|drawn|model)-/;
 export const lockedSays = "The hub is locked down, so no walk-through is open.";
 const buildsFile = "how far you'd got in each build";
 const buildsGone = "any you'd begun before then start from the top";
-export const noneSays = "Pick one to be taken through it a step at a time. Jarvis does the same when you say walk me through the room board.";
 
 /**
  * @typedef {{ guide: string, title: string, step: number, of: number, short?: string, kind?: string, say: string, done: string, show: { kind: "board" | "diagram" | "words", name: string }, apart?: boolean }} OpenGuide
@@ -141,18 +140,21 @@ function showGuide(reply, locked) {
     again = null;
   }
   const open = reply?.open ?? null;
-  part("guide-none").hidden = open !== null || reply === null;
+  part("guide-none").hidden = reply === null;
+  part("guide-card").classList.toggle("card", open !== null);
   part("guide-open").hidden = open === null;
   part("guide-turn").hidden = open === null;
   openGuide = open?.guide ?? null;
-  part("guide-state").textContent = locked ? lockedSays : open !== null ? stepLine(open) : reply === null ? "" : `${noneSays} ${asideWords(reply, buildsFile, "bench-builds.json", buildsGone)}`.trim();
-  if (reply !== null && open === null) {
+  part("guide-state").textContent = locked ? lockedSays : open !== null ? stepLine(open) : asideWords(reply, buildsFile, "bench-builds.json", buildsGone);
+  part("guide-half").hidden = open !== null || (reply?.builds ?? []).length === 0;
+  if (reply !== null) {
     const builds = reply.builds ?? [];
     const key = [...builds.map((one) => `${one.id} ${one.title} ${one.step} ${one.of}`), ...reply.guides.map((one) => `${one.id} ${one.title} ${one.steps}`)].join("|");
     if (key !== listed) {
       listed = key;
+      part("guide-heading").textContent = `Build walk-throughs, ${reply.guides.length}`;
+      part("guide-half").replaceChildren(...builds.map((one) => pick(`Carry on with ${one.title} · step ${one.step} of ${one.of}`, { resume: one.id })));
       part("guide-list").replaceChildren(
-        ...builds.map((one) => pick(`Carry on with ${one.title} · step ${one.step} of ${one.of}`, { resume: one.id })),
         ...reply.guides.map((one) => {
           const button = pick(`${one.title} · ${one.steps} steps`, { guide: one.id });
           button.dataset.guide = one.id;
@@ -211,6 +213,7 @@ async function act(what, body) {
     if (!response.ok && !(what !== "open" && response.status === 404)) status.textContent = `${whyNot(response, reply)}.`.replace(/\.\.$/, ".");
     else {
       status.textContent = saidFirst(reply);
+      /** @type {HTMLDetailsElement} */ (part("guide-none")).open = false;
       part("guide-carry").hidden = !(isObject(reply) && reply.held === true);
     }
   } catch {

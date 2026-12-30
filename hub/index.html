@@ -1975,12 +1975,9 @@
           </section>
         </div>
         <div id="view-room-build" class="stack view" hidden>
-          <section id="guide-card" class="card" aria-labelledby="guide-heading" hidden>
-            <h2 id="guide-heading" class="card-label">Build walk-through</h2>
+          <section id="guide-card" class="stack" aria-labelledby="guide-heading" hidden>
             <p id="guide-state" class="small" aria-live="polite"></p>
-            <div id="guide-none" hidden>
-              <div id="guide-list" class="dr-buttons gd-list"></div>
-            </div>
+            <div id="guide-half" class="dr-buttons gd-list" hidden></div>
             <div id="guide-open" hidden>
               <p id="guide-say" class="gd-say" aria-live="polite"></p>
               <p id="guide-done" class="small"></p>
@@ -2001,6 +1998,11 @@
               </div>
             </div>
             <p id="guide-status" class="small" aria-live="polite"></p>
+            <details id="guide-none" class="fold" hidden>
+              <summary><span class="fold-words"><h2 id="guide-heading" class="fold-name">Build walk-throughs</h2></span></summary>
+              <p class="small">Pick one, or say "walk me through the room board".</p>
+              <div id="guide-list" class="dr-buttons gd-list"></div>
+            </details>
             <p id="guide-load" class="small" aria-live="polite"></p>
           </section>
         </div>
