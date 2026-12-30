@@ -495,3 +495,23 @@ test("a train cancelled while only the wall was looking is never offered as one 
   rows = [departure("19:06")];
   assert.deepEqual((await my.home(at("18:55"))).trains.map((row) => row.leaves), ["19:06"]);
 });
+
+test("the train for the phone's map is the card's own by its station codes, the one he's on once he's said so, and the second one after he's changed", async () => {
+  let rows = evening;
+  let his: { train: string; going: boolean } | null = null;
+  const plain = reader({ his: () => his, home: trains("XBB", "XAA") }, () => board(rows));
+  assert.deepEqual(await plain.my.mapped(at("18:25"), "out", "18:51", false), { from: "XAA", at: "18:51", day, to: "XBB" });
+  assert.deepEqual(await plain.my.mapped(at("23:50"), "home", "00:10", false), { from: "XBB", at: "00:10", day: "2026-12-23", to: "XAA" });
+  assert.deepEqual([plain.asked.board, plain.asked.run], [[], []], "nothing's asked to find it");
+  assert.equal(await reader().my.mapped(at("18:25"), "home", "18:51", false), null, "no way home set");
+  const { my } = reader({ his: () => his }, () => board(rows));
+  his = { train: "18:51", going: true };
+  await my.read(at("18:40"));
+  rows = evening.slice(1);
+  assert.equal((await my.mapped(at("18:58"), "out", "19:06", false))?.at, "18:51", "he's on it, whatever the board's next is");
+  assert.equal((await my.mapped(at("18:58"), "out", "19:06", true))?.at, "19:06", "with guests here, only what the card says");
+  const journey = { from: "Elmfield", via: "Middleton", to: "City", walk: 5, messages: [], journeys: [{ leaves: "08:31", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "09:02", arrivesExpected: "On time", platform: "2", tight: null, best: { leaves: "09:10", expected: "On time", platform: "4", destination: "City", arrives: "09:40", arrivesExpected: "On time", change: 8, bus: false, reason: null }, fallback: null, tram: null }] };
+  const changing = reader({ morningEnds: 600, out: { settings: trains("XAA", "XBB", { journey: { at: "XMM", walk: 5 } as TrainSettings["journey"] }), walk: 0, spare: 0 }, his: () => ({ train: "08:31", going: true }) }, () => journey);
+  assert.deepEqual(await changing.my.mapped(at("08:40"), "out", "08:31", false), { from: "XAA", at: "08:31", day, to: "XMM" });
+  assert.deepEqual(await changing.my.mapped(at("09:05"), "out", "08:31", false), { from: "XMM", at: "09:10", day, to: "XBB" });
+});

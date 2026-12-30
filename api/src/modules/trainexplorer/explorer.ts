@@ -30,7 +30,7 @@ export type ExplorerFacts = Record<string, number | string | boolean>;
 export type TrainExplorer = {
   client: RttClient;
   platforms: PlatformMemory;
-  run(ask: RunAsk, guest: boolean): Promise<RunView>;
+  run(ask: RunAsk, guest: boolean, reading?: RttClient): Promise<RunView>;
   stations(text: string): Promise<RttStop[]>;
   show(ask: RunAsk): void;
   shown(): RunAsk | null;
@@ -75,31 +75,29 @@ export function createTrainExplorer(client: RttClient, options: ExplorerOptions 
   const resolved = new Map<string, { identity: string; date: string; departsMs: number }>();
   let shownAsk: { ask: RunAsk; day: string; at: number } | null = null;
 
-  const station = (text: string) => findStation(client, text);
-
   return {
     client,
     platforms,
-    async run(ask, guest) {
+    async run(ask, guest, reading = client) {
       const started = now();
-      const from = await station(ask.from);
-      const to = ask.to === null ? null : await station(ask.to);
+      const from = await findStation(reading, ask.from);
+      const to = ask.to === null ? null : await findStation(reading, ask.to);
       const key = `${from.code}|${ask.day}|${ask.at}|${to?.code ?? ""}`;
       let train = resolved.get(key);
       if (train === undefined) {
         const window = lookWindow(ask.day, ask.at);
-        const lineUp = await client.lineUp(from.code, window.from, window.to);
+        const lineUp = await reading.lineUp(from.code, window.from, window.to);
         const picked = pickTrain(lineUp.services, ask.day, ask.at);
         if (picked.found === null) {
           options.log?.({ asked: "run", outcome: "no train", nearest: picked.nearest.length, ms: now() - started });
           throw new ExplorerError("no-train", `No train leaves there at ${ask.at}`, [], picked.nearest);
         }
-        const found = (picked.same.length > 1 && to !== null ? await trainGoing(client, picked.same, from.code, to.code) : null) ?? picked.found;
+        const found = (picked.same.length > 1 && to !== null ? await trainGoing(reading, picked.same, from.code, to.code) : null) ?? picked.found;
         train = { identity: found.train.identity, date: found.train.date, departsMs: found.here.departure?.booked ?? window.ms };
         if (resolved.size >= mostResolved) resolved.clear();
         resolved.set(key, train);
       }
-      const service = await client.service(train.identity, train.date);
+      const service = await reading.service(train.identity, train.date);
       const core = runCore(service, from.code, to?.code ?? null, train.departsMs);
       if (core === null) throw new ExplorerError("not-calling", "That train doesn't call at that station");
       const at = now();

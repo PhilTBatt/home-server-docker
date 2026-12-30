@@ -79,6 +79,7 @@ const shownSources = {
   patterns: (config: Config) => config.patterns?.on === true && config.features.events,
   teach: (config: Config) => config.teach !== undefined && config.features.catchUp,
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall,
+  trainMap: (config: Config) => config.trainLines?.map === true,
   lights: (config: Config) => config.room !== undefined && config.room.lights !== null,
   wakeLight: (config: Config) => config.room !== undefined && config.room.wake !== null,
   scenes: (config: Config) => scenesOn(config),

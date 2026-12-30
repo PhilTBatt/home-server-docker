@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { createRttClient, RttError, type RttClient } from "../rtt/client.js";
-import { londonLocalMs } from "../rtt/clock.js";
+import { londonDayOf, londonLocalMs } from "../rtt/clock.js";
 import { createBudget } from "../rtt/limits.js";
 import { createRttStandIn } from "../rtt/stand-in.js";
+import type { Caller } from "../../caller.js";
+import { trainsLocked } from "../trains/routes.js";
 import { createTrainExplorer, type TrainExplorer } from "../trainexplorer/explorer.js";
 import { createJourneySearch, type JourneyAsk } from "../journeys/search.js";
 import { standInPlaces } from "../railstations/stand-in.js";
@@ -16,9 +18,9 @@ import { readStations } from "../railstations/naptan.js";
 import { resolveMarks, readMarksAsk } from "../wall/map-marks.js";
 import type { WatcherView } from "../watchers/watchers.js";
 import { canRead, createTrainDiagram, journeyParts, keptRows, layDiagram, mostDiagramReads, mostRows, orderRows, ticksFor, trainParts, type DiagramPage } from "./diagram.js";
-import { createTrainMap, dotOf, guessedRoute, mapNote, routeLines, summaryOf } from "./map-line.js";
+import { createTrainMap, heldBack, dotOf, guessedRoute, mapNote, routeLines, summaryOf } from "./map-line.js";
 import { joinPlaces, placesReader, stationBook } from "./places.js";
-import { diagramOff, diagramWallOff, linesOff, linesPrivate, mapOff, mapWallOff, readLinesBody, trainLinesRoutes, type OpenLines } from "./routes.js";
+import { diagramOff, diagramWallOff, linesOff, linesPrivate, mapOff, mapWallOff, phoneMapGuest, phoneMapNone, phoneMapOnly, readLinesBody, trainLinesRoutes, type LinesRouteOptions, type OpenLines } from "./routes.js";
 import { mostRouteStations, readRouteBox, readTrainLines } from "./settings.js";
 import { createRouteStations, linePages, routeStationsFolder, trainLinesFor } from "./wire.js";
 
@@ -474,4 +476,111 @@ test("the diagram and the map say when the train put up is a bus or cancelled, a
   assert.deepEqual(await labels({ cancelled: true }, [watch]), ["08:21 from Charlie Parkway, cancelled", "08:20 from Echo Bridge, cancelled"]);
   assert.equal((await createTrainDiagram(changed({ bus: true }), undefined, { now: time.now }).page(false)).bus, true);
   assert.equal((await createTrainDiagram(changed({}), undefined, { now: time.now }).page(false)).bus, undefined);
+});
+
+const phoneAsk = { from: "XAC", at: "08:33", day, to: "XEB" };
+const watchedAt = (from: string, code: string, leaves: string, identity: string) => ({ kind: "train-due", from, fromCode: code, at: leaves, day, stop: "Golf Lane", stopCode: "XGL", identity, date: day, now: { state: "running", dot: { kind: "at", stop: code, next: null, fraction: 0, reported: true, at: new Date(at(8 * 60 + 30)).toISOString() } } }) as unknown as WatcherView;
+
+test("the phone's map draws the train he asked for with its stops and dot, and the trains he's watching, and leaves what's on the wall alone", async () => {
+  const time = clock(at(8 * 60 + 50));
+  const explorer = createTrainExplorer(standInClient(time.now), { now: time.now });
+  explorer.show({ from: "XCP", at: "08:21", day, to: "XEB" });
+  const map = createTrainMap(explorer, placesReader([async () => standInPlaces()]), { now: time.now, watched: () => [watchedAt("Echo Bridge", "XEB", "08:20", "SD0820"), watchedAt("Alpha Central", "XAC", "08:33", "SA0833")] });
+  const wall = await map.page(false);
+  const page = await map.look(phoneAsk, false);
+  assert.deepEqual([page.state, page.why, page.trains.map((one) => [one.source, one.label])], ["ok", null, [["shown", "08:33 from Alpha Central"], ["watch", "08:20 from Echo Bridge"]]], "a watched train that's the one he asked for is drawn once");
+  assert.ok(page.trains[0].stops.length >= 5 && page.trains[0].known === page.trains[0].total);
+  assert.deepEqual([page.trains[0].dot?.kind, page.trains[0].dot?.asOf, typeof page.trains[0].dot?.reported], ["between", "08:50", "boolean"]);
+  assert.deepEqual([explorer.shown()?.from, await map.page(false)], ["XCP", wall], "the wall still has its own train");
+  assert.deepEqual((await map.look(phoneAsk, true)).trains.map((one) => one.source), ["shown"], "no watched trains in guest mode");
+  assert.deepEqual((await map.look(null, false)).trains.map((one) => one.source), ["watch", "watch"], "with none asked for, the ones he's watching");
+  assert.deepEqual([(await map.look(null, true)).state, (await map.look(null, true)).trains], ["none", []]);
+  const early = await map.look({ ...phoneAsk, at: "09:33" }, true);
+  assert.equal(early.trains[0].dot?.kind, "waiting", "one that hasn't left yet waits at its first station");
+});
+
+test("the phone's map left open for an hour reads no more than the wall's, and with the hub's reads held back it uses only what's kept and asks nothing outside", async () => {
+  const time = clock(at(8 * 60 + 20));
+  const counted = counting(standInClient(time.now));
+  const map = createTrainMap(createTrainExplorer(counted.client, { now: time.now }), placesReader([async () => standInPlaces()]), { now: time.now });
+  for (let poll = 0; poll < 120; poll += 1) {
+    await map.look(phoneAsk, false);
+    time.pass(0.5);
+  }
+  assert.ok(counted.services() > 5 && counted.services() <= 21, `${counted.services()} run reads in an hour`);
+  let asked = 0;
+  const standIn = createRttStandIn(time.now);
+  const budget = createBudget(time.now);
+  const client = createRttClient(standInRtt, { fetcher: async (...sent) => {
+    asked += 1;
+    return standIn(...sent);
+  }, now: time.now, budget });
+  const explorer = createTrainExplorer(client, { now: time.now });
+  let held = 75;
+  budget.addReserve(() => held);
+  const low = createTrainMap(explorer, placesReader([async () => standInPlaces()]), { now: time.now });
+  const none = await low.look(phoneAsk, false);
+  assert.deepEqual([none.state, none.why, asked], ["failed", heldBack, 0]);
+  held = 0;
+  assert.equal((await low.look(phoneAsk, false)).why, heldBack, "not tried again on every ask");
+  time.pass(0.5);
+  await explorer.run(phoneAsk, false);
+  const before = asked;
+  held = 75;
+  assert.deepEqual([(await low.look(phoneAsk, false)).trains.length, asked], [1, before], "one he's just looked up is drawn from what's kept");
+  time.pass(4);
+  assert.deepEqual([(await low.look(phoneAsk, false)).trains[0].dot?.asOf, asked], [londonAsOf(time.now() - 4 * 60_000), before], "then as it last was, with its time");
+});
+
+function londonAsOf(ms: number): string {
+  return new Date(ms).toISOString().slice(11, 16);
+}
+
+test("the phone's map is for the phone's own login: strict about what's asked, nothing while locked down, no train home with guests here, and it opens nothing on the wall", async () => {
+  const time = clock(Date.now());
+  const today = londonDayOf(time.now());
+  const explorer = createTrainExplorer(standInClient(time.now), { now: time.now });
+  const opened: string[] = [];
+  const looked: unknown[] = [];
+  const made = createTrainMap(explorer, placesReader([async () => standInPlaces()]), { now: time.now });
+  const map = { ...made, look: async (ask: Parameters<typeof made.look>[0], guest: boolean) => (looked.push([ask, guest]), made.look(null, guest)) };
+  let caller: Caller = "login";
+  let guest = false;
+  let locked = false;
+  const open = async (options: LinesRouteOptions) => {
+    const app = Fastify();
+    app.addHook("onRequest", async (request) => {
+      request.caller = caller;
+    });
+    await app.register(trainLinesRoutes, options);
+    return async (query = "") => {
+      const got = await app.inject({ method: "GET", url: `/phone${query}` });
+      return { code: got.statusCode, body: got.json(), stored: got.headers["cache-control"] };
+    };
+  };
+  const mine: unknown[] = [];
+  const get = await open({ explorer, map, openMap: () => (opened.push("map"), "opened"), guest: () => guest, locked: () => locked, mine: async (way, leaves, hidden) => (mine.push([way, leaves, hidden]), leaves === "08:00" ? null : { ...phoneAsk, day: today }) });
+  for (const other of ["hub", "jarvis", "wall", "deckbuilder", "location", "none"] as const) {
+    caller = other;
+    assert.deepEqual([(await get()).code, (await get()).body], [403, phoneMapOnly], other);
+  }
+  caller = "login";
+  assert.deepEqual([(await (await open({}))()).code, (await (await open({}))()).body], [404, mapOff]);
+  for (const bad of ["?from=XAC", "?from=XAC&at=8:33", "?at=08:33", "?from=XAC&at=08:33&by=jarvis", "?mine=out", "?mine=there&at=08:33", "?mine=out&at=25:00", "?mine=out&at=08:33&from=XAC", "?from=XAC&from=XBJ&at=08:33"]) assert.equal((await get(bad)).code, 400, bad);
+  assert.deepEqual(looked, []);
+  const got = await get(`?from=XAC&at=08:33&to=XEB`);
+  assert.deepEqual([got.code, got.body.kind, got.stored], [200, "trainmap", "no-store"]);
+  await get("?mine=home&at=17:14");
+  await get();
+  assert.deepEqual(looked, [[{ from: "XAC", at: "08:33", day: today, to: "XEB" }, false], [{ ...phoneAsk, day: today }, false], [null, false]]);
+  assert.deepEqual([(await get("?mine=out&at=08:00")).code, (await get("?mine=out&at=08:00")).body], [404, phoneMapNone]);
+  guest = true;
+  assert.deepEqual([(await get("?mine=home&at=17:14")).code, (await get("?mine=home&at=17:14")).body], [409, phoneMapGuest]);
+  mine.length = 0;
+  assert.equal((await get("?mine=out&at=08:31")).code, 200);
+  assert.deepEqual(mine, [["out", "08:31", true]]);
+  guest = false;
+  locked = true;
+  assert.deepEqual([(await get()).code, (await get()).body], [423, trainsLocked]);
+  assert.deepEqual([opened, explorer.shown()], [[], null]);
 });

@@ -19,6 +19,7 @@ export type Commute = {
   kept(): Promise<{ journeys: number; oldest: string | null }>;
   forget(): Promise<void>;
   rides?(read: RideReader): void;
+  lastTapped?(): Promise<CommuteJourney | null>;
 };
 
 export const commuteFile = "/data/commute.json";
@@ -294,6 +295,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
     rides(read) {
       rideRead = read;
     },
+    lastTapped: () => inTurn(async () => (await loaded()).findLast((one) => one.by === "tap" && one.taken !== null && !one.trains.some((train) => train.due === one.taken && train.cancelled)) ?? null),
   };
 }
 

@@ -195,3 +195,11 @@ test("a tap taken back is taken out of the day's count, and everything already k
   tapped.untap?.(london("09:35"));
   assert.equal((await commute.view(london("09:40"))).kept.journeys, 1);
 });
+
+test("the last journey he tapped for is the newest one with a tap that ran, never the usual train the log supposed", async () => {
+  const file = join(await folder(), "commute.json");
+  const kept = [journey("2026-12-01", { by: "tap" }), journey("2026-12-02", { by: "tap", trains: [{ due: "07:14", late: null, cancelled: true }] }), journey("2026-12-03")];
+  await writeFile(file, JSON.stringify({ journeys: kept }));
+  assert.equal((await createCommute([morning], { file }).lastTapped?.())?.day, "2026-12-01");
+  assert.equal(await createCommute([morning], { file: join(await folder(), "none.json") }).lastTapped?.(), null);
+});

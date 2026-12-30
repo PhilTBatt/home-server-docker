@@ -36,9 +36,9 @@ export function away(ms) {
   return new Date(now + ms).toISOString();
 }
 
-const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
+const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "trainMap", "leavePlan", "shared", "projector", "tvs"];
 const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
-const others = ["lights", "driveMode", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
+const others = ["lights", "driveMode", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "trainMap", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
 const rest = ["libraryPhone", "libraryPlay", "libraryWall"];
 
 /**
