@@ -366,7 +366,7 @@ test("a login that runs out while he's holding the talk button lets the micropho
     createGain = () => ({ gain: {}, ...wired });
   }
   class Worklet {
-    port = { onmessage: null };
+    port = { onmessage: null, postMessage: () => {} };
     connect() {}
     disconnect() {}
   }

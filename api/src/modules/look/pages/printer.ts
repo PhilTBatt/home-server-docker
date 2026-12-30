@@ -16,7 +16,7 @@ export const cardNameMost = 28;
 const gap = "\u00a0";
 
 export type ModelCard = { name: string; note: string; more: string | null; tone: LookTone; shape: string | null; picture: string | null };
-export type ModelsFacts = { ready: { title: string; minutes: number }[]; readyCount: number; saved: number; cards: ModelCard[]; finds: boolean; found: { query: string; count: number; cards: ModelCard[]; at: string } | null };
+export type ModelsFacts = { ready: { title: string; minutes: number }[]; readyCount: number; saved: number; savedSliced: number; cards: ModelCard[]; finds: boolean; found: { query: string; count: number; cards: ModelCard[]; at: string } | null };
 export type PrinterLookParts = { facts?: () => Promise<PrinterFacts>; files?: Pick<PrintFiles, "list">; library?: Pick<ModelLibrary, "list">; found?: () => ReturnType<Models["last"]>; finds?: boolean; shapes?: Pick<Shapes, "want" | "state"> };
 
 export async function modelShapeFor(names: readonly (string | null)[], library: Pick<ModelLibrary, "list" | "get">): Promise<string | null> {
@@ -191,7 +191,7 @@ export function plateBody(facts: PrinterFacts, at: Date): LookBody | null {
   const busy = facts.now !== null && isBusy(facts.now.state);
   const { shape } = facts;
   if ((!busy && !endedLately(facts, at)) || ((shape === null || shape.state !== "ready" || shape.size === null) && facts.plate === null)) return null;
-  const rows: [string, string | null][] = [["Sliced for", shape?.bed == null ? null : plateWords(shape.bed)], [busy ? "Uses" : "Used", facts.grams === null ? null : `${Math.round(facts.grams)}${gap}g`], ["Left on the reel", facts.spool === null || (busy && !facts.live) ? null : `about ${facts.spool.left}${gap}g`]];
+  const rows: [string, string | null][] = [["Sliced for", shape?.bed == null ? null : plateWords(shape.bed)], [busy ? "Uses" : "Used", facts.grams === null || (!busy && facts.ended?.result !== "finished") ? null : `${Math.round(facts.grams)}${gap}g`], ["Left on the reel", facts.spool === null || (busy && !facts.live) ? null : `about ${facts.spool.left}${gap}g`]];
   const share = busy && facts.now !== null ? shareOf(facts.now) : 1;
   if (shape === null || shape.state !== "ready" || shape.size === null) return bodyOf({ kick: "The slicer’s picture", big: "The plate", sub: "How it looked when you sliced it.", rows, tone: "civic", draw: drawn(facts, share, "plate") });
   const [wide, deep, tall] = shape.size.map((side) => Math.max(1, Math.round(side / 10)));
@@ -230,6 +230,7 @@ export async function modelsFacts(parts: PrinterLookParts, now: Date): Promise<M
     ready: ready.flatMap((file) => ((minutes) => (minutes === null ? [] : [{ title: file.title, minutes }]))(minutesOf(file))).sort((a, b) => a.minutes - b.minutes),
     readyCount: ready.length,
     saved: (models ?? []).length,
+    savedSliced: (models ?? []).filter((model) => model.files[0]?.sliced === true).length,
     cards: picked,
     finds: parts.finds === true,
     found: !fresh || last === null ? null : { query: last.query, at: last.at, count: last.results.length, cards: last.results.slice(0, modelsShown).map((one, at) => ({ name: cut(one.title, cardNameMost), note: one.author === null ? "maker not given" : cut(`by ${one.author}`, 24), more: cut(one.licence, 26), tone: cardTones[at % cardTones.length], shape: null, picture: one.picture === null ? null : `/api/models/pictures/${one.picture}` })) },
@@ -240,7 +241,7 @@ export function modelsBody(models: ModelsFacts | null, facts: PrinterFacts | nul
   if (models === null) return failedBody("your models");
   const busy = facts?.now != null && isBusy(facts.now.state);
   const loaded = facts?.loaded == null ? null : facts.loaded.left === null ? facts.loaded.type : `${facts.loaded.type}, about ${facts.loaded.left}${gap}g`;
-  const { ready, readyCount, saved, found } = models;
+  const { ready, readyCount, saved, savedSliced, found } = models;
   const kick = busy ? "Your models" : facts !== null && facts.live ? "Nothing printing" : "Your models";
   const draw = { kind: "models", cards: models.cards, found: found?.cards ?? null };
   const find: [string, string | null] = ["Find more", models.finds ? "“find me a hook”" : null];
@@ -249,7 +250,7 @@ export function modelsBody(models: ModelsFacts | null, facts: PrinterFacts | nul
   const kept = saved === 0 ? "" : `${saved} saved. `;
   const mine = readyCount === 0 && saved === 0
     ? emptyBody({ kick, big: "No models yet", sub: "Share a 3MF or an STL to Home Hub from your phone, and it’s kept here.", rows: [["Loaded", loaded], find], draw: null })
-    : bodyOf({ kick, big: readyCount === 0 ? `${saved} saved` : `${readyCount} ready`, sub: readyCount === 0 ? "None of them is sliced yet, so there’s nothing to print." : `${kept}Start one from your phone${busy ? " when this one’s done" : ""}.`, rows, tone: "watch", draw });
+    : bodyOf({ kick, big: readyCount === 0 ? `${saved} saved` : `${readyCount} ready`, sub: readyCount === 0 ? (savedSliced === 0 ? "None of them is sliced yet, so there’s nothing to print." : "None of them is with the printer’s files, so there’s nothing to print. Share a sliced one from your phone again.") : `${kept}Start one from your phone${busy ? " when this one’s done" : ""}.`, rows, tone: "watch", draw });
   if (found === null) return mine;
   const words = { kick: `Found: ${found.query}`, big: `${found.count} to look at`, sub: "Each one says who made it and its licence. The links are on your phone, under Models." };
   return bodyOf({ ...words, tone: "jarvis", draw, ...(mine.state === "empty" ? {} : { flip: { on: "My own", off: "What I found", words: { kick: mine.kick, big: mine.big, sub: mine.sub, rows: mine.rows } } }) });

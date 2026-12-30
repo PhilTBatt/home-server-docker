@@ -152,7 +152,8 @@ export function isTrainRunPage(value) {
  * @returns {string}
  */
 export function lateWords(late) {
-  if (late === null || late === 0) return "on time";
+  if (late === null) return "no live time";
+  if (late === 0) return "on time";
   if (late < 0) return `${-late} min early`;
   return `${late} min late`;
 }
@@ -287,7 +288,7 @@ export function trainRunView(page) {
   /** @type {{ text: string, tone: string }[]} */
   const chips = [];
   if (train.headcode !== null) chips.push({ text: train.headcode, tone: "plain" });
-  chips.push(train.cancelled ? { text: "cancelled", tone: "warm" } : { text: lateWords(train.late), tone: train.late !== null && train.late >= 5 ? "warm" : "mint" });
+  chips.push(train.cancelled ? { text: "cancelled", tone: "warm" } : { text: lateWords(train.late), tone: train.late === null ? "plain" : train.late >= 5 ? "warm" : "mint" });
   if (page.reasons > 0) chips.push({ text: page.reasons === 1 ? "1 reason given" : `${page.reasons} reasons given`, tone: "yellow" });
   if (page.standIn) chips.push({ text: "Stand-in trains", tone: "accent" });
   const view = {
@@ -313,6 +314,6 @@ export function trainRunView(page) {
     credits,
     journeys: null,
   };
-  const key = JSON.stringify([view.kicker, view.title, view.chips, view.rows, view.dot, view.where, view.platform, view.platformNote, view.arrive, view.arriveNote, view.weather, view.credits, view.earlier, view.later]);
+  const key = JSON.stringify([view.kicker, view.title, view.chips, view.rows, view.dot, view.where, view.whereNote, view.platform, view.platformNote, view.arrive, view.arriveNote, view.weather, view.weatherNote, view.wet, view.credits, view.earlier, view.later]);
   return { key, ...view };
 }

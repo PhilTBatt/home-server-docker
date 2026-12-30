@@ -87,7 +87,7 @@ export function ringPicture(ring, how) {
     svg.append(one);
   };
   circle({ stroke: "#1B2638" });
-  for (const [part, from, long] of arcs) circle({ stroke: ringColour(ring, part), "stroke-dasharray": `0 ${from} ${long} ${Math.ceil(around - from - long)}`, transform: "rotate(-90 98 98)", "stroke-linecap": "round", class: `ring-${part}` });
+  for (const [part, from, long] of arcs) circle({ stroke: ringColour(ring, part), "stroke-dasharray": `${long} ${Math.ceil(around - long)}`, "stroke-dashoffset": -from, transform: "rotate(-90 98 98)", "stroke-linecap": "round", class: `ring-${part}` });
   if (how.words !== null) {
     const words = document.createElementNS(svgSpace, "text");
     for (const [name, value] of Object.entries({ x: 98, y: 111, "text-anchor": "middle", fill: "#E4ECF5", "font-size": 38, "font-weight": 700, class: "ring-words" })) words.setAttribute(name, String(value));

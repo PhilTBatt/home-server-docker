@@ -5414,6 +5414,7 @@ async function loadWandPages() {
   }
   const read = pagesFrom(got.reply);
   if (read === null) {
+    wand.pagesFailedAt = Date.now();
     wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: "Couldn't read the wall's pages." }));
     return;
   }

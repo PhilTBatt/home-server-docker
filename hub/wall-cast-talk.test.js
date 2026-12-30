@@ -570,7 +570,8 @@ function standInBrowser(options = {}) {
     }
   }
   class Node {
-    port = { onmessage: /** @type {((event: { data: Float32Array }) => void) | null} */ (null) };
+    told = /** @type {string[]} */ ([]);
+    port = { onmessage: /** @type {((event: { data: Float32Array }) => void) | null} */ (null), postMessage: (/** @type {string} */ said) => void this.told.push(said) };
     constructor() {
       if (options.breaks === "node") throw new Error("no worklet");
       nodes.push(this);
@@ -620,6 +621,7 @@ test("the browser's own recorder stops every microphone track when a recording i
     assert.equal(silent.stop(), null, "a recording with no sound in it is nothing to send");
     assert.deepEqual(browser.tracks.map((track) => track.stopped), [1, 1, 1, 1, 1, 1]);
     assert.equal(browser.opened(), 3);
+    assert.deepEqual(browser.nodes.map((node) => node.told), [["stop"], ["stop"], ["stop"]], "each recorder is told to end, not left running");
   } finally {
     browser.restore();
   }
@@ -648,5 +650,53 @@ test("the Start tap's microphone check closes the microphone again straight away
     assert.equal(browser.opened(), 1, "and asks only once");
   } finally {
     browser.restore();
+  }
+});
+
+test("a sentence still being decoded when he's hushed never starts, and the next one plays", async () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
+  /** @type {(() => void)[]} */
+  const decoded = [];
+  /** @type {{ stopped: boolean }[]} */
+  const started = [];
+  class Context {
+    destination = {};
+    audioWorklet = { addModule: async () => {} };
+    async resume() {}
+    decodeAudioData() {
+      return new Promise((resolve) => void decoded.push(() => resolve({})));
+    }
+    createBufferSource() {
+      /** @type {(() => void)[]} */
+      const ends = [];
+      const one = { stopped: false, buffer: null, connect() {}, addEventListener: (/** @type {string} */ _name, /** @type {() => void} */ end) => void ends.push(end), start: () => void started.push(one), stop: () => {
+        one.stopped = true;
+        for (const end of ends) end();
+      } };
+      return one;
+    }
+  }
+  Object.defineProperty(globalThis, "AudioContext", { value: Context, configurable: true, writable: true });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  try {
+    const sound = browserTalkSound();
+    const first = sound.play(new ArrayBuffer(2));
+    await settle();
+    sound.hush();
+    decoded[0]();
+    await settle();
+    assert.equal(started.length, 0, "hushed before it was ready");
+    await first;
+    const second = sound.play(new ArrayBuffer(2));
+    await settle();
+    decoded[1]();
+    await settle();
+    assert.equal(started.length, 1);
+    sound.hush();
+    await second;
+    assert.equal(started[0].stopped, true);
+  } finally {
+    if (was === undefined) Reflect.deleteProperty(globalThis, "AudioContext");
+    else Object.defineProperty(globalThis, "AudioContext", was);
   }
 });

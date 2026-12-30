@@ -131,6 +131,13 @@ test("with forty coming four are shown and the rest counted, and once they're al
 test("a raw name loses its dots, year and quality marks, and never ends up empty", () => {
   assert.equal(plainName("Slow.River.2025.2160p.WEB-DL.x265-GRP.mkv"), "Slow River");
   assert.equal(plainName("Harbour_Watch_S02E05_720p"), "Harbour Watch S02E05");
+  assert.equal(plainName("Madame.Web.2024.1080p.WEB-DL.mkv"), "Madame Web");
+  assert.equal(plainName("A.Proper.Garden.2006.PROPER.1080p"), "A Proper Garden");
+  assert.equal(plainName("Slow.River.(2025).WEB"), "Slow River");
+  assert.equal(plainName("Harbour.Watch.S02E05.WEB.x264"), "Harbour Watch S02E05");
+  assert.equal(plainName("Harbour.Watch.S02E05.The.Long.Night.WEB.H264-GRP"), "Harbour Watch S02E05 The Long Night");
+  assert.equal(plainName("Harbour.Watch.S02E05.The.Long.Night.PROPER.1080p.WEB"), "Harbour Watch S02E05 The Long Night");
+  assert.equal(plainName("Harbour.Watch.S02E05.The.Long.Night.WEB.720p.x264"), "Harbour Watch S02E05 The Long Night");
   assert.equal(plainName("2049"), "2049");
   assert.equal(plainName("1080p"), "1080p");
   assert.equal(plainName("Northern Lights"), "Northern Lights");

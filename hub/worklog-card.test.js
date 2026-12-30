@@ -159,6 +159,19 @@ test("the Log is one list of both books; a kind narrows it, words search it in t
   assert.ok(page.asks.every((one) => !one.path.includes("servo")));
 });
 
+test("a line of what works best that's open stays open when the card reads again, and the rest stay shut", async () => {
+  const page = await openPage({ features: {}, replies: pageReplies() });
+  await page.open("workshop/log");
+  const lines = () => [...page.byId("worklog-best").querySelectorAll("details")].map((/** @type {any} */ one) => one.open);
+  await page.click(page.byId("worklog-best").querySelectorAll("summary")[1]);
+  const open = lines();
+  assert.deepEqual(open, open.map((/** @type {boolean} */ _one, /** @type {number} */ at) => at === 1));
+  const asked = page.asked("/api/workshop-log/all");
+  await page.pass(worklogEveryMs + 1_000);
+  assert.ok(page.asked("/api/workshop-log/all") > asked, "it read again");
+  assert.deepEqual(lines(), open);
+});
+
 test("one sheet opens any entry: a hand-logged one can be retitled, marked, sent to the brain and deleted, on its own book's routes, and has no print's boxes", async () => {
   const page = await openPage({ features: {}, replies: { ...pageReplies(), "PUT /api/workshop-log/notebook/0123456789ab": { entry: {} }, "POST /api/notebook/0123456789ab/brain": { saved: "x.md" }, "DELETE /api/workshop-log/notebook/0123456789ab": { removed: "0123456789ab" }, "DELETE /api/workshop-log/notebook/0123456789ab/photos/0123456789abcdef": { entry: {} }, "PUT /api/workshop-log/0123456789ad": { entry: {} }, "POST /api/workshop-log/0123456789ad/brain": { saved: "y.md" } } });
   await page.open("workshop/log");

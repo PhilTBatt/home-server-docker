@@ -86,6 +86,7 @@ export function listenTo(context, stream, onSound) {
     tracks,
     stop() {
       node.port.onmessage = null;
+      node.port.postMessage("stop");
       source.disconnect();
       node.disconnect();
       mute.disconnect();
@@ -133,7 +134,6 @@ export function createHoldTalk(parts) {
     try {
       const extra = await parts.extra(pointing);
       if ("why" in extra) return parts.say(extra.why);
-      pointing = null;
       const response = await fetch("/api/talk", { method: "POST", headers: { "Content-Type": "application/octet-stream", ...extra.headers }, body: pcm.buffer });
       /** @type {unknown} */
       const reply = await response.json().catch(() => null);

@@ -146,3 +146,9 @@ test("the page is wired into the wall: details read, on the map of maps next to 
   assert.equal((rmCss.match(/@keyframes/g) ?? []).length, 0, "no animation of its own");
   assert.match(rmCss, /@media \(prefers-reduced-motion: reduce\) \{\n  \.rm-page \{\n    animation: none;/);
 });
+
+test("only a batch whose own line says it needs a chat is counted as needing one", () => {
+  const waitingFor = (/** @type {string[]} */ whys) => roadmapView({ ...busy, next: null, patches: { ...busy.patches, waiting: whys.map((why, i) => ({ name: `batch-${i}`, patches: 1, why })) } });
+  assert.deepEqual([waitingFor(["needs another", "damaged"]).sub, waitingFor(["needs another", "damaged"]).tone], ["Last in: 506 to 515, 18 Dec", "warn"]);
+  assert.match(waitingFor(["needs another", "clashes", "fails a test", "part in", "damaged"]).sub, /^3 need a chat /);
+});

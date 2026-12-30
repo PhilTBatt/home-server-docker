@@ -201,3 +201,36 @@ test("a refusal, a hub that can't be reached, dev chores off, guests and a lockd
     assert.deepEqual([page.shown("gadgets-bluetooth"), rows(page), words(page, "said"), words(page, "sub")], [false, [], "", ""], name);
   }
 });
+
+test("a tap while the page is looking by itself is kept and sent next, never dropped, and dropped only if guests come first", async () => {
+  const old = like({ at: "2026-12-14T07:00:00Z" });
+  /** @type {(value: unknown) => void} */
+  let looked = () => undefined;
+  const looks = { [route]: old, [`${route}/look`]: () => new Promise((done) => (looked = done)), [`${route}/pair`]: like({ doing: { what: "pair", step: "asked", seconds: 0, others: 0 } }) };
+  const page = await opened(looks);
+  await page.byId("gadgets-bt-go").click();
+  await page.settle();
+  assert.deepEqual([page.asked(`${route}/pair`, "POST"), page.byId("gadgets-bt-go").disabled], [0, true], "the button shows the tap was taken");
+  looked(like({}));
+  await page.settle();
+  assert.deepEqual([page.asked(`${route}/pair`, "POST"), words(page, "said")], [1, "Asking the server."]);
+  const guests = await opened(looks);
+  await guests.byId("gadgets-bt-go").click();
+  guests.replies[route] = { guest: true };
+  await guests.pass(6_000);
+  looked(like({}));
+  await guests.settle();
+  assert.equal(guests.asked(`${route}/pair`, "POST"), 0);
+});
+
+test("one quick read that fails while pairing is put right by the page's own next read, and the steps carry on", async () => {
+  const step = like({ doing: { what: "pair", step: "looking", seconds: 4, others: 0 } });
+  const page = await opened({ [`${route}/pair`]: step });
+  page.replies[route] = offline;
+  await page.byId("gadgets-bt-go").click();
+  await page.settle();
+  await page.pass(quickMs + 100);
+  page.replies[route] = { ...ended({ name: "Other Pad" }) };
+  await page.pass(6_000, 500);
+  assert.match(words(page, "said"), /^Paired with Other Pad/);
+});

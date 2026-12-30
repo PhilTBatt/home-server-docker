@@ -481,3 +481,27 @@ test("videos found a while ago are gone when you come back to the page, and thei
   await page.settle();
   assert.deepEqual([page.byId("lib-youtube-back").hasAttribute("hidden"), /From a channel/.test(page.text("lib-youtube-list"))], [true, true]);
 });
+
+test("an episode he's part way through carries on from there when it's tapped, and one he's seen or not started is from the start", () => {
+  const read = readTitle({ ...title, seasons: [{ ...title.seasons[0], episodes: [...title.seasons[0].episodes, { id: `04${"b".repeat(30)}`, title: "The Tide Bell", season: 1, episode: 3, minutes: 24, progress: 0.5, played: false }, { id: `05${"b".repeat(30)}`, title: "The Last Oar", season: 1, episode: 4, minutes: 24, progress: 0.5, played: true }] }] });
+  assert.ok(read !== null);
+  assert.deepEqual(["01", "02", "04", "05"].map((at) => titleSheet(read, `${at}${"b".repeat(30)}`).playing?.fromMinutes), [0, 6, 12, 0]);
+});
+
+test("where one video would have carried on from is never used for the next one on the phone", async () => {
+  const { page, tile } = await watching();
+  const video = page.byId("lib-video");
+  Object.assign(video, { currentTime: 0, seekable: { length: 1, end: () => 7_200 } });
+  await page.click(tile(0));
+  await page.click("lib-play-phone");
+  await page.click("lib-back");
+  await page.click(tile(1));
+  page.byId("lib-from-start").checked = true;
+  await page.click("lib-play-phone");
+  video.dispatchEvent(pageEvent("loadedmetadata"));
+  assert.equal(video.currentTime, 0);
+  page.byId("lib-from-start").checked = false;
+  await page.click("lib-play-phone");
+  video.dispatchEvent(pageEvent("loadedmetadata"));
+  assert.equal(video.currentTime, 360);
+});

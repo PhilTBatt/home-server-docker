@@ -118,7 +118,7 @@ export function agoWords(ms) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  return days === 1 ? "yesterday" : `${days} days ago`;
+  return days === 1 ? "a day ago" : `${days} days ago`;
 }
 
 /**

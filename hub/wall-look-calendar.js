@@ -114,6 +114,8 @@ function week(pen, f, days, kinds, on, bare) {
   });
 }
 
+const raised = 1.2;
+
 /** @param {number} weeks */
 const monthSize = (weeks) => (weeks > 5 ? 50 : 57);
 
@@ -137,7 +139,7 @@ function month(pen, f, draw, bare) {
   draw.cells.forEach((cell, q) => {
     const [x, y] = cellAt(q, draw.weeks);
     const mine = q === picked;
-    const z = mine ? 1.2 : 0;
+    const z = mine ? raised : 0;
     const dim = (cell.inside ? 1 : 0.3) * (lifted && !mine ? 0.5 : 1);
     pen.box(x + 0.08, y + 0.08, z - 0.22, 1.84, 1.84, 0.22, mine ? "civic" : cell.today ? "next" : "slab", { L: mine ? 5 : -2, a: dim, fl: mine ? 0.9 : cell.today ? 1.1 : cell.off ? 0.35 : 0.7 });
     cell.blocks.forEach((c, j) => pen.box(x + 0.3, y + 0.2, z + j * 0.34, 1.4, 1, 0.34 * ease(f.a * 1.8 - q * 0.02 - j * 0.06), c, { L: (mine ? 6 : 0) + j, a: (cell.past && !mine ? 0.5 : 1) * dim }));
@@ -149,10 +151,10 @@ function month(pen, f, draw, bare) {
     const [x, y] = cellAt(q, draw.weeks);
     const mine = q === picked;
     const fade = lifted && !mine ? 0.5 : cell.past && !mine ? 0.75 : 1;
-    const [X, Y] = pen.project([x + 0.42, y + 1.56, mine ? 1.2 : 0]);
+    const [X, Y] = pen.project([x + 0.42, y + 1.56, mine ? raised : 0]);
     pen.text(cell.date, X, Y + 2, cell.today || mine ? 36 : 28, cell.today ? "next" : cell.past && !mine ? lookTheme.soft : lookTheme.ink, a * fade, "center", 700);
     if (cell.more === 0) return;
-    const [U, V] = pen.project([x + 1.42, y + 1.56, mine ? 1.2 : 0]);
+    const [U, V] = pen.project([x + 1.42, y + 1.56, mine ? raised : 0]);
     pen.text(`+${cell.more}`, U, V + 2, 28, lookTheme.ink, a * fade, "center", 700);
   });
   letters.forEach((letter, q) => {
@@ -165,7 +167,7 @@ function month(pen, f, draw, bare) {
   }
   const cell = draw.cells[picked];
   const [x, y] = cellAt(picked, draw.weeks);
-  events(pen, cell.list, cell.extra, 1, (_item, j) => pen.project([x + 1.6, y + 0.5, 1.2 + Math.min(j, Math.max(0, cell.blocks.length - 1)) * 0.34 + 0.2]));
+  events(pen, cell.list, cell.extra, 1, (_item, j) => pen.project([x + 1.6, y + 0.5, raised + Math.min(j, Math.max(0, cell.blocks.length - 1)) * 0.34 + 0.2]));
 }
 
 /** @param {Pen} pen @param {LookFrame} f @param {[string, string, string][]} cards */
@@ -225,7 +227,7 @@ export const look = {
       return cells.flatMap((cell, q) => {
         if (!cell.inside) return [];
         const [x, y] = cellAt(q, weeks);
-        const [X, Y] = pen(0.34 + f.spin, 0.98, size, lifted ? 1092 : 1262, 554, [x + 1, y + 1, 0]);
+        const [X, Y] = pen(0.34 + f.spin, 0.98, size, lifted ? 1092 : 1262, 554, [x + 1, y + 1, cell.key === f.pick ? raised : 0]);
         return [{ key: `day-${cell.key}`, pick: cell.key, box: /** @type {[number, number, number, number]} */ ([X - size * 0.86, Y - size * 0.62, X + size * 0.86, Y + size * 0.62]) }];
       });
     }

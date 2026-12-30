@@ -210,6 +210,7 @@ export function roadmapView(page) {
     column("went", "Went in", went.map((one) => ({ number: patchNumbers(one), title: one.name === null ? "A batch" : batchName(one.name), note: day.format(new Date(one.at)) })), { count, most: wentMost }),
   ];
   const stuck = waiting.filter((one) => one.why !== "ready" && one.why !== "builds on").length;
+  const chat = waiting.filter((one) => waitingWhys[one.why].endsWith("needs a chat")).length;
   const last = went[0];
   const lastIn = last === undefined ? "" : `Last in: ${patchNumbers(last)}, ${day.format(new Date(last.at))}`;
   const stopped = trouble === null ? "" : `The last run stopped: ${troubleWords[trouble.result]}, ${day.format(new Date(trouble.at))}`;
@@ -223,7 +224,7 @@ export function roadmapView(page) {
   /** @param {Pick<RoadmapView, "headline" | "sub" | "tone">} words @returns {RoadmapView} */
   const view = (words) => ({ ...words, long: wideOf(words.headline, 32) > columnsWide, columns, note });
   const sub = [stopped, waiting.length === 0 ? "" : lastIn, next === null ? "" : `${next.section === "progress" ? "In progress" : "First on the plan"}: ${itemWords(next)}`].filter((part) => part !== "").join(" \u00b7 ");
-  if (waiting.length > 0) return view({ headline: waiting.length === 1 ? "One batch waiting to go in" : `${waiting.length}${waiting.length >= waitingMost ? "+" : ""} batches waiting to go in`, sub: [stuck === 0 ? "" : stuck === 1 ? "One needs a chat" : `${stuck} need a chat`, sub].filter((part) => part !== "").join(" \u00b7 "), tone: stuck > 0 || trouble !== null ? "warn" : "ok" });
+  if (waiting.length > 0) return view({ headline: waiting.length === 1 ? "One batch waiting to go in" : `${waiting.length}${waiting.length >= waitingMost ? "+" : ""} batches waiting to go in`, sub: [chat === 0 ? "" : chat === 1 ? "One needs a chat" : `${chat} need a chat`, sub].filter((part) => part !== "").join(" \u00b7 "), tone: stuck > 0 || trouble !== null ? "warn" : "ok" });
   if (next !== null) return view({ headline: `Next: ${itemWords(next)}`, sub: [stopped, next.section === "progress" ? "In progress" : "First on the plan", next.note ?? "", lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: trouble === null ? "ok" : "warn" });
   return view({ headline: unread ? "Can\u2019t tell what\u2019s waiting" : "Nothing waiting to go in", sub: [unread ? "The patch script hasn\u2019t left a list yet" : "", stopped, lastIn].filter((part) => part !== "").join(" \u00b7 "), tone: trouble === null ? "quiet" : "warn" });
 }

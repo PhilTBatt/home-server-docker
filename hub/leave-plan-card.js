@@ -63,7 +63,7 @@ export function isPlanReply(value) {
 
 /**
  * @param {{ place: string, arrive: string, tomorrow: boolean }} fields
- * @returns {{ place: string, arrive: string, day: string } | string}
+ * @returns {{ place: string, arrive: string, day: "today" | "tomorrow" } | string}
  */
 export function planAskOf(fields) {
   if (fields.place === "") return "Pick a place.";
@@ -111,6 +111,19 @@ export function londonDay(now) {
 }
 
 /**
+ * @param {"today" | "tomorrow"} word
+ * @param {string} saidOn
+ * @param {string} today
+ * @returns {"today" | "tomorrow" | null}
+ */
+export function dayWordNow(word, saidOn, today) {
+  if (saidOn === today) return word;
+  const next = new Date(`${saidOn}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return word === "tomorrow" && next.toISOString().slice(0, 10) === today ? "today" : null;
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -152,21 +165,22 @@ async function call(path, init) {
   return { status: response.status, reply };
 }
 
-/** @type {{ ask: { place: string, arrive: string, day: string } | null }} */
-const state = { ask: null };
+/** @type {{ ask: { place: string, arrive: string, day: "today" | "tomorrow" } | null, askedOn: string }} */
+const state = { ask: null, askedOn: "" };
 
 /**
  * @param {Chosen[]} chosen
  */
 function drawChosen(chosen) {
-  const view = chosenView(chosen, londonDay(new Date()));
+  const today = londonDay(new Date());
+  const view = chosenView(chosen, today);
   part("lpl-usual").textContent = view.empty;
   part("lpl-chosen").replaceChildren(
     ...view.rows.map((row) => {
       const item = made("li", "", "lpl-chosen-row");
       const button = made("button", "Back to my usual train", "lpl-clear");
       button.setAttribute("type", "button");
-      button.addEventListener("click", () => void clearNudge(row.day));
+      button.addEventListener("click", () => void clearNudge(row.day, today));
       item.append(made("span", row.text), button);
       return item;
     }),
@@ -229,6 +243,7 @@ async function plan() {
   }
   turn += 1;
   const mine = turn;
+  const askedOn = londonDay(new Date());
   say("Working it out... (this can take a few of the hub's Realtime Trains reads)");
   try {
     const { status, reply } = await call(`/api/leave-plan/when?${new URLSearchParams(ask).toString()}`);
@@ -240,6 +255,7 @@ async function plan() {
     }
     say("");
     state.ask = ask;
+    state.askedOn = askedOn;
     drawPlan(reply);
   } catch {
     if (mine === turn) say("The hub didn't answer.");
@@ -248,8 +264,10 @@ async function plan() {
 
 async function setNudge() {
   if (state.ask === null) return;
+  const day = dayWordNow(state.ask.day, state.askedOn, londonDay(new Date()));
+  if (day === null) return say("That plan was for a day that's gone. Work it out again.");
   try {
-    const { status, reply } = await call("/api/leave-plan/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...state.ask, by: "phone" }) });
+    const { status, reply } = await call("/api/leave-plan/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...state.ask, day, by: "phone" }) });
     const body = isObject(reply) ? reply : {};
     if (isPlanReply(body.plan)) drawPlan(body.plan);
     say(status === 200 ? "Set: your phone will buzz when it's time to go." : errorText(reply, status));
@@ -260,9 +278,16 @@ async function setNudge() {
 }
 
 /**
- * @param {"today" | "tomorrow"} day
+ * @param {"today" | "tomorrow"} word
+ * @param {string} saidOn
  */
-async function clearNudge(day) {
+async function clearNudge(word, saidOn) {
+  const day = dayWordNow(word, saidOn, londonDay(new Date()));
+  if (day === null) {
+    say("That day's gone, so the nudge follows your usual train.");
+    await loadLeavePlan();
+    return;
+  }
   try {
     const { status, reply } = await call("/api/leave-plan/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, by: "phone" }) });
     say(status === 200 ? `Back to your usual train ${day}.` : errorText(reply, status));

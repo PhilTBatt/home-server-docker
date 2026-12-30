@@ -86,3 +86,26 @@ test("Beszel going quiet stamps no stop time on anything", async (t) => {
   await downs.look();
   assert.deepEqual(["jellyfin", "kuma", "caddy"].map((id) => downs.since(id)), [null, null, null]);
 });
+
+test("a time that couldn't be saved is saved by a later look, though nothing has changed since", async (t) => {
+  const kept = join(await folder(t), "kept");
+  const file = join(kept, "apps-down.json");
+  let at = Date.parse("2026-05-12T16:51:00Z");
+  let up = ["jellyfin", "kuma"];
+  const said: string[] = [];
+  const make = () => createDowns({ file, now: () => new Date(at), read: async () => read(up), log: (_facts, line) => void said.push(line) });
+  const downs = make();
+  await downs.look();
+  await writeFile(kept, "in the way");
+  at += 60_000;
+  up = ["kuma"];
+  await downs.look();
+  assert.deepEqual([downs.since("jellyfin"), said.length], ["2026-05-12T16:52:00.000Z", 1]);
+  await rm(kept);
+  at += 60_000;
+  await downs.look();
+  assert.equal(await readFile(file, "utf8"), '{"jellyfin":"2026-05-12T16:52:00.000Z"}\n');
+  const again = make();
+  await again.look();
+  assert.equal(again.since("jellyfin"), "2026-05-12T16:52:00.000Z");
+});

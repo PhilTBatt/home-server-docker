@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { matrixFor } from "./wall-fit.js";
-import { addSurface, cardView, clockView, mostSurfaces, placeSurface, readSurfaces, removeSurface, spotFor, surfaceHeight, surfaceName, surfaceShown, surfacesOn, surfaceWidth, writeSurfaces } from "./wall-surfaces.js";
+import { addSurface, cardView, clockView, freeSpot, mostSurfaces, placeSurface, readSurfaces, removeSurface, spotFor, surfaceHeight, surfaceName, surfaceShown, surfacesOn, surfaceWidth, writeSurfaces } from "./wall-surfaces.js";
 
 /** @type {import("./wall-logic.js").WallPicture} */
 const fixture = JSON.parse(String.raw`{"at":"2026-11-30T07:02:00.000Z","clock":"07:02","day":"Monday morning","phase":"morning","mode":"normal","modeUntil":null,"speaking":"wobble","remote":false,"wand":false,"weatherTop":"off","standby":null,"notes":null,"music":null,"items":[{"key":"server","label":"Server","value":"2/2","note":"all good","colour":"mint","needs":false},{"key":"train","label":"Next train","value":"07:14","note":"on time \u00b7 plat 2","colour":"accent","needs":false},{"key":"backup","label":"Backup","value":"03:00","note":"today","colour":"blue","needs":false},{"key":"deals","label":"Deals","value":"2 new","note":"today","colour":"yellow","needs":false},{"key":"reminder","label":"Reminder","value":"20m","note":"Stretch","colour":"yellow","needs":false},{"key":"alerts","label":"Alerts","value":"0","note":"nothing waiting","colour":"grey","needs":false},{"key":"music","label":"Now playing","value":"A Song","note":"One, Two","colour":"accent","needs":false}],"train":{"leaves":"07:14","expected":"On time","platform":"2","to":"B","cancelled":false,"late":false,"inMinutes":12},"timers":[{"text":"Stretch","due":"2026-11-30T07:22:00Z","from":"2026-11-30T06:52:00Z"}],"playing":{"title":"A Song","by":"One, Two"},"morning":null,"surfaces":true}`);
@@ -118,4 +118,14 @@ test("adding a surface while the main wall fills the screen shrinks the main wal
   assert.deepEqual(clearMain(full, [], 1280, 720, 1280, 720), full);
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.match(wall, /surfacing\.draft = addSurface\([^)]*\);\s*surfacing\.main = clearMain\(surfacing\.main, surfacing\.draft,/, "the wall clears the main fit when a surface is added");
+});
+
+test("a new surface, or one put back to its start, takes the corner that's free", () => {
+  for (const [wide, tall] of [[1920, 1080], [640, 360]]) {
+    const two = addSurface(addSurface([], "clock", wide, tall), "card", wide, tall);
+    const again = addSurface(removeSurface(two, 0), "clock", wide, tall);
+    assert.deepEqual(again.map((one) => one.corners), [spotFor(1, wide, tall), spotFor(0, wide, tall)]);
+    assert.deepEqual([freeSpot(again, 0, wide, tall), freeSpot(again, 1, wide, tall)], [spotFor(1, wide, tall), spotFor(0, wide, tall)]);
+    assert.deepEqual([freeSpot(two, 0, wide, tall), freeSpot(two, 1, wide, tall)], [spotFor(0, wide, tall), spotFor(1, wide, tall)]);
+  }
 });

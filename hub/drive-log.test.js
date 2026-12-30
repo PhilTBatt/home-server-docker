@@ -325,3 +325,17 @@ test("the page only talks to the drives' own addresses, runs nothing written in 
   assert.match(script, /fetch\(`\/api\/drive\/logs\/\$\{id\}\/film\/\$\{n\}`/);
   assert.match(script, /fetch\(`\/api\/drive\$\{path\}`/);
 });
+
+test("two drives tapped quickly: the second opens, and nothing says it's still opening", async () => {
+  /** @type {(value: any) => void} */
+  let late = () => undefined;
+  const page = await openLogs({ replies: { [`/api/drive/logs/${ids.old}`]: () => new Promise((done) => (late = done)) } });
+  await page.click(page.picks()[1]);
+  await page.pass(200, 20);
+  await page.click(page.picks()[2]);
+  await page.pass(600, 20);
+  assert.deepEqual([page.shown("log-one"), page.shown("log-says"), page.picks()[2].getAttribute("aria-current")], [true, false, "true"]);
+  late({ head: drives[1], body });
+  await page.pass(100, 20);
+  assert.deepEqual([page.shown("log-says"), page.picks()[2].getAttribute("aria-current")], [false, "true"]);
+});

@@ -230,3 +230,10 @@ test("every container on the API's server map has a plot in the city, apart from
   const outsideIds = [...source.matchAll(/\{ id: "([^"]+)", group: "outside"/g)].map((found) => found[1]);
   assert.deepEqual(outsideIds, cityHarbourBoats);
 });
+
+test("caddy counts in the Civic centre's line, though it's the gate and has no building", () => {
+  const civic = (/** @type {Record<string, string>} */ states) => cityView(map(states), { speaking: false, standby: false }).districts.find((one) => one.district === "civic")?.note;
+  assert.equal(civic({ caddy: "problem" }), "5 containers · 500 MB · 1 not right");
+  assert.equal(civic({ caddy: "warn", api: "problem" }), "5 containers · 500 MB · 2 not right");
+  assert.equal(civic({ caddy: "unchecked" }), "5 containers · 500 MB");
+});

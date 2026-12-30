@@ -57,3 +57,11 @@ test("the wall puts names in only as text, its classes are its own, the card ste
   assert.match(html, /<section id="twc" class="twc-card" aria-label="Trains being watched" hidden><[/]section>/);
   assert.match(html, /href="wall-trainwatch.css"/);
 });
+
+test("a train nothing's been read about yet isn't called on time", () => {
+  const unread = { ...fromTheApi[0], left: null, late: null, platform: null };
+  assert.equal(trainWatchRow(unread).line, "Leaves 14:10");
+  assert.equal(trainWatchRow({ ...unread, platform: "3" }).line, "Leaves 14:10 · platform 3");
+  assert.equal(trainWatchRow({ ...unread, late: 0 }).line, "Leaves 14:10 · on time");
+  assert.equal(trainWatchRow({ ...unread, late: -2 }).line, "Leaves 14:10 · 2 early");
+});

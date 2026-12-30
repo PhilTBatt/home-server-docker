@@ -43,6 +43,7 @@ export const modeWords = {
 
 const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
+const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short" });
 const londonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /**
@@ -170,7 +171,8 @@ export function whenWords(at, now) {
   const clock = clockWords.format(time);
   if (londonDay.format(time) === londonDay.format(new Date(now))) return clock;
   if (londonDay.format(time) === new Date(Date.parse(`${londonDay.format(new Date(now))}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) return `tomorrow ${clock}`;
-  return `${dayWords.format(time)} ${clock}`;
+  const days = Math.round(Math.abs(Date.parse(londonDay.format(time)) - Date.parse(londonDay.format(new Date(now)))) / 86_400_000);
+  return `${(days < 7 ? dayWords : dateWords).format(time)} ${clock}`;
 }
 
 /**

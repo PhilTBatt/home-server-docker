@@ -16,7 +16,8 @@ function offLine(point: DrawnPoint, a: DrawnPoint, b: DrawnPoint): number {
   const dy = b.y - a.y;
   const length = Math.hypot(dx, dy);
   if (length === 0) return Math.hypot(point.x - a.x, point.y - a.y);
-  return Math.abs(dy * point.x - dx * point.y + b.x * a.y - b.y * a.x) / length;
+  const along = Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (length * length)));
+  return Math.hypot(point.x - a.x - along * dx, point.y - a.y - along * dy);
 }
 
 export function simpler(points: readonly DrawnPoint[], slack: number): DrawnPoint[] {

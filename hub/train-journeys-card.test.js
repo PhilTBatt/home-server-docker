@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chainLines, changeLine, columnOf, disruptionLine, diagramBody, diagramShowPath, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
+import { chainLines, changeLine, columnOf, dayAcross, disruptionLine, diagramBody, diagramShowPath, getOff, isJourneysReply, isSoonReply, journeyAskOf, journeysView, mostChain, soonText, startChain, takeTrain } from "./train-journeys-card.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
 
@@ -208,6 +208,75 @@ test("a train whose stops the hub can't get isn't shown with another's, and star
   assert.match(page.text("jny-run"), /Echo Bridge/);
   await page.click(page.byId("jny-options").querySelector("button"));
   assert.equal(page.text("jny-run"), "");
+});
+
+/**
+ * @param {string} name
+ * @param {string} code
+ * @param {string | null} asked
+ * @param {string} arrives
+ */
+function call(name, code, asked, arrives) {
+  const times = { booked: arrives, expected: arrives, actual: false, late: 0 };
+  return { name, code, arrive: times, depart: times, platform: { now: "2", booked: "2", confirmed: false, changed: false, usual: null }, cancelled: false, asked };
+}
+
+test("a time past midnight is the next day's, and one just before it is the day before's", () => {
+  assert.deepEqual([dayAcross("2026-03-10", "23:50", "00:15"), dayAcross("2026-03-10", "08:00", "09:30"), dayAcross("2026-03-10", "00:01", "23:58"), dayAcross("2026-02-28", "23:59", "00:00"), dayAcross("today", "23:50", "00:15")], ["2026-03-11", "2026-03-10", "2026-03-09", "2026-03-01", "today"]);
+});
+
+test("a stop or a train after midnight is asked about on the day it's really on", async () => {
+  const late = sample();
+  Object.assign(late.options[0].legs[0], { departsMs: Date.parse("2026-03-10T23:30:00Z"), arrivesMs: Date.parse("2026-03-11T00:05:00Z") });
+  const soon = { day: "2026-03-10", station: { code: "XAC", name: "Alpha Central" }, after: "23:30", changeMinutes: 5, trains: [soonTrain({ departs: "23:40", expected: "23:40" }), soonTrain({ departs: "00:10", expected: "00:10" })], credit: "c" };
+  const run = { day: "2026-03-10", standIn: true, credit: "c", where: { kind: "waiting", stop: 0, next: null, fraction: 0, reported: false, words: "w" }, weather: null, reasons: [], left: {}, train: { headcode: "1C40", operator: null, departs: "23:40", from: "Alpha Central", to: "Echo Bridge", destination: "Echo Bridge", cancelled: false, late: 0 }, stops: [call("Alpha Central", "XAC", "from", "23:40"), call("Bravo Junction", "XBJ", null, "23:55"), call("Echo Bridge", "XEB", null, "00:20")] };
+  const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": late, "/api/train-explorer/journeys/soon": soon, "/api/train-explorer/run": run } });
+  await page.open("travel");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-form").requestSubmit();
+  await page.settle();
+  const dayAsked = () => new URLSearchParams((page.asks.at(-1)?.path ?? "").split("?")[1]).get("day");
+  const stops = page.byId("jny-options").querySelectorAll("button");
+  await page.click(stops[1]);
+  assert.equal(dayAsked(), "2026-03-11", "where you'd get off, five past midnight");
+  await page.click(stops[0]);
+  assert.equal(dayAsked(), "2026-03-10");
+  const trains = page.byId("jny-soon-list").querySelectorAll("button");
+  await page.click(trains[0]);
+  assert.equal(dayAsked(), "2026-03-10");
+  await page.click(page.byId("jny-run").querySelectorAll("button")[1]);
+  assert.deepEqual([page.asks.at(-1)?.path.includes("station=XEB"), dayAsked()], [true, "2026-03-11"]);
+  await page.click(stops[0]);
+  await page.click(page.byId("jny-soon-list").querySelectorAll("button")[1]);
+  assert.deepEqual([page.asks.at(-1)?.path.includes("/run?"), dayAsked()], [true, "2026-03-11"]);
+});
+
+test("only the last stop or train tapped is drawn, whatever order the answers come in, and Clear drops what's on its way", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const soon = (/** @type {string} */ code, /** @type {string} */ name) => ({ day: "2026-03-10", station: { code, name }, after: "08:28", changeMinutes: 5, trains: [soonTrain()], credit: "c" });
+  const hung = () => new Promise((done) => waiting.push(done));
+  const page = await openPage({ features: { trainExplorer: true, trainJourneys: true }, replies: { ...pageReplies(), "/api/train-explorer/journeys": sample(), "/api/train-explorer/journeys/soon": hung, "/api/train-explorer/run": hung } });
+  await page.open("travel");
+  page.byId("jny-from").value = "Alpha Central";
+  page.byId("jny-to").value = "Golf Lane";
+  page.byId("jny-form").requestSubmit();
+  await page.settle();
+  const stops = page.byId("jny-options").querySelectorAll("button");
+  await page.click(stops[0]);
+  await page.click(stops[1]);
+  waiting[1](soon("XBJ", "Bravo Junction"));
+  await page.settle();
+  waiting[0](soon("XAC", "Alpha Central"));
+  await page.settle();
+  assert.match(page.text("jny-soon-title"), /^Leaving Bravo Junction/);
+  await page.click(page.byId("jny-soon-list").querySelector("button"));
+  await page.click("jny-chain-clear");
+  assert.equal(page.text("jny-status"), "");
+  waiting[2]({ standIn: true, credit: "c", where: { kind: "waiting", stop: 0, next: null, fraction: 0, reported: false, words: "w" }, weather: null, reasons: [], left: {}, train: { headcode: "1C40", operator: null, departs: "08:35", from: "Bravo Junction", to: "Echo Bridge", destination: "Echo Bridge", cancelled: false, late: 0 }, stops: [call("Bravo Junction", "XBJ", "from", "08:35"), call("Echo Bridge", "XEB", null, "08:50")] });
+  await page.settle();
+  assert.deepEqual([page.text("jny-run"), page.shown("jny-chain")], ["", false]);
 });
 
 test("with no journeys found there's no stop to tap, so it doesn't say to", async () => {

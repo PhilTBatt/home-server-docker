@@ -153,6 +153,7 @@ export function startSensor(ask) {
     const refusal = sockets.size >= clientsMost ? "Too many pages are connected already." : upgradeRefusal(request, origin);
     if (refusal !== "") {
       say(`Turned a connection away: ${refusal}`);
+      socket.on("error", () => socket.destroy());
       socket.end(`HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\n${refusal}\n`);
       return;
     }

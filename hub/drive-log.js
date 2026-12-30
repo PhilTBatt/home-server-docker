@@ -135,7 +135,7 @@ function shut() {
 /** @param {string} id */
 async function show(id) {
   const mine = (asked += 1);
-  const slow = setTimeout(() => says("Opening that drive"), slowMs);
+  const slow = setTimeout(() => mine === asked && says("Opening that drive"), slowMs);
   const reply = await ask(`/logs/${id}`);
   clearTimeout(slow);
   if (mine !== asked) return;

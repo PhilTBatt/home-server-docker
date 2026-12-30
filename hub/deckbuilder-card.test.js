@@ -97,3 +97,49 @@ test("runs that can't be read are said, never shown as none yet, and a page that
   await page.pass(31_000);
   assert.equal(page.text("deckbuilder-summary"), "2 runs, 1 won (50%)", "what was read before stays, with why it couldn't be read again");
 });
+
+test("See all shows every card there is, however many", async () => {
+  const { openPage } = await import("./page-rig.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/deckbuilder": { ...all, cards: Array.from({ length: 55 }, (_, index) => ({ ...all.cards[0], id: `card-${index}`, name: `Card ${index}` })) } } });
+  await page.open("projects/cards");
+  assert.equal(page.text("deckbuilder-all"), "See all 55 cards");
+  await page.click("deckbuilder-all");
+  assert.equal(page.byId("deckbuilder-cards").querySelectorAll(".deckbuilder-card").length, 55);
+});
+
+test("the element picked last is the one shown, whichever answer comes last, and one that can't be read leaves the list as it was", async () => {
+  const { offline, openPage } = await import("./page-rig.js");
+  const { featuresOf, pageReplies } = await import("./page-replies.js");
+  /** @type {(value: unknown) => void} */
+  let late = () => undefined;
+  let slow = false;
+  let earthAway = false;
+  /** @type {string[]} */
+  const asked = [];
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/deckbuilder": (/** @type {any} */ ask) => {
+    asked.push(ask.path);
+    if (ask.path.includes("element=Earth")) return earthAway ? offline : earth;
+    return slow ? new Promise((done) => (late = done)) : all;
+  } } });
+  await page.open("projects/cards");
+  const pick = async (/** @type {string} */ name) => {
+    await page.click("deckbuilder-element");
+    await page.click(page.byId("pick-sheet").querySelectorAll("button").find((/** @type {any} */ one) => one.textContent.startsWith(name)));
+  };
+  slow = true;
+  await page.pass(31_000);
+  await pick("Earth");
+  assert.equal(page.text("deckbuilder-element"), "Element: Earth");
+  late(all);
+  await page.settle();
+  assert.equal(page.text("deckbuilder-element"), "Element: Earth", "an older answer changes nothing");
+  slow = false;
+  await pick("All");
+  assert.equal(page.text("deckbuilder-element"), "All elements");
+  earthAway = true;
+  await pick("Earth");
+  assert.deepEqual([page.text("deckbuilder-element"), page.text("deckbuilder-status")], ["All elements", "Couldn't reach the API."]);
+  await page.pass(31_000);
+  assert.deepEqual([asked.at(-1), page.text("deckbuilder-status")], ["/api/deckbuilder", ""], "and the next read is of what's shown");
+});

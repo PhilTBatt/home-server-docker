@@ -572,7 +572,8 @@ export class PageElement extends PageTarget {
 
   /** @param {(PageElement | PageText | string)[]} nodes */
   append(...nodes) {
-    this.childNodes = [...this.childNodes, ...this.taken(nodes)];
+    const taken = this.taken(nodes);
+    this.childNodes = [...this.childNodes, ...taken];
   }
 
   /** @param {(PageElement | PageText | string)[]} nodes */

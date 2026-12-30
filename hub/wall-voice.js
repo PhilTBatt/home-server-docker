@@ -115,6 +115,7 @@ export async function followVoice(deps) {
     player ??= deps.player();
     const one = player;
     const done = () => {
+      if (state.playing !== seq) return;
       const after = clipEnded(state);
       state = after.state;
       play(after.play);

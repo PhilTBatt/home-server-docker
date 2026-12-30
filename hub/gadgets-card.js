@@ -18,6 +18,7 @@ export const spareSays = "Buttons that do nothing yet";
 export const liveGapMs = 150;
 export const againEveryMs = 5_000;
 export const kindsEveryMs = 60_000;
+export const namesEveryMs = 300_000;
 export const saidForMs = 12_000;
 export const changeMostMs = 20_000;
 export const tooSlowSays = "The hub took too long to answer. Look at what it says here before you try again.";
@@ -647,8 +648,7 @@ let boardsAt = Number.NEGATIVE_INFINITY;
 /** @type {Gadget[]} */
 let gadgets = [];
 let drawnKey = "";
-let pagesAsked = false;
-let playlistsAsked = false;
+const namesAskedAt = { page: Number.NEGATIVE_INFINITY, scene: Number.NEGATIVE_INFINITY, playlist: Number.NEGATIVE_INFINITY };
 /** @type {Asking | null} */
 let askingNow = null;
 /** @type {() => unknown} */
@@ -1518,20 +1518,20 @@ async function readGadgets() {
  * @param {GadgetsReply} reply
  */
 async function nameChoices(reply) {
-  const uses = (/** @type {string} */ takes) => reply.gadgets.flatMap(cardsOf).some((gadget) => Object.values(gadget.buttons).some((set) => [set.press, set.hold].some((ref) => ref !== undefined && moves.some((move) => move.id === ref.move && move.takes === takes))));
+  const due = (/** @type {keyof typeof namesAskedAt} */ takes, /** @type {Choice[]} */ list) => {
+    const unnamed = reply.gadgets.flatMap(cardsOf).some((gadget) => Object.values(gadget.buttons).some((set) => [set.press, set.hold].some((ref) => ref !== undefined && moves.some((move) => move.id === ref.move && move.takes === takes) && !list.some((one) => one.id === ref.with))));
+    if (!unnamed || Date.now() - namesAskedAt[takes] < (list.length === 0 ? kindsEveryMs : namesEveryMs)) return false;
+    namesAskedAt[takes] = Date.now();
+    return true;
+  };
   const named = async (/** @type {() => Promise<void>} */ load) => {
     await load();
     if (lastReply !== null) showGadgets(lastReply, Date.now());
   };
   const reads = [];
-  if (!pagesAsked && uses("page")) {
-    pagesAsked = true;
-    reads.push(named(() => loadChoices(["/api/wall/pages"])));
-  }
-  if (!playlistsAsked && uses("playlist")) {
-    playlistsAsked = true;
-    reads.push(named(loadPlaylists));
-  }
+  if (due("page", choices.pages)) reads.push(named(() => loadChoices(["/api/wall/pages"])));
+  if (due("scene", choices.scenes)) reads.push(named(() => loadChoices(["/api/scenes"])));
+  if (due("playlist", choices.playlists ?? [])) reads.push(named(loadPlaylists));
   await Promise.all(reads);
 }
 

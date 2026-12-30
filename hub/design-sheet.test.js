@@ -6,7 +6,7 @@ import { casesFolder, creditLine, isDesign, isDesignState, makingWords, ndWords,
 import { viewerHook } from "./modellib-card.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
-import { openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied } from "./page-rig.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const source = readFileSync(new URL("./design-sheet.js", import.meta.url), "utf8");
@@ -312,4 +312,55 @@ test("if the design that's open can't be closed, a part to go with a model isn't
   await page.pass(200, 10);
   assert.match(page.text("design-status"), /^Couldn't close the design that's open: The disk's full\. Nothing's been opened/);
   assert.equal(page.shown("design-from"), false);
+});
+
+test("a new model that couldn't be fetched takes the old one away, and the next one is shown again", async () => {
+  let state = /** @type {any} */ ({ ...idle, design });
+  let away = false;
+  let opens = 0;
+  viewer(async () => ({ openModel: async (/** @type {any} */ _canvas, /** @type {any} */ _asked, /** @type {any} */ _hooks, /** @type {any} */ get) => { await get(); opens += 1; return { viewer: { setStl: () => true }, header: null, about: () => ({ size: "", fit: null }), close: () => undefined }; }, sendThumb: async () => false }));
+  const page = await workshop({
+    "/api/design": () => state,
+    "/api/design/stl": () => (away ? offline : new Response(new Uint8Array(134), { status: 200 })),
+    "POST /api/design/params": (/** @type {any} */ ask) => {
+      state = { ...idle, design: { ...state.design, rev: state.design.rev + 1, params: [{ ...params[0], value: ask.body.values.width }, params[1]] } };
+      return replied(200, { design: state.design });
+    },
+  });
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.equal(page.shown("design-canvas"), true);
+  const slide = async (/** @type {string} */ to) => {
+    const one = page.byId("design-sizes").querySelectorAll("input")[0];
+    one.value = to;
+    one.dispatchEvent(pageEvent("change"));
+    await page.pass(slideWaitMs + 50);
+  };
+  away = true;
+  await slide("45");
+  assert.deepEqual([page.shown("design-canvas"), page.text("design-note")], [false, "The 3D view couldn't be loaded."]);
+  away = false;
+  await slide("50");
+  assert.deepEqual([page.shown("design-canvas"), opens, page.text("design-note") === "The 3D view couldn't be loaded."], [true, 2, false]);
+});
+
+test("a size that couldn't be changed puts its slider back to the size the model really is", async () => {
+  let away = false;
+  viewer(async () => ({ openModel: async () => ({ viewer: { setStl: () => true }, header: null, about: () => ({ size: "", fit: null }), close: () => undefined }), sendThumb: async () => false }));
+  const page = await workshop({ "/api/design": () => (away ? offline : { ...idle, design }), "POST /api/design/params": () => (away ? offline : replied(409, { error: "Busy" })) });
+  page.byId("modellib-design").click();
+  await page.settle();
+  const slide = async () => {
+    const one = page.byId("design-sizes").querySelectorAll("input")[0];
+    one.value = "45";
+    one.dispatchEvent(pageEvent("input"));
+    one.dispatchEvent(pageEvent("change"));
+    await page.pass(slideWaitMs + 50);
+  };
+  const said = () => [page.byId("design-sizes").querySelectorAll("input")[0].value, page.byId("design-sizes").querySelectorAll("span")[0].textContent, page.text("design-progress") === makingWords];
+  await slide();
+  assert.deepEqual([...said(), page.text("design-status")], ["30", "Width: 30 mm", false, "Couldn't change that size: Busy."]);
+  away = true;
+  await slide();
+  assert.deepEqual(said(), ["30", "Width: 30 mm", false], "and with the hub out of reach too");
 });

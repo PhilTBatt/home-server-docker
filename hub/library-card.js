@@ -88,6 +88,16 @@ export function cardApps(sessions) {
 }
 
 /**
+ * @param {Title["seasons"][number]["episodes"][number]} episode
+ * @param {Title["next"]} next
+ * @returns {number}
+ */
+function resumeMinutes(episode, next) {
+  if (next !== null && next.id === episode.id) return next.fromMinutes;
+  return episode.played || episode.progress === null || episode.minutes === null ? 0 : Math.floor(episode.progress * episode.minutes);
+}
+
+/**
  * @param {Title} title
  * @param {string | null} chosen
  * @returns {TitleSheet}
@@ -96,7 +106,7 @@ export function titleSheet(title, chosen) {
   const episodes = title.seasons.flatMap((season) => season.episodes);
   const picked = chosen === null ? null : (episodes.find((one) => one.id === chosen) ?? null);
   const next = title.next;
-  const playing = picked !== null ? { id: picked.id, label: `${episodeTag(picked.season, picked.episode) || picked.title}: ${picked.title}`, fromMinutes: 0 } : next === null ? null : { id: next.id, label: title.type === "series" ? `${episodeTag(next.season, next.episode) || next.title}: ${next.title}` : next.title, fromMinutes: next.fromMinutes };
+  const playing = picked !== null ? { id: picked.id, label: `${episodeTag(picked.season, picked.episode) || picked.title}: ${picked.title}`, fromMinutes: resumeMinutes(picked, next) } : next === null ? null : { id: next.id, label: title.type === "series" ? `${episodeTag(next.season, next.episode) || next.title}: ${next.title}` : next.title, fromMinutes: next.fromMinutes };
   const length = title.type === "series" ? `${title.seasons.length} ${title.seasons.length === 1 ? "season" : "seasons"}` : title.minutes === null ? "" : minutesWords(title.minutes);
   return {
     title: title.title,
@@ -506,7 +516,10 @@ export function createLibraryCard(options) {
     drawSheet();
   }
 
+  let startAt = 0;
+
   function stopVideo() {
+    startAt = 0;
     video.pause();
     video.removeAttribute("src");
     video.load();
@@ -597,10 +610,14 @@ export function createLibraryCard(options) {
     if (view.playing === null) return;
     video.hidden = false;
     video.src = `/api/library/stream/${encodeURIComponent(view.playing.id)}`;
-    const start = fromStart.checked ? 0 : view.playing.fromMinutes * 60;
-    if (start > 0) video.addEventListener("loadedmetadata", () => { if (video.seekable.length > 0 && video.seekable.end(0) > start) video.currentTime = start; }, { once: true });
+    startAt = fromStart.checked ? 0 : view.playing.fromMinutes * 60;
     void video.play().catch(() => undefined);
     answer.textContent = "Playing on this phone. Files Jellyfin has to convert can't be skipped through.";
+  });
+
+  video.addEventListener("loadedmetadata", () => {
+    if (startAt > 0 && video.seekable.length > 0 && video.seekable.end(0) > startAt) video.currentTime = startAt;
+    startAt = 0;
   });
 
   video.addEventListener("error", () => {

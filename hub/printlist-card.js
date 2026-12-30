@@ -249,7 +249,7 @@ async function change(button, path, ask, good, bad) {
   } catch {
     status.textContent = "Couldn't reach the API.";
   }
-  await loadPrintList();
+  if (!(await loadPrintList())) button.disabled = false;
 }
 
 /**

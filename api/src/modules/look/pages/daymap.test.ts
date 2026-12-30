@@ -13,6 +13,7 @@ import type { LookAsk, LookPage } from "../types.js";
 import { gapWords, spanWords } from "../day-bits.js";
 import { minutesTill, sleepWords, wakesTomorrow } from "../day-night.js";
 import { beadsOf, neededWords, thingsOf } from "../day-things.js";
+import { piecesOf } from "../day-trail.js";
 import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
 
 const day = "2026-05-12";
@@ -349,4 +350,11 @@ test("before he's left, a bus is a bus, and a delay, a board that can't be read 
   assert.deepEqual(await words({ bus: true }), ["Bus in", "Your bus in", "07:44", "It’s a replacement bus. Elmfield to City station, on time."]);
   assert.equal((await words({ delayed: true }))[3], "Elmfield to City station, delayed.");
   for (const more of [{ board: "timetable" as const }, { notListed: true as const }]) assert.equal((await words(more))[3], "Elmfield to City station.");
+});
+
+test("a walk straight out and back keeps its far end, and points along the way still go", () => {
+  const walk = (...xs: number[]): DrawnPoint[] => xs.map((x, m) => ({ m, x, y: 0, k: "walk" as const }));
+  assert.deepEqual(piecesOf(walk(0, 50, 100, 60, 3)), [{ k: "walk", from: 0, to: 4, p: [[0, 0], [100, 0], [3, 0]] }]);
+  assert.deepEqual(piecesOf(walk(0, 50, 100, 60)).map((piece) => piece.p), [[[0, 0], [100, 0], [60, 0]]]);
+  assert.deepEqual(piecesOf(walk(0, 30, 60, 100)).map((piece) => piece.p), [[[0, 0], [100, 0]]]);
 });

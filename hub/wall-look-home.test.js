@@ -89,7 +89,7 @@ test("a timer's last minute is the big thing on Home, then says time's up, then 
 test("the note of the timer that's now the big thing goes, and other notes stay", () => {
   const noted = { ...home, notes: [{ tone: "next", what: "Timer: pasta", since: "Goes off at 18:24", tab: "timer" }, { tone: "next", what: "Timer: pasta", since: "Goes off at 18:24 tomorrow", tab: "timer" }, { tone: "next", what: "Timer", since: "Goes off at 18:40", tab: "timer" }] };
   assert.deepEqual(timerHome(noted, { text: "pasta", due: new Date(now + 30_000).toISOString(), from: "" }, now).notes.map((note) => note.since), ["Goes off at 18:40"]);
-  assert.deepEqual([setFor(45_000), setFor(60_000), setFor(5_400_000), setFor(7_200_000)], ["45\u00a0seconds", "1\u00a0minute", "1\u00a0h\u00a030", "2\u00a0h"]);
+  assert.deepEqual([setFor(45_000), setFor(60_000), setFor(5_400_000), setFor(7_200_000), setFor(87_000), setFor(90_000), setFor(150_000), setFor(297_000)], ["45\u00a0seconds", "1\u00a0minute", "1\u00a0h\u00a030", "2\u00a0h", "1\u00a0min\u00a030", "1\u00a0min\u00a030", "2\u00a0min\u00a030", "5\u00a0minutes"]);
 });
 
 test("the night page says goodnight, holds still, and its moon is the real shape", () => {

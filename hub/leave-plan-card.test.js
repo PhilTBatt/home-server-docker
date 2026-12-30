@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { chosenView, isPlacesReply, isPlanReply, londonDay, planAskOf, planView } from "./leave-plan-card.js";
+import { chosenView, dayWordNow, isPlacesReply, isPlanReply, londonDay, planAskOf, planView } from "./leave-plan-card.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
 
@@ -125,4 +125,33 @@ test("a plan that comes after a newer one was asked for isn't shown as its answe
   waiting[0](sample());
   await page.settle();
   assert.deepEqual([page.shown("lpl-found"), page.text("lpl-status").slice(0, 14)], [false, "Working it out"]);
+});
+
+test("a day said before midnight is still that day after it, or is gone", () => {
+  assert.equal(dayWordNow("tomorrow", "2026-12-14", "2026-12-14"), "tomorrow");
+  assert.equal(dayWordNow("tomorrow", "2026-12-31", "2027-01-01"), "today");
+  assert.equal(dayWordNow("today", "2026-12-14", "2026-12-15"), null);
+  assert.equal(dayWordNow("tomorrow", "2026-12-14", "2026-12-16"), null);
+});
+
+test("tomorrow's plan set after midnight is set for the day it was worked out for, and today's isn't set for the next day", async () => {
+  const chosen = [{ day: "2026-12-14", train: "07:33" }, { day: "2026-12-15", train: "07:48" }];
+  const page = await openPage({ features: { trains: true, leavePlan: true }, replies: { ...pageReplies(), "/api/leave-plan": { places: [{ name: "Work", stop: "Alpha", walk: 4 }], chosen }, "/api/leave-plan/when": { ...sample(), dayWord: "tomorrow" }, "POST /api/leave-plan/set": {}, "POST /api/leave-plan/clear": {} } });
+  const days = (/** @type {string} */ path) => page.asks.filter((one) => one.path === path).map((one) => one.body.day);
+  await page.open("travel/plan");
+  const [first, second] = page.byId("lpl-chosen").querySelectorAll("button");
+  page.byId("lpl-place").value = "Work";
+  page.byId("lpl-tomorrow").checked = true;
+  page.byId("lpl-form").requestSubmit();
+  await page.settle();
+  page.replies["/api/leave-plan"] = offline;
+  await page.pass(16 * 3_600_000, 4 * 3_600_000);
+  await page.click("lpl-set");
+  assert.deepEqual(days("/api/leave-plan/set"), ["today"]);
+  await page.click(second);
+  await page.click(first);
+  assert.deepEqual(days("/api/leave-plan/clear"), ["today"], "a day that's gone clears nothing");
+  await page.pass(24 * 3_600_000, 4 * 3_600_000);
+  await page.click("lpl-set");
+  assert.deepEqual([days("/api/leave-plan/set"), page.text("lpl-status")], [["today"], "That plan was for a day that's gone. Work it out again."]);
 });

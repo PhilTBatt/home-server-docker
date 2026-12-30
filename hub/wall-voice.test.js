@@ -177,3 +177,31 @@ test("the wall has one static audio tag, which Fully Kiosk's Autoplay Audio need
   assert.match(wall, /void followVoice\(\{ signal: running\.signal, on: \(\) => voiceOn\(state\.picture\)/);
   assert.match(wall, /byId\("jarvis-voice"\)/);
 });
+
+test("a clip that can't load ends once, though the browser says so twice, so the one after it is never cut off", async () => {
+  const wall = fakeWall([nothingYet, fromTheApi, { seq: 2, clip: { ms: 500 } }, { seq: 3, clip: { ms: 500 } }]);
+  const make = wall.deps.player;
+  /** @type {string[]} */
+  const loaded = [];
+  /** @type {(error: Error) => void} */
+  let refuse = () => {};
+  wall.deps.player = () => {
+    const one = make();
+    one.play = () => {
+      loaded.push(one.src);
+      return loaded.length === 1 ? new Promise((_, reject) => void (refuse = reject)) : Promise.resolve();
+    };
+    return one;
+  };
+  const ask = wall.deps.ask;
+  wall.deps.ask = async (/** @type {number} */ after) => {
+    if (after === 2) {
+      wall.players[0].onerror?.("error");
+      refuse(new Error("NotSupportedError"));
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return ask(after);
+  };
+  await followVoice(wall.deps);
+  assert.deepEqual(loaded, ["/api/wall/voice/clip?seq=1", "/api/wall/voice/clip?seq=2"], "the third waits for the second to end");
+});

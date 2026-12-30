@@ -363,7 +363,7 @@ export function createHouseCard() {
     const item = target?.closest(".hc-wait");
     if (!(item instanceof HTMLElement) || item.dataset.id === undefined) return;
     drag = { kind: "tray", pointer: event.pointerId, id: item.dataset.id, moved: false, x: event.clientX, y: event.clientY };
-    if (target?.closest(".hc-handle") !== null) {
+    if (event.pointerType === "mouse" || target?.closest(".hc-handle") !== null) {
       item.setPointerCapture(event.pointerId);
       event.preventDefault();
     }

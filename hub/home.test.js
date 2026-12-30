@@ -184,6 +184,9 @@ test("the reminders' tile counts today's and says the next one, then the next on
   const local = (/** @type {number} */ days, /** @type {number} */ hours) => new Date(2026, 11, 14 + days, hours, 5).toISOString();
   const today = [one("reminder", "Ring the dentist", { at: local(0, 14) }), one("reminder", "Take the parcel back", { at: local(0, 11) })];
   assert.deepEqual(words(remindersTile([...today, one("reminder", "Renew the train card", { at: local(9, 11) })], at)), ["2 today", `Take the parcel back, ${new Date(local(0, 11)).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`]);
+  const missed = [one("reminder", "Water the plants", { at: local(-1, 7) }), one("reminder", "Post the letter", { at: local(-1, 9) })];
+  assert.deepEqual(words(remindersTile([...missed, ...today], at)).map((said) => said.split(",")[0]), ["2 today", "Take the parcel back"], "yesterday's aren't counted as today's");
+  assert.deepEqual(words(remindersTile(missed, at)).map((said) => said.split(",")[0]), ["2 from earlier", "Water the plants"]);
   assert.equal(words(remindersTile([one("reminder", "Renew the train card", { at: local(2, 9) })], at))[0], "Renew the train card");
   assert.deepEqual(words(remindersTile([one("home", "Check the drive")], at)), ["Check the drive", "when I'm home"]);
   assert.deepEqual(words(remindersTile([], at)), ["Nothing coming up."]);

@@ -12,7 +12,9 @@ const clocks = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hou
 export function setFor(ms) {
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}\u00a0seconds`;
-  const minutes = Math.round(seconds / 60);
+  const near = Math.round(seconds / 30) * 30;
+  if (near < 3600 && near % 60 !== 0) return `${Math.floor(near / 60)}\u00a0min\u00a030`;
+  const minutes = Math.round(near / 60);
   if (minutes < 60) return `${minutes}\u00a0minute${minutes === 1 ? "" : "s"}`;
   return minutes % 60 === 0 ? `${minutes / 60}\u00a0h` : `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}`;
 }

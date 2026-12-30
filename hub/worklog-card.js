@@ -646,9 +646,11 @@ export function showWorklog(reply) {
     return item;
   }));
   part("worklog-best-head").hidden = view.best.length === 0;
+  const unfolded = new Set([...part("worklog-best").querySelectorAll("details")].filter((one) => one.open).map((one) => one.querySelector("summary")?.textContent));
   part("worklog-best").replaceChildren(...view.best.map((row) => {
     const item = made("li", "", "");
     const details = document.createElement("details");
+    details.open = unfolded.has(row.line);
     details.append(made("summary", "worklog-best-line", row.line));
     const list = made("ul", "worklog-counted small", "");
     list.append(...(row.counted.length === 0 ? [made("li", "", "Nothing counted yet")] : row.counted.map((line) => made("li", "", line))));

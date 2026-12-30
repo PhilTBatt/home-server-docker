@@ -109,7 +109,7 @@ import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
 import { server3dOn } from "./wall-server3d.js";
 import { isServer3dDrawer } from "./wall-preact.js";
-import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
+import { addSurface, cardView, clearMain, clockView, freeSpot, placeSurface, removeSurface, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
 import { pageViews, preactFolder } from "./wall-preact.js";
@@ -6811,7 +6811,7 @@ window.addEventListener("pointermove", offerSetup);
 fitOpen.addEventListener("click", openSetup);
 byId("fit-save").addEventListener("click", () => {
   commitSurface();
-  if (matrixFor(surfacing.main, width, height) === null) return;
+  if (matrixFor(surfacing.main, width, height) === null) return setText(byId("setup-message"), "The main wall's shape folds over itself or is too small, so nothing's saved: move its corners back.");
   if (surfacing.draft !== null && surfacing.draft.some((surface) => matrixFor(surface.corners, surfaceWidth, surfaceHeight) === null)) return setText(byId("setup-message"), "One of the extra surfaces folds over itself or is too small: pick it and move a corner back.");
   if (surfacing.draft !== null) keepSurfaces(surfacing.draft);
   const fit = writeFit(surfacing.main, window.innerWidth, window.innerHeight);
@@ -6825,7 +6825,7 @@ byId("fit-save").addEventListener("click", () => {
 });
 byId("fit-reset").addEventListener("click", () => {
   fitting.picked = null;
-  tryCorners(surfacing.target >= 0 ? spotFor(surfacing.target, window.innerWidth, window.innerHeight) : letterbox(window.innerWidth, window.innerHeight, width, height));
+  tryCorners(surfacing.target >= 0 ? freeSpot(surfacing.draft ?? [], surfacing.target, window.innerWidth, window.innerHeight) : letterbox(window.innerWidth, window.innerHeight, width, height));
 });
 byId("fit-cancel").addEventListener("click", () => {
   showFit(fitting.before);
