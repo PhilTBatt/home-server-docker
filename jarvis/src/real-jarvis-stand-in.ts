@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { plainAnswer, standInReply } from "./stand-in-api.js";
 
 const packageDir = fileURLToPath(new URL("../", import.meta.url));
-const besideHim = ["package.json", "intro.md", "persona", "whats-new.md", "wall-rules.md"];
+const besideHim = ["package.json", "intro.md", "persona", "whats-new.md", "wall-rules.md", "film-guide.md", "film-example.json"];
 const longestWaitMs = 40_000;
 const lookAgainMs = 20;
 

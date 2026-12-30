@@ -222,6 +222,17 @@ if [ "$(setting JARVIS_PAGES)" = on ]; then
   fi
 fi
 
+if [ "$(setting EXPLAINER_FILMS api/.env)" = on ]; then
+  if [ ! -d hub ] || [ -L hub ] || [ -L hub/dist ]; then
+    echo "EXPLAINER_FILMS is on, but hub or hub/dist is missing or a link, so it isn't lent to Jarvis and he won't make films. See what they are with: ls -ld hub hub/dist" >&2
+  else
+    mounts+=(-v "$(pwd -P)/hub:/hub:ro")
+    secrets=hub/circuits/boards/secrets.py
+    if [ -f "$secrets" ] && [ ! -L "$secrets" ]; then mounts+=(-v "/dev/null:/$secrets:ro"); fi
+    [ -f hub/dist/film-apart.js ] || echo "EXPLAINER_FILMS is on, but what Jarvis checks a film with, hub/dist/film-apart.js, isn't built yet, so he won't make any until it is. Build it with: bash host/hub-build.sh" >&2
+  fi
+fi
+
 if [ "$voice" = off ]; then
   if [ "$ears" != off ]; then
     API_TOKEN="$token" EARS_TOKEN="$ears_token" exec docker compose -f docker-compose.yaml -f compose/docker-compose.talk.yaml run --rm -e API_TOKEN -e EARS_TOKEN "${mounts[@]}" jarvis

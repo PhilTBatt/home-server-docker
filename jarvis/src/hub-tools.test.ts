@@ -194,7 +194,7 @@ test("nothing he starts is given the online voice's key: not the Agent SDK, the 
   }
   const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.ok(source.indexOf("delete process.env.JARVIS_ELEVENLABS_KEY;") > source.indexOf("const config = readConfig(process.env);"));
-  assert.equal(source.split("config.elevenlabs.key").length - 1, 3, "the engine's, and the two lists of secrets a page and a report are checked for");
+  assert.equal(source.split("config.elevenlabs.key").length - 1, 4, "the engine's, and the three lists of secrets a page, a report and an ask for a film are checked for");
 });
 
 test("an unbuilt MCP server stops Jarvis with how to build it; a built one passes", () => {

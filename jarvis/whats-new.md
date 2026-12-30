@@ -312,6 +312,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: On the way home, open Travel and tap I'm on this by your train, and it's on your phone's lock screen till you get there.
 - 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
 - 2026-12-29 JARVIS_DRIVES: Ask me out loud to have a look round with the robot, or to find something, and I'll drive it myself, a short move at a time. What its camera sees goes to Claude, and each look costs a little.
+- 2026-12-29 EXPLAINER_FILMS: Ask me to make a film about how something works, like a door handle. I say roughly what it costs, get on with it while we talk, and tell you once when it's in Explainers.
+- 2026-12-29 EXPLAINER_FILMS: Tell me what's wrong with a film, like make it slower or the second bit's wrong, and I make a changed copy. The one you had stays as it was.
+- 2026-12-29 EXPLAINER_FILMS: With a design open in the Design studio, say make a film about the lock I've got open and I make one from it.
 
 ## Already told
 

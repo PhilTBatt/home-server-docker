@@ -5,7 +5,7 @@ import { noNumbers, questionCap, type Helped, type Helper, type LookedUp } from 
 import { briefOf } from "./wall-page.js";
 import { actionQuestion, allowedHubTools, briefShown, typeYes } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
-import { afterOutsideHidden, afterOutsideModes, afterOutsideNo, afterOutsideRefused, bringsOthersWords, bringsOutsideText, createLookUpTool, isLookUpTool, ownWordsTools, lookUpEndings, lookUpToolDefinition, lookUpToolDescription, lookUpToolName, noQuestionGiven, oneLookUp, pageAfterOutsideHidden, pageAfterOutsideNo, pageAfterOutsideOnce, pageAfterOutsideRefused, pageAfterOutsideTooLong, questionIn, sdkLookUpTool, tooLong, webLabel, withLookUp } from "./look-up-tool.js";
+import { afterOutsideHidden, afterOutsideModes, afterOutsideNo, afterOutsideRefused, bringsOthersWords, bringsOutsideText, createLookUpTool, isLookUpTool, ownWordsTools, lookUpEndings, lookUpToolDefinition, lookUpToolDescription, lookUpToolName, noQuestionGiven, oneLookUp, onlyReads, pageAfterOutsideHidden, pageAfterOutsideNo, pageAfterOutsideOnce, pageAfterOutsideRefused, pageAfterOutsideTooLong, questionIn, sdkLookUpTool, tooLong, webLabel, withLookUp } from "./look-up-tool.js";
 
 const helped = (answer: string | null, error: string | null = null, sites: Partial<Helped> = {}): Helped => ({ answer, error, numbers: { ...noNumbers, searches: 1 }, found: ["example.org", "example.com"], opened: [], refused: [], ...sites });
 
@@ -388,6 +388,7 @@ test("the refusals tell him what's true now: no retry is invited, and a new chat
 test("making a wall page isn't outside text: its result and its next-question line are Jarvis's own fixed words; the hub's card tools are", () => {
   for (const name of ["make_wall_page", "mcp__pages__make_wall_page"]) assert.equal(bringsOutsideText(name), false, name);
   for (const name of ["start_research", "mcp__research__start_research"]) assert.equal(bringsOutsideText(name), false, name);
+  for (const name of ["make_film", "mcp__film__make_film"]) assert.deepEqual([bringsOutsideText(name), bringsOthersWords(name), onlyReads(name)], [false, false, false], name);
   for (const name of ["show_on_wall", "get_wall_answers", "get_mail", "make_wall_page_now", "mcp__hub__make_wall_page"]) assert.equal(bringsOutsideText(name), true, name);
 });
 

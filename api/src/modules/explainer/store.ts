@@ -101,11 +101,11 @@ export type ExplanationStore = {
   get(id: string): Promise<Saved | null>;
   add(explanation: Explanation, at: Date, own?: string): Promise<Saved>;
   save(id: string, explanation: Explanation, rev: number, at: Date): Promise<Saved | null>;
-  copy(id: string, at: Date): Promise<Saved | null>;
+  copy(id: string, at: Date, first?: (made: string) => Promise<void>): Promise<Saved | null>;
   remove(id: string): Promise<boolean>;
   all(): Promise<readonly Saved[]>;
   forget(): Promise<number>;
-  whenChanged(listener: () => Promise<void>): void;
+  whenChanged(listener: (gone: readonly string[]) => Promise<void>): void;
 };
 
 export function createExplanationStore(options: { file?: string; note?: ExplainerNote; save?: (file: string, text: string) => Promise<void>; newId?: () => string } = {}): ExplanationStore {
@@ -117,7 +117,8 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await saveAtomically(path, text);
     });
-  const listeners: (() => Promise<void>)[] = [];
+  const listeners: ((gone: readonly string[]) => Promise<void>)[] = [];
+  const gone: string[] = [];
   let kept: readonly Saved[] | null = null;
   let bad = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -154,11 +155,13 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
     const text = `${JSON.stringify({ v: 1, explanations: next })}\n`;
     if (Buffer.byteLength(text) > explainerFileMostBytes) throw new ExplainerFull();
     await save(file, text);
+    gone.push(...(kept ?? []).filter((one) => !next.some((other) => other.id === one.id)).map((one) => one.id));
     kept = next;
   };
   const changing = async <T>(work: () => Promise<T>): Promise<T> => {
     const done = await inTurn(work);
-    for (const listener of listeners) await listener().catch(() => undefined);
+    const left = gone.splice(0);
+    for (const listener of listeners) await listener(left).catch(() => undefined);
     return done;
   };
   const fresh = (before: readonly Saved[]): string => {
@@ -201,13 +204,15 @@ export function createExplanationStore(options: { file?: string; note?: Explaine
         return changed(before, old, explanation, at);
       });
     },
-    copy(id, at) {
+    copy(id, at, first) {
       return changing(async () => {
         const before = await writable();
         const old = before.find((one) => one.id === id);
         if (old === undefined) return null;
         const named = readHeld({ ...old.explanation, name: copyName(old.name, before.map((one) => one.name)) });
-        return added(before, fresh(before), "problem" in named ? old.explanation : named.explanation, at);
+        const made = fresh(before);
+        await first?.(made);
+        return added(before, made, "problem" in named ? old.explanation : named.explanation, at);
       });
     },
     remove(id) {

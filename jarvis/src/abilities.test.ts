@@ -21,6 +21,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
   assert.ok(!whatHeCanDo({ ...on, hubActions: false }, everything).some((one) => one.startsWith("downloads") || one.startsWith("running")), "nothing that changes things without his actions");
   assert.deepEqual([everything, new Set(hubAbilityNames.filter((one) => one !== "benchCamera")), null].map((hub) => whatHeCanDo(on, hub).filter((one) => one.startsWith("walking him through")).map((one) => one.includes("camera"))), [[true], [false], [false]], "he only says he can watch with the bench camera switched on");
   assert.ok(!whatHeCanDo({ ...on, web: "ask" }, everything).includes("looking something up on the web"));
+  assert.ok(all.includes("making a film of how something works") && !whatHeCanDo(on, new Set(hubAbilityNames.filter((one) => one !== "explainerFilms"))).some((one) => one.startsWith("making a film")));
   const { research: _, ...withoutResearch } = on;
   assert.ok(all.includes("researching something properly in the background") && !whatHeCanDo(withoutResearch, everything).some((one) => one.startsWith("researching")));
   assert.ok(all.includes("explaining or changing the circuit open on his phone") && !whatHeCanDo({ ...on, hubActions: false }, everything).some((one) => one.includes("circuit")));
@@ -29,7 +30,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
 test("they're words he can say out loud, with no setting, tool or file in them", () => {
   for (const one of whatHeCanDo(on, everything)) assert.ok(!/[A-Z]{2,}_|_|`|"|\.(?:md|ts|env)\b/.test(one), one);
   const fact = abilitiesFact(whatHeCanDo(on, everything));
-  assert.ok(fact.length < 3_400, String(fact.length));
+  assert.ok(fact.length < 3_450, String(fact.length));
   assert.ok(fact.includes("never read the whole list out") && fact.includes("Never say the name of a tool, a setting or a file out loud"));
 });
 
