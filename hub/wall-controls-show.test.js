@@ -902,6 +902,22 @@ test("an example is asked of him with the press that chose it, a click sends non
   assert.match(it.strip(), /^Jarvis is muted/);
 });
 
+test("a double click on an example asks him once, and a click well after it asks again", async () => {
+  const it = placed();
+  it.on.says = { one: "the-time" };
+  it.controls.click({ x: 750, y: 320 });
+  await it.settle();
+  await it.pass(200);
+  it.controls.click({ x: 750, y: 320 });
+  it.controls.asksHim("the-time");
+  await it.settle();
+  assert.equal(it.asked.length, 1);
+  await it.pass(1_500);
+  it.controls.click({ x: 750, y: 320 });
+  await it.settle();
+  assert.equal(it.asked.length, 2);
+});
+
 test("where two spots overlap a click takes the one whose middle is nearer", () => {
   const it = placed();
   it.on.things = [at("spot", "one", 700, 300), at("spot", "two", 760, 300)];

@@ -16,7 +16,7 @@ The Nunchuk feels how it's moved. Phil wants to draw a shape with it and have th
 ## Decision
 A drawing goes to `POST /air-moves/drawn` as evenly spaced readings of three numbers, saying what drew it. The hub compares it with the recordings from the same kind of thing and runs the gadget move Phil picked, through the same runner a button uses. A Nunchuk's own token may use that one route, and only as a Nunchuk. Everything else under `/air-moves` is the phone's login only.
 
-It has no switch. It does nothing until a move is taught, it needs C and Z squeezed together, and it can do nothing a gadget's button can't. It's off in guest mode and a lockdown, waits in drive mode, and can't start Jarvis listening.
+It has no switch. It does nothing until a move is taught, it needs C and Z squeezed together, and it can do nothing a gadget's button can't. It's off in guest mode and a lockdown, waits in drive mode, and can't press hold to talk. A move set to Choose what's highlighted picks what's lit as a tap of Z does, so on Ask Jarvis it asks him the example that's lit, and one that needs a yes is still asked out loud, with the short listen for the answer.
 
 ## Confidence and the case against
 Fairly sure for shapes drawn the same day as they were taught. On another day the same recordings give about 88% right, still almost never wrong, and about 92% with three more goes, so a move may need topping up. Those numbers are other people with a Wii remote: a real Nunchuk hasn't been tried. A shape it wasn't taught was taken for a taught one 3 to 4 times in 100, so a move shouldn't be set to something that matters if it goes off by mistake. The best case against is that a button is quicker and never misheard.

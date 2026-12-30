@@ -49,7 +49,7 @@ The hub gives the Nunchuk one of a few sets of buttons, and the phone shows whic
 - **The set never changes while Z is held.** After it has changed, Z has to be let go once and the stick has to come back to the middle before they count.
 - **Drive by the stick or by tilting** is in drive mode's menu, under Nunchuk, and on the phone.
 - It needs `DRIVE_MODE` and `PICO_GADGETS` on. Music needs Spotify set up, the pointer needs the wall, and the lights need `LIGHTS` with at least one light set up; without them that set isn't offered.
-- It can't say yes to Jarvis, talk to him or unmute him. With guests here or in a lockdown it does nothing, except that a button you've set to Stop everything still stops the robot with guests here. It can pick anything in the wall's menu, though, and Mute Jarvis is in there: only the server can undo that.
+- It can't say yes to Jarvis, talk to him or unmute him, though picking an example on Ask Jarvis asks him that one. With guests here or in a lockdown it does nothing, except that a button you've set to Stop everything still stops the robot with guests here. It can pick anything in the wall's menu, though, and Mute Jarvis is in there: only the server can undo that.
 - **A tap of Z is under 0.6 seconds.** Hold it longer and let go, and nothing's picked.
 - Plugged into a phone or laptop by USB, it works these from the hub's app or the wall when that's the page in front there, and from the drive page once drive mode's on. A page that isn't in front reads nothing. Driving from the app or the wall goes slowly unless some screen has a fresh picture.
 

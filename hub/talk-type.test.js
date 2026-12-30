@@ -171,3 +171,7 @@ test("the box makes way for a photo's own box and for thinking out loud", () => 
   assert.match(rule?.[1] ?? "", /\.talk-sheet:has\(\.photo-in:not\(\[hidden\]\)\) \.talk-type/);
   assert.match(rule?.[2] ?? "", /display: none;/);
 });
+
+test("a question's Yes and No aren't under the box while the keyboard is up", () => {
+  assert.match(style, /@media \(max-height: 640px\) \{\s*\.talk-sheet:has\(#talk-asking:not\(\[hidden\]\), #talk-taps:not\(\[hidden\]\)\) \.talk-foot \{\s*position: static;/);
+});

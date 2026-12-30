@@ -412,7 +412,7 @@ function clipped(pen: Pen, run: () => void, [x, y, X, Y]: Box = [700, 180, 1824,
   k.restore();
 }
 
-function lit(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
+function lit(pen: Pen, f: LookFrame, made: Made, s: Look3, tags: readonly Tag[]): void {
   const { draw } = s;
   const whole = (1 - ease(pen.scatter * 1.5)) * s.a;
   const g = ease((s.e - 0.25) / 0.75) * whole;
@@ -460,7 +460,8 @@ function lit(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
     const words = pen.clip(name, 520, 42, 700);
     const half = pen.wide(words, 42, 700) / 2;
     const above = box[1] - 58 > bounds[1] + 20;
-    pen.text(words, Math.max(bounds[0] + half, Math.min(bounds[2] - half, cx)), above ? box[1] - 52 : Math.min(bounds[3] - 24, box[3] + 56), 42, lookTheme.ink, g, "center", 700);
+    const across = Math.max(bounds[0] + half, Math.min(bounds[2] - half, cx));
+    pen.text(words, across, above ? clearOf(tags, across, box[1] - 52, half, bounds[1] + 30) : Math.min(bounds[3] - 24, box[3] + 56), 42, lookTheme.ink, g, "center", 700);
   }
 }
 
@@ -488,7 +489,15 @@ function tagAt(pen: Pen, pixels: Pixel[], x: number, y: number): [number, number
   return [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys) - 26];
 }
 
-function working(pen: Pen, f: LookFrame, group: Group, made: Made, part: NonNullable<Draw["frame"]>["parts"][number], box: [number, number, number, number], a: number): void {
+type Tag = { x: number; y: number; half: number };
+
+export function clearOf(tags: readonly Tag[], x: number, y: number, half: number, top: number): number {
+  let at = y;
+  for (const tag of [...tags].sort((one, two) => two.y - one.y)) if (Math.abs(tag.x - x) < tag.half + half + 14 && Math.abs(tag.y - at) < 44) at = tag.y - 48;
+  return at < top ? y : at;
+}
+
+function working(pen: Pen, f: LookFrame, group: Group, made: Made, part: NonNullable<Draw["frame"]>["parts"][number], box: [number, number, number, number], a: number): Tag | null {
   const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   const turn = f.still ? 0 : f.t * 9;
   if (part.state === "pressed") {
@@ -509,12 +518,17 @@ function working(pen: Pen, f: LookFrame, group: Group, made: Made, part: NonNull
   }
   const amps = Math.abs(part.amps ?? 0);
   const kind = group.id.replace(/\d+$/, "");
-  if (["led", "mot", "bz", "px"].includes(kind) && amps >= 0.00005 && part.state !== "burnt") pen.text(ampsWords(amps), ...tagAt(pen, pixels, x, box[1] - 20), 30, lookTheme.ink, a, "center", 700);
+  if (!["led", "mot", "bz", "px"].includes(kind) || amps < 0.00005 || part.state === "burnt") return null;
+  const words = ampsWords(amps);
+  const [tx, ty] = tagAt(pen, pixels, x, box[1] - 20);
+  pen.text(words, tx, ty, 30, lookTheme.ink, a, "center", 700);
+  return { x: tx, y: ty, half: pen.wide(words, 30, 700) / 2 };
 }
 
-function live(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
+function live(pen: Pen, f: LookFrame, made: Made, s: Look3): Tag[] {
   const frame = s.draw.frame;
-  if (!frame || made.what !== "circuit" || s.apart > 0.3) return;
+  const tags: Tag[] = [];
+  if (!frame || made.what !== "circuit" || s.apart > 0.3) return tags;
   const a = (1 - ease(pen.scatter * 1.5)) * s.a;
   const wrong = new Set(frame.faults.map((one) => one.part));
   for (const part of frame.parts) {
@@ -522,14 +536,15 @@ function live(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
     if (group === undefined) continue;
     const box = screenBox(pen, cornersOf(group));
     const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
-    if (s.draw.run !== undefined) working(pen, f, group, made, part, box, a);
+    const tag = s.draw.run === undefined ? null : working(pen, f, group, made, part, box, a);
+    if (tag !== null) tags.push(tag);
     if (wrong.has(part.id) || part.state === "burnt" || part.state === "smoking") pen.lock(x, y, box[2] - box[0] + 34, box[3] - box[1] + 34, "bad", a, 1);
     else if ((part.light ?? 0) > 0.02) for (const ball of group.balls) {
       const [bx, by] = pen.project(ball.b);
       pen.lamp(bx, by, 30 + 70 * (part.light ?? 0), ball.c, a * Math.min(1, 0.35 + (part.light ?? 0)));
     }
   }
-  if (!frame.running || s.draw.stale === true || f.still) return;
+  if (!frame.running || s.draw.stale === true || f.still) return tags;
   const amps = new Map(frame.wires.map((one) => [one.id, one.amps]));
   made.painted.wires.filter((run) => Math.abs(amps.get(run.id) ?? 0) > 0.0005).slice(0, 14).forEach((run) => {
     const back = (amps.get(run.id) ?? 0) < 0;
@@ -541,6 +556,7 @@ function live(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
       pen.lamp(x, y, 16, "#FFFFFF", a * 0.8);
     }
   });
+  return tags;
 }
 
 type Foot = { lines: string[]; size: number; top: number };
@@ -761,8 +777,8 @@ function stage3d(pen: Pen, f: LookFrame, draw: Draw, beside: { box: Box; share: 
     pen.k.drawImage(state.layer, 700, 180, 1124, 720, 700, 180, 1124, 720);
   }
   clipped(pen, () => {
-    live(pen, f, scene, s);
-    lit(pen, f, scene, s);
+    const tags = live(pen, f, scene, s);
+    lit(pen, f, scene, s, tags);
     names(pen, scene, s);
   }, clip);
   if (draw.run !== undefined) paintRun(pen, f, draw.run, f.a * (1 - ease(pen.scatter * 1.5)));

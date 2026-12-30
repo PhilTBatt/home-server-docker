@@ -47,6 +47,7 @@ export const nudgeMs = 160;
 export const longSaid = 34;
 export const longSayMs = 4_000;
 export const askGraceMs = 500;
+export const tappedTwiceMs = 1_500;
 export const mostBeside = 44;
 export const ownLeadMs = 3_000;
 export const lookAgainMs = 2_000;
@@ -138,6 +139,8 @@ export function createWallControls(parts) {
   let ringShown = "";
   let stripShown = "";
   let waiting = false;
+  /** @type {{ id: string, at: number } | null} */
+  let tapped = null;
   let litShown = "";
 
   const lit = (/** @type {number} */ now) => now - usedAt < litMs;
@@ -483,6 +486,14 @@ export function createWallControls(parts) {
 
   /** @param {string} id @param {number | null} press */
   const askHim = (id, press) => askHub({ press, say: id }, "Asking him");
+
+  /** @param {string} id @param {() => void} ask */
+  const onceTapped = (id, ask) => {
+    const at = parts.now();
+    if (tapped !== null && tapped.id === id && at - tapped.at < tappedTwiceMs) return;
+    tapped = { id, at };
+    ask();
+  };
 
   /** @param {MenuDo} what @param {string} title @param {number | null} press */
   const doIt = (what, title, press) => {
@@ -934,7 +945,7 @@ export function createWallControls(parts) {
       const { now: already, say: line } = parts.words(spots[under]);
       const page = already === undefined && line === undefined ? parts.tap(spots[under]) : null;
       if (already !== undefined) say(already);
-      else if (line !== undefined) askHim(line, null);
+      else if (line !== undefined) onceTapped(line, () => askHim(line, null));
       else if (page !== null) askHub({ press: null, open: page }, placesUp() === null ? "Opening" : "");
       parts.used();
       paint();
@@ -948,7 +959,7 @@ export function createWallControls(parts) {
     },
     /** @param {string} id */
     asksHim(id) {
-      askHub({ press: null, say: id, tap: true }, "Asking him");
+      onceTapped(id, () => askHub({ press: null, say: id, tap: true }, "Asking him"));
       paint();
     },
     paint,

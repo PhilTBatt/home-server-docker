@@ -275,3 +275,19 @@ test("nothing is dimmed when a part is ringed while a lesson runs", async () => 
   assert.ok(Number.isFinite(plain));
   assert.equal(await faintest(["r1"]), plain);
 });
+
+test("a part's name keeps clear of the current written beside it", async () => {
+  const keys = lib.boardAt("pico", 2);
+  const [button, light] = ["button", "led"].map((kind) => keys.parts.find((/** @type {any} */ part) => part.kind === kind).id);
+  const wall = rig(pictureOf({ circuit: keys, frame: { time: 1, running: true, parts: [{ id: light, state: "lit", light: 0.8, amps: 0.002 }], wires: [], faults: [] }, lit: { parts: [button], joins: [] }, names: { [button]: "The long button" } }));
+  const draw = drawOf({ id: "walk lesson-7", at: 3, circuit: keys });
+  wall.paint(draw);
+  await settle();
+  wall.paint(draw);
+  const [name, current] = ["The long button", "2 mA"].map((words) => wall.said.find((one) => one.words === words));
+  assert.ok(name && current, JSON.stringify(wall.said));
+  const wide = 15 * 42 * 0.55 / 2 + 4 * 30 * 0.55 / 2;
+  assert.ok(Math.abs(name.x - current.x) >= wide || Math.abs(name.y - current.y) >= 40, JSON.stringify([name, current]));
+  assert.equal(lib.clearOf([{ x: 100, y: 400, half: 30 }], 90, 395, 60, 200), 352);
+  assert.equal(lib.clearOf([{ x: 400, y: 400, half: 30 }], 90, 395, 60, 200), 395);
+});
