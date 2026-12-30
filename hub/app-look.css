@@ -319,12 +319,14 @@ html {
 }
 
 #page-media > .pic-tiles:has(> .pic-tile:only-child),
-#page-jarvis > .pic-tiles:has(> .pic-tile:only-child) {
+#page-jarvis > .pic-tiles:has(> .pic-tile:only-child),
+#page-travel > .pic-tiles:has(> .pic-tile:only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
 
 #page-media > .pic-tiles > .pic-tile:only-child,
-#page-jarvis > .pic-tiles > .pic-tile:only-child {
+#page-jarvis > .pic-tiles > .pic-tile:only-child,
+#page-travel > .pic-tiles > .pic-tile:only-child {
   --pic: 44px;
   padding: 3px 14px 3px 9px;
   flex-direction: row;
@@ -333,7 +335,8 @@ html {
 }
 
 #page-media > .pic-tiles > .pic-tile:only-child .pic,
-#page-jarvis > .pic-tiles > .pic-tile:only-child .pic {
+#page-jarvis > .pic-tiles > .pic-tile:only-child .pic,
+#page-travel > .pic-tiles > .pic-tile:only-child .pic {
   width: 56px;
   margin: 0;
 }

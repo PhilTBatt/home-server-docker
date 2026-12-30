@@ -377,22 +377,24 @@
         </header>
         <div id="segments-travel" class="segments" role="group" aria-label="Travel" hidden></div>
         <div id="view-travel-now" class="stack view" hidden>
-          <button id="txm-now" class="txm-now" type="button" aria-label="Map: your next train or your last journey" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4ZM9 4v13M15 7v13"></path></svg>Map</button>
           <section id="train-card" class="stack" aria-labelledby="train-heading" hidden>
-            <div id="train-now" class="card">
-              <h2 id="train-heading" class="unseen">Next train</h2>
-              <div id="train-next" class="train-next">
-                <p id="train-time" class="big-time">-</p>
-                <p id="train-to" class="train-to"></p>
-                <span id="train-state" class="pill"></span>
+            <div class="train-first">
+              <div id="train-now" class="card">
+                <h2 id="train-heading" class="unseen">Next train</h2>
+                <div id="train-next" class="train-next">
+                  <p id="train-time" class="big-time">-</p>
+                  <p id="train-to" class="train-to"></p>
+                  <span id="train-state" class="pill"></span>
+                </div>
+                <p id="train-change" class="train-change" hidden></p>
+                <p id="train-tram" class="small" hidden></p>
+                <p id="train-kept" class="small" hidden></p>
+                <div class="train-go">
+                  <p id="leave-line" class="small leave-line" aria-live="polite" hidden></p>
+                  <button id="leave-go" class="primary" type="button" hidden>On my way</button>
+                </div>
               </div>
-              <p id="train-change" class="train-change" hidden></p>
-              <p id="train-tram" class="small" hidden></p>
-              <p id="train-kept" class="small" hidden></p>
-              <div class="train-go">
-                <p id="leave-line" class="small leave-line" aria-live="polite" hidden></p>
-                <button id="leave-go" class="primary" type="button" hidden>On my way</button>
-              </div>
+              <button id="txm-now" class="txm-now" type="button" aria-label="Map: your next train or your last journey" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4ZM9 4v13M15 7v13"></path></svg>Map</button>
             </div>
             <div id="train-home" class="train-home" hidden>
               <h2 class="quiet-label">On your way home?</h2>

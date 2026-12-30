@@ -308,6 +308,7 @@ export function createHome(deps) {
       drawNeedsBar();
       drawNow();
       if (!list.hidden) drawPictures(list);
+      drawPictures(byId("needs-card"));
     },
   };
 }

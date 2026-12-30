@@ -218,3 +218,31 @@ test("the print's tile is there only while the wall has a print to say something
   const on = await open({ ...looks(), "/api/wall/look/home": { ...lookHome, home: { ...lookHome.home, tabs: [print] } } });
   assert.deepEqual([on.page.querySelector(".now-job")?.hidden, said(on, "job")], [false, ["64%", "Done at 10:10."]]);
 });
+
+test("the inbox's rows get their pictures drawn once they're on show, not a gap", async () => {
+  const page = await open();
+  await page.open("jarvis/inbox");
+  await page.settle();
+  const list = page.byId("needs-list");
+  assert.ok(page.shown("needs-card") && list.children.length > 0);
+  const real = list.querySelectorAll.bind(list);
+  let asked = 0;
+  const card = page.byId("needs-card");
+  const every = card.querySelectorAll.bind(card);
+  card.querySelectorAll = (/** @type {string} */ what) => {
+    if (what === "canvas.pic") asked += 1;
+    return every(what);
+  };
+  const glass = /** @type {any} */ (globalThis);
+  const had = glass.requestAnimationFrame;
+  glass.requestAnimationFrame = () => 0;
+  try {
+    await page.pass(31_000);
+    await page.settle();
+  } finally {
+    if (had === undefined) delete glass.requestAnimationFrame;
+    else glass.requestAnimationFrame = had;
+  }
+  assert.ok(real("canvas.pic").length > 0);
+  assert.ok(asked > 0);
+});

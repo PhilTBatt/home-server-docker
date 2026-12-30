@@ -341,5 +341,5 @@ test("Watch says its films and shows once, on the title's line, with only the ep
 
 test("the one picture tile under Watch and play and Jarvis is a slim row, never a whole row of its own height", () => {
   const css = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
-  for (const id of ["page-media", "page-jarvis"]) assert.match(css, new RegExp(`#${id} > \\.pic-tiles > \\.pic-tile:only-child[^{]*\\{[^}]*--pic: 44px;[^}]*flex-direction: row;`), id);
+  for (const id of ["page-media", "page-jarvis", "page-travel"]) assert.match(css, new RegExp(`#${id} > \\.pic-tiles > \\.pic-tile:only-child[^{]*\\{[^}]*--pic: 44px;[^}]*flex-direction: row;`), id);
 });
