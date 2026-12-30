@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Caller } from "../../caller.js";
 import { defaults } from "./evolve.js";
-import { codeBrain, evolverDown, noMotors, noSuchRobot, noSuchRun, phoneWrites, robotRoutes, robotsFileBad, robotsGuest, robotsLocked, robotsOwn, robotsRead, runGoing, saidGenerations, staleRobot, startShape, tryShape } from "./routes.js";
+import { codeBrain, evolverDown, noMotors, noSuchRobot, noSuchRun, phoneWrites, robotNotSaved, robotRoutes, robotsFileBad, robotsGuest, robotsLocked, robotsOwn, robotsRead, runGoing, saidGenerations, staleRobot, startShape, tryShape } from "./routes.js";
 import { createRunner } from "./runner.js";
 import { createRunStore } from "./runs.js";
 import { createRobotStore } from "./store.js";
@@ -31,7 +31,7 @@ async function build(broken?: string) {
     const reply = await app.inject({ method, url, headers: { "x-test-caller": caller }, ...(payload === undefined ? {} : { payload: payload as object }) });
     return { status: reply.statusCode, body: reply.json() as Record<string, any>, headers: reply.headers };
   };
-  return { app, store, runs, evolver, runner, mode, ask, file: join(folder, "robots.json") };
+  return { app, store, runs, evolver, runner, mode, ask, file: join(folder, "robots.json"), runFile: (id: string) => join(folder, "runs", `${id}.json`) };
 }
 
 const settings = { ...defaults, size: 6 };
@@ -191,6 +191,31 @@ test("the phone steers a run: stop a branch, branch from an ancestor, fork a new
   for (const [method, url, payload] of [["POST", `/robots/runs/${id}/split`, { node }], ["POST", `/robots/runs/${id}/keep`, { node, name: "X" }], ["PUT", `/robots/runs/${id}`, { name: "X" }], ["DELETE", `/robots/runs/${id}`, undefined], ["POST", `/robots/runs/${id}/branches/0/stop`, {}]] as const) assert.deepEqual((await ask(method, url, payload, "jarvis")).body, phoneWrites, url);
   const gone = await ask("DELETE", `/robots/runs/${id}`);
   assert.deepEqual([gone.status, gone.body.runs.length, runner.active()], [200, 1, null]);
+});
+
+test("carry on tapped twice at once starts it once, and it's still kept as going", async () => {
+  const { ask, runs, runner, evolver } = await build();
+  await ask("POST", "/robots", { name: "Walker", robot: walker() });
+  const id = (await ask("POST", "/robots/runs", going("00000001"))).body.run.id as string;
+  await ask("POST", `/robots/runs/${id}/stop`, {});
+  const both = await Promise.all([10, 10].map((generations) => ask("POST", `/robots/runs/${id}/carry-on`, { generations, minutes: null })));
+  assert.deepEqual([both.map((one) => one.status).sort(), runner.active(), (await runs.get(id))?.state], [[201, 409], id, "running"]);
+  evolver.step(1);
+  await runner.tick();
+  assert.equal((await runs.get(id))?.state, "running");
+});
+
+test("removing a run whose file won't go says so, and the run is still there", async () => {
+  const { ask, runFile } = await build();
+  await ask("POST", "/robots", { name: "Walker", robot: walker() });
+  const id = (await ask("POST", "/robots/runs", going("00000001"))).body.run.id as string;
+  await ask("POST", `/robots/runs/${id}/stop`, {});
+  await rm(runFile(id));
+  await mkdir(runFile(id));
+  const kept = await ask("DELETE", `/robots/runs/${id}`);
+  assert.deepEqual([kept.status, kept.body, (await ask("GET", `/robots/runs/${id}`)).status], [500, robotNotSaved, 200]);
+  await rm(runFile(id), { recursive: true });
+  assert.deepEqual((await ask("DELETE", `/robots/runs/${id}`)).body, { runs: [] });
 });
 
 test("a challenge try is scored by the evolver, never by what the phone says, and the board keeps who made it", async () => {

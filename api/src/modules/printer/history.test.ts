@@ -378,6 +378,42 @@ test("forgetting past prints drops every record, picture and the hours, but neve
   assert.deepEqual([await idle.prints.list(), await readdir(idle.dir).then((names) => names.includes(historyName)), await readdir(join(idle.dir, framesFolder))], [[], false, []]);
 });
 
+test("past prints that couldn't be forgotten say so: none is dropped when the list can't be saved under a running print, and a picture that won't delete is tried again next time", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "print-forget-"));
+  const clock = { now: Date.parse("2026-12-30T10:00:00.000Z") };
+  const state = createPrinterState();
+  state.take({ print: { ...fullReport, command: "push_status" } }, clock.now);
+  let full = false;
+  let ids = 0;
+  const frames = createLastFrames({ dir });
+  const saved = (file: string, text: string) => (full ? Promise.reject(Object.assign(new Error("no room"), { code: "ENOSPC" })) : writeFile(file, text));
+  const prints = createPrintHistory({ dir, frames, now: () => clock.now, newId: () => (++ids).toString(16).padStart(12, "a"), save: saved });
+  await prints.load();
+  const printed = async (name: string, steps?: number) => {
+    for (const report of printScript("finish", name, 5).slice(0, steps)) {
+      clock.now += 60_000;
+      state.take({ print: { ...report, command: "push_status" } }, clock.now);
+      prints.watch(state.view(clock.now), () => cameraPicture(0));
+      await prints.settled();
+    }
+  };
+  await printed("one");
+  await printed("two", 7);
+  const store = pastPrintsStore(prints, join(dir, historyName));
+  const hours = prints.hours();
+  assert.ok(hours > 0);
+  full = true;
+  await assert.rejects(async () => store.forget?.(new Date()), /no room/);
+  assert.deepEqual([(await prints.list()).map((one) => [one.name, one.frame]), prints.hours(), readHistory(await readFile(join(dir, historyName), "utf8"))?.prints.length], [[["two", false], ["one", true]], hours, 2]);
+  full = false;
+  const { remove } = frames.store;
+  frames.store.remove = () => Promise.reject(Object.assign(new Error("not allowed"), { code: "EACCES" }));
+  for (const time of ["first", "again"]) await assert.rejects(async () => store.forget?.(new Date()), /pictures couldn't be deleted/, time);
+  frames.store.remove = remove;
+  assert.equal(await store.forget?.(new Date()), "forgot");
+  assert.deepEqual([await readdir(join(dir, framesFolder)), readHistory(await readFile(join(dir, historyName), "utf8"))?.prints.map((one) => one.name)], [[], ["two"]]);
+});
+
 test("the ping: finished is an ordinary one that bedtime holds, failed is louder and only urgent while a heater is still on, a stop by hand sends nothing, and none carries a picture", () => {
   const base = { name: "hallway-hook", minutes: 95, layer: 12, layers: 40, errors: [{ code: "0300-4006", text: "The print stopped because the nozzle is clogged." }], hot: false };
   assert.deepEqual(printNotification({ ...base, result: "finished" }), { title: "Print finished", message: "hallway-hook finished after 1 h 35 min.", tags: "white_check_mark", click: appLinks.printer, unbatched: true });

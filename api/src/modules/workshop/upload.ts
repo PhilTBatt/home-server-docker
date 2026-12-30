@@ -7,8 +7,9 @@ export const uploadWanted = { error: "Send the file's bytes as application/octet
 export const uploadName = { error: "That isn't a name a file can be saved under" };
 export const uploadCut = { error: "The file stopped arriving before its end, so nothing was saved" };
 export const uploadNotSaved = { error: "The file couldn't be saved under that name" };
+export const uploadFailed = { error: "The hub couldn't save that file" };
 
-export type Uploaded = { file: StoredFile } | { refused: 400 | 409 | 413 | 415; body: { error: string } };
+export type Uploaded = { file: StoredFile } | { refused: 400 | 409 | 413 | 415 | 500; body: { error: string } };
 export type UploadRoute = {
   url: string;
   store: FileStore;
@@ -47,8 +48,9 @@ export async function takeUpload(request: FastifyRequest, store: FileStore, name
     return { file: await store.put(name, counted(body, mostBytes), keep) };
   } catch (error) {
     if (error instanceof FileRefused) return error.why === "big" ? { refused: 413, body: uploadTooBig(mostBytes) } : error.why === "name" ? { refused: 400, body: uploadName } : { refused: 409, body: uploadNotSaved };
-    if (request.raw.aborted || body.destroyed || ["ECONNRESET", "ERR_STREAM_PREMATURE_CLOSE"].includes(String((error as NodeJS.ErrnoException).code))) return { refused: 400, body: uploadCut };
-    throw error;
+    if (request.raw.aborted || (body.destroyed && !body.readableEnded) || ["ECONNRESET", "ERR_STREAM_PREMATURE_CLOSE"].includes(String((error as NodeJS.ErrnoException).code))) return { refused: 400, body: uploadCut };
+    request.log.error({ upload: { code: (error as NodeJS.ErrnoException).code ?? "none" } }, "an upload couldn't be saved");
+    return { refused: 500, body: uploadFailed };
   }
 }
 

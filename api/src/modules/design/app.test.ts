@@ -281,6 +281,18 @@ test("Save to my models keeps the STL in the library as a designed model with it
   await app.close();
 });
 
+test("a changed design saved over one whose file won't delete leaves the old one able to be opened", async () => {
+  const { app, post, design, modelLibrary, designParts } = await appWith();
+  await design("a hook for the hallway");
+  await post("/design/save", {});
+  modelLibrary.files.remove = () => Promise.reject(Object.assign(new Error("not allowed"), { code: "EACCES" }));
+  await post("/design/params", { values: { width: 55 } });
+  assert.equal((await post("/design/save", {})).statusCode, 201);
+  assert.deepEqual([(await modelLibrary.list()).map((one) => one.id), await designParts.store.ids()], [["00000001", "00000002"], ["00000001", "00000002"]]);
+  assert.equal((await post("/design/open", { model: "00000001" })).statusCode, 200);
+  await app.close();
+});
+
 test("the hub says a design isn't saved once Claude, a size or Claude Code has changed it, and that it is once it's kept or opened as it was", async () => {
   const { app, post, state, design } = await appWith();
   const unsaved = async () => (await state()).design.unsaved;

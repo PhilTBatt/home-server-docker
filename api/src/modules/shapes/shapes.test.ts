@@ -4,15 +4,17 @@ import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { ModelRefused } from "../modellibrary/threemf.js";
 import { createPrintFiles } from "../printer/prints.js";
 import { gcodeOf, sliceInfoOf, slicedOf } from "../printer/test-files.js";
 import { arcPoints, commentsChecked, outlineFromGcode } from "./gcode.js";
-import { outlineFromMesh, stlPoints } from "./mesh.js";
+import { joinedLoops, outlineFromMesh, stlPoints } from "./mesh.js";
 import { areaOf, isOutline, mostLayers, mostLoops, mostPoints, sampled, simplified, type Outline } from "./outline.js";
 import { createShapes, isShapeKey, modelShapeKey, mostShapes, printShapeKey } from "./shapes.js";
 
 type Made = { layers?: number; comments?: boolean; relative?: boolean; walls?: number; hole?: boolean; start?: boolean; lobes?: number; at?: [number, number] };
 const quiet = async () => undefined;
+const tenMinutes = 10 * 60_000;
 
 function ring(x: number, y: number, round: number, lobes: number, points = 160): [number, number][] {
   return Array.from({ length: points + 1 }, (_, at) => {
@@ -164,6 +166,15 @@ test("a mesh is cut into loops, centred on the bed, from an STL or a 3MF's point
   assert.equal(await outlineFromMesh({ positions: new Float32Array([NaN, 0, 0, 1, 0, 0, 0, 1, 5]), indices: null }, quiet), null);
 });
 
+test("a badly made layer where a great many cuts meet at one point is joined quickly, so it never holds the hub up", () => {
+  const cuts = Array.from({ length: 160_000 }, (_, at) => [50 * Math.cos(at), 50 * Math.sin(at), 0, 0]).flat();
+  cuts.push(100, 100, 120, 100, 120, 100, 120, 120, 120, 120, 100, 120, 100, 120, 100, 100);
+  const from = performance.now();
+  const loops = joinedLoops(cuts);
+  assert.ok(performance.now() - from < 5_000);
+  assert.deepEqual(loops.map((loop) => Math.abs(loop.area)), [400]);
+});
+
 test("a shape stays small whatever goes in, and only an exact one is read back", () => {
   const rough = ring(0, 0, 100, 40, 4000).slice(0, -1).flat();
   const small = simplified(rough);
@@ -229,6 +240,57 @@ test("a shape cleared away to make room for newer ones is made again when it's n
   shapes.want(key);
   await shapes.settled();
   assert.deepEqual([shapes.state(key), (await shapes.get(key))?.outline.layers.length], ["ready", 8]);
+});
+
+test("a shape that couldn't be made because of a passing fault is tried again after a while, and a file that gave nothing isn't", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "shapes-"));
+  const files = createPrintFiles({ dir });
+  const taken = await files.receive(slicedOf([{ plate: 1, gcode: vaseOf({ layers: 8 }) }, { plate: 2 }]), "Wavy vase.gcode.3mf");
+  assert.ok(taken.ok);
+  let clock = 1000;
+  let faulty = true;
+  let asked = 0;
+  const id = taken.file.id;
+  const reading = { path: files.path, get: async (one: string) => (faulty ? Promise.reject(new Error("no space left")) : files.get(one)) };
+  const library = { path: async () => ((asked += 1), Promise.reject(new ModelRefused("too big", "It's bigger than the hub draws"))), get: async () => null, mesh: async () => null, files: files.store };
+  const shapes = createShapes({ dir, files: reading, library, now: () => clock, pause: quiet });
+  const [key, empty, big] = [printShapeKey(id, 1), printShapeKey(id, 2), modelShapeKey("0123abcd")];
+  const all = async () => {
+    for (const one of [key, empty, big]) shapes.want(one);
+    await shapes.settled();
+    return [key, empty, big].map((one) => shapes.state(one));
+  };
+  assert.deepEqual(await all(), ["none", "none", "none"]);
+  faulty = false;
+  clock += tenMinutes - 1;
+  assert.deepEqual(await all(), ["none", "none", "none"], "not on every read of a page");
+  clock += 1;
+  assert.deepEqual(await all(), ["ready", "none", "none"]);
+  assert.equal((await shapes.get(key))?.outline.layers.length, 8);
+  clock += tenMinutes * 100;
+  assert.deepEqual([await all(), asked], [["ready", "none", "none"], 1]);
+});
+
+test("a shape still being made when they're forgotten isn't kept", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "shapes-"));
+  const files = createPrintFiles({ dir });
+  const taken = await files.receive(slicedOf([{ plate: 1, gcode: vaseOf({ layers: 200 }) }]), "Wavy vase.gcode.3mf");
+  assert.ok(taken.ok);
+  const key = printShapeKey(taken.file.id, 1);
+  let reached = () => {};
+  let go = () => {};
+  const making = new Promise<void>((done) => (reached = done));
+  const gate = new Promise<void>((done) => (go = done));
+  const shapes = createShapes({ dir, files, pause: () => (reached(), gate) });
+  shapes.want(key);
+  await making;
+  await shapes.forget();
+  go();
+  await shapes.settled();
+  assert.deepEqual([(await shapes.kept()).items, shapes.state(key)], [0, "coming"]);
+  shapes.want(key);
+  await shapes.settled();
+  assert.deepEqual([(await shapes.kept()).items, shapes.state(key)], [1, "ready"], "and it's made again when it's next wanted");
 });
 
 test("a key is a file or a model of the hub's own and nothing else", () => {

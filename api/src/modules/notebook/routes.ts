@@ -37,6 +37,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export const notebookRoutes: FastifyPluginAsync<{ notebook?: Notebook; brain?: (note: { title: string; text: string }) => Promise<string>; guestNow?: () => boolean; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());
   const guestNow = options.guestNow ?? (() => false);
+  const sending = new Set<string>();
   const refused = (error: unknown, reply: { code: (code: number) => { send: (body: unknown) => unknown } }, step: string) => {
     if (error instanceof NotebookFileBad) return reply.code(409).send(notebookFileBad);
     if (error instanceof NotebookRefused) {
@@ -125,19 +126,23 @@ export const notebookRoutes: FastifyPluginAsync<{ notebook?: Notebook; brain?: (
     const entry = isEntryId(request.params.id) ? await notebook.get(request.params.id) : null;
     if (entry === null) return reply.code(404).send(noEntry);
     if (entry.sentAt !== null) return reply.code(409).send({ ...alreadySent, sentAt: entry.sentAt });
-    let saved: string;
+    if (sending.has(entry.id)) return reply.code(409).send(alreadySent);
+    sending.add(entry.id);
     try {
-      saved = await options.brain(notebookNote(entry));
-    } catch (error) {
-      app.log.warn({ notebook: { id: entry.id, code: (error as NodeJS.ErrnoException)?.code ?? "none" } }, "a lab notebook entry couldn't be sent to the brain's inbox");
-      return reply.code(502).send(brainNotSaved);
-    }
-    try {
+      let saved: string;
+      try {
+        saved = await options.brain(notebookNote(entry));
+      } catch (error) {
+        app.log.warn({ notebook: { id: entry.id, code: (error as NodeJS.ErrnoException)?.code ?? "none" } }, "a lab notebook entry couldn't be sent to the brain's inbox");
+        return reply.code(502).send(brainNotSaved);
+      }
       const marked = await notebook.sent(entry.id, now());
       app.log.info({ notebook: { id: entry.id } }, "sent a lab notebook entry to the brain's inbox");
       return reply.code(201).send({ saved, entry: marked });
     } catch (error) {
       return refused(error, reply, "sent");
+    } finally {
+      sending.delete(entry.id);
     }
   });
 };

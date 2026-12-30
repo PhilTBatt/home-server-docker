@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { flatSize, lookScale } from "./flat.js";
 import { flatOf, frameKeptMs, idleMs, lineFreshMs, lookWaitMs, pictureWaitMs, pointWaitMs, seenQuietMs, troubleAfterMs, unsureApartMs } from "./desk.js";
-import { lookHeldMs, lookWorkMs, mostLooksADay } from "./looks.js";
+import { createLookCount, lookHeldMs, lookWorkMs, mostLooksADay } from "./looks.js";
 import { benchGuide, benchRig, nothingWrong, type Rig } from "./test-rig.js";
 import { createWalkLink } from "./walk-link.js";
 import type { AskReply, LookPost, SeenPost } from "./types.js";
@@ -945,4 +945,10 @@ test("laying the parts out with the camera on counts nothing as placed, and a PC
   rig.walk.begin({ what: "case", id: "door", title: "The door board's case", steps: [{ id: "base", short: "The base", say: "Put the base down.", done: "It's down." }] });
   const link = createWalkLink(rig.walk);
   assert.deepEqual([link.powerStep(), link.powerOut(1), link.circuit(), link.since(), rig.see().step?.say], [null, "", null, null, "Put the base down."]);
+});
+
+test("in summer time the day's looks start again at midnight by the clock in the room, not an hour later", () => {
+  const count = createLookCount(1);
+  const late = Date.parse("2026-07-10T22:59:00Z");
+  assert.deepEqual([count.spend(late), count.spend(late + 59_000), count.today(late + 60_000), count.spend(late + 60_000), count.today(late + 3_660_000)], [true, false, 0, true, 1]);
 });

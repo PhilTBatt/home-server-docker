@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -313,6 +313,20 @@ test("deleting the model takes its steps and closes its walk, and Forget clears 
   assert.equal((await ask("GET", `/pieces/${second.id}`)).json().steps, null);
 });
 
+test("Forget says so when the models' taken-apart shapes can't be deleted, still closes the walk, and works once they can", async () => {
+  const { ask, box, write, folder } = await appWith();
+  await write();
+  assert.equal((await ask("POST", "/guides/open", { model: box.id })).statusCode, 201);
+  const shapes = join(folder, libraryFolder, apartFolder);
+  await rm(shapes, { recursive: true });
+  await writeFile(shapes, "");
+  const forget = async () => (await ask("POST", "/privacy/model-steps/forget", { yes: "model-steps" })).statusCode;
+  assert.equal(await forget(), 500);
+  assert.equal((await ask("GET", "/guides")).json().open, null);
+  await rm(shapes);
+  assert.equal(await forget(), 200);
+});
+
 test("steps that aren't the right shape change nothing", async () => {
   const { ask, box } = await appWith();
   for (const body of [{ steps: [], names: [] }, { steps }, { steps: [step({ pieces: ["p4"] })], names: [] }, { steps, names: [{ piece: "p1", name: "" }] }, { steps, names: [], by: "claude" }]) assert.deepEqual((await ask("PUT", `/pieces/${box.id}/steps`, body)).json(), stepsShape);
@@ -333,6 +347,16 @@ test("guest mode and a lockdown hide all of it, and a picture that was waiting i
   assert.equal((await ask("GET", `/pieces/${box.id}`)).json().claude.failed, stepsFailureSays.guest);
   await lockdown.lock("voice", new Date());
   for (const [method, url, body] of every) assert.deepEqual([(await ask(method, url, body)).statusCode, (await ask(method, url, body)).json()], [423, piecesLocked], `${method} ${url}`);
+});
+
+test("steps thrown away once Jarvis had the picture never say nothing went to Claude", async () => {
+  const { ask, box, guestMode } = await appWith();
+  await ask("POST", `/pieces/${box.id}/write`, { picture, words: null });
+  const { work } = (await ask("GET", "/pieces/next", undefined, jarvis)).json();
+  await guestMode("guest");
+  assert.deepEqual((await ask("POST", `/pieces/work/${work}/answer`, { answer: written }, jarvis)).json(), { done: true, kept: false });
+  await guestMode("normal");
+  assert.deepEqual([(await ask("GET", `/pieces/${box.id}`)).json().claude.failed, (await ask("GET", `/pieces/${box.id}`)).json().steps], [stepsFailureSays["guest-late"], null]);
 });
 
 test("who may do what: the wall's token reads none of it, Jarvis takes and answers, and nobody else does either's job", async () => {

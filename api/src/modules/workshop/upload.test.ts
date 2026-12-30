@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createFileStore, type FileStore } from "./files.js";
-import { uploadCut, uploadName, uploadNotSaved, uploadRoute, uploadTooBig, uploadType, uploadWanted } from "./upload.js";
+import { uploadCut, uploadFailed, uploadName, uploadNotSaved, uploadRoute, uploadTooBig, uploadType, uploadWanted } from "./upload.js";
 
 const most = 1000;
 
@@ -102,6 +102,28 @@ test("past the cap it's a 413 and nothing is kept, whether the length is declare
   assert.equal(await store.has("cut"), false, "a sender who goes away part-way leaves no file");
   assert.deepEqual((await readdir(dir)).sort(), ["chunks", "old"], "and no half-written one");
   assert.equal(uploadCut.error.length > 0, true);
+});
+
+test("a whole file the disk then couldn't keep is a 500 that says so and is logged, never a sender who stopped part-way", async (t) => {
+  const store = createFileStore({ dir: join(await mkdtemp(join(tmpdir(), "upload-")), "files"), mostBytes: 5000, mostFiles: 3, mostFileBytes: 4000 });
+  let arrived = 0;
+  const full: FileStore = {
+    ...store,
+    put: async (_name, data) => {
+      for await (const piece of data as AsyncIterable<Buffer>) arrived += piece.length;
+      throw Object.assign(new Error("ENOSPC: no space left on device, fsync"), { code: "ENOSPC" });
+    },
+  };
+  const lines: string[] = [];
+  const app = Fastify({ logger: { level: "error", stream: { write: (line: string) => void lines.push(line) } }, forceCloseConnections: true });
+  t.after(() => app.close());
+  uploadRoute(app, { url: "/files", store: full, mostBytes: most, name: () => "a.bin", refused: () => false, done: () => ({}) });
+  const reply = await app.inject({ method: "POST", url: "/files", headers: { "content-type": uploadType }, payload: Buffer.alloc(600) });
+  assert.deepEqual([arrived, reply.statusCode, reply.json()], [600, 500, uploadFailed]);
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  const real = await fetch(`http://127.0.0.1:${(app.server.address() as AddressInfo).port}/files`, { method: "POST", headers: { "content-type": uploadType }, body: Buffer.alloc(600) });
+  assert.deepEqual([arrived, real.status, await real.json()], [1200, 500, uploadFailed]);
+  assert.deepEqual(lines.map((line) => JSON.parse(line).upload), [{ code: "ENOSPC" }, { code: "ENOSPC" }]);
 });
 
 test("a bad name is a 400, another kind of body a 415, a name that's a link a 409, and the newest file pushes out the oldest that isn't kept", async (t) => {

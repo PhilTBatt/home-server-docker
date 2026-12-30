@@ -5,13 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makerWorldLink, makerWorldResults, makerWorldSearch } from "./makerworld.js";
 import { mixed, thingiverseOffSays } from "./models.js";
-import { pictureFailedMs, pictureHosts, pictureMostBytes } from "./pictures.js";
+import { createModelPictures, pictureFailedMs, pictureHosts, pictureMostBytes } from "./pictures.js";
 import { createPolite, PoliteBusy } from "./polite.js";
 import { createPrintables, printablesBlocked, printablesBlockedMs, printablesDetails, printablesFound, printablesModel, printablesOdd, printablesOften, printablesSearches, printablesTrouble, printablesUrl, schemaError } from "./printables.js";
+import { modelSearchStore } from "./privacy.js";
 import { createModelParts } from "./setup.js";
 import { licenceChip, licenceMeans, licenceNotStated, modelQuery, modelTitle } from "./text.js";
 import { thingiverseBlocked, thingiverseFound, thingiverseRefused } from "./thingiverse.js";
 import { modelAgent, modelCacheMs, ModelSourceFailed, picturePath, pictureOf, type ModelResult } from "./types.js";
+import { createFileStore } from "../workshop/files.js";
 
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)]);
@@ -336,6 +338,76 @@ test("a picture comes only from the media hosts named in code, by a key the hub 
   }
   assert.equal((await pictures.kept()).items, 1, "nothing refused was kept");
   assert.equal(await pictures.forget(), 1);
+  assert.equal((await pictures.kept()).items, 0);
+});
+
+test("pictures that won't delete aren't forgotten: the rest go, it says so, and they go next time", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "model-pictures-"));
+  const store = createFileStore({ dir, mostBytes: pictureMostBytes, mostFiles: 5, mostFileBytes: pictureMostBytes });
+  const names = ["a", "b", "c"].map((letter) => `${letter.repeat(32)}.img`);
+  for (const name of names) await store.put(name, png);
+  let stuck = true;
+  const remove = (name: string) => (stuck && name === names[0] ? Promise.reject(Object.assign(new Error("not allowed"), { code: "EACCES" })) : store.remove(name));
+  const { models } = await parts(fetcherOf(async () => json({})).fetcher);
+  const row = modelSearchStore(models, createModelPictures({ store: { ...store, remove }, polite: createPolite({ gapMs: 1, wait: nowait }) }));
+  await assert.rejects(async () => row.forget?.(new Date()), /pictures couldn't be deleted/);
+  assert.deepEqual((await store.list()).map((file) => file.name), [names[0]]);
+  stuck = false;
+  assert.equal(await row.forget?.(new Date()), "forgot");
+  assert.deepEqual(await store.list(), []);
+});
+
+function held(): { wait: Promise<void>; go: () => void } {
+  let go = () => {};
+  const wait = new Promise<void>((done) => (go = done));
+  return { wait, go };
+}
+
+test("a slow search that ends after a newer one goes back to whoever asked for it and never takes the newer one's place", async () => {
+  const slow = held();
+  const { fetcher } = fetcherOf(async (one) => {
+    if (String(one.init.body).includes("slow lamp")) await slow.wait;
+    return json({ data: { searchPrints2: { items: [item(1)] } } });
+  });
+  const { models } = await parts(fetcher);
+  await models.search("hook", "phone");
+  const older = models.search("slow lamp", "phone");
+  await models.search("hook", "jarvis");
+  slow.go();
+  assert.equal((await older).query, "slow lamp");
+  assert.deepEqual([models.last()?.query, models.last()?.by], ["hook", "jarvis"]);
+  const links = makerWorldResults([{ title: "Hook", link: "https://makerworld.com/en/models/5-hook" }]) as ModelResult[];
+  assert.equal(models.addLinks("hook", links)?.sources.makerworld.links, 1, "and links for the newer one still join it");
+  assert.equal((await models.search("slow lamp", "phone")).query, models.last()?.query, "a search asked for after that is the last one again");
+});
+
+test("a search, a model's page or a picture still coming when the searches are forgotten isn't kept when it lands", async () => {
+  const gates: { wait: Promise<void>; go: () => void }[] = [];
+  const { fetcher, sent } = fetcherOf(async (one) => {
+    const gate = held();
+    gates.push(gate);
+    await gate.wait;
+    if (one.url.startsWith("https://media.printables.com/")) return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
+    if (one.url === "https://api.thingiverse.com/things/77") return json({ id: 77, name: "Thing clip" });
+    if (one.url.startsWith("https://api.thingiverse.com/")) return json({ hits: [{ id: 77, name: "Thing clip" }] });
+    return json({ data: String(one.init.body).includes("PrintDetails") ? { print: item(1) } : { searchPrints2: { items: [item(1)] } } });
+  });
+  const { models, pictures } = await parts(fetcher, "thingiverse-token-0123456789");
+  const finished = async <T>(work: Promise<T>, asks: number): Promise<T> => {
+    const from = sent.length;
+    for (let turn = 0; turn < 500 && sent.length < from + asks; turn++) await new Promise((resolve) => setTimeout(resolve, 1));
+    models.forget();
+    await pictures.forget();
+    for (const gate of gates.splice(0)) gate.go();
+    return work;
+  };
+  assert.equal((await finished(models.search("hook", "phone"), 2)).results.length, 2, "whoever asked still gets it");
+  assert.equal(models.last(), null);
+  await finished(models.search("hook", "phone"), 2);
+  for (const ref of ["printables-1", "thingiverse-77"]) for (let time = 0; time < 2; time++) assert.equal((await finished(models.details(ref), 1))?.ref, ref);
+  assert.deepEqual([sent.length, models.last()], [8, null], "each was asked for again, never answered from what was forgotten");
+  const key = pictures.keyOf({ host: "media.printables.com", path: "/media/a.png" }) as string;
+  assert.equal(typeof (await finished(pictures.read(key), 1)), "object");
   assert.equal((await pictures.kept()).items, 0);
 });
 

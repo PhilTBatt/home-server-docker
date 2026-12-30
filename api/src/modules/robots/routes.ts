@@ -117,8 +117,8 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     }
     const began = await runner.start(record);
     if (began !== "started") {
-      if (before === null) await runs.remove(record.id);
-      else await runs.put(before).catch(() => undefined);
+      if (before === null) await runs.remove(record.id).catch(() => undefined);
+      else if (runner.active() !== record.id) await runs.put(before).catch(() => undefined);
       return reply.code(began === "busy" ? 409 : 503).send(began === "busy" ? runGoing : evolverDown);
     }
     app.log.info({ robots: { step: "run", id: record.id, goal: record.run.settings.goal, until: record.until.gen } }, "started a robot run");
@@ -343,7 +343,13 @@ export const robotRoutes: FastifyPluginAsync<RobotRouteOptions> = async (app, op
     if (no !== null) return reply.code(403).send(no);
     if (!runIdPattern.test(request.params.id)) return reply.code(404).send(noSuchRun);
     await runner.stop(request.params.id);
-    if (!(await runs.remove(request.params.id))) return reply.code(404).send(noSuchRun);
+    let gone: boolean;
+    try {
+      gone = await runs.remove(request.params.id);
+    } catch (error) {
+      return refused(reply, error, "remove run");
+    }
+    if (!gone) return reply.code(404).send(noSuchRun);
     options.wall?.forget(request.params.id);
     return reply.send({ runs: (await runs.list()).map(summaryOfRun) });
   });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEvolver, taskMostBytes, wordMostBytes } from "./evolver.js";
@@ -161,6 +161,26 @@ test("a run's file is read strictly and the summary and view leave the working p
   assert.deepEqual(await readdir(folder), []);
 });
 
+test("forgetting the runs takes the files that couldn't be read too, and a file that won't go is never said to be gone", async () => {
+  const { folder, runs } = await made();
+  await runs.put(record("00000001"));
+  await writeFile(join(folder, "00000002.json"), '{"half');
+  await writeFile(join(folder, "notes.txt"), "not a run");
+  const again = createRunStore({ folder });
+  assert.deepEqual((await again.list()).map((one) => one.id), ["00000001"]);
+  assert.equal(await again.forget(), 1);
+  assert.deepEqual([await readdir(folder), await again.list()], [["notes.txt"], []]);
+  assert.equal(await createRunStore({ folder: join(folder, "never-made") }).forget(), 0);
+  await runs.put(record("00000003"));
+  await rm(join(folder, "00000003.json"));
+  await mkdir(join(folder, "00000003.json"));
+  await assert.rejects(runs.remove("00000003"));
+  await assert.rejects(runs.forget());
+  assert.notEqual(await runs.get("00000003"), null);
+  await rm(join(folder, "00000003.json"), { recursive: true });
+  assert.deepEqual([await runs.remove("00000003"), await runs.get("00000003")], [true, null], "one whose file has gone already is just forgotten");
+});
+
 test("a run the evolver holds paused after the hub restarts is let go again, since nothing else would", async () => {
   const { evolver, runner, runs } = await made();
   await runs.put(record("00000001"));
@@ -295,6 +315,36 @@ test("a branch steered as a run is reaching its end leaves it done, not going", 
   await runner.tick();
   await steering;
   assert.deepEqual([runner.active(), (await runs.get("00000001"))?.state], [null, "done"]);
+});
+
+test("a run whose end can't be saved isn't said to be finished: the evolver keeps it, it's tried again every ten seconds, and stopping it by hand still stops it", async () => {
+  for (const how of ["reached", "the time he set"] as const) {
+    const { runs, evolver, clock, pings, runner } = await made();
+    await runner.start(record("00000001", how === "reached" ? 6 : 500, how === "reached" ? null : new Date(start + 60_000).toISOString()));
+    const put = runs.put.bind(runs);
+    let tries = 0;
+    runs.put = async () => {
+      tries += 1;
+      throw Object.assign(new Error("no room"), { code: "ENOSPC" });
+    };
+    evolver.step(6);
+    clock.at += 61_000;
+    await runner.tick();
+    const before = tries;
+    for (let at = 0; at < 3; at += 1) await runner.tick();
+    assert.deepEqual([tries, pings, runner.active(), evolver.job?.run?.gen], [before, [], "00000001", 6], how);
+    assert.equal((await runner.rename("00000001", "Renamed"))?.name, "Renamed");
+    runs.put = put;
+    clock.at += saveEveryMs;
+    await runner.tick();
+    const ended = await runs.get("00000001");
+    assert.deepEqual([ended?.state, ended?.run.gen, ended?.name, runner.active(), evolver.job, pings.length], ["done", 6, "Renamed", null, null, 1], how);
+  }
+  const { runs, evolver, runner } = await made();
+  await runner.start(record("00000001"));
+  runs.put = () => Promise.reject(new Error("no room"));
+  assert.equal((await runner.stop("00000001"))?.state, "stopped");
+  assert.deepEqual([runner.active(), evolver.job], [null, null]);
 });
 
 function heavy(): RunRecord {

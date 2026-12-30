@@ -40,7 +40,7 @@ export function filamentSearches(spools: readonly Spool[], lowGrams: number): Fi
     .filter((one) => one.watched)
     .slice(0, mostFilamentSearches)
     .map((one) => ({
-      id: `filament-${one.type.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`.slice(0, 40),
+      id: `filament-${one.type.toLowerCase().replace(/\+/g, " plus").replace(/[^a-z0-9]+/g, "-")}`.slice(0, 40).replace(/-$/, ""),
       name: `1kg ${one.type} filament`,
       group: "other" as const,
       switch: "off" as const,

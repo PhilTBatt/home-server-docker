@@ -337,7 +337,12 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
         const found = before.find((model) => model.id === id);
         if (found === undefined) return false;
         await write(before.filter((model) => model.id !== id));
-        for (const file of found.files) await files.remove(file.name).catch(() => false);
+        try {
+          for (const file of found.files) await files.remove(file.name);
+        } catch (error) {
+          await write(before);
+          throw error;
+        }
         await dropCached(id);
         await tellGone(id);
         options.note?.({ event: "removed", id }, "a model was deleted from the library");
@@ -426,6 +431,7 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
           const plates = read.plates.map((one) => one.plate);
           const keep = new Set(plates.map(nameOf));
           for (const one of read.plates) await meshes.put(nameOf(one.plate), encodeMesh(one, plates), keep);
+          if ((await library.get(id)) === null) return await dropCached(id);
           options.note?.({ event: "drawn", id, plates: plates.length, dropped: read.dropped }, "a model was read for drawing in 3D");
         } catch (error) {
           if (error instanceof ModelRefused) refusedMeshes.set(id, error);
@@ -444,9 +450,17 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
       return inTurn(async () => {
         const before = await loaded().catch(() => [] as LibraryModel[]);
         await write([]);
-        for (const store of [files, meshes, thumbs]) for (const file of await store.list().catch(() => [])) await store.remove(file.name).catch(() => false);
+        const problems: unknown[] = [];
+        for (const store of [files, meshes, thumbs]) {
+          const listed = await store.list().catch((error: unknown) => {
+            problems.push(error);
+            return [];
+          });
+          for (const file of listed) await store.remove(file.name).catch((error: unknown) => problems.push(error));
+        }
         refusedMeshes.clear();
         await tellGone(null);
+        if (problems.length > 0) throw new Error("some of the model library's files couldn't be deleted");
         options.note?.({ event: "forgotten", gone: before.length }, "the model library was forgotten");
         return before.length;
       });

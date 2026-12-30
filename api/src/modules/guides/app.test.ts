@@ -218,6 +218,16 @@ test("any circuit opens: a saved one by its id or its name, the one open in the 
   ] as const) assert.equal((await post(who, "/guides/open", payload)).statusCode, status, JSON.stringify(payload).slice(0, 80));
 });
 
+test("closing the practice board part way doesn't offer to carry on, since it's never kept", async () => {
+  const { app } = await appWith();
+  const { post } = hands(app);
+  assert.equal((await post("phone", "/guides/open", { starter: "practice" })).statusCode, 201);
+  await post("phone", "/guides/open/move", { to: "next" });
+  const closed = await app.inject({ method: "DELETE", url: "/guides/open", headers: jarvis });
+  assert.match(closed.json().say, /^Walk-through closed at step 2 of \d+\.$/);
+  assert.equal((await post("jarvis", "/guides/open", { resume: true })).json().error, nothingToResume);
+});
+
 test("a build stopped in the middle opens at the same step after a restart, with the order he chose; a circuit changed since is kept as it was and he's told; a finished one is off the list", async () => {
   const first = await appWith();
   const { post, get, save } = hands(first.app);

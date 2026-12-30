@@ -9,13 +9,14 @@ import { remixRules } from "../design/licence.js";
 import { licenceNotStated } from "../models/text.js";
 import { createModelLibrary, fileLabel, kindOf, libraryBroken, libraryFullSays, LibraryRefused, librarySource, ownLicence, platePictureMostSide, readLibraryFile, sharedLicence, thumbMostBytes } from "./library.js";
 import { decodeMesh } from "./mesh.js";
+import { modelLibraryStore } from "./privacy.js";
 import { ModelRefused } from "./threemf.js";
 import { createModelViews } from "./view.js";
 import { modelWallPage } from "./wall-page.js";
 
 const at = new Date("2026-12-22T10:00:00.000Z");
 
-async function made(more: { mostBytes?: number; limits?: Parameters<typeof createModelLibrary>[0]["limits"] } = {}) {
+async function made(more: { mostBytes?: number; limits?: Parameters<typeof createModelLibrary>[0]["limits"]; pause?: () => Promise<void> } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "model-library-"));
   let n = 0;
   const notes: Record<string, string | number | boolean>[] = [];
@@ -178,6 +179,41 @@ test("details can be set afterwards, deleting takes the file, its drawings and i
   assert.deepEqual([(await library.kept()).items, (await library.kept()).oldest], [1, at.toISOString()]);
   assert.equal(await library.forget(), 1);
   assert.deepEqual([await library.list(), await readdir(join(dir, "models", "files")), await readdir(join(dir, "models", "pictures"))], [[], [], []]);
+});
+
+test("a model's file that won't delete is never called gone: the model stays listed when it's deleted, and Forget says so, goes through the rest and takes it next time", async () => {
+  const { dir, library } = await made();
+  const kept = async () => (await readdir(join(dir, "models", "files"))).sort();
+  const stuck = await library.add(binaryStl(), "hook.stl", { origin: "own" });
+  await library.add(binaryStl(), "clip.stl", { origin: "own" });
+  const { remove } = library.files;
+  library.files.remove = (name) => (name === stuck.files[0].name ? Promise.reject(Object.assign(new Error("not allowed"), { code: "EACCES" })) : remove(name));
+  await assert.rejects(library.remove(stuck.id), /not allowed/);
+  assert.deepEqual([(await library.list()).map((one) => one.id), readLibraryFile(await readFile(join(dir, "models", "library.json"), "utf8"))?.length], [["00000001", "00000002"], 2]);
+  const store = modelLibraryStore(library, createModelViews());
+  await assert.rejects(async () => store.forget?.(at), /files couldn't be deleted/);
+  assert.deepEqual([await library.list(), await kept()], [[], ["00000001-1.stl"]]);
+  library.files.remove = remove;
+  assert.equal(await store.forget?.(at), "forgot");
+  assert.deepEqual(await kept(), []);
+});
+
+test("a model deleted or forgotten while it's being read for drawing leaves no drawing behind", async () => {
+  for (const how of ["remove", "forget"] as const) {
+    let reached = () => {};
+    let go = () => {};
+    const reading = new Promise<void>((done) => (reached = done));
+    const gate = new Promise<void>((done) => (go = done));
+    const { dir, library, notes } = await made({ pause: () => (reached(), gate) });
+    const model = await library.add(makeZip(bambuParts()), "clip.3mf", { origin: "own" });
+    const drawing = library.mesh(model.id, null);
+    await reading;
+    if (how === "remove") assert.equal(await library.remove(model.id), true);
+    else assert.equal(await library.forget(), 1);
+    go();
+    assert.equal(await drawing, null, how);
+    assert.deepEqual([await readdir(join(dir, "models", "meshes")), (await library.kept()).bytes, notes.some((one) => one.event === "drawn")], [[], 0, false], how);
+  }
 });
 
 test("a list file of the wrong shape is refused whole and never written over", async () => {

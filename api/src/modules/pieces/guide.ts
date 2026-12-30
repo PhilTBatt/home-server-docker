@@ -91,7 +91,7 @@ export function stepShorts(steps: readonly PieceStep[], names: Readonly<Record<s
     const tail = step.pieces.length > 1 ? ` + ${step.pieces.length - 1}` : name.length > shortMost ? (/ \d+$/.exec(name)?.[0] ?? "") : "";
     const base = tail === "" || step.pieces.length > 1 ? name : name.slice(0, -tail.length);
     let short = numbered(base, tail);
-    for (let next = 2; used.has(short.toLowerCase()); next += 1) short = numbered(short, ` ${next}`);
+    for (let next = 2; used.has(short.toLowerCase()); next += 1) short = numbered(base, `${tail} ${next}`);
     used.add(short.toLowerCase());
     return short;
   });

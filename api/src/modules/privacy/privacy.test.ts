@@ -202,6 +202,21 @@ test("the football's watched list and the deal watcher's guide prices are listed
   assert.deepEqual(rows.map((row) => [row.id, row.read, row.forget, row.why]), [["football", "ok", "no", footballNoForget], ["deal-guides", "ok", "no", guidesNoForget]]);
 });
 
+test("the lab notebook's size counts its photos as well as its entries", async () => {
+  const { createNotebook } = await import("../notebook/book.js");
+  const { madeJpeg } = await import("../notebook/stand-in.js");
+  const folder = join(await mkdtemp(join(tmpdir(), "privacy-notebook-")), "notebook");
+  const notebook = createNotebook({ folder });
+  const [store] = personalStores({ notebook, files: { notebook: folder } });
+  const entry = await notebook.add({ kind: "board", title: "Blink board", notes: "" }, at);
+  const words = async () => (await stat(join(folder, "entries.json"))).size;
+  assert.deepEqual(await store.count(at), { items: 1, unit: "entries", bytes: await words(), oldest: at.toISOString() }, "no photos folder yet");
+  const { photo } = await notebook.addPhoto(entry.id, madeJpeg());
+  const picture = (await stat(join(folder, "photos", `${photo}.jpg`))).size;
+  assert.ok(picture > 0);
+  assert.equal((await store.count(at)).bytes, (await words()) + picture);
+});
+
 test("what was played at parties is listed with PARTY on, counted from its own file, and forgetting empties the plays but keeps the games list", async () => {
   const { createParty } = await import("../party/party.js");
   const dir = await mkdtemp(join(tmpdir(), "p146-privacy-"));

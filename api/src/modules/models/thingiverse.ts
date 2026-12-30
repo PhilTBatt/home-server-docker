@@ -66,6 +66,7 @@ export function createThingiverse(options: ThingiverseOptions): Thingiverse {
   const searches = cached<ModelRead[]>(modelCacheMost, modelCacheMs, now);
   const detailed = cached<ModelDetailsRead>(modelCacheMost, modelCacheMs, now);
   let blockedAt: number | null = null;
+  let forgotten = 0;
   const ask = async <T>(path: string, read: (body: unknown) => T | null): Promise<T> => {
     if (blockedAt !== null && now() - blockedAt < thingiverseBlockedMs) throw new ModelSourceFailed("blocked", thingiverseBlocked);
     let reply: Awaited<ReturnType<typeof askSource>>;
@@ -98,19 +99,22 @@ export function createThingiverse(options: ThingiverseOptions): Thingiverse {
       const key = query.toLowerCase();
       const held = searches.get(key);
       if (held !== null) return held;
+      const before = forgotten;
       const found = await ask(`/search/${encodeURIComponent(query)}/?type=things&sort=relevant&page=1&per_page=${modelResultsMost}`, thingiverseFound);
-      searches.set(key, found);
+      if (before === forgotten) searches.set(key, found);
       options.log?.({ event: "searched", found: found.length });
       return found;
     },
     async details(id) {
       const held = detailed.get(id);
       if (held !== null) return held;
+      const before = forgotten;
       const found = await ask(`/things/${id}`, (body) => thingiverseDetail(body, id));
-      detailed.set(id, found);
+      if (before === forgotten) detailed.set(id, found);
       return found;
     },
     forget() {
+      forgotten += 1;
       searches.clear();
       detailed.clear();
     },

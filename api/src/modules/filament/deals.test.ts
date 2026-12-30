@@ -20,6 +20,13 @@ test("a type is watched only when its spools together are under the low line and
   assert.deepEqual(typeStock([spool("00000001", { pricePence: 1 })], 250)[0].guide, null, "a silly price is no guide");
 });
 
+test("PLA and PLA+ both running low are two searches, and every type said to be watched has one", () => {
+  const spools = [spool("00000001"), spool("00000002", { type: "PLA+", pricePence: 1800 }), spool("00000003", { type: "PETG +", pricePence: 1900 }), spool("00000004", { type: "ABCDEFGHIJKLMNOPQRSTU++", pricePence: 2000 })];
+  assert.deepEqual(filamentSearches(spools, 250).map((one) => [one.id, one.query, one.guidePrice]), [["filament-abcdefghijklmnopqrstu-plus-plus", "1kg ABCDEFGHIJKLMNOPQRSTU++ filament", 20], ["filament-petg-plus", "1kg PETG + filament", 19], ["filament-pla", "1kg PLA filament", 16.5], ["filament-pla-plus", "1kg PLA+ filament", 18]]);
+  assert.equal(typeStock(spools, 250).filter((one) => one.watched).length, 4);
+  assert.ok(filamentFileFits(filamentWantedText(spools, 250)));
+});
+
 test("the file is one the deal watcher's own reader takes, every search switched off, holding only his own words and prices, and it's written even when empty", async () => {
   const dir = await mkdtemp(join(tmpdir(), "filament-deals-"));
   const notes: string[] = [];

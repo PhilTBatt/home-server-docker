@@ -142,6 +142,7 @@ test("a circuit goes up with its parts named as the studio names them, its wires
   assert.equal(partName({ id: "c1", kind: "capacitor", at: [], value: 1e-7 }), "100 nF capacitor");
   assert.equal(listed(["Pico", "Temperature sensor", "Light sensor", "Motion sensor"]), "Pico, temperature sensor, light sensor and motion sensor");
   assert.equal(listed(["Red LED", "Red LED", "330 ohm resistor"]), "2 Red LEDs and 330 ohm resistor");
+  assert.equal(listed(["9 V battery", "9 V battery", "Switch", "Switch", "USB 5 V supply", "USB 5 V supply", "Box", "Box", "Tray", "Tray"]), "2 9 V batteries, 2 Switches, 2 USB 5 V supplies, 2 Boxes and 2 Trays");
   assert.equal(listed(["A", "B", "C", "D", "E", "F", "G"].map((one) => `${one}x`)), "Ax, bx, cx, dx and 3 more kinds");
 });
 

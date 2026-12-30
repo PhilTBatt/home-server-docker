@@ -8,7 +8,6 @@ export type State = { pressed?: readonly string[]; set?: Readonly<Record<string,
 export type Trouble = { part: string; say: string };
 export type Worked = { on: string[]; amps: Readonly<Record<string, number>>; volts: Readonly<Record<string, number>>; at: Readonly<Record<string, number>>; trouble: Trouble | null };
 
-export const mostStates = 60;
 export const picoMostVolts = 5.5;
 export const backFedAmps = 0.05;
 const worstFirst: readonly Part["kind"][] = ["battery", "supply", "pico", "led", "npn", "nmos", "diode", "capacitor", "buzzer", "resistor"];
@@ -65,7 +64,7 @@ export function statesOf(circuit: Circuit): State[] {
     if (turning.includes(part.kind)) states.push({ set: { [part.id]: 0 } }, { set: { [part.id]: 1 } });
   }
   for (const gpio of pins) states.push({ high: [gpio] });
-  return states.slice(0, mostStates);
+  return states;
 }
 
 function given(solved: { amps: Record<string, number> }, id: string): number {

@@ -992,7 +992,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     app.addHook("onClose", async () => clearInterval(partyTimer));
   }
   app.register(partyRoutes, { prefix: "/party", party, spotify: partyClient });
-  const notebookToBrain = features.memoryUpload ? (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) : undefined;
+  const notebookToBrain = features.memoryUpload ? (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date(), undefined, true) : undefined;
   app.register(notebookRoutes, { prefix: "/notebook", notebook, brain: notebookToBrain, guestNow: () => guestNow() });
   const restartsDir = options.restartDir ?? choresDir;
   const restarts = !features.chores || options.chores === undefined ? undefined : (options.restarts ?? createRestarts({

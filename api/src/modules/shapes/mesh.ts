@@ -15,7 +15,7 @@ export function joinedLoops(cuts: readonly number[]): Loop[] {
   const count = cuts.length / 4;
   const keyOf = (x: number, y: number) => Math.round(x * cutsJoined) * 67_108_864 + Math.round(y * cutsJoined);
   const ends = new Map<number, number[]>();
-  for (let at = 0; at < count; at++)
+  for (let at = count - 1; at >= 0; at--)
     for (const side of [0, 2]) {
       const key = keyOf(cuts[at * 4 + side], cuts[at * 4 + side + 1]);
       const held = ends.get(key);
@@ -39,7 +39,9 @@ export function joinedLoops(cuts: readonly number[]): Loop[] {
         break;
       }
       points.push(x, y);
-      const next = ends.get(key)?.find((one) => used[one] === 0);
+      const here = ends.get(key);
+      let next = here?.pop();
+      while (next !== undefined && used[next] === 1) next = here?.pop();
       if (next === undefined) break;
       used[next] = 1;
       const same = keyOf(cuts[next * 4], cuts[next * 4 + 1]) === key;

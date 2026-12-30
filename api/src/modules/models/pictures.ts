@@ -63,10 +63,12 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
     return "failed";
   };
   const asking = new Map<string, Promise<PictureRead>>();
+  let forgotten = 0;
   const nameOf = (key: string) => `${key}.img`;
   const fetched = async (key: string, picture: ModelPicture): Promise<PictureRead> => {
     if (!pictureHosts.includes(picture.host)) return "unknown";
     if (options.resting?.(picture.host) === true) return "failed";
+    const before = forgotten;
     try {
       const body = await options.polite.run(async () => {
         const response = await fetcher(`https://${picture.host}${picture.path}`, { method: "GET", headers: { accept: pictureTypes.join(", "), "user-agent": modelAgent }, redirect: "error", signal: AbortSignal.timeout(modelCallMs) });
@@ -82,7 +84,7 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
         options.log?.({ event: "picture refused", host: picture.host });
         return missed(key);
       }
-      await options.store.put(nameOf(key), body).catch(() => undefined);
+      if (before === forgotten) await options.store.put(nameOf(key), body).catch(() => undefined);
       return { type, body };
     } catch (error) {
       options.log?.({ event: error instanceof PoliteBusy ? "picture busy" : "picture failed", host: picture.host });
@@ -117,11 +119,20 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
       return work;
     },
     async forget() {
+      forgotten += 1;
       known.clear();
       failed.clear();
       const files = await options.store.list();
+      const problems: unknown[] = [];
       let gone = 0;
-      for (const file of files) if (await options.store.remove(file.name).catch(() => false)) gone++;
+      for (const file of files) {
+        try {
+          if (await options.store.remove(file.name)) gone++;
+        } catch (error) {
+          problems.push(error);
+        }
+      }
+      if (problems.length > 0) throw new Error("some of the model pictures couldn't be deleted");
       return gone;
     },
     async kept() {

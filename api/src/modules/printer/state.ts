@@ -263,6 +263,7 @@ export function createPrinterState(): PrinterState {
     if (layer !== null && !(layer === 0 && busy && (held.layer ?? 0) > 0)) held.layer = layer;
     const layers = whole(print.total_layer_num, 0, 100_000);
     if (layers !== null && !(layers === 0 && (busy || is === "PREPARE") && (held.layers ?? 0) > 0)) held.layers = layers;
+    if (was === "PAUSE" && is === "RUNNING" && held.left !== null) held.leftAt = now;
     if (Object.hasOwn(patch, "mc_remaining_time") || held.left === null) {
       const left = whole(print.mc_remaining_time, 0, 100_000);
       if (left !== null && !(left === 0 && busy && (held.percent ?? 0) < 100 && (held.left ?? 0) > 0)) {

@@ -34,13 +34,13 @@ export function createPieceParts(options: { dir: string; library: ModelLibrary; 
       outlines.gone(id);
       if (id === null) await store.forget();
       else await store.remove(id).catch(() => false);
-      await cache.gone(id);
       const open = builds.now();
       if (open !== null && (id === null || open === id)) options.walk().drop();
       for (const one of (await started?.builds()) ?? []) {
         const model = modelOfGuide(one.id);
         if (model !== null && (id === null || model === id)) await started?.finished(one.id);
       }
+      await cache.gone(id);
     },
   };
   return parts;

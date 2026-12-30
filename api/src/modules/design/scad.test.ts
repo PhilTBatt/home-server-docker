@@ -63,13 +63,22 @@ test("a starting design's sizes are read from the numbers set at its top, with a
   assert.deepEqual(paramsFromScad(scad), [
     { name: "board_width", label: "Board width", value: 51, min: 40, max: 80, step: 1, unit: "mm" },
     { name: "wall", label: "Wall", value: 1.6, min: 0.4, max: 6.4, step: 0.1, unit: "mm" },
-    { name: "lid_angle", label: "Lid angle", value: 15, min: 3.8, max: 60, step: 1, unit: "deg" },
+    { name: "lid_angle", label: "Lid angle", value: 15, min: 4, max: 60, step: 1, unit: "deg" },
     { name: "vent_count", label: "How many vents", value: 4, min: 1, max: 16, step: 1, unit: "" },
   ]);
   const read = readDesign({ title: "Board case", scad, params: paramsFromScad(scad) });
   assert.ok("design" in read);
   assert.deepEqual(paramsFromScad("cube(1);"), []);
   assert.equal(paramsFromScad(Array.from({ length: 30 }, (_, index) => `size_${index} = ${index + 1};`).join("\n")).length, mostParams);
+});
+
+test("a starting design's own size is always one its slider can land on", () => {
+  const scad = [...[1, 2, 3, 6, 10, 15, 50, 1.6, 0.25, -10, 0.125].map((value, index) => `size_${index} = ${value};`), "gap = 5; // Gap [2.5:10]"].join("\n");
+  const params = paramsFromScad(scad);
+  assert.equal(params.length, 12);
+  for (const { name, value, min, step } of params) assert.ok(Math.abs((value - min) / step - Math.round((value - min) / step)) < 1e-6, `${name}: ${value} from ${min} by ${step}`);
+  assert.deepEqual(paramsFromScad("holes = 6;").map(({ min, max, step }) => [min, max, step]), [[2, 24, 1]]);
+  assert.deepEqual(paramsFromScad("clearance = 0.25;").map(({ min, max, step }) => [min, max, step]), [[0.1, 1, 0.01]]);
 });
 
 test("a remix keeps the original's licence rules: no-derivatives and closed licences are never shared, share-alike carries on, non-commercial is personal", () => {

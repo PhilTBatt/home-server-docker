@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
-import { frameIdPattern, type LastFrames } from "./frames.js";
+import { frameFileOf, frameIdPattern, type LastFrames } from "./frames.js";
 import { mostName, mostType, printName, type PrinterView } from "./state.js";
 import { shownFaults, stopped } from "./view.js";
 
@@ -200,13 +200,17 @@ export function createPrintHistory(options: HistoryOptions): Prints {
     }
   }
 
+  async function write(next: HistoryFile): Promise<void> {
+    await mkdir(options.dir, { recursive: true, mode: 0o700 });
+    await save(file, `${JSON.stringify(next)}\n`);
+  }
+
   async function persist(): Promise<void> {
     if (bad) return;
     const dropped = prints.length > most ? prints.slice(most) : [];
     prints = prints.slice(0, most);
     try {
-      await mkdir(options.dir, { recursive: true, mode: 0o700 });
-      await save(file, `${JSON.stringify({ v: 1, minutes, prints } satisfies HistoryFile)}\n`);
+      await write({ v: 1, minutes, prints });
     } catch {
       options.log?.("not kept");
     }
@@ -361,15 +365,18 @@ export function createPrintHistory(options: HistoryOptions): Prints {
     damaged: () => bad,
     forget: () =>
       inTurn(async () => {
+        const gone = new Set(prints.filter((one) => one !== running));
+        const left = prints.filter((one) => !gone.has(one));
+        if (left.length === 0) await rm(file, { force: true });
+        else await write({ v: 1, minutes: 0, prints: left });
         bad = false;
-        const keep = running;
-        for (const one of prints) if (one !== keep) await options.frames.remove(one.id).catch(() => false);
-        prints = keep === null ? [] : [keep];
+        prints = prints.filter((one) => !gone.has(one));
         minutes = 0;
         ended = null;
         news = [];
-        if (keep === null) await rm(file, { force: true });
-        else await persist();
+        const problems: unknown[] = [];
+        for (const id of await options.frames.ids()) if (!prints.some((one) => one.id === id)) await options.frames.store.remove(frameFileOf(id)).catch((error: unknown) => problems.push(error));
+        if (problems.length > 0) throw new Error("some of the past prints' pictures couldn't be deleted");
       }),
   };
 }

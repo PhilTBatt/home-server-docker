@@ -154,6 +154,17 @@ test("sending to the brain writes one note through the inbox's own rules, once, 
   assert.equal((await failing.app.inject({ method: "GET", url: "/notebook" })).json().entries[0].sentAt, null, "not marked sent, so it can be tried again");
 });
 
+test("Send pressed twice at once puts one note in the inbox, and one that failed can be sent again", async () => {
+  const { app, inbox } = await build();
+  const entry = (await app.inject({ method: "POST", url: "/notebook", payload: { kind: "print", title: "Cable clip", notes: "" } })).json().entry;
+  const taps = await Promise.all([1, 2, 3].map(() => app.inject({ method: "POST", url: `/notebook/${entry.id}/brain` })));
+  assert.deepEqual(taps.map((reply) => reply.statusCode).sort(), [201, 409, 409]);
+  assert.deepEqual(await readdir(inbox), ["2026-11-30-lab-notebook-cable-clip.md"]);
+  const failing = await build({ brain: "fails" });
+  const unsent = (await failing.app.inject({ method: "POST", url: "/notebook", payload: { kind: "print", title: "Cable clip", notes: "" } })).json().entry;
+  for (const _ of [1, 2]) assert.deepEqual((await failing.app.inject({ method: "POST", url: `/notebook/${unsent.id}/brain` })).json(), brainNotSaved);
+});
+
 test("nothing here deletes: an entry and its photos go only through the Log's routes, which take the phone's own page alone", async () => {
   const { app } = await build();
   const entry = (await app.inject({ method: "POST", url: "/notebook", payload: { kind: "board", title: "x", notes: "" } })).json().entry;

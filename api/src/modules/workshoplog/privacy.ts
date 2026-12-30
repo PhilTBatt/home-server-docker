@@ -7,7 +7,7 @@ export function workshopLogStore(log: WorkshopLog, marks: Pick<LogMarks, "forget
     id: "workshop-log",
     title: "Your workshop log",
     holds: "Each print and board you build: the filament, settings, time, how it ended, the model, your tag, notes and photos, whether it worked, when it went to the brain; and whether what you logged by hand (the lab notebook) worked",
-    kept: `Until you forget it or delete an entry, at most ${mostEntries} entries with up to ${mostEntryPhotos} photos each, the oldest entry going first`,
+    kept: `Until you forget it or delete an entry, at most ${mostEntries} entries with up to ${mostEntryPhotos} photos each, the oldest entry going first. Forgetting it keeps whether your hand-logged ones worked`,
     place: "disk",
     async count() {
       const held = await log.kept().catch(() => null);

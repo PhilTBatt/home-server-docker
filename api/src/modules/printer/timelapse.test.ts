@@ -134,3 +134,14 @@ test("tidying drops the timelapse of any print the hub no longer has, forgetting
   assert.deepEqual([await lapses.frames(second), (await lapses.kept()).items], [[], 0]);
   assert.equal(await lapses.layer(second, 3, 3, fresh()), "kept", "a print that's still running starts keeping again");
 });
+
+test("a timelapse picture that won't delete is said, never counted as gone, and goes when it's tidied again", async () => {
+  const { lapses, fresh, files } = await made();
+  for (const id of [first, second]) for (const layer of [1, 2]) await lapses.layer(id, layer, 2, fresh(100));
+  const { remove } = lapses.store;
+  lapses.store.remove = (name) => (name === lapseFileOf(first, 1) ? Promise.reject(Object.assign(new Error("not allowed"), { code: "EACCES" })) : remove(name));
+  await assert.rejects(lapses.tidy(new Set()), /couldn't be deleted/);
+  assert.deepEqual([await files(), await lapses.frames(first), await lapses.frames(second)], [[lapseFileOf(first, 1)], [1], []]);
+  lapses.store.remove = remove;
+  assert.deepEqual([await lapses.tidy(new Set()), await files()], [[first], []]);
+});
