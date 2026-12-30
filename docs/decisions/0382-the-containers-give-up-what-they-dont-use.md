@@ -25,4 +25,4 @@ The case against: the gain is what an attacker can do next, not whether they get
 ## Consequences
 - New code in the hub or the MCP server that writes outside its mounted folders fails with `EROFS`. Write under a mounted folder, or add a small `tmpfs` in the same patch.
 - A new folder Jarvis writes in needs its own mount, and its name in `host/jarvis.sh`, which makes them.
-- Uptime Kuma keeps the power its ping monitors use. Beszel's agent stays as it was (record 0088).
+- Uptime Kuma kept the power its ping monitors use at first. Since the security check of 29 December it gives that up too: with it, somebody who had got into Kuma could have answered for the hub on Docker's shared network and read what Caddy and the hub say to each other. Its `command` takes the mark off its `ping` program, which then works without the power (tried on the pinned image). Beszel's agent stays as it was (record 0088).
