@@ -1,5 +1,5 @@
 import { mainPath, mainSolid } from "./handles.js";
-import { envOf, evalNum, freeId, freeName, type Axis, type Colour, type Design, type Gear, type Joint, type Link, type Num, type Op, type Part, type Phase, type Rack, type Shape } from "./model.js";
+import { envOf, evalNum, freeId, freeName, type Axis, type Colour, type Design, type Ends, type Gear, type Joint, type Link, type Num, type Op, type Part, type Phase, type Rack, type Shape } from "./model.js";
 import { backlashOf } from "./outlines.js";
 import type { V3 } from "./pose.js";
 import type { Box3 } from "./snap.js";
@@ -144,6 +144,10 @@ export function assemblyDesign(base: Design, made: Assembly): Design {
   return { ...base, parts: made.parts, joints: made.joints, links: made.links, drive: made.drive, back: made.back, ends: made.ends ?? "runs" };
 }
 
+export function endsOps(design: Design, ends: Ends = "runs"): Op[] {
+  return design.drive.length > 0 || design.ends === ends ? [] : [{ op: "ends", ends }];
+}
+
 export function assemblyOps(design: Design, made: Assembly, shift: V3): Op[] {
   const renamed = new Map<string, string>();
   let scratch = design;
@@ -170,8 +174,7 @@ export function assemblyOps(design: Design, made: Assembly, shift: V3): Op[] {
     if (link.kind === "ratio") ops.push({ op: "link", link: { ...link, from: renamed.get(link.from) ?? link.from, to: renamed.get(link.to) ?? link.to, frame: link.frame === null ? null : (renamed.get(link.frame) ?? link.frame) } });
     else ops.push({ op: "link", link: { kind: "rod", from: { part: renamed.get(link.from.part) ?? link.from.part, at: moved(link.from.at) }, to: { part: renamed.get(link.to.part) ?? link.to.part, at: moved(link.to.at) }, solve: renamed.get(link.solve) ?? link.solve, rod: link.rod === null ? null : (renamed.get(link.rod) ?? link.rod) } });
   }
-  if (design.drive.length === 0 && made.ends === "stops") ops.push({ op: "ends", ends: "stops" });
-  if (design.drive.length === 0 && made.drive.length > 0) ops.push({ op: "drive", drive: made.drive.map((phase) => ({ ...phase, joint: renamed.get(phase.joint) ?? phase.joint })), back: made.back });
+  if (design.drive.length === 0 && made.drive.length > 0) ops.push(...endsOps(design, made.ends), { op: "drive", drive: made.drive.map((phase) => ({ ...phase, joint: renamed.get(phase.joint) ?? phase.joint })), back: made.back });
   return ops;
 }
 
@@ -269,7 +272,7 @@ export function meshOps(design: Design, moverId: string, otherId: string): { ops
     if (jointB.kind !== "turn" || jointB.axis !== "z" || jointA.axis !== "z") return { problem: "One of them already moves another way: take that joint away first, then mesh them." };
     const free = apartFrom(at, centreA) ? letGoOps(design, mover, other, jointB.id) : { design, ops: [] };
     ops.push(...free.ops, ...ratioOps(free.design, jointB.id, jointA.id, -zB / zA));
-    if (design.drive.length === 0) ops.push({ op: "drive", drive: [{ joint: jointB.id, by: "motor", from: 0, to: 720, rpm: 30 }], back: false });
+    if (design.drive.length === 0) ops.push(...endsOps(design), { op: "drive", drive: [{ joint: jointB.id, by: "motor", from: 0, to: 720, rpm: 30 }], back: false });
     const times = zB / zA;
     return { ops, say: `Meshed: ${apart} mm between centres. For each turn of ${other.name}, ${mover.name} turns ${times === 1 ? "once" : times === 2 ? "twice" : `${Number(times.toFixed(2))} times`} the other way. Press Run.` };
   }
@@ -309,7 +312,7 @@ export function meshOps(design: Design, moverId: string, otherId: string): { ops
   const ends = [turnFor(jointB.min, -sign * Infinity), turnFor(jointB.max, sign * Infinity)];
   const from = Math.max(-90, Math.ceil(Math.min(...ends)));
   const to = Math.min(90, Math.floor(Math.max(...ends)));
-  if (design.drive.length === 0) ops.push({ op: "drive", drive: [{ joint: jointA.id, by: "hand", from, to, rpm: 20 }], back: true });
+  if (design.drive.length === 0) ops.push(...endsOps(design), { op: "drive", drive: [{ joint: jointA.id, by: "hand", from, to, rpm: 20 }], back: true });
   return { ops, say: `Meshed: each turn of ${mover.name} slides ${other.name} ${Number((Math.PI * mA * zA).toFixed(1))} mm. Press Run.` };
 }
 
@@ -323,7 +326,7 @@ export function jointOps(design: Design, partId: string, kind: "turn" | "slide",
   const joint = j(id, partId, on, kind, centre, axis, kind === "slide" ? { min: -20, max: 20 } : {});
   const other = old !== undefined && old.kind !== kind;
   const ops: Op[] = [...(other ? [{ op: "unjoint", id } as const] : []), { op: "joint", joint }];
-  if (design.drive.every((phase) => other && phase.joint === id)) ops.push({ op: "drive", drive: [{ joint: id, by: "hand", from: kind === "slide" ? -20 : 0, to: kind === "slide" ? 20 : 360, rpm: 20 }], back: kind === "slide" });
+  if (design.drive.every((phase) => other && phase.joint === id)) ops.push(...endsOps({ ...design, drive: [] }), { op: "drive", drive: [{ joint: id, by: "hand", from: kind === "slide" ? -20 : 0, to: kind === "slide" ? 20 : 360, rpm: 20 }], back: kind === "slide" });
   const onName = on === null ? "the bed" : (design.parts.find((one) => one.id === on)?.name ?? on);
   return { ops, say: `${part.name} now ${kind === "turn" ? `turns about ${axis}` : `slides along ${axis}`} on ${onName}. Press Run.` };
 }

@@ -142,3 +142,14 @@ test("parts not fitted wait on the bench, beside the case or below it on a phone
     assert.ok(inside(drawn.world, drawn.bench));
   }
 });
+
+test("the SATA ports are one block at the bottom of the board's edge, 10 mm apart and 8 mm high, with port 1 lowest", () => {
+  for (const size of sizes) {
+    const drawn = layout.layoutOf(caseWith({ size, sata: 4 }));
+    const ports = drawn.sockets.filter((/** @type {any} */ socket) => /\.sata-\d+$/.test(socket.id)).map((/** @type {any} */ socket) => socket.box);
+    assert.equal(ports.length, 4);
+    assert.equal(ports[0].y - drawn.board.box.y, layout.boardSizes[size].height - 28, size);
+    assert.deepEqual(ports.slice(1).map((/** @type {any} */ box, /** @type {number} */ at) => Math.round((ports[at].y - box.y) * 100) / 100), [10, 10, 10], size);
+    assert.ok(ports.every((/** @type {any} */ box) => box.height === 8), size);
+  }
+});

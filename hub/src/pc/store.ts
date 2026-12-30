@@ -324,7 +324,7 @@ export function addCase(state: StudioState, draft: Draft): StudioState {
   const swapped = swapOps(state.build, old.id, draft, null);
   if ("problem" in swapped) return refuse(state, swapped.problem);
   const after = applied(state, swapped.ops, { hand: null, cables: false, cable: null, selected: null }, () => ({ what: "part", id: swapped.id }));
-  return swapped.left.length === 0 || after.say !== null ? after : { ...after, say: `${swapped.left.join(", ")} didn't fit the new case, so ${swapped.left.length === 1 ? "it's" : "they're"} on the bench` };
+  return swapped.left.length === 0 || after.say !== null ? after : { ...after, say: `${swapped.left.map((id) => after.build.parts.find((part) => part.id === id)?.name ?? id).join(", ")} didn't fit the new case, so ${swapped.left.length === 1 ? "it's" : "they're"} on the bench` };
 }
 
 export function select(state: StudioState, selected: Selection | null): StudioState {

@@ -38,6 +38,7 @@ export function createRobot3d(): Robot3d {
 
   const group = new Group();
   const body = new Group();
+  body.rotation.order = "YXZ";
   const shadow = new Mesh(keep(new PlaneGeometry(1, 1)), keep(new ShaderMaterial({ uniforms: {}, vertexShader: blobVertex, fragmentShader: blobFragment, transparent: true, depthWrite: false })));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.011;

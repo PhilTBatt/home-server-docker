@@ -527,3 +527,32 @@ test("back goes to where he came from", () => {
   assert.deepEqual(replaced, [[{ app: true, from: "studio" }, "/benchcam.html#circuit=0a1b2c3d"], [{ app: true }, "/benchcam.html#circuit=0a1b2c3d"]]);
   assert.deepEqual([{ app: true, from: "studio" }, { app: true }, null, "studio"].map(E.cameFromStudio), [true, false, false, false]);
 });
+
+test("a printed model's drawing that finishes loading after Stop is let go, and one build's drawing is never held against another's", async () => {
+  /** @type {any[]} */
+  const drawn = [];
+  /** @type {((show: any) => void)[]} */
+  const loading = [];
+  const showOf = (/** @type {string} */ id) => ({ beside: async () => (drawn.push(id), { size: 10 }), close: () => drawn.push(`closed ${id}`) });
+  const pieces = { open: (/** @type {string} */ id) => new Promise((done) => loading.push(() => done(showOf(id)))), write: async () => null, send: async () => ({ status: 202, words: "" }) };
+  const piece = { ...step, id: "p2", step: 2, kind: "piece", mark: null, board: null };
+  const opened = (/** @type {string} */ id) => ({ status: 200, json: { open: { guide: `model-${id}`, title: id, step: 2, of: 3, kind: "piece", board: null }, builds: [] } });
+  const { bench, seen, answers } = rig({ pieces, answers: { "GET /api/guides": opened("lamp"), "POST /api/benchcam/seen": { status: 200, json: { ...reply, step: piece, circuit: null } } } });
+  await started({ bench, seen });
+  bench.look("piece");
+  await rest();
+  bench.stop();
+  loading.shift()?.(null);
+  await rest();
+  assert.deepEqual(drawn, ["closed lamp"]);
+  bench.start();
+  await rest();
+  bench.look("piece");
+  await rest();
+  loading.shift()?.(null);
+  await rest();
+  assert.deepEqual(drawn, ["closed lamp", "lamp"]);
+  answers["GET /api/guides"] = opened("vase");
+  await bench.begin(null);
+  assert.deepEqual(drawn, ["closed lamp", "lamp", "closed lamp"]);
+});

@@ -95,6 +95,13 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
     scene.current?.draw(sceneOf(room, layout, { picked, guest }));
   }, [room, layout, picked, guest]);
 
+  const lifted = (id: number) => {
+    const now = hold.current;
+    now.pointers.delete(id);
+    const [left] = now.pointers.size === 1 ? [...now.pointers.values()] : [];
+    if (left !== undefined) [now.x, now.y] = [left.x, left.y];
+  };
+
   const spreadOf = (pointers: Map<number, { x: number; y: number }>) => {
     const [a, b] = [...pointers.values()];
     return a === undefined || b === undefined ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
@@ -153,13 +160,13 @@ function Stage({ room, layout, picked, guest, onPick, onMove, onMoved }: { room:
         }}
         onPointerUp={(event) => {
           const now = hold.current;
-          now.pointers.delete(event.pointerId);
+          lifted(event.pointerId);
           if (now.pointers.size > 0) return;
           if (!now.moved) onPick(scene.current?.pick(event.clientX, event.clientY) ?? null);
           putDown();
         }}
         onPointerCancel={(event) => {
-          hold.current.pointers.delete(event.pointerId);
+          lifted(event.pointerId);
           putDown();
         }}
         onWheel={(event) => {

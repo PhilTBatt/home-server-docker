@@ -1585,6 +1585,50 @@ test("a model that couldn't be fetched is said to be that, not one with no shape
   assert.deepEqual([classed("rb-said")[0].textContent, classed("rb-pick")[0].disabled], ["That model couldn't be fetched from the hub. Tap it to try again.", false]);
 });
 
+test("a model still being measured when its sheet is closed isn't put on the robot afterwards", async () => {
+  const on = server();
+  on.open = on.put("Wheels", wheels);
+  on.hub.models = async () => ({ ok: true, value: [{ id: "gear", title: "Gear", type: "stl" }] });
+  await page(on);
+  const parts = () => JSON.parse(all((one) => one.localName === "canvas")[0].dataset.parts).length;
+  const canvas = all((one) => one.localName === "canvas")[0];
+  const stl = new Uint8Array(84 + 4 * 50);
+  const view = new DataView(stl.buffer);
+  view.setUint32(80, 4, true);
+  const corners = [[0, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 20]];
+  [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].forEach((face, at) => face.forEach((corner, k) => corners[corner].forEach((value, axis) => view.setFloat32(84 + at * 50 + 12 + k * 12 + axis * 4, value, true))));
+  const real = globalThis.fetch;
+  /** @type {(value: any) => void} */
+  let answer = () => undefined;
+  const picked = async () => {
+    const [, x, y] = JSON.parse(canvas.dataset.parts).find((/** @type {any[]} */ one) => one[0] === "body");
+    for (let near = 0; near < 60 && button("Add a model from the library") === undefined; near += 4) {
+      for (const type of ["pointerdown", "pointerup"]) for (const one of canvas.heard.get(type)) one({ pointerId: 1, isPrimary: true, clientX: x + near, clientY: y + near / 2, timeStamp: 1 });
+      await go(40);
+    }
+    await tap(button("Add a model from the library"));
+    await go(40);
+    globalThis.fetch = /** @type {any} */ (() => new Promise((resolve) => (answer = resolve)));
+    await tap(classed("rb-pick")[0]);
+  };
+  const good = () => answer({ ok: true, status: 200, headers: new Headers(), arrayBuffer: async () => stl.buffer });
+  const before = parts();
+  try {
+    await picked();
+    await tap(button("Close"));
+    good();
+    await go(80);
+    assert.equal(parts(), before);
+    globalThis.fetch = real;
+    await picked();
+    good();
+    await go(80);
+    assert.equal(parts(), before + 1, "and one that's waited for is");
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("while the TV has the robot from before a change, the sheet says so beside the button that starts it again", async () => {
   const on = server();
   on.open = on.put("Wheels", wheels);

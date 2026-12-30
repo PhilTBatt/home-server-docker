@@ -93,6 +93,15 @@ test("everything it can bump into is drawn where the map says it is", async () =
     const robot = lib.createRobot3d();
     robot.pose({ x: 500, y: 300, turn: 90, nod: 0, tipped: false, wheels: "three", shares: [1, 1, 1], ear: 30 }, 100, made.light);
     assert.deepEqual([robot.group.position.x, robot.group.position.z], [0.5, -0.3]);
+    const nose = (/** @type {number} */ turn) => {
+      robot.pose({ x: 0, y: 0, turn, nod: 20, tipped: false, wheels: "three", shares: [0, 0, 0], ear: 0 }, 0, made.light);
+      const body = robot.group.children[1];
+      const [ahead, side] = [body.position.clone().set(0, 0, -1), body.position.clone().set(1, 0, 0)].map((one) => one.applyEuler(body.rotation));
+      return [ahead.y, side.y];
+    };
+    const [dip] = nose(0);
+    assert.ok(Math.abs(dip) > 0.1);
+    for (const turn of [90, 180, 270]) assert.ok(Math.abs(nose(turn)[0] - dip) < 1e-6 && Math.abs(nose(turn)[1]) < 1e-6, `a nod is its nose going up or down whichever way it faces, not a lean: ${turn}`);
     robot.free();
     made.free();
   } finally {

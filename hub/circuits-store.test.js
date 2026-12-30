@@ -229,6 +229,9 @@ test("a starter opened without a change is not dirty, so nothing saves until its
 test("names follow the hub's rule, free names count up, and code is cleaned the way the model wants it", () => {
   assert.deepEqual([store.readName("  Example  blink "), store.readName(""), store.readName("<b>"), store.readName("x".repeat(41))], ["Example blink", null, null, null]);
   assert.deepEqual([store.freeName("One LED", ["One LED", "One LED 2"]), store.newName(["Circuit 1", "Circuit 3"])], ["One LED 3", "Circuit 2"]);
+  const long = `${"x".repeat(37)} yz`;
+  const numbered = store.freeName(long, [long]);
+  assert.deepEqual([numbered, store.readName(numbered)], [`${"x".repeat(37)} 2`, numbered], "a long name cut at a space is still one the page can read back");
   const cleaned = store.cleanCode("a = 1\r\nb​ = 2\rc\t= 3\u0007");
   assert.equal(cleaned, "a = 1\nb = 2\nc\t= 3");
   assert.ok(!("problem" in model.readCircuit({ ...model.emptyCircuit(), code: cleaned })));

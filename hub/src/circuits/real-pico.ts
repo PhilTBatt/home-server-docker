@@ -255,7 +255,10 @@ export function createRealLink(ask: Ask, keep: RealKeep, hidden: () => boolean =
       await look();
       asking = false;
       const there = live(seen) || (known !== null && seen.kind === "there" && seen.run !== null && seen.run.id !== known.run);
-      if (!done.ok && !blocked(seen) && !(done.lost === true && there)) refused = done.words;
+      if (!done.ok && !(done.lost === true && there)) {
+        forget();
+        if (!blocked(seen)) refused = done.words;
+      }
       tell();
     },
     async stop() {

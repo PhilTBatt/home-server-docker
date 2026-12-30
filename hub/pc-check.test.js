@@ -219,6 +219,9 @@ const cases = [
   ["display", "no", (value) => void (drop(value, "gpu1"), facts(value, "cpu1").graphics = true, facts(value, "board1").video = false), "The board (board1) has no video outputs and there's no graphics card in a slot, so nothing would show on the monitor.", null],
   ["display", "fits", (value) => void (drop(value, "gpu1"), facts(value, "cpu1").graphics = true), "The CPU's built-in graphics give the picture through the board's video output.", null],
   ["display", "unknown", (value) => void (drop(value, "gpu1"), facts(value, "cpu1").graphics = null), "Whether anything would show on the monitor can't be told yet.", "whether the CPU has built-in graphics, on its maker's spec page"],
+  ["display", "unknown", (value) => void (drop(value, "gpu1"), drop(value, "board1"), value.plugs = [], value.parts.forEach((/** @type {any} */ one) => void (one.at = null)), facts(value, "cpu1").graphics = true), "The CPU has built-in graphics, but there's no board yet to give them a video output.", "whether the board you choose has a video output, on its maker's spec page"],
+  ["display", "no", (value) => void (facts(value, "gpu1").outputs = 0), "The graphics card has no video outputs.", null],
+  ["display", "unknown", (value) => void (value.plugs[0].to = "board1.video", facts(value, "cpu1").graphics = true, facts(value, "gpu1").outputs = 0), "The monitor is plugged into the board with a graphics card fitted: the CPU's graphics give a picture there only if the BIOS is set to start from them, and gpu1 has no video outputs to use instead.", "the board's BIOS setting for which graphics start first (MSI: Initiate Graphics Adapter set to IGD; ASUS: iGPU Multi-Monitor), in its manual"],
 ];
 
 for (const [rule, result, change, say, lookUp] of cases) {

@@ -375,8 +375,10 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
     const best = live.current.lit.find((one) => one.ok && one.best);
     const focus = best === undefined ? null : (targets.find((one) => one.id === best.id)?.box ?? null);
     if (targets.length > 0) aim(targets.map((one) => one.box), focus);
-    setFocusAt(null);
   }, [handKey, cableKey]);
+
+  const spotKey = spots.map((one) => one.id).join(" ");
+  useEffect(() => setFocusAt(null), [handKey, cableKey, spotKey]);
 
   useEffect(() => {
     if (show === null || show.ids.length === 0) return;
@@ -538,7 +540,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
       const space = size.current;
       if (on.x < 0 || on.y < 0 || on.x + on.width > space.width || on.y + on.height > space.height) aim([spot.box], spot.box);
     } else if (event.key === "Enter" || event.key === " ") {
-      if (focusAt === null || list[focusAt] === undefined) return;
+      if (event.target !== event.currentTarget || focusAt === null || list[focusAt] === undefined) return;
       event.preventDefault();
       live.current.edit?.tap((list[focusAt] as Spot).tap);
     } else if (event.key === "+" || event.key === "=") settle(clamped(zoomAbout(view.current, { x: size.current.width / 2, y: size.current.height / 2 }, 1.25, live.current.layout.world, size.current)));

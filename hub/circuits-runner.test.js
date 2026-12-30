@@ -769,6 +769,17 @@ test("a switch says which leg it's passing to as the board looks, whichever way 
   }
 });
 
+test("a switch's volts are the ones across the contact its current goes through, not across its gap", () => {
+  for (const set of [0, 1]) {
+    const [on, off] = set === 1 ? ["a12", "a10"] : ["a10", "a12"];
+    const circuit = /** @type {any} */ ({ v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp3", "tn3"], value: 9 }, { id: "sw1", kind: "switch", at: ["c10", "c11", "c12"], set }, { id: "r1", kind: "resistor", at: [on, "tn20"], value: 1000 }], wires: [{ id: "w1", from: "tp11", to: "a11", colour: "red" }, { id: "w2", from: "tn13", to: off, colour: "black" }], code: "" });
+    const switched = part(runner.createRunner(circuit).tick(0.01), "sw1");
+    assert.ok(switched.amps > 0.008);
+    assert.ok(switched.volts > 0 && switched.volts < 0.01, `${switched.volts} V at ${set}`);
+    near(switched.volts * switched.amps, switched.watts, 1e-6, "volts times amps is the watts");
+  }
+});
+
 test("a motor spins up and a buzzer sounds", () => {
   const circuit = made([battery(6), { op: "add", kind: "motor", at: ["tp5", "tn5"] }, { op: "add", kind: "buzzer", at: ["tp10", "tn10"] }]);
   const running = runner.createRunner(circuit);

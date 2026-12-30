@@ -1134,6 +1134,8 @@ test("two parts at one address on the same two wires are both told, and a differ
     draft.wires.push({ id: "w7", from: "e40", to: "bp40", colour: "red" }, { id: "w8", from: "e41", to: "bn41", colour: "black" }, { id: "w9", from: "c32", to: "c42", colour: "blue" }, { id: "w10", from: "c33", to: "c43", colour: "yellow" });
   });
   assert.match(noted(sensors, "bme1").words.join(" "), /Wire one's ADDR pin to GND to move it to 0x76\./);
+  const low = changed(sensors, (draft) => void draft.wires.push({ id: "w11", from: "e44", to: "bn44", colour: "black" }, { id: "w12", from: "e34", to: "bn34", colour: "black" }));
+  assert.match(noted(low, "bme1").words.join(" "), /both answer to 0x76 on the same two wires, so neither can be read\. Take the wire off one's ADDR pin to move it to 0x77\.$/);
   const apart = changed(sensors, (draft) => void draft.wires.push({ id: "w11", from: "e44", to: "bn44", colour: "black" }));
   assert.deepEqual(noted(apart, "bme1").words, []);
   assert.deepEqual(noted(apart, "bme2").words, []);

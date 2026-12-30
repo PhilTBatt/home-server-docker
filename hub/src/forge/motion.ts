@@ -233,9 +233,10 @@ export function ratioWords(design: Design): string[] {
     if (from.joint === undefined || to.joint === undefined) continue;
     const ratio = n(link.ratio);
     if (from.joint.kind === "turn" && to.joint.kind === "turn") {
-      const speed = rpm !== null && driven?.joint === link.from && driven.by === "motor" ? ` At ${Number(rpm.toFixed(1))} turns a minute, ${to.name} does ${Number(Math.abs(rpm * ratio).toFixed(1))}.` : "";
       const carried = link.frame === null ? "" : `, measured from ${partOf(link.frame).name}`;
-      out.push(`For each turn of ${from.name}, ${to.name} turns ${times(Math.abs(ratio))}${ratio < 0 ? " the other way" : " the same way"}${carried}.${speed}`);
+      const rate = link.frame === null ? ratio : (linked({ ...design, links: design.links.filter((one) => one.kind === "ratio") }, { [link.from]: 1 }, new Set([link.from])).values[link.to] ?? 0);
+      const speed = rpm !== null && driven?.joint === link.from && driven.by === "motor" ? ` At ${Number(rpm.toFixed(1))} turns a minute, ${to.name} does ${Number(Math.abs(rpm * rate).toFixed(1))}${carried}.` : "";
+      out.push(`For each turn of ${from.name}, ${to.name} turns ${times(Math.abs(ratio))}${ratio < 0 ? " the other way" : " the same way"}${carried === "" ? "" : `, both${carried.slice(1)}`}.${speed}`);
     } else if (from.joint.kind === "turn" && to.joint.kind === "slide") out.push(`Each turn of ${from.name} moves ${to.name} ${Number(Math.abs(ratio * 360).toFixed(1))} mm.`);
     else if (from.joint.kind === "slide" && to.joint.kind === "turn") out.push(`Each millimetre ${from.name} moves turns ${to.name} ${Number(Math.abs(ratio).toFixed(1))} degrees.`);
   }

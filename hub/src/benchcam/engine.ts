@@ -140,7 +140,11 @@ export function createBench(deps: BenchDeps) {
     const told = (sent: { status: number; words: string }): void => {
       if (run === mine) dispatch({ on: "looked", now: deps.now(), ok: sent.status >= 200 && sent.status <= 299, words: sent.words, cannot: null });
     };
-    pieces ??= await deps.pieces.open(model).catch(() => null);
+    if (pieces === null) {
+      const made = await deps.pieces.open(model).catch(() => null);
+      if (run !== mine || pieces !== null || modelOf(guide) !== model) made?.close();
+      else pieces = made;
+    }
     const photo = run === mine ? await deps.picture().catch(() => null) : null;
     if (pieces === null || photo === null) {
       photo?.close();
@@ -342,6 +346,10 @@ export function createBench(deps: BenchDeps) {
       const cant = deps.cant();
       eye = opening.eye.kind === "there" && cant !== "" ? { kind: "cannot", words: cant } : opening.eye;
       mode = opening.mode;
+      if (guide !== opening.guide) {
+        pieces?.close();
+        pieces = null;
+      }
       guide = opening.guide;
       builds = opening.builds;
       aside = opening.aside ?? "";

@@ -463,3 +463,100 @@ test("an amount typed and not saved is still there after a look at another tab, 
   assert.equal(named(root), "Second");
   assert.deepEqual(boxes().slice(0, 2).map((/** @type {Thing} */ one) => one.attributes.value), ["", ""], "what was typed for one build is never in another");
 });
+
+test("a part described by hand takes a socket however it's written, and a length that isn't a number is said, not thrown, with no name typed", () => {
+  const cooler = (/** @type {string} */ sockets) => lib.draftFacts("cooler", { sockets }, "");
+  assert.deepEqual(cooler("AM4, LGA 1700, lga1200 str5").facts.sockets, ["AM4", "LGA1700", "LGA1200", "sTR5"]);
+  for (const [typed, meant] of [["sTR5", "sTR5"], ["strx4", "sTRX4"], ["sWRX8", "sWRX8"], ["lga 1700", "LGA1700"], ["am5", "AM5"]]) assert.equal(lib.draftFacts("cpu", { socket: typed }, "").facts.socket, meant);
+  assert.match(lib.draftFacts("cpu", { socket: "round" }, "").problem, /has to be a socket like/);
+  assert.match(lib.draftFacts("cooler", { heightMm: "165mm" }, "").problem, /has to be/);
+  assert.match(lib.draftFacts("gpu", { lengthMm: "30,5" }, "").problem, /has to be/);
+  assert.equal(lib.draftFacts("cooler", { heightMm: "165" }, "").name, lib.draftFacts("cooler", { heightMm: "165" }, "  ").name);
+  assert.equal(lib.draftFacts("cooler", { heightMm: "165" }, "My cooler").name, "My cooler");
+  assert.match(lib.draftFacts("cooler", {}, "!").problem, /^A name is/);
+});
+
+test("on a keyboard the ring goes once what was in the hand is placed, and Enter on Fit is left to Fit", async (t) => {
+  const root = new Thing("main");
+  t.after(() => lib.render(null, root));
+  const card = gaming.build.parts.find((/** @type {any} */ one) => one.kind === "gpu");
+  /** @type {any[]} */
+  const taps = [];
+  const edit = { tap: (/** @type {any} */ one) => void taps.push(one) };
+  const show = async (/** @type {any} */ hand) => {
+    lib.render(lib.h(lib.BenchView, { build: gaming.build, edit: { ...edit, state: { ...lib.initialState(gaming.build), hand } } }), root);
+    await wait(30);
+  };
+  const bench = () => /** @type {Thing} */ (root.find(classed("pc-bench")));
+  const ring = () => root.find(classed("pc-key-ring")) !== null;
+  await show({ what: "move", id: card.id });
+  bench().fire("keydown", { key: "ArrowRight" });
+  await wait(20);
+  assert.equal(ring(), true);
+  bench().fire("keydown", { key: "Enter", target: root.find(classed("pc-fit")) });
+  assert.deepEqual(taps, [], "Enter on the Fit button places nothing");
+  bench().fire("keydown", { key: "Enter" });
+  assert.equal(taps.length, 1);
+  assert.equal(taps[0].what, "place");
+  await show(null);
+  assert.equal(ring(), false, "it doesn't land on whichever part has that number");
+  bench().fire("keydown", { key: "Enter" });
+  assert.equal(taps.length, 1);
+});
+
+test("a save that answers after its form was cancelled brings nothing back and shuts no other part's form, and what's typed can't change while it's saving", async (t) => {
+  const root = new Thing("main");
+  t.after(() => lib.render(null, root));
+  const build = { ...gaming.build, parts: gaming.build.parts.map((/** @type {any} */ one) => ({ ...one, have: "need", paid: null })) };
+  /** @type {((reply: any) => void)[]} */
+  const answers = [];
+  const fine = (/** @type {any} */ value) => async () => ({ ok: true, value });
+  const client = { features: fine({ deals: true, dealsPage: true }), mode: fine("normal"), searches: fine([]), page: fine([]), drawer: fine([]), watch: () => new Promise((done) => answers.push(done)) };
+  lib.render(lib.h(lib.CostsView, { build, apply: () => null, prefix: "pc", client }), root);
+  await wait(40);
+  const form = () => root.find(classed("pc-cost-watch-form"));
+  const about = () => form()?.attributes["aria-label"];
+  const watch = async (/** @type {number} */ nth) => {
+    let seen = 0;
+    tap(root, (one) => classed("pc-cost-watch")(one) && seen++ === nth);
+    await wait(20);
+  };
+  const send = async () => {
+    form()?.fire("submit");
+    await wait(20);
+  };
+  await watch(0);
+  const first = about();
+  await send();
+  assert.equal(answers.length, 1);
+  const field = form()?.find((one) => one.nodeName === "input");
+  assert.equal(/** @type {any} */ (field)?.readOnly ?? field?.attributes.readOnly, true);
+  tap(root, says("Cancel"));
+  await wait(20);
+  assert.equal(form(), null);
+  await watch(1);
+  const second = about();
+  assert.notEqual(second, first);
+  answers[0]({ ok: false, why: "offline", words: "the hub didn't answer" });
+  await wait(20);
+  assert.equal(about(), second, "a late no doesn't put the cancelled one back");
+  tap(root, says("Cancel"));
+  await wait(20);
+  await watch(0);
+  await send();
+  tap(root, says("Cancel"));
+  await wait(20);
+  await watch(1);
+  answers[1]({ ok: true, value: [] });
+  await wait(20);
+  assert.equal(about(), second, "a late yes doesn't shut this one");
+  assert.ok(root.find(classed("pc-cost-news")) !== null, "and it still says the first was saved");
+  await send();
+  answers[2]({ ok: false, why: "offline", words: "the hub didn't answer" });
+  await wait(20);
+  assert.match(form()?.textContent ?? "", /Not saved: the hub didn't answer/);
+  await send();
+  answers[3]({ ok: true, value: [] });
+  await wait(20);
+  assert.equal(form(), null, "its own yes shuts it");
+});

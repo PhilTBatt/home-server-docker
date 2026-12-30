@@ -138,13 +138,13 @@ export function createBenchTalk(deps: TalkDeps) {
     if (id !== mine) return;
     if (deps.now() - since > giveUpMs) {
       id = null;
-      return show({ words: gaveUpWords, over: true });
+      return show({ words: gaveUpWords, question: "", over: true });
     }
     const seen = reply === null || reply.status !== 200 ? null : readTalk(reply.json);
     if (seen === null) {
       if (reply?.status === 404) {
         id = null;
-        return show({ words: gaveUpWords, over: true });
+        return show({ words: gaveUpWords, question: "", over: true });
       }
       misses += 1;
       return lookSoon(lookAgainMs(misses, pollMs));

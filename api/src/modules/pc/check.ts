@@ -636,15 +636,17 @@ function displayCheck(build: Build, { cpu, board, gpus }: Kit): Check | null {
   const cards = gpus.filter((gpu) => gpu.at !== null);
   if (cards.length > 0) {
     const ids = cards.map((gpu) => gpu.id);
-    if (cards.every((gpu) => gpu.facts.outputs === 0)) return check("display", "no", "The graphics card has no video outputs.", ids);
-    if (board !== null && monitor !== undefined && monitor.to === `${board.id}.video`) {
+    const blank = cards.every((gpu) => gpu.facts.outputs === 0);
+    const inBoard = board !== null && monitor !== undefined && monitor.to === `${board.id}.video`;
+    if (blank && !(inBoard && cpu !== null && cpu.facts.graphics !== false)) return check("display", "no", "The graphics card has no video outputs.", ids);
+    if (inBoard) {
       const both = [...ids, board.id];
       if (cpu === null || cpu.facts.graphics === false) return check("display", "no", `The monitor is plugged into the board, but ${cpu === null ? "there's no CPU" : "this CPU has no graphics"}, so the board's outputs show nothing: plug it into ${cards[0]?.id}.`, both);
       const missing: Missing[] = [];
       need(missing, cpu, "graphics");
       need(missing, board, "video");
       if (missing.length > 0) return unknownOf("display", "Whether the board's output gives a picture with a graphics card fitted can't be told yet.", missing, [...both, cpu.id]);
-      return check("display", "unknown", `The monitor is plugged into the board with a graphics card fitted: the CPU's graphics give a picture there only if the BIOS is set to start from them, so plug it into ${cards[0]?.id} unless you mean to.`, [...both, cpu.id], "the board's BIOS setting for which graphics start first (MSI: Initiate Graphics Adapter set to IGD; ASUS: iGPU Multi-Monitor), in its manual");
+      return check("display", "unknown", `The monitor is plugged into the board with a graphics card fitted: the CPU's graphics give a picture there only if the BIOS is set to start from them, ${blank ? `and ${cards[0]?.id} has no video outputs to use instead` : `so plug it into ${cards[0]?.id} unless you mean to`}.`, [...both, cpu.id], "the board's BIOS setting for which graphics start first (MSI: Initiate Graphics Adapter set to IGD; ASUS: iGPU Multi-Monitor), in its manual");
     }
     const showing = cards.find((gpu) => gpu.facts.outputs !== null && gpu.facts.outputs > 0);
     if (showing === undefined) return unknownOf("display", "Whether the graphics card has a video output isn't known.", cards.map((gpu) => ({ part: gpu, fact: "outputs" })), ids);
@@ -664,6 +666,7 @@ function displayCheck(build: Build, { cpu, board, gpus }: Kit): Check | null {
     need(missing, board, "video");
   }
   if (missing.length > 0) return unknownOf("display", `Whether anything would show on the monitor can't be told yet.${bench}`, missing, ids);
+  if (board === null) return check("display", "unknown", `The CPU has built-in graphics, but there's no board yet to give them a video output.${bench}`, ids, "whether the board you choose has a video output, on its maker's spec page");
   return check("display", "fits", `The CPU's built-in graphics give the picture through the board's video output.${bench}`, ids);
 }
 

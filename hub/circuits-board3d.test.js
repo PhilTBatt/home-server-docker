@@ -786,6 +786,21 @@ test("double-tap goes back to the whole board and two fingers zoom", () => {
   assert.equal(frames.size, 0, "already home, so nothing to draw");
 });
 
+test("two fingers go on zooming after a third touch comes and goes", () => {
+  const { canvas, frames, view, run } = fakeView();
+  view.resize();
+  view.set(lib.starters[0].circuit);
+  run();
+  canvas.fire("pointerdown", { pointerId: 1, clientX: 100, clientY: 300 });
+  canvas.fire("pointerdown", { pointerId: 2, clientX: 200, clientY: 300 });
+  canvas.fire("pointerdown", { pointerId: 3, clientX: 350, clientY: 500 });
+  canvas.fire("pointerup", { pointerId: 3, clientX: 350, clientY: 500 });
+  run();
+  assert.equal(frames.size, 0, "the third touch lifting moves nothing by itself");
+  canvas.fire("pointermove", { pointerId: 2, clientX: 300, clientY: 300 });
+  assert.equal(frames.size, 1);
+});
+
 test("the files keep the house rules", () => {
   const read = (/** @type {string} */ file) => readFileSync(new URL(file, import.meta.url), "utf8");
   const view = read("./src/circuits/board3d-view.ts");

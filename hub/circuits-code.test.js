@@ -163,3 +163,29 @@ test("Play after a Python error starts the program again, and the lesson sees a 
   assert.equal(run.picoRunning, true);
   assert.deepEqual(run.events.slice(-2).map((/** @type {any} */ event) => event.kind), ["ran", "ran"]);
 });
+
+test("Indent and Dedent at the very start of a program whose first line is empty leave its lines as they are", () => {
+  assert.deepEqual(code.dedented({ text: "\nx = 1", start: 0, end: 0 }), { text: "\nx = 1", start: 0, end: 0 });
+  assert.deepEqual(code.indented({ text: "\nx = 1", start: 0, end: 0 }), { text: "    \nx = 1", start: 4, end: 4 });
+});
+
+test("Enter pushes the next line in after a colon, and a # only starts a comment outside quotes", () => {
+  const after = (/** @type {string} */ text) => code.entered({ text, start: text.length, end: text.length }).text.slice(text.length);
+  assert.equal(after('if key == "#":'), "\n    ");
+  assert.equal(after('    if key == "#":  # the hash key'), "\n        ");
+  assert.equal(after("while True:  # round and round"), "\n    ");
+  assert.equal(after("x = 1  # note:"), "\n");
+  assert.equal(after('print("#:")'), "\n");
+});
+
+test("a backslash at the end of a line inside quotes doesn't move the line numbers after it", () => {
+  assert.deepEqual(code.codeLines('s = """\\\nhi\n"""\nx = 1'), [
+    { text: 's = ""', open: false, inside: false },
+    { text: "", open: false, inside: true },
+    { text: '""', open: false, inside: true },
+    { text: "x = 1", open: false, inside: false },
+  ]);
+  assert.equal(code.codeLines("a = 'one\\\ntwo'\nb = 2").length, 3);
+  assert.equal(code.codeLines("a = 1\nb = 'two\\").length, 2, "nor lose the last line");
+  assert.equal(plain("SyntaxError: invalid syntax", 's = """\\\nhi\n"""\nwhile True\n    pass\n', 4), "Line 4 needs a `:` at the end: `while True:`");
+});

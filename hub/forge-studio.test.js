@@ -676,3 +676,36 @@ test("a new size, taking one away and the gap each say why when they're refused,
   await gap("9");
   assert.deepEqual([why(), asked.at(-1)], ["Example refusal.", { op: "gap", value: 9 }]);
 });
+
+test("a run paused on its way back carries on back, and one started again or moved by hand goes forwards", async (t) => {
+  const design = { ...box("one"), joints: [{ id: "slide", part: "one", on: null, kind: "slide", at: [0, 0, 0], axis: "x", min: null, max: null, spring: "none", free: false }], drive: [{ joint: "slide", by: "hand", from: 0, to: 9, rpm: 20 }], back: true };
+  const frames = Array.from({ length: 10 }, (_, at) => [at]);
+  const run = async () => ({ kind: "ran", tape: { joints: ["slide"], frames, seconds: frames.map(() => 0.04), stop: null, notes: [] } });
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", design } }), forge: { build: () => new Promise(() => {}), check: () => new Promise(() => {}), run, stop() {} } });
+  const go = (/** @type {Thing} */ one) => one.attributes["data-act"] === "run";
+  const step = () => Number(/^Step (\d+) of 10$/.exec(root.find(classed("fg-run-words"))?.textContent ?? "")?.[1]);
+  const until = async (/** @type {() => boolean} */ done) => {
+    for (let tries = 0; tries < 400 && !done(); tries += 1) await wait(4);
+    assert.ok(done(), `it got as far as step ${step()}`);
+  };
+  tap(root, go);
+  await until(() => step() === 10);
+  await until(() => step() === 7);
+  tap(root, go);
+  await wait(60);
+  const paused = step();
+  assert.ok(paused > 1 && paused <= 7);
+  assert.equal(root.find(go)?.textContent, "Carry on");
+  tap(root, go);
+  await until(() => step() !== paused);
+  assert.equal(step(), paused - 1);
+  tap(root, go);
+  await wait(60);
+  const scrub = /** @type {Thing} */ (root.find(classed("fg-run-scrub")));
+  scrub.fire("input", /** @type {any} */ ({ value: "4" }));
+  await wait(20);
+  assert.equal(step(), 5);
+  tap(root, go);
+  await until(() => step() !== 5);
+  assert.equal(step(), 6);
+});

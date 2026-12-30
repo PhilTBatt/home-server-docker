@@ -416,7 +416,7 @@ export function installer(files: Readonly<Record<string, string>> | null): strin
     const body = files[name];
     if (!fileRules.name.test(name) || typeof body !== "string") return null;
     chars += body.length;
-    lines.push(`_put(${JSON.stringify(name.slice(0, -3))}, ${JSON.stringify(body.replace(/\r\n?/g, "\n")).replace(/[\u007f-\uffff]/g, (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, "0")}`)})`);
+    lines.push(`_put(${JSON.stringify(name.slice(0, -3))}, ${JSON.stringify(body.replace(/\r\n?/g, "\n")).replace(/[\u007f-\u{10ffff}]/gu, (one) => (one.length > 1 ? `\\U${(one.codePointAt(0) ?? 0).toString(16).padStart(8, "0")}` : `\\u${one.charCodeAt(0).toString(16).padStart(4, "0")}`))})`);
   }
   if (chars > fileRules.chars) return null;
   lines.push("del _put");
@@ -1271,8 +1271,13 @@ export function createPico(options: PicoOptions): Pico {
         stopAsked = true;
         inbox = [];
         send([3]);
-      } else if (current === "loading") {
+      } else if (current === "booting") pending = null;
+      else if (current === "loading") {
         pending = null;
+        if (!installing && (phase === "hello" || phase === "paste" || phase === "ack")) {
+          feed = null;
+          interrupt();
+        }
       }
     },
     softReset() {

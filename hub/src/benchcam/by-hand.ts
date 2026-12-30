@@ -56,6 +56,7 @@ export function createByHand(deps: HandDeps) {
   let run = 0;
   let sent = 0;
   let away = false;
+  let missed: HandView["note"] = null;
   let drawn = "";
   let held = "";
   let steppedAt = Number.NEGATIVE_INFINITY;
@@ -135,10 +136,15 @@ export function createByHand(deps: HandDeps) {
     const [mine, asked] = [run, sent];
     const read = await deps.hub.walk();
     if (run !== mine || sent !== asked) return;
-    if (!read.ok) return refused(read.status, read.words);
+    if (!read.ok) {
+      refused(read.status, read.words);
+      missed = view.note;
+      return;
+    }
     const back = away;
-    if (back) show({ note: null });
+    if (back || (missed !== null && view.note === missed)) show({ note: null });
     away = false;
+    missed = null;
     took(read, back);
   }
 

@@ -847,3 +847,24 @@ test("a circuit opened while the Pico's firmware is still loading never gets the
     browser.undo();
   }
 });
+
+test("the pretend hub's reply chosen before the Pico loaded still reaches it when Reset is pressed while it loads", async () => {
+  const { starters } = /** @type {any} */ (awaitedStarters);
+  const tilt = starters.find((/** @type {any} */ one) => one.id === "tilt-sensor").circuit;
+  const browser = fakeBrowser();
+  try {
+    const run = control.createRunController(tilt, { worker: "w.js", files: "f/" });
+    run.setHubReply(2);
+    run.play();
+    run.reset();
+    await browser.settle();
+    run.play();
+    const { sent } = browser.workers[0];
+    const [reply, ran] = ["hub", "run"].map((type) => sent.findIndex((/** @type {any} */ one) => one.type === type));
+    assert.ok(reply >= 0 && reply < ran, "before its code runs");
+    assert.equal(sent[reply].reply, 2);
+    run.dispose();
+  } finally {
+    browser.undo();
+  }
+});

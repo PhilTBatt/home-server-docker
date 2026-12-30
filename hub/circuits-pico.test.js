@@ -482,6 +482,47 @@ test("stop breaks a loop that never ends", () => {
   assert.equal(run("print('still here')").text, "still here\r\n");
 });
 
+test("Stop before a program has started keeps it from ever starting: while the Pico boots, while it's typed in and just after", () => {
+  const long = `print("ran")\n${"x = 1\n".repeat(400)}`;
+  const { pico: fresh, events: heard, until: wait, run: go } = bench();
+  const quietly = (/** @type {string} */ when, /** @type {number} */ from) => {
+    assert.equal(wait(() => fresh.state() === "ready", 5), true, when);
+    fresh.advance(0.3);
+    const mine = heard.slice(from);
+    assert.equal(mine.some((event) => event.type === "ended" || event.type === "fault" || (event.type === "state" && event.state === "running")), false, when);
+    assert.equal(mine.map((event) => (event.type === "frame" ? event.text : "")).join("").includes("ran"), false, when);
+  };
+  fresh.run(long);
+  assert.equal(fresh.state(), "booting");
+  fresh.stop();
+  quietly("booting", 0);
+  let from = heard.length;
+  fresh.run(long);
+  let steps = 0;
+  while (fresh.state() !== "running") {
+    fresh.advance(0.001);
+    steps += 1;
+  }
+  assert.ok(steps > 10);
+  assert.equal(wait(() => fresh.state() === "ready", 5), true);
+  for (const back of [1, 2, 3, 4, 6, 10, 20, 40].filter((one) => one < steps)) {
+    from = heard.length;
+    fresh.run(long);
+    for (let step = 0; step < steps - back; step += 1) fresh.advance(0.001);
+    if (fresh.state() !== "loading") continue;
+    fresh.stop();
+    quietly(`${back} ms before it would have started`, from);
+  }
+  assert.equal(go("print('still here')").text, "still here\r\n");
+});
+
+test("a board file's emoji and accents arrive as the letters they are", () => {
+  const { pico: fresh, run: go } = bench();
+  fresh.setFiles({ "faces.py": 'words = "😀 21°C é"\n' });
+  const ran = go("import faces\nprint(faces.words, len(faces.words))\n");
+  assert.equal(ran.text, "😀 21°C é 8\r\n");
+});
+
 test("input() shows its prompt, takes a sent line and echoes it", () => {
   assert.equal(pico.send("too early\n"), false);
   const from = start("name = input('Who? ')\nprint('hello', name)\nprint(repr(input()))\n");

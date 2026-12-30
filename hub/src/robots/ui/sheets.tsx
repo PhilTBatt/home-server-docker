@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { BinAsk, nameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
 import { modelBytes, sentence, type Hub, type Summary } from "../api.js";
 import { readName, type Vec } from "../model.js";
@@ -137,10 +137,13 @@ export function ModelSheet({ hub, onAdd, onClose }: { hub: Hub; onAdd: (ref: str
   useEffect(() => {
     void hub.models().then((got) => (got.ok ? setModels(got.value) : setSaid(`Couldn't read the model library. ${sentence(got.words)}`)));
   }, []);
+  const open = useRef(true);
+  useEffect(() => () => void (open.current = false), []);
   const pick = async (model: { id: string; title: string; type: "stl" | "3mf" }): Promise<void> => {
     setMeasuring(true);
     setSaid("Measuring it…");
     const bytes = await modelBytes(model.id, model.type);
+    if (!open.current) return;
     setMeasuring(false);
     if (bytes === null) return setSaid("That model couldn't be fetched from the hub. Tap it to try again.");
     const facts = model.type === "stl" ? stlFacts(bytes) : meshFacts(bytes);

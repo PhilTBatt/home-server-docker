@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { againMs, createPadReader, createSticksGate, createRobotsFrame, fadeMs, framePage, livePath, loadMost, messagesIn, movingMs, padRest, putAwayMs, sticksOf } from "./robots-frame.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
@@ -238,6 +238,19 @@ test("a long pause between frames isn't taken for slow drawing", () => {
   assert.match(page, /if \(gap > 400 \|\| document\.hidden\) judged = /);
 });
 
+test("how slow it is getting going never costs the picture its detail: only frames from after it's settled are judged", async () => {
+  const page = readFileSync(new URL("./src/robots-wall.ts", import.meta.url), "utf8");
+  const from = page.indexOf("function judge(");
+  const { code } = await transform(page.slice(from, page.indexOf("\n}\n", from) + 2), { loader: "ts" });
+  const [settle] = /** @type {RegExpMatchArray} */ (page.match(/settleMs = [\d_]+/));
+  const [most] = /** @type {RegExpMatchArray} */ (page.match(/judgeMs = [\d_]+/));
+  const [slow] = /** @type {RegExpMatchArray} */ (page.match(/slowMs = [\d_]+/));
+  const left = (/** @type {(at: number) => number} */ gapAt) => new Function("gapAt", `const ${settle}, ${most}, ${slow}, paceMs = 1e9, document = { hidden: false }, started = 0, tell = () => {}; let stage = null, detail = 2, judged = { since: 0, frames: 0 }, paced = { since: 0, frames: 0 }; ${code}; for (let at = 0; at < 6000; ) { const gap = gapAt(at); at += gap; judge(at, gap); } return detail;`)(gapAt);
+  assert.equal(left((at) => (at < 2000 ? 200 : 16)), 2);
+  assert.equal(left(() => 16), 2);
+  assert.ok(left(() => 40) < 2, "one that stays slow still loses some");
+});
+
 test("a drive isn't followed until the frame can hear it, so what the hub says first, that no controller's connected, is never lost", async () => {
   const rig = holder({ replies: async (address) => (address === livePath ? { ok: true, body: new ReadableStream({ start: (control) => control.enqueue(new TextEncoder().encode('data: {"pad":"none"}\n\n')) }) } : { ok: false }) });
   rig.held.show(driveDraw, 1);
@@ -379,4 +392,48 @@ test("while the wall's menu is open over a drive the robot stands still, and an 
   busy = false;
   assert.deepEqual([gate({ s: push, a: 6 }), gate({ s: push, a: 7 })], [{ s: push, a: 4 }, { s: push, a: 5 }]);
   assert.deepEqual(gate({ s: push, a: 0 }), { s: push, a: 0 }, "a pad service that started again counts from nothing");
+});
+
+test("a pad that's only plugged in isn't said to be moving, and its first press of A still counts", async () => {
+  const pads = [{ axes: [0, 0, 0, 0], buttons: [{ pressed: false, value: 0 }], mapping: "standard", connected: true }];
+  const rig = holder({ pads, replies: async (address, init) => (address.startsWith(livePath) ? { ok: true, body: new ReadableStream({ start: (control) => init.signal.addEventListener("abort", () => control.error(new Error("cut"))) }) } : { ok: false }) });
+  rig.held.show(driveDraw, 1);
+  rig.say({ kind: "ready" });
+  await rig.turn();
+  const lives = () => rig.asked.filter(([address]) => address.startsWith(livePath)).map(([address]) => address);
+  const heard = () => rig.told.filter(([one]) => one.kind === "live").map(([one]) => one.message);
+  rig.draw();
+  rig.draw();
+  await rig.turn();
+  assert.deepEqual(heard(), [{ s: [0, 0, 0, 0, 0, 0], a: 0, own: true }], "the frame's told once that it's there, and what its presses count from");
+  await rig.pass(movingMs);
+  assert.deepEqual(lives(), [livePath]);
+  pads[0].buttons[0] = { pressed: true, value: 1 };
+  rig.draw();
+  await rig.turn();
+  assert.deepEqual([heard().at(-1).a, lives()], [1, [livePath, `${livePath}?moving=yes`]]);
+});
+
+test("a stream that was working and is cut off is joined again in a second, however many times that's happened, and one that never works is asked for less and less", async () => {
+  let works = true;
+  /** @type {any[]} */
+  const open = [];
+  const rig = holder({ replies: async (address) => (address === livePath ? { ok: works, body: new ReadableStream({ start: (control) => void open.push(control) }) } : { ok: false }) });
+  rig.held.show(driveDraw, 1);
+  rig.say({ kind: "ready" });
+  await rig.turn();
+  for (let drop = 1; drop < 5; drop += 1) {
+    assert.equal(open.length, drop);
+    open.at(-1).enqueue(new TextEncoder().encode('data: {"pad":"there"}\n\n'));
+    await rig.turn();
+    open.at(-1).error(new Error("gone"));
+    await rig.turn();
+    works = drop < 4;
+    await rig.pass(againMs);
+  }
+  assert.equal(open.length, 5);
+  await rig.pass(againMs);
+  assert.equal(open.length, 5, "the second wait is longer");
+  await rig.pass(againMs);
+  assert.equal(open.length, 6);
 });

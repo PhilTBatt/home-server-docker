@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Check } from "../checks.js";
-import { assemblyOps, jointOps, machines, meshOps, toothed, type MachineId } from "../machines.js";
+import { assemblyOps, endsOps, jointOps, machines, meshOps, toothed, type MachineId } from "../machines.js";
 import type { Axis, Design } from "../model.js";
 import { posesOf, ratioWords, restOf, type Values } from "../motion.js";
 import type { Mat, V3 } from "../pose.js";
@@ -88,8 +88,8 @@ function useRun(context: FgContext): Run {
   const play = () => {
     if (design.drive.length === 0) return setNote(runWords.none);
     if (tape !== null) {
+      if (frame === 0 || frame >= tape.frames.length - 1) live.current.way = 1;
       if (frame >= tape.frames.length - 1) setFrame(0);
-      live.current.way = 1;
       setPlaying(true);
       return;
     }
@@ -107,6 +107,7 @@ function useRun(context: FgContext): Run {
     });
   };
   return { tape, frame, playing, busy, note, play, pause: () => setPlaying(false), seek: (next) => {
+    live.current.way = 1;
     setPlaying(false);
     setFrame(next);
   }, reset: () => {
@@ -260,10 +261,10 @@ function MachinesBody(props: FgContext & { onClose: () => void }) {
                   </span>
                 </span>
                 <span class="fg-row">
-                  <button type="button" class="fg-pill" onClick={() => props.apply([{ op: "drive", drive: [{ joint: joint.id, by: "motor", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 720, rpm: 30 }], back: joint.kind === "slide" }], "drove it with a motor")}>
+                  <button type="button" class="fg-pill" onClick={() => props.apply([...endsOps(design), { op: "drive", drive: [{ joint: joint.id, by: "motor", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 720, rpm: 30 }], back: joint.kind === "slide" }], "drove it with a motor")}>
                     Motor
                   </button>
-                  <button type="button" class="fg-pill" onClick={() => props.apply([{ op: "drive", drive: [{ joint: joint.id, by: "hand", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 360, rpm: 15 }], back: joint.kind === "slide" }], "drove it by hand")}>
+                  <button type="button" class="fg-pill" onClick={() => props.apply([...endsOps(design), { op: "drive", drive: [{ joint: joint.id, by: "hand", from: joint.kind === "slide" ? -20 : 0, to: joint.kind === "slide" ? 20 : 360, rpm: 15 }], back: joint.kind === "slide" }], "drove it by hand")}>
                     By hand
                   </button>
                   <button type="button" class="fg-pill fg-danger" aria-label={`Take away the joint on ${partName(joint.part)}`} onClick={() => props.apply([{ op: "unjoint", id: joint.id }])}>
