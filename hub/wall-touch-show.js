@@ -1,19 +1,22 @@
 // @ts-check
 
+import { newScreenId } from "./wall-controls.js";
 import { isTouchDrawer } from "./wall-preact.js";
-import { createTouchReader, feltMs, feltOf, gestureGapMs, holdMs, noteWords, queued, requestsFor, stagePoint, touchOn, touchView } from "./wall-touch.js";
+import { backPage, backRequest, backWords, createTouchReader, feltMs, feltOf, gestureGapMs, holdMs, noteWords, queued, requestsFor, stagePoint, touchOn, touchView } from "./wall-touch.js";
 
 /**
  * @typedef {import("./wall-touch.js").Touch} Touch
  * @typedef {import("./wall-touch.js").Room} Room
  * @typedef {(path: string, body: Record<string, unknown>) => Promise<number>} Post
- * @typedef {{ room: () => Room, picture: () => unknown, views: () => unknown, loaded: () => unknown, box: HTMLElement, note: HTMLElement, felt: HTMLElement, post?: Post, wait?: (ms: number) => Promise<void> }} TouchOptions
+ * @typedef {{ room: () => Room, picture: () => unknown, views: () => unknown, loaded: () => unknown, open: () => string | null, box: HTMLElement, back: HTMLElement, note: HTMLElement, felt: HTMLElement, post?: Post, wait?: (ms: number) => Promise<void> }} TouchOptions
  */
+
+const sendMostMs = 8_000;
 
 /** @type {Post} */
 async function postJson(path, body) {
   try {
-    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(sendMostMs) });
     return response.status;
   } catch {
     return 0;
@@ -56,6 +59,9 @@ export function startTouch(options) {
   let refused = false;
   let touched = false;
   let failed = false;
+  let going = false;
+  let denied = false;
+  const screen = newScreenId();
   /** @type {ReturnType<typeof setTimeout> | null} */
   let holdTimer = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -64,9 +70,12 @@ export function startTouch(options) {
 
   const show = () => {
     const room = options.room();
-    const view = touchView({ on: touchOn(options.picture()), refused, failed, felt: Date.now() - feltAt < feltMs ? felt : null, zoomable: room.zoomable, touched, look: room.look, turns: room.ring !== null });
+    const view = touchView({ on: touchOn(options.picture()), refused: refused || denied, failed, felt: Date.now() - feltAt < feltMs ? felt : null, zoomable: room.zoomable, touched, look: room.look, turns: room.ring !== null });
     options.note.textContent = noteWords(view.note);
     options.note.hidden = view.note === "";
+    const words = refused ? "" : backWords(options.open());
+    if (options.back.textContent !== words) options.back.textContent = words;
+    options.back.hidden = words === "";
     const views = options.views();
     if (isTouchDrawer(views)) views.drawTouch(options.felt, view);
     else {
@@ -83,6 +92,7 @@ export function startTouch(options) {
       for (const sent of requestsFor(touch, seq)) {
         const answer = statusOf(await post(sent.path, sent.body));
         refused = answer === "refused";
+        denied = false;
         failed = answer === "failed";
         if (answer !== "ok") {
           queue = [];
@@ -94,6 +104,24 @@ export function startTouch(options) {
     }
     draining = false;
   };
+
+  const goBack = async () => {
+    const open = options.open();
+    if (going || open === null) return;
+    going = true;
+    const sent = backRequest(open, screen);
+    let status = await post(sent.path, sent.body);
+    if (status === 404 && open === "drive") {
+      const page = backPage(screen);
+      status = await post(page.path, page.body);
+    }
+    going = false;
+    refused = status === 401;
+    denied = status === 403;
+    failed = !refused && !denied && status !== 200;
+    show();
+  };
+  options.back.addEventListener("click", () => void goBack());
 
   /**
    * @param {Touch[]} touches

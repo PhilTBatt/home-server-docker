@@ -26,18 +26,50 @@ body.tw-touch * {
   display: none;
 }
 
-.tw-back {
+.tw-back,
+.tw-app {
   position: absolute;
   left: 6px;
-  top: 6px;
-  padding: 6px 12px;
+  margin: 0;
   border-radius: 999px;
-  border: 1px solid rgba(201, 212, 224, 0.35);
-  background: rgba(8, 12, 19, 0.78);
+  background: rgba(8, 12, 19, 0.9);
   color: var(--text);
-  font-size: 14px;
+  font-family: inherit;
   text-decoration: none;
   pointer-events: auto;
+}
+
+.tw-back {
+  top: 6px;
+  min-height: 44px;
+  max-width: 88px;
+  padding: 6px 16px;
+  border: 2px solid var(--accent);
+  border-radius: 22px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.tw-back[hidden] {
+  display: none;
+}
+
+.tw-app {
+  bottom: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(201, 212, 224, 0.35);
+  font-size: 14px;
+}
+
+body:has(.rs-sign:not([hidden])) .tw-app {
+  bottom: calc(max(0px, (100vh - 56.25vw) / 2) + 48px);
+}
+
+.tw-app::after {
+  content: "";
+  position: absolute;
+  inset: -12px -5px -6px;
 }
 
 .tw-turn {
@@ -126,14 +158,25 @@ body.tw-touch * {
 @media (min-width: 700px) and (min-height: 600px) and (pointer: coarse) {
   .tw-back {
     left: 4px;
-    top: 4px;
-    padding: 2px 8px;
+    top: 2px;
+    min-height: 36px;
+    max-width: none;
+    padding: 2px 18px;
+  }
+
+  .tw-back::before {
+    content: "‹ ";
   }
 
   .tw-back::after {
     content: "";
     position: absolute;
-    inset: -5px -5px -20px;
+    inset: -4px -6px -8px;
+  }
+
+  .tw-app {
+    left: 4px;
+    padding: 4px 12px;
   }
 
   .tw-felt-box {
