@@ -188,6 +188,7 @@ app_rows=$(sed -n '/^### Newer versions of the ready-made apps$/,/^### /p' "$rep
 app_pins=$(awk -F '\t' '$2 == "docker-compose.yaml" && $4 ~ /^(seerr|homepage|kuma|byparr|prowlarr|sonarr|radarr|qbittorrent|adguard|caddy|jellyfin)$/ { digest = $5; sub(/^.*@sha256:/, "", digest); print $4 " " substr(digest, 1, 12) }' <<< "$found")
 check "README's table of the ready-made apps names a version for the digest each one is pinned to" "$(LC_ALL=C sort <<< "$app_pins")" "$(LC_ALL=C sort <<< "$app_rows")"
 check "Seerr isn't back on 3.4.1, which lets anybody on the network fill the disk with no sign-in (GHSA-849x-56wc-5rrv)" "" "$(git -C "$repo" grep -l -e 'f4768d''e5f616')"
+check "Homepage isn't back on 2.1.2, which lets anybody on the network send requests to the other apps with the keys it holds (GHSA-669x-4pg4-w24r)" "" "$(git -C "$repo" grep -l -e 'da9dca''9ec258')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
