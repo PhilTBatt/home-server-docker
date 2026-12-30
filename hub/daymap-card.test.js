@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { cardEveryMs, dayMapAddress, playingWord } from "./daymap-card.js";
+import { cardEveryMs, cardNames, dayMapAddress, playingWord } from "./daymap-card.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage } from "./page-rig.js";
 
 test("the phone's day map asks GET /daymap for today or yesterday, at most once a minute, and lights the speed that's playing", () => {
   assert.equal(dayMapAddress("today"), "/api/daymap?day=today");
@@ -24,4 +26,19 @@ test("the card's controls are 44px targets, the card starts hidden, and its clas
   assert.match(style, /\.daymap-scrub \{[^}]*min-height: 44px;/);
   const classes = [...card.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name !== "card" && name !== "card-label" && name !== "small" && name !== "pick");
   for (const name of classes) assert.match(name, /^daymap-/, name);
+});
+
+test("a name already written close by is left out on the phone's map, and one far off or with another name isn't", () => {
+  const stop = (/** @type {string} */ name, /** @type {number | null} */ x, /** @type {number | null} */ y) => ({ name, home: name === "Home", from: 0, to: null, x, y });
+  assert.deepEqual(cardNames([stop("Home", 290, 480), stop("Office", 730, 50), stop("Home", 270, 505)]), ["above", "below", null]);
+  assert.deepEqual(cardNames([stop("Home", 290, 480), stop("Shop", 270, 505)]), ["above", "below"]);
+  assert.deepEqual(cardNames([stop("Shop", 200, 400), stop("Shop", 800, 400), stop("Shop", null, null)]), ["above", "above", null]);
+});
+
+test("the phone's map draws a house for each time at home but writes Home once", async () => {
+  const good = pageReplies()["/api/daymap"];
+  const home = { name: "Home", home: true, from: 0, to: 60, x: 290, y: 480 };
+  const page = await openPage({ features: { dayMap: true }, replies: { ...pageReplies(), "/api/daymap": { ...good, stops: [home, { ...home, from: 120, to: null, x: 270, y: 500 }] } } });
+  await page.open("day");
+  assert.deepEqual(page.byId("daymap-stops").children.map((/** @type {any} */ one) => one.children.length), [2, 1]);
 });

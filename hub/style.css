@@ -1607,6 +1607,10 @@ details details {
   gap: 12px;
 }
 
+.calendar-day .row-time {
+  flex-basis: 4rem;
+}
+
 .calendar-past {
   opacity: 0.7;
 }

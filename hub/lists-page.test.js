@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { mailTabNote, mailTabWords, mailUnread } from "./mail-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { reminderGroups } from "./reminder-tags.js";
 
@@ -229,4 +230,59 @@ test("what came of a press on a station's board or the undo PIN is brought into 
   page.byId("lockdown-new-pin").value = "123456";
   await page.click("lockdown-save-pin");
   assert.deepEqual([inView(), page.text("lockdown-text")], ["lockdown-text", "Couldn't save the PIN: the disk's full."]);
+});
+
+test("whether Add worked is brought into view, whichever way it went", async () => {
+  const list = pageReplies()["/api/lists"].lists[0];
+  const page = await openPage({ features: { lists: true }, replies: pageReplies() });
+  await page.open("lists/lists");
+  const add = async (/** @type {string} */ text, /** @type {any} */ reply) => {
+    page.replies[`POST /api/lists/${list.name}/items`] = reply;
+    page.page.scrolledInto = null;
+    page.byId("lists-text").value = text;
+    page.byId("lists-form").dispatchEvent(pageEvent("submit"));
+    await page.settle();
+    return [page.text("lists-status"), page.page.scrolledInto?.id];
+  };
+  assert.deepEqual(await add("Milk", () => replied(502, null)), ["Couldn't add it: the API replied 502.", "lists-status"]);
+  assert.deepEqual(await add("Milk", offline), ["Couldn't reach the API.", "lists-status"]);
+  assert.deepEqual(await add(" ", offline), ["Type what to add.", "lists-status"]);
+  assert.deepEqual(await add("Milk", () => replied(201, { ok: true })), ["Added.", "lists-status"]);
+});
+
+test("a watch is a row with its words on one side and Cancel on the other, and one ending a week off has its date", async () => {
+  const [watch] = pageReplies()["/api/watchers"].watchers;
+  const page = await openPage({ features: { watchers: true }, replies: { ...pageReplies(), "/api/watchers": { most: 10, watchers: [{ ...watch, expiresAt: "2026-12-21T19:05:00Z" }] } } });
+  await page.open("lists");
+  const row = page.byId("watchers-list").children[0];
+  assert.deepEqual([row.className, ...row.children.map((/** @type {any} */ one) => one.className || one.getAttribute("aria-label"))], ["row", "row-words", "Cancel: The 17:12 is cancelled"]);
+  assert.match(row.querySelector(".row-sub").textContent, /^until .*Dec/);
+});
+
+test("a reminder's row says how often it comes round and that it's urgent, after its time", async () => {
+  const replies = pageReplies();
+  const at = replies["/api/reminders"].reminders[2].at;
+  replies["/api/reminders"] = { reminders: [one("Tablets", { at, repeat: "daily", urgent: true })] };
+  const page = await openPage({ features: { reminders: true }, replies });
+  await page.open("lists");
+  assert.match(page.byId("reminders-list").querySelector(".row-sub").textContent, / \u00b7 every day \u00b7 urgent$/);
+});
+
+test("when the hub fails, the calendar and Your day's list both say the calendar couldn't be loaded, and the list comes back after", async () => {
+  const replies = pageReplies();
+  const good = replies["/api/calendar"];
+  const page = await openPage({ features: { ...featuresOf("all"), calendar: true }, replies: { ...replies, "/api/calendar": () => replied(502, null) } });
+  await page.open("day");
+  assert.deepEqual([page.shown("day-diary"), page.text("day-diary-wrong")], [true, "Couldn't load the calendar."]);
+  await page.open("calendar");
+  assert.equal(page.text("calendar-days"), "Couldn't load the calendar: the API replied 502.");
+  page.replies["/api/calendar"] = good;
+  await page.pass(6 * 60_000, 30_000);
+  await page.open("day");
+  assert.deepEqual([page.shown("day-diary"), page.shown("day-diary-wrong"), page.byId("day-diary-rows").children.length], [true, false, 3]);
+});
+
+test("the calendar's times share one column wide enough for All day", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(css, /\n\.calendar-day \.row-time \{\n {2}flex-basis: 4rem;\n\}/);
 });

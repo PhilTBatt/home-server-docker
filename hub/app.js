@@ -79,7 +79,7 @@ import { createHomeTrain } from "./home-train.js";
 import { showTrainShare } from "./train-share-card.js";
 import { loadLeavePlan, showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
-import { reminderGroups } from "./reminder-tags.js";
+import { reminderGroups, reminderTime } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
 import { shortcutIn, talkAsleep, talkReady } from "./shortcuts.js";
@@ -1881,36 +1881,31 @@ function showWatchers(features) {
 
 /**
  * @param {Watcher} watcher
- * @returns {string}
- */
-function watcherText(watcher) {
-  const until = new Date(watcher.expiresAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-  const state = watcher.waitingToSend ? "; it happened, and the notification will be tried again" : watcher.lastCheck?.ok === false ? "; the last check couldn't read it" : "";
-  return `${watcher.what[0].toUpperCase()}${watcher.what.slice(1)}, until ${until}${state}. `;
-}
-
-/**
- * @param {Watcher} watcher
- * @returns {HTMLLIElement}
+ * @returns {HTMLElement}
  */
 function watcherItem(watcher) {
-  const item = listItem(watcherText(watcher));
+  const what = `${watcher.what[0].toUpperCase()}${watcher.what.slice(1)}`;
+  const state = watcher.waitingToSend ? "; it happened, and the notification will be tried again" : watcher.lastCheck?.ok === false ? "; the last check couldn't read it" : "";
+  const item = wordsIn("li", "row", "");
+  const words = wordsIn("span", "row-words", "");
+  words.append(wordsIn("span", "door-name", what), wordsIn("span", "row-sub", `until ${reminderTime(new Date(watcher.expiresAt), new Date())}${state}`));
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Cancel";
+  button.setAttribute("aria-label", `Cancel: ${what}`);
   button.addEventListener("click", () => cancelWatcher(watcher, button));
-  item.append(button);
+  item.append(words, button);
   return item;
 }
 
 async function loadWatchers() {
   const got = await fetchReply("/api/watchers", "Couldn't load what's being watched");
   if ("text" in got) {
-    watchersList.replaceChildren(listItem(got.text));
+    watchersList.replaceChildren(wordsIn("li", "row", got.text));
     return false;
   }
   const list = /** @type {WatcherList} */ (got.reply);
-  watchersList.replaceChildren(...(list.watchers.length === 0 ? [listItem("Nothing. Ask Claude or Jarvis to tell you when something happens.")] : list.watchers.map(watcherItem)));
+  watchersList.replaceChildren(...(list.watchers.length === 0 ? [wordsIn("li", "row", "Nothing. Ask Claude or Jarvis to tell you when something happens.")] : list.watchers.map(watcherItem)));
 }
 
 /**
@@ -1919,7 +1914,7 @@ async function loadWatchers() {
 function watcherWrong(text) {
   watchersList.querySelector(".watchers-wrong")?.remove();
   const line = listItem("");
-  line.className = "watchers-wrong";
+  line.className = "row watchers-wrong";
   watchersList.prepend(line);
   sayWrong(line, text);
 }
@@ -3718,7 +3713,7 @@ async function loadCalendar() {
   }
   calendarBox.hidden = false;
   if (!response.ok || !isCalendarReply(reply)) {
-    calendarDays.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the calendar: ${reply.error}.` : "Couldn't read the API's reply."));
+    calendarDays.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the calendar: ${reply.error}.` : response.ok ? "Couldn't read the API's reply." : `Couldn't load the calendar: the API replied ${response.status}.`));
     return false;
   }
   tileRead("calendar-card", reply);
@@ -4355,7 +4350,8 @@ function reminderRow(one) {
   if (one.time !== "") item.append(wordsIn("span", one.soon ? "row-time row-when soon" : "row-time row-when", one.time));
   const words = wordsIn("span", "row-words", "");
   words.append(wordsIn("span", "door-name", one.text));
-  if (one.sub !== "") words.append(wordsIn("span", "row-sub", one.sub));
+  const sub = [one.sub, one.more ?? ""].filter((part) => part !== "").join(" \u00b7 ");
+  if (sub !== "") words.append(wordsIn("span", "row-sub", sub));
   if (one.tag !== "") words.append(wordsIn("span", `reminder-tag reminder-tag-${one.tone}`, one.tag));
   item.append(words);
   const { email } = one;

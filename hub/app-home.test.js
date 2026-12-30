@@ -22,7 +22,7 @@ test("today's list has each thing with its time and place, and says which are ov
     { ...event, title: "Review", start: "2026-12-14T14:00:00Z", end: "2026-12-14T15:00:00Z", location: "Room 4" },
     { ...event, title: null, allDay: true, start: "2026-12-14", end: "2026-12-15" },
   ] }] });
-  assert.deepEqual(diaryOf(reply, now), { rows: [{ time: "07:00", name: "Early one", more: "Till 07:30", past: true }, { time: "14:00", name: "Review", more: "Room 4", past: false }, { time: "All day", name: "(No title)", more: "", past: false }], line: "4 things on", trouble: "" });
+  assert.deepEqual(diaryOf(reply, now), { rows: [{ time: "07:00", name: "Early one", more: "until 07:30", past: true }, { time: "14:00", name: "Review", more: "Room 4", past: false }, { time: "All day", name: "(No title)", more: "", past: false }], line: "4 things on", trouble: "" });
   assert.equal(diaryOf({ ...reply, days: [] }, now).line, "Nothing on");
 });
 

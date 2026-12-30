@@ -46,3 +46,10 @@ test("a reminder later today has only its time, one within 5 days its weekday, a
   for (const days of [6, 7]) assert.match(reminderTime(new Date(2026, 11, 14 + days, 7, 0), now), /Dec/, `${days} days`);
   assert.match(reminderTime(new Date(2027, 11, 13, 7, 0), now), /Dec/, "nearly a year on");
 });
+
+test("one that repeats says how often and an urgent one says so, on timed ones and ones waiting for a place, and a plain one says neither", () => {
+  const now = new Date(2026, 11, 14, 8, 5);
+  const at = new Date(2026, 11, 14, 21, 5).toISOString();
+  const rows = reminderGroups([one("reminder", "Tablets", { at, repeat: "daily", urgent: true }), one("reminder", "Stretch", { at, repeat: "weekdays" }), one("reminder", "Bins", { at, repeat: "weekly" }), one("reminder", "Ring", { at }), one("home", "Charger", { urgent: true })], now).flatMap((group) => group.rows);
+  assert.deepEqual(rows.map((row) => [row.text, row.more]), [["Tablets", "every day \u00b7 urgent"], ["Stretch", "weekdays"], ["Bins", "every week"], ["Ring", undefined], ["Charger", "urgent"]]);
+});
