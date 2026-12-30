@@ -3853,7 +3853,7 @@ test("when to leave needs LEAVE_PLANNER: off, its routes are 404s and the phone 
   assert.equal((await noAlerts.inject({ method: "GET", url: "/leave-plan", headers: goodHeader })).statusCode, 404, "no train alerts, no nudge, nothing to set");
 });
 
-test("with DISRUPTIONS off its routes are 404s and features don't list it; on, the hub's token reads it, the wall's can't, and a looked-up journey gets a disruption line", async () => {
+test("with train disruptions off their routes are 404s and features don't list it; on, the hub's token reads it, the wall's can't, and a looked-up journey gets a disruption line", async () => {
   const off = await buildRealApp({ logger: false, config });
   assert.equal((await off.inject({ method: "GET", url: "/disruptions", headers: goodHeader })).statusCode, 404);
   assert.equal((await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().disruptions, undefined);

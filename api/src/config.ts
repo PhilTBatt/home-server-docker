@@ -769,8 +769,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   notOnOrOff.push(...leavePlanRead.notOnOrOff);
   notAllowed.push(...leavePlanRead.notAllowed);
   if (leavePlanRead.settings !== null && timetableRead.settings !== null) timetableRead.settings.places = leavePlanRead.settings.places.map((place) => place.stop);
-  const disruptionsRead = readDisruptions(env, { trains: features.trains });
-  missing.push(...disruptionsRead.missing);
+  const disruptionsRead = readDisruptions(env, { trains: features.trains, topic: ntfyTopic !== "" });
   notAllowed.push(...disruptionsRead.notAllowed);
   const linesRead = readTrainLines(env, rttRead.settings);
   missing.push(...linesRead.missing);

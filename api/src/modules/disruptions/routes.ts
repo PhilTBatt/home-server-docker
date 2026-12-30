@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { fromJarvis } from "../../caller.js";
 import type { Disruptions } from "./disruptions.js";
 
-export const disruptionsOff = { error: "Disruption warnings are switched off: set DISRUPTIONS to on in api/.env (it needs RAIL_DATA_KEY too)" };
+export const disruptionsOff = { error: "Disruption warnings are switched off: they need RAIL_DATA_KEY and NTFY_TOPIC in api/.env" };
 export const saidByJarvis = { error: "Only Jarvis says he gave the heads-up" };
 const noStore = { "cache-control": "no-store" };
 

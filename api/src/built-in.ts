@@ -8,6 +8,7 @@ export const builtInHub = [
   "CONNECTIONS", "DIAGNOSTICS", "FIND_PHONE", "PHONE_INBOX", "MEMORY_INBOX", "MEMORY_UPLOAD", "PLAY_TIME", "HOUSE_MAP", "ALERTS", "HEARTBEAT",
   "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "PARTS", "LAB_NOTEBOOK", "SETTINGS", "SETTINGS_GENERAL", "BINS", "STATION_BOARDS", "LEAVE_NUDGE",
   "WATCHERS_ACT",
+  "DISRUPTIONS",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -31,6 +32,7 @@ export const featureNeeds: Readonly<Record<BuiltInFeature, readonly string[]>> =
 export const forecastNeeds = ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"] as const;
 export const binsNeeds = ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"] as const;
 export const stationBoardNeeds = ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"] as const;
+export const disruptionNeeds = ["RAIL_DATA_KEY", "NTFY_TOPIC"] as const;
 export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
 
 export function notThere(env: Readonly<Record<string, string | undefined>>): string[] {

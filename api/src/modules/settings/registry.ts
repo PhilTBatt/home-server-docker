@@ -175,7 +175,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "RAIL_RADAR", name: "live trains at your stations, on the map", category: "trains", phone: "both" },
   { key: "RAIL_STATIONS", name: "stations on the map", category: "trains", phone: "off-only" },
   { key: "REACH_MAP", name: "how far you can get in an hour by train", category: "trains", phone: "off-only" },
-  { key: "DISRUPTIONS", name: "train disruptions", category: "commute", phone: "off-only" },
   { key: "LEAVE_PLANNER", name: "the leave planner", category: "commute", phone: "off-only" },
   { key: "TRAINS_HOME", name: "trains home in the evening", category: "commute", phone: "both" },
   { key: "TRAINS_CHANGE_WATCH", name: "following your train through the change", category: "commute", phone: "both" },
