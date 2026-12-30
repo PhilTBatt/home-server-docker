@@ -46,6 +46,7 @@ test("held, it's stuck to the bottom of the page, over the card", () => {
   assert.match(rule, /position: sticky;/);
   assert.match(rule, /z-index: 3;/);
   assert.match(rule, /background: var\(--panel\);/);
+  assert.match(rule, /backdrop-filter: blur\(16px\);/, "what's under it doesn't show through its words");
 });
 
 test("only a card's own answer is held: not a sheet's, not a line that only shows something, not one that's been emptied, and never two at once", async () => {
@@ -93,4 +94,14 @@ test("picking something counts as a tap", async () => {
   line.textContent = "Speed set.";
   await page.settle();
   assert.equal(line.classList.contains("answer-held"), true);
+});
+
+test("on House, why a light or a scene couldn't be set is held where he can read it", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/lights/set": replied(500, { error: "The strip's away" }), "POST /api/scenes/gaming/set": replied(500, { error: "The room's away" }) }, around: { innerHeight: 800 } });
+  await page.open("room/lights");
+  for (const id of ["lights-status", "scenes-status"]) page.byId(id).getBoundingClientRect = box(1800);
+  await page.click("lights-all-off");
+  assert.deepEqual([page.text("lights-status"), page.byId("lights-status").classList.contains("answer-held")], ["Couldn't set it: The strip's away.", true]);
+  await page.click(page.byId("scenes-list").children[0].querySelectorAll("button")[0]);
+  assert.deepEqual([page.text("scenes-status"), page.byId("scenes-status").classList.contains("answer-held")], ["Couldn't set it: The room's away.", true]);
 });

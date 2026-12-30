@@ -302,3 +302,13 @@ test("a TV's buttons, and opening the wall to a new screen, come back when the h
   assert.notEqual(page.text("pair-open-status"), asking);
   assert.match(page.text("pair-open-status"), /[Cc]ouldn't/);
 });
+
+test("a download says its speed and wait in words he can read, and the library's counts are films and shows like the card above", async () => {
+  const one = (/** @type {Record<string, unknown>} */ more) => ({ name: "Quiz Night", percent: 50, speedKBps: 0, etaSeconds: null, state: "downloading", ...more });
+  const downloads = [one({ speedKBps: 12000, etaSeconds: 259200 }), one({ speedKBps: 2440, etaSeconds: 3900 }), one({ speedKBps: 980, etaSeconds: 86400 }), one({ speedKBps: 5 }), one({ percent: 0, state: "stalledDL" }), one({ percent: 100, etaSeconds: 0, state: "stalledUP" })];
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/media/downloads": downloads } });
+  await page.open("media/downloads");
+  assert.deepEqual(page.byId("downloads").children.map((/** @type {any} */ row) => row.textContent), ["Quiz Night: 50% at 12 MB/s, 3 days left", "Quiz Night: 50% at 2.4 MB/s, 1h 5m left", "Quiz Night: 50% at 980 KB/s, 1 day left", "Quiz Night: 50% at 5 KB/s", "Quiz Night: 0%. Not moving", "Quiz Night: 100%, finished"]);
+  await page.open("media/watch");
+  assert.equal(page.text("library"), "412 films · 63 shows · 2871 episodes");
+});

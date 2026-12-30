@@ -1870,7 +1870,8 @@
               </div>
               <form id="scene-form">
                 <label for="scene-name">Name</label>
-                <input id="scene-name" maxlength="24" autocomplete="off" placeholder="reading">
+                <input id="scene-name" maxlength="24" autocomplete="off" placeholder="reading" aria-describedby="scene-name-note">
+                <p id="scene-name-note" class="small" aria-live="polite"></p>
                 <h3 class="card-label">Lights</h3>
                 <div id="scene-lights" class="rs-choices"></div>
                 <p id="scene-lights-note" class="small"></p>
@@ -1883,12 +1884,14 @@
                   <option value="pause">Pause what's playing</option>
                   <option value="play">Play a playlist or album</option>
                 </select>
-                <label for="scene-link">Spotify playlist or album link</label>
-                <input id="scene-link" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://open.spotify.com/playlist/...">
-                <label for="scene-device">Play on (a device's name in Spotify)</label>
-                <input id="scene-device" maxlength="40" autocomplete="off">
-                <label for="scene-volume">Volume, 0 to 100</label>
-                <input id="scene-volume" maxlength="3" inputmode="numeric" autocomplete="off">
+                <div id="scene-play" class="rs-play" hidden>
+                  <label for="scene-link">Spotify playlist or album link</label>
+                  <input id="scene-link" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://open.spotify.com/playlist/...">
+                  <label for="scene-device">Play on (a device's name in Spotify)</label>
+                  <input id="scene-device" maxlength="40" autocomplete="off">
+                  <label for="scene-volume">Volume, 0 to 100</label>
+                  <input id="scene-volume" maxlength="3" inputmode="numeric" autocomplete="off">
+                </div>
                 <p id="scene-music-note" class="small"></p>
                 <p id="scene-form-status" class="small" aria-live="polite"></p>
                 <button id="scene-save" class="primary" type="submit">Save</button>

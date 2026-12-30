@@ -9,6 +9,7 @@ export const scenesLockedSays = "Scenes wait while the hub's locked down. The li
 export const scenesMost = 20;
 export const sceneAskMs = 15_000;
 export const sceneSetMs = 30_000;
+export const nameSays = "Give it a name of one to three words, letters and numbers only.";
 export const unsavedSays = "What you'd put in is still here. It isn't saved yet.";
 export const sinceSays = "That's saved. What you've changed since isn't yet.";
 export const openAgainSays = "What you'd put in is still here: open it again to save it.";
@@ -123,7 +124,7 @@ export function capture(light) {
  */
 export function sceneAsk(form) {
   const name = form.name.replace(/\s+/g, " ").trim().toLowerCase();
-  if (!/^[a-z0-9]+(?: [a-z0-9]+){0,2}$/.test(name) || name.length > 24) return "Give it a name of one to three words, letters and numbers only.";
+  if (!/^[a-z0-9]+(?: [a-z0-9]+){0,2}$/.test(name) || name.length > 24) return nameSays;
   const tv = form.tv === "" ? null : { id: form.tv.replace(/:(?:on|off)$/, ""), on: form.tv.endsWith(":on") };
   /** @type {SceneMusic | null} */
   let music = null;
@@ -274,6 +275,12 @@ function formNow() {
   return { name: box("scene-name").value, lights: [...choices.values()], tv: /** @type {HTMLSelectElement} */ (part("scene-tv")).value, music: /** @type {HTMLSelectElement} */ (part("scene-music")).value, link: box("scene-link").value, device: box("scene-device").value, volume: box("scene-volume").value };
 }
 
+function showMusic() {
+  const play = /** @type {HTMLSelectElement} */ (part("scene-music")).value === "play";
+  part("scene-play").hidden = !play;
+  part("scene-music-note").hidden = !play && latest?.parts.music === true;
+}
+
 const draftKey = () => editing?.id ?? "";
 
 /**
@@ -301,6 +308,7 @@ async function openSheet(scene, from) {
   name.value = scene?.name ?? "";
   name.disabled = scene?.builtIn === true;
   part("scene-form-status").textContent = "";
+  part("scene-name-note").textContent = "";
   const remove = part("scene-remove");
   remove.hidden = scene === null || (scene.builtIn && !scene.changed);
   remove.textContent = scene?.builtIn === true ? "Put it back as it came" : "Remove this scene";
@@ -333,6 +341,7 @@ async function openSheet(scene, from) {
     list.replaceChildren(...[...new Set([...saved, ...draft.lights].map((one) => one.target))].map((target) => lightChoice(target, saved.find((one) => one.target === target), undefined, kept.get(target))));
     part("scene-form-status").textContent = unsavedSays;
   }
+  showMusic();
   part("scene-lights-note").textContent = latest.parts.lights ? "" : "The lights aren't switched on in settings, so a scene skips its lights.";
   sheets.open(/** @type {HTMLDialogElement} */ (part("scene-sheet")), from);
   if (!latest.parts.lights) return;
@@ -430,8 +439,14 @@ async function saveScene(event) {
   const status = part("scene-form-status");
   const form = formNow();
   const asked = sceneAsk(form);
+  part("scene-name-note").textContent = "";
   if (typeof asked === "string") {
-    status.textContent = asked;
+    status.textContent = asked === nameSays ? "" : asked;
+    if (asked === nameSays) {
+      part("scene-name-note").textContent = asked;
+      box("scene-name").focus();
+      box("scene-name").scrollIntoView?.({ block: "center" });
+    }
     return;
   }
   const button = /** @type {HTMLButtonElement} */ (part("scene-save"));
@@ -510,6 +525,7 @@ export function showScenesCard(on, opener) {
   wired = true;
   sheets = opener;
   part("scenes-new").addEventListener("click", () => void openSheet(null, part("scenes-new")));
+  part("scene-music").addEventListener("change", showMusic);
   part("scene-sheet").addEventListener("close", keepDraft);
   part("scene-form").addEventListener("submit", (event) => void saveScene(/** @type {SubmitEvent} */ (event)));
   part("scene-remove").addEventListener("click", () => void removeScene());

@@ -532,3 +532,18 @@ test("a print that's slow to start never shuts or deadens the question he opens 
   await page.click("printer-sheet-yes");
   assert.deepEqual([page.asked("/api/printer/stop", "POST"), page.byId("printer-sheet").open], [1, false]);
 });
+
+test("a past print's picture or a plate's that can't be got leaves no broken one, in the list or in its sheet", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("workshop/print");
+  const fail = (/** @type {string} */ id) => {
+    const pictures = page.byId(id).querySelectorAll("img");
+    assert.ok(pictures.length > 0, id);
+    for (const one of pictures) one.dispatchEvent(pageEvent("error"));
+    assert.equal(page.byId(id).querySelectorAll("img").length, 0, id);
+  };
+  fail("printer-past");
+  fail("printer-files");
+  await page.click(page.byId("printer-past").querySelectorAll("button")[0]);
+  fail("printer-past-picture");
+});
