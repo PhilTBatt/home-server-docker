@@ -4182,7 +4182,7 @@ The eleven ready-made apps below move to a newer version one at a time, each wit
 
 | App | Version | Pinned digest starts |
 |---|---|---|
-| Seerr | 3.4.1 | `f4768de5f616` |
+| Seerr | 3.5.2 | `aadee014b40e` |
 | Homepage | 2.1.2 | `da9dca9ec258` |
 | Uptime Kuma | 2.5.3 | `3e24e96c89ef` |
 | Byparr | 3.0.4 | `874f719518f6` |
