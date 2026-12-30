@@ -1340,8 +1340,8 @@ test("PLANES is left out unless set to on, isn't a switch chore, reads home's pl
 test("TRAIN_EXPLORER is left out unless set to on, isn't a switch chore, needs RTT_TOKEN unless TRAIN_EXPLORER_STANDIN is on, and RTT_TOKEN_KIND is access unless set", () => {
   assert.ok(!("trainExplorer" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("trainExplorer" in readConfig({ ...complete, TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "off", RTT_TOKEN: "made-up-rtt-token-0123456789" })), "nothing else is used while it's off");
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainExplorer, { standIn: true, token: "", tokenKind: "access" });
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "off", RTT_TOKEN: "made-up-rtt-token-0123456789", RTT_TOKEN_KIND: "refresh" }).trainExplorer, { standIn: false, token: "made-up-rtt-token-0123456789", tokenKind: "refresh" });
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainExplorer, { standIn: true, token: "", tokenKind: "access", journeys: true });
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "off", RTT_TOKEN: "made-up-rtt-token-0123456789", RTT_TOKEN_KIND: "refresh" }).trainExplorer, { standIn: false, token: "made-up-rtt-token-0123456789", tokenKind: "refresh", journeys: true });
   assert.equal(Object.keys(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).features).length, Object.keys(readConfig(complete).features).length);
   assert.ok(!Object.values(switchKeys).includes("TRAIN_EXPLORER") && !Object.values(switchKeys).includes("TRAIN_EXPLORER_STANDIN"));
   assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER: "on" }), { message: "Missing settings in api/.env: RTT_TOKEN (or TRAIN_EXPLORER_STANDIN=on to use the stand-in until the key comes)" });
@@ -1613,32 +1613,30 @@ test("RAIL_STATIONS and RAIL_RADAR are left out unless set to on, aren't switch 
 
 test("REACH_MAP is left out unless set to on, isn't a switch chore, needs the journey search, and has TRAM_TIMETABLE keep the tram network for its tram legs", () => {
   assert.ok(!("reach" in readConfig(complete)), "left out, the config is as it was");
-  const on = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", REACH_MAP: "on" };
+  const on = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", REACH_MAP: "on" };
   assert.deepEqual(readConfig({ ...complete, ...on }).reach, { time: "08:00", from: "home", work: null, standIn: true });
   assert.equal(readConfig({ ...complete, ...on, TRAM_TIMETABLE: "on" }).tramTimetable?.network, true);
   assert.equal(readConfig({ ...complete, TRAM_TIMETABLE: "on" }).tramTimetable?.network, undefined, "without it the kept file is as it was");
-  assert.throws(() => readConfig({ ...complete, REACH_MAP: "on" }), /REACH_MAP \(on needs TRAIN_EXPLORER=on and TRAIN_JOURNEYS=on too/);
+  assert.throws(() => readConfig({ ...complete, REACH_MAP: "on" }), /REACH_MAP \(on needs TRAIN_EXPLORER=on too/);
   assert.throws(() => readConfig({ ...complete, ...on, REACH_TIME: "8am" }), /REACH_TIME/);
   for (const name of ["REACH_MAP"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
 
-test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge, the journey search and the tram timetable, and gives the tram timetable its places' stops", () => {
-  const needs = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
+test("the leave planner is left out until the nudge, the explorer, the tram timetable and LEAVE_PLACES are all there, gives the tram timetable its places' stops, and never stops a start", () => {
+  const needs = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
   const off = readConfig({ ...complete, ...needs });
-  assert.ok(!("leavePlan" in off));
+  assert.ok(!("leavePlan" in off) && !("unread" in off));
   assert.equal(off.tramTimetable?.places, undefined, "off, the timetable keeps what it kept before");
-  assert.ok(!("leavePlan" in readConfig({ ...complete, ...needs, LEAVE_PLANNER: "off", LEAVE_PLACES: "Work=Far End" })));
-  const on = readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End+4,Gym=Top End" });
+  const places = { LEAVE_PLACES: "Work=Far End+4,Gym=Top End" };
+  const on = readConfig({ ...complete, ...needs, ...places });
   assert.deepEqual(on.leavePlan, { places: [{ name: "Work", stop: "Far End", walk: 4 }, { name: "Gym", stop: "Top End", walk: 0 }] });
   assert.deepEqual(on.tramTimetable?.places, ["Far End", "Top End"]);
+  for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, ...needs, ...places, LEAVE_PLANNER: left }), on, left);
   assert.equal(Object.keys(on.features).length, Object.keys(readConfig(complete).features).length);
   assert.ok(!Object.values(switchKeys).includes("LEAVE_PLANNER"));
-  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on" }), { message: "Missing settings in api/.env: LEAVE_PLACES" });
-  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "maybe" }), /must be on or off: LEAVE_PLANNER/);
-  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_WALK_MINUTES: "", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
-  assert.throws(() => readConfig({ ...complete, ...needs, TRAIN_JOURNEYS: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAIN_JOURNEYS=on/);
-  assert.throws(() => readConfig({ ...complete, ...needs, TRAM_TIMETABLE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAM_TIMETABLE=on/);
-  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=<Far End>" }), /LEAVE_PLACES \(up to 8 places/);
+  for (const gone of [{ LEAVE_WALK_MINUTES: "" }, { TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "off" }, { TRAM_TIMETABLE: "off" }, { TRAMS_FROM: "", TRAMS_TO: "" }]) assert.ok(!("leavePlan" in readConfig({ ...complete, ...needs, ...places, ...gone })), Object.keys(gone)[0]);
+  const bad = readConfig({ ...complete, ...needs, LEAVE_PLACES: "Work=<Far End>" });
+  assert.deepEqual(["leavePlan" in bad, bad.unread, bad.tramTimetable?.places], [false, ["LEAVE_PLACES"], undefined], "a line that can't be read is off and named, not a failed start");
 });
 
 test("train disruptions are there whenever they can be looked up and told, whatever a line left for DISRUPTIONS says, and plainly off without the rail key or the topic", () => {
@@ -1655,11 +1653,12 @@ test("train disruptions are there whenever they can be looked up and told, whate
   assert.equal(readConfig({ ...complete, DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
 });
 
-test("TRAIN_DIAGRAM, TRAIN_MAP_LINE and RAIL_ROUTE_BOX are left out unless set, aren't switch chores, and need the train explorer", () => {
+test("the train diagram comes with the train explorer, and TRAIN_MAP_LINE and RAIL_ROUTE_BOX are left out unless set, aren't switch chores, and need it", () => {
   assert.ok(!("trainLines" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("trainLines" in readConfig({ ...complete, TRAIN_DIAGRAM: "off", TRAIN_MAP_LINE: "off" })));
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_DIAGRAM: "on", TRAIN_MAP_LINE: "on" }).trainLines, { diagram: true, map: true, routeBox: null });
+  for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, TRAIN_DIAGRAM: left, TRAIN_JOURNEYS: left }), readConfig(complete), left);
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainLines, { diagram: true, map: false, routeBox: null });
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_MAP_LINE: "on" }).trainLines, { diagram: true, map: true, routeBox: null });
   assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_MAP_LINE: "on", RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }).trainLines?.routeBox, { west: -3.5, south: 52.5, east: 0.5, north: 55 });
-  assert.throws(() => readConfig({ ...complete, TRAIN_DIAGRAM: "on" }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_DIAGRAM (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)" });
+  assert.throws(() => readConfig({ ...complete, TRAIN_MAP_LINE: "on" }), /TRAIN_MAP_LINE \(on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains\)/);
   for (const name of ["TRAIN_DIAGRAM", "TRAIN_MAP_LINE"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });

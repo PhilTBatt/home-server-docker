@@ -3,8 +3,8 @@ import { failure, shownSeconds, type OpenWall } from "../trainexplorer/routes.js
 import { pageBinned } from "../wall/routes.js";
 import { readJourneyAsk, readSoonAsk, type JourneySearch } from "./search.js";
 
-export const journeysOff = { error: "The journey search is switched off: set TRAIN_JOURNEYS to on in api/.env (it needs TRAIN_EXPLORER=on too)" };
-export const journeysWallOff = { error: "Putting journeys on the wall needs WALL_TOKEN in api/.env, as well as TRAIN_JOURNEYS=on" };
+export const journeysOff = { error: "The journey search is switched off: it needs TRAIN_EXPLORER=on in api/.env" };
+export const journeysWallOff = { error: "Putting journeys on the wall needs WALL_TOKEN in api/.env, as well as TRAIN_EXPLORER=on" };
 export const journeysPrivate = { error: "The train explorer's page is private in guest mode, so journeys can't be put on the wall now" };
 export const showFields = ["from", "to", "day", "leave", "arrive", "change", "via", "by"] as const;
 export const journeyBodyMostBytes = 1024;

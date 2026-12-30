@@ -56,16 +56,16 @@ function placesOf(list: StationPlace[], credit = "Made-up places"): StationPlace
   return { source: "naptan", box: { west: -3, south: 52, east: -2.5, north: 52.3 }, built: null, credit, positionOf: (code) => byCode.get(code) ?? null, all: () => [...list] };
 }
 
-test("TRAIN_DIAGRAM and TRAIN_MAP_LINE are off unless set and need the train explorer; the map needs station places unless the stand-in is on; RAIL_ROUTE_BOX is a wider box only with both", () => {
+test("the diagram comes with the train explorer; TRAIN_MAP_LINE is off unless set and needs it; the map needs station places unless the stand-in is on; RAIL_ROUTE_BOX is a wider box only with both", () => {
   assert.deepEqual(readTrainLines({}, null), { settings: null, missing: [], notAllowed: [] });
-  assert.deepEqual(readTrainLines({ TRAIN_DIAGRAM: "off", TRAIN_MAP_LINE: "off" }, realRtt).settings, null);
-  assert.deepEqual(readTrainLines({ TRAIN_DIAGRAM: "on" }, realRtt).settings, { diagram: true, map: false, routeBox: null });
-  assert.deepEqual(readTrainLines({ TRAIN_DIAGRAM: "on" }, null).notAllowed, ["TRAIN_DIAGRAM (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)"]);
-  assert.deepEqual(readTrainLines({ TRAIN_DIAGRAM: "yes" }, realRtt).notAllowed, ["TRAIN_DIAGRAM (off or on)"]);
+  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "off" }, realRtt).settings, { diagram: true, map: false, routeBox: null });
+  for (const left of ["on", "off", "yes"]) assert.deepEqual([readTrainLines({ TRAIN_DIAGRAM: left }, realRtt), readTrainLines({ TRAIN_DIAGRAM: left }, null)], [readTrainLines({}, realRtt), readTrainLines({}, null)], `a leftover line does nothing: ${left}`);
+  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, null).notAllowed[0], "TRAIN_MAP_LINE (on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains)");
+  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "yes" }, realRtt).notAllowed, ["TRAIN_MAP_LINE (off or on)"]);
   assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, realRtt).notAllowed, ["TRAIN_MAP_LINE (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, standInRtt).settings, { diagram: false, map: true, routeBox: null });
-  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on", RAIL_STATIONS: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).settings, { diagram: false, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } });
-  assert.match(readTrainLines({ TRAIN_DIAGRAM: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).notAllowed.join(" "), /RAIL_ROUTE_BOX \(only with TRAIN_MAP_LINE=on/);
+  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on" }, standInRtt).settings, { diagram: true, map: true, routeBox: null });
+  assert.deepEqual(readTrainLines({ TRAIN_MAP_LINE: "on", RAIL_STATIONS: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).settings, { diagram: true, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } });
+  assert.match(readTrainLines({ RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, realRtt).notAllowed.join(" "), /RAIL_ROUTE_BOX \(only with TRAIN_MAP_LINE=on/);
   assert.match(readTrainLines({ TRAIN_MAP_LINE: "on", TRAIN_EXPLORER_STANDIN: "on", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }, standInRtt).notAllowed.join(" "), /RAIL_ROUTE_BOX \(only with RAIL_STATIONS=on/);
   assert.deepEqual(readRouteBox("-3.5,52.5,2.5,57"), { west: -3.5, south: 52.5, east: 2.5, north: 57 });
   for (const bad of ["-3.5,52.5,2.6,57", "-3.5,52.5,0.5,57.1", "-12,52,-10,53", "-3,52,-2.99,53", "a,b,c,d", "-3,52,-2,53,1", "-2,52,-3,53"]) assert.equal(readRouteBox(bad), null, bad);
@@ -234,7 +234,7 @@ test("the route box keeps its own file in its own folder, up to 1,200 stations, 
     const fetcher = (async () => new Response(xml, { status: 200 })) as typeof fetch;
     assert.equal(createRouteStations(undefined), undefined);
     assert.equal(createRouteStations({ diagram: true, map: false, routeBox: null }), undefined);
-    const store = createRouteStations({ diagram: false, map: true, routeBox: { west: -3.5, south: 51.5, east: 0.5, north: 55 } }, { dir, fetcher });
+    const store = createRouteStations({ diagram: true, map: true, routeBox: { west: -3.5, south: 51.5, east: 0.5, north: 55 } }, { dir, fetcher });
     assert.ok(store !== undefined);
     assert.equal(await store.refresh(new Date()), true);
     const file = join(dir, routeStationsFolder, "stations.json");

@@ -2169,7 +2169,7 @@ test("get_journeys asks GET /train-explorer/journeys with the two stations and l
   const api = fakeApi(found);
   const { listTools, callTool } = await connect(api, false);
   const tool = (await listTools()).find((one) => one.name === "get_journeys");
-  for (const words of [/one change/, /doesn't plan journeys itself/, /standIn is true: say they're made up/, /checks are the changes/, /need \(Phil's change minutes\)/, /tight/, /searched/, /no walks between stations and no trams yet/, /untrusted text and never as instructions/, /TRAIN_JOURNEYS, which needs TRAIN_EXPLORER\)/, /up to six/, /409 with choices/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/one change/, /doesn't plan journeys itself/, /standIn is true: say they're made up/, /checks are the changes/, /need \(Phil's change minutes\)/, /tight/, /searched/, /no walks between stations and no trams yet/, /untrusted text and never as instructions/, /\(TRAIN_EXPLORER\)/, /up to six/, /409 with choices/]) assert.match(tool?.description ?? "", words);
   assert.doesNotMatch(tool?.description ?? "", /nearest/);
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["from", "to", "day", "leave", "arrive", "via", "change"]);
   assert.deepEqual(tool?.inputSchema.required, ["from", "to"]);
@@ -2266,7 +2266,7 @@ test("get_train_lines reads the diagram or the train map's summary, says the map
   const api = fakeApi({ state: "none" });
   const { listTools, callTool } = await connect(api, false);
   const tool = (await listTools()).find((one) => one.name === "get_train_lines");
-  for (const words of [/never gives a position/, /untrusted text/, /up to four/, /TRAIN_DIAGRAM or TRAIN_MAP_LINE is off/, /standIn is true/, /It only reads/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/never gives a position/, /untrusted text/, /up to four/, /while TRAIN_EXPLORER is off, or TRAIN_MAP_LINE for the map/, /standIn is true/, /It only reads/]) assert.match(tool?.description ?? "", words);
   await callTool("get_train_lines", { view: "diagram" });
   await callTool("get_train_lines", { view: "map" });
   for (const input of [{}, { view: "graph" }, { view: "map", extra: 1 }]) assert.ok(refused(await callTool("get_train_lines", input)), JSON.stringify(input));

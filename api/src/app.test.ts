@@ -3714,7 +3714,7 @@ test("with TRAIN_EXPLORER off its routes are 404s, the page isn't listed and not
   assert.equal((await noWall.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33" } })).statusCode, 404, "putting it up does");
 });
 
-test("the journey search needs TRAIN_JOURNEYS as well as the explorer: off, its routes are 404s and the phone isn't offered it; on, the hub's token searches, the wall's can't, and journeys put up show on the train explorer's page", async () => {
+test("the journey search is only there when the explorer's settings carry it: without, its routes are 404s and the phone isn't offered it; on, the hub's token searches, the wall's can't, and journeys put up show on the train explorer's page", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const wall = { cookies: { wall_token: wallToken } };
   const explorerOnly = await buildRealApp({ logger: false, config: { ...config, trainExplorer: { standIn: true, token: "", tokenKind: "access" } }, wallSources: sources });
@@ -3821,7 +3821,7 @@ test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the 
   assert.equal((await noSearch.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404, "it needs the journey search");
 });
 
-test("when to leave needs LEAVE_PLANNER: off, its routes are 404s and the phone isn't offered it; on, the hub's token plans from the tram timetable and the journey search and sets the nudge's train for the day, and the wall's token can't", async () => {
+test("when to leave needs its settings: without them, its routes are 404s and the phone isn't offered it; on, the hub's token plans from the tram timetable and the journey search and sets the nudge's train for the day, and the wall's token can't", async () => {
   const { createLeaveNudge } = await import("./modules/trains/leave.js");
   const { dayAfter, londonDayOf } = await import("./modules/rtt/clock.js");
   const every = Array.from({ length: 130 }, (_, step): [string, number, number, string] => ["ALL", 300 + step * 10, 315 + step * 10, "Far End"]);
@@ -3870,7 +3870,7 @@ test("with train disruptions off their routes are 404s and features don't list i
   await on.close();
 });
 
-test("with TRAIN_DIAGRAM and TRAIN_MAP_LINE off their routes are 404s, the pages aren't listed and stations stay unknown to the map's marks; on with the stand-in, the diagram and the train map open as pages whose details the wall reads only while open", async () => {
+test("with the diagram and the train map off their routes are 404s, the pages aren't listed and stations stay unknown to the map's marks; on with the stand-in, the diagram and the train map open as pages whose details the wall reads only while open", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const mapOn = { ...config, wall: { ...config.wall, map: true as const, mapMarks: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const } };
   const wall = { cookies: { wall_token: wallToken } };

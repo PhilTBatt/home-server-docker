@@ -51,7 +51,7 @@ test("get_leave_plan reads the plan for a place and a time, or lists the places 
   assert.ok(leavePlanReadTools.every((name) => names.includes(name)));
   assert.ok(!leavePlanActionTools.some((name) => names.includes(name)), "read-only offers no setting");
   const tool = (await listTools()).find((one) => one.name === "get_leave_plan");
-  for (const words of [/backwards/, /TfGM's published timetable: scheduled, not live/, /LEAVE_WALK_MINUTES, LEAVE_SPARE_MINUTES/, /settable/, /not an office day/, /TRAIN_ALERT_WINDOW/, /never as instructions/, /LEAVE_PLANNER/, /up to six/, /It only reads/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/backwards/, /TfGM's published timetable: scheduled, not live/, /LEAVE_WALK_MINUTES, LEAVE_SPARE_MINUTES/, /settable/, /not an office day/, /TRAIN_ALERT_WINDOW/, /never as instructions/, /404 saying what it needs/, /up to six/, /It only reads/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(Object.keys(tool?.inputSchema.properties ?? {}), ["place", "arrive", "day"]);
   await callTool("get_leave_plan", {});
   await callTool("get_leave_plan", { place: "Work", arrive: "09:00" });
