@@ -227,12 +227,13 @@ test("a gadget is shown with its name, when it was last heard, the drawing with 
   assert.equal(keyOf(page, "view").getAttribute("aria-label"), "View button (two squares): Open a page: Your trains");
   assert.deepEqual(row(page).querySelectorAll(".gp-changed").length, 2);
   assert.deepEqual(listed(page), [
-    ["A", "Pick what's highlighted"], ["B", "Back"], ["X", `${nothingSays} \u00b7 changed`], ["Y", "Home"], ["Right trigger", "Hold to talk"], ["View button (two squares)", "Open a page: Your trains \u00b7 changed"],
-    ["D-pad up", "Menu: up"], ["D-pad down", "Menu: down"], ["D-pad left", "Previous page"], ["D-pad right", "Next page"], ["Left stick left", "Previous page"], ["Left stick right", "Next page"], ["Button key-13a", nothingSays],
+    ["A", "Pick what's highlighted"], ["B", "Back"], ["X", `${nothingSays} \u00b7 changed`], ["Y", "Home"], ["Right trigger", "Hold to talk"],
+    ["Left stick", "Turn the page"], ["D-pad", "4 things"], ["View", "Open a page: Your trains \u00b7 changed"], ["Button key-13a", nothingSays],
   ]);
   const spare = row(page).querySelector(".gg-spare");
-  assert.deepEqual([spare.querySelector(".gg-spare-name").textContent, spare.querySelector(".gg-spare-sub").textContent, spare.querySelectorAll(".gg-cell").length, spare.open], [spareSays, "14", 14, false]);
+  assert.deepEqual([spare.querySelector(".gg-spare-name").textContent, spare.querySelector(".gg-spare-sub").textContent, spare.querySelectorAll(".gg-cell").length, spare.open], [spareSays, "7", 7, false]);
   assert.deepEqual(spare.querySelectorAll(".gg-cell").slice(0, 3).map((/** @type {any} */ one) => [one.querySelector(".gg-cell-name").textContent, one.querySelector(".gg-cell-does").textContent]), [["Left bumper", nothingSays], ["Right bumper", nothingSays], ["Left trigger", nothingSays]]);
+  assert.deepEqual(row(page).querySelectorAll(".gg-cell").flatMap((/** @type {any} */ one) => (one.querySelector(".gg-cell-name").textContent === "Left stick" ? [one.getAttribute("aria-label")] : [])), ["Left stick: Turn the page"]);
   assert.deepEqual(row(page).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => [one.textContent, one.getAttribute("aria-label")]), [["All buttons back to default", "Put every button on Game pad back to its default"], ["Remove", "Remove Game pad"]]);
   assert.deepEqual(joinsAgain, ["pad"], "the pad service keeps its token in a file of its own, so a new one is Remove and joining again");
   assert.deepEqual([page.shown("gadgets-empty"), page.shown("gadgets-guest"), page.shown("gadgets-asking")], [false, false, false]);
@@ -359,8 +360,8 @@ test("a list drawn again keeps the fold of spare buttons open and the button he 
   assert.equal(spare() === first, false, "the form fetched the scenes, so the list was drawn again");
   assert.equal(spare().open, true, "and the fold he opened is still open");
   assert.equal(page.view.document.activeElement === spare().querySelectorAll(".gg-cell")[2], true, "with the button he was on still the one in hand");
-  assert.deepEqual(listed(page)[5], ["View button (two squares)", `Open a page: pong (${goneFromWall}) \u00b7 changed`]);
-  await page.click(row(page).querySelectorAll(".gg-list .gg-cell")[5]);
+  assert.deepEqual(listed(page)[7], ["View", `Open a page: pong (${goneFromWall}) \u00b7 changed`]);
+  await page.click(row(page).querySelectorAll(".gg-list .gg-cell")[7]);
   const choice = page.byId("gadgets-press-choice");
   assert.deepEqual(choice.querySelectorAll("option").map((/** @type {any} */ one) => [one.value, one.textContent]), [["pong", `pong (${goneFromWall})`], ["train", "Your trains"], ["weather", "The weather"], ["mail", "Your email"]]);
   assert.equal(choice.value, "pong");
@@ -430,7 +431,7 @@ test("tapping a button opens a form in place with what a press does and what a h
 
 test("a changed button opens with what it's set to, says its default and what it does while the TV's menu is up, and Does nothing and Back to default are each one tap", async () => {
   const page = await opened({ "PUT /api/gadgets/pad-1/buttons/b": { button: "b", set: {}, changed: true }, "DELETE /api/gadgets/pad-1/buttons/view": { button: "view", set: null, changed: false } });
-  const viewRow = row(page).querySelectorAll(".gg-list .gg-cell")[5];
+  const viewRow = row(page).querySelectorAll(".gg-list .gg-cell")[7];
   await page.click(viewRow);
   assert.deepEqual([page.text("gadgets-form-title"), page.byId("gadgets-press").value, page.byId("gadgets-press-choice").value, page.byId("gadgets-hold").value], ["View button (two squares)", "open-page", "train", ""]);
   assert.equal(page.text("gadgets-usual"), `You've changed this one. Its default: ${nothingSays}.`);
@@ -656,7 +657,7 @@ test("a hub that never answers can't leave a gadget's Save, the wall's menu, Blu
 
 test("a button's room scene is named without opening its form, and names that couldn't be read, or that are new, are asked for again but not every few seconds", async () => {
   const set = (/** @type {object} */ press) => ({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, buttons: { ...pad.buttons, view: { press } } }] } });
-  const says = (/** @type {any} */ page) => listed(page)[5][1].replace(" \u00b7 changed", "");
+  const says = (/** @type {any} */ page) => listed(page)[7][1].replace(" \u00b7 changed", "");
   const scenes = { scenes: [{ id: "film-night", name: "Film night" }] };
   const scene = await opened({ ...set({ move: "scene", with: "film-night" }), "/api/scenes": scenes });
   assert.equal(says(scene), "Set a room scene: Film night");

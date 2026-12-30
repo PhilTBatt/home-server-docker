@@ -77,6 +77,7 @@ const withThese = async (/** @type {any[]} */ gadgets, /** @type {Record<string,
 const row = (/** @type {Page} */ page, place = 0) => page.byId("gadgets-list").children[place];
 const act = (/** @type {any} */ one, /** @type {string} */ text) => one.querySelectorAll("button").find((/** @type {any} */ button) => button.textContent === text);
 const acts = (/** @type {any} */ one) => one.querySelectorAll(".gp-acts button").map((/** @type {any} */ button) => button.textContent);
+const drawnKey = (/** @type {any} */ one, /** @type {string} */ name) => one.querySelectorAll(".gp-key").find((/** @type {any} */ key) => key.getAttribute("aria-label").startsWith(`${name}:`));
 const rowOf = (/** @type {any} */ one, /** @type {string} */ name) => one.querySelectorAll(".gg-cell").find((/** @type {any} */ button) => button.querySelector(".gg-cell-name").textContent === name);
 const ticks = (/** @type {any} */ box) => box.querySelectorAll("label").map((/** @type {any} */ one) => [one.textContent, one.querySelector("input").checked]);
 const sent = (/** @type {Page} */ page) => page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]);
@@ -570,7 +571,7 @@ test("a move the hub says a kind may not have isn't offered to it, one already s
   await send(page, "gadgets-form");
   assert.deepEqual([page.text("gadgets-form-status"), sent(page)], ["Pick something from the list.", []]);
   await shut(page);
-  await page.click(rowOf(row(page, 1), "Joystick left"));
+  await page.click(drawnKey(row(page, 1), "Joystick left"));
   assert.equal(has(), true);
 });
 
@@ -724,11 +725,11 @@ test("Play a playlist asks which one from Spotify's own list, all of it, only on
     return ask.path.endsWith("offset=0") ? listOf([{ uri: morning, name: "<b>Morning</b>" }], true) : listOf([{ uri: evening, name: "Evening" }]);
   }, "PUT /api/gadgets/controller-1/buttons/left": {} });
   const choose = async (/** @type {Page} */ on) => {
-    await on.click(rowOf(row(on), "Joystick left"));
+    await on.click(drawnKey(row(on), "Joystick left"));
     on.byId("gadgets-press").value = "music-playlist";
     await changed(on, on.byId("gadgets-press"));
   };
-  await page.click(rowOf(row(page), "Joystick left"));
+  await page.click(drawnKey(row(page), "Joystick left"));
   assert.deepEqual(asked, [], "Spotify isn't asked until it's wanted");
   await page.click("gadgets-form-shut");
   await choose(page);
@@ -748,10 +749,10 @@ test("Play a playlist asks which one from Spotify's own list, all of it, only on
 
 test("a saved playlist is shown by its name, or as gone when Spotify hasn't got it any more, and never by its address", async () => {
   const set = { ...controller, changed: ["left"], buttons: { ...sticks, left: { press: { move: "music-playlist", with: morning } } } };
-  const note = (/** @type {Page} */ page) => rowOf(row(page), "Joystick left").querySelector(".gg-cell-does").textContent;
+  const note = (/** @type {Page} */ page) => `${drawnKey(row(page), "Joystick left").getAttribute("aria-label").replace("Joystick left: ", "")}${/ \u00b7 changed$/.exec(rowOf(row(page), "Joystick").querySelector(".gg-cell-does").textContent)?.[0] ?? ""}`;
   const page = await withThese([set], { "/api/spotify/playlists": listOf([{ uri: evening, name: "Evening" }]) });
   assert.equal(note(page), `Play a playlist: ${goneFromSpotify} \u00b7 changed`);
-  await page.click(rowOf(row(page), "Joystick left"));
+  await page.click(drawnKey(row(page), "Joystick left"));
   assert.deepEqual(page.byId("gadgets-press-choice").querySelectorAll("option").map((/** @type {any} */ one) => [one.value, one.textContent]), [[morning, goneFromSpotify], [evening, "Evening"]]);
   assert.equal(page.byId("gadgets-press-choice").value, morning);
   assert.equal(page.byId("page-gadgets").textContent.includes("spotify:"), false);
@@ -786,7 +787,7 @@ test("a page, a scene or a playlist he's just picked stays picked when a list th
     /** @type {((reply: unknown) => void)[]} */
     const waiting = [];
     page.replies[path] = () => new Promise((done) => waiting.push(done));
-    await page.click(rowOf(row(page), "Joystick left"));
+    await page.click(drawnKey(row(page), "Joystick left"));
     const box = page.byId("gadgets-press-choice");
     const other = page.page.createElement("option");
     other.value = picked;
@@ -809,7 +810,7 @@ test("a page, a scene or a playlist he's just picked stays picked when a list th
   /** @type {((reply: unknown) => void)[]} */
   const waiting = [];
   page.replies["/api/wall/pages"] = () => new Promise((done) => waiting.push(done));
-  await page.click(rowOf(row(page), "Joystick left"));
+  await page.click(drawnKey(row(page), "Joystick left"));
   page.byId("gadgets-press-number").value = "25";
   for (const done of waiting.splice(0)) done(replied(200, replies["/api/wall/pages"]));
   await page.settle();
@@ -818,7 +819,7 @@ test("a page, a scene or a playlist he's just picked stays picked when a list th
 
 test("a gadget shows at once though Spotify or the wall is slow to say what its buttons are set to, and the names go in when they come", async () => {
   const set = { ...controller, buttons: { ...sticks, left: { press: { move: "music-playlist", with: morning } }, right: { press: { move: "open-page", with: "train" } } } };
-  const note = (/** @type {Page} */ page, /** @type {string} */ name) => rowOf(row(page), name).querySelector(".gg-cell-does").textContent;
+  const note = (/** @type {Page} */ page, /** @type {string} */ name) => drawnKey(row(page), name).getAttribute("aria-label").replace(`${name}: `, "");
   /** @type {((reply: unknown) => void)[]} */
   const waiting = [];
   const page = await withThese([set], { "/api/spotify/playlists": () => new Promise((done) => waiting.push(done)), "/api/wall/pages": silent });
