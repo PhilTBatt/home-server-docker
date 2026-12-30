@@ -23,10 +23,10 @@ export const deleteWords = "Delete this project";
 export const unsavedWords = halfTypedWords;
 /** @type {Readonly<Record<ThingKind, string>>} */
 export const noneYetWords = {
-  "design": "No designs yet. Make one in the Design studio, in Workshop.",
-  "robot": "No robots yet. Make one in the Robotics studio, in Workshop.",
-  "circuit": "No circuits yet. Make one in the Circuit studio, in Workshop.",
-  "pc": "No PC builds yet. Make one in the PC studio, in Workshop.",
+  "design": "No designs yet. Make one in Workshop, Studios, then Design.",
+  "robot": "No robots yet. Make one in Workshop, Studios, then Robots.",
+  "circuit": "No circuits yet. Make one in Workshop, Studios, then Circuits.",
+  "pc": "No PC builds yet. Make one in Workshop, Studios, then PCs.",
   "model": "No models yet. Add one in Workshop, under Models.",
   "print": "No past prints yet. One shows here once the printer has finished it.",
   "to-print": "Nothing to print yet. Add something in Workshop, under Print.",

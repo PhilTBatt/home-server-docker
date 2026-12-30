@@ -32,6 +32,7 @@ test("a gadget started by saying it is the one the page would make, with the siz
   const reply = await start({ name: "Volume knob", parts: ["oled", "dial"] });
   assert.equal(reply.status, 201);
   assert.deepEqual([reply.body.id, reply.body.name, reply.body.parts], ["00000001", "Volume knob", ["oled", "dial"]]);
+  assert.equal(startedWhere, "It's on the phone: Workshop, Studios, then Gadgets.");
   assert.equal(reply.body.say, `Started Volume knob: a Pico with the small screen and dial. ${startedWhere} It's wired for a screen whose first pin says VCC, so check that before power goes in.`);
   assert.deepEqual((await store.get("00000001"))?.gadget, { v: 1, name: "Volume knob", board: "auto", first: "vcc", parts: ["oled", "dial"], sizes: { oled: { wide: 28, deep: 22 } }, copies: {} });
   assert.equal(readGadgetsFile(await readFile(file, "utf8"))?.gadgets[0]?.by, "phone", "a hub from before this still reads the file");
