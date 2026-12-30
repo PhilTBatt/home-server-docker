@@ -252,8 +252,9 @@ def move(now):
     const slow = (rest.length - 1) / (/** @type {any} */ (rest.at(-1)).at - /** @type {any} */ (rest[0]).at);
     assert.ok(slow > 1.5 && slow <= 2.3, `${slow} a second at rest`);
     const letGo = began + 9.6;
-    assert.ok(goes.length === sent.filter((one) => one.at >= first && one.at <= last).length && last > letGo - 0.2, `held to the end: the last go was ${letGo - last} s before it was let go`);
-    const after = /** @type {any} */ (sent.find((one) => one.at > last));
+    const ended = sent.indexOf(/** @type {any} */ (goes.at(-1)));
+    assert.ok(goes.length === ended - sent.indexOf(/** @type {any} */ (goes[0])) + 1 && last > letGo - 0.2, `held to the end: the last go was ${letGo - last} s before it was let go`);
+    const after = /** @type {any} */ (sent[ended + 1]);
     assert.ok(after.at - letGo <= 0.2, `let go is said at once, not ${after.at - letGo} s later`);
     assert.ok(Math.max(...all.map((one) => one.drive)) > 0.35);
     assert.deepEqual(all.filter((one) => one.buttons !== 0).map((one) => one.buttons), [1]);
@@ -321,6 +322,28 @@ legs[2].to(0); go(8); legs[2].to(1); go(8); time.sleep_ms(60)
 now = time.ticks_ms()
 extras.step(now); go(80)
 print("a spike, then a message", taken())
+counts = set()
+for every in (14, 17, 20, 24):
+    for long in (45, 60):
+        for early in range(0, every, 3):
+            go(100, every); time.sleep_ms(early); legs[2].to(0)
+            left = every - early
+            time.sleep_ms(left); now = time.ticks_ms(); extras.step(now)
+            while left + every < long:
+                go(every, every); left += every
+            time.sleep_ms(long - left); legs[2].to(1); time.sleep_ms(every - long + left)
+            now = time.ticks_ms(); extras.step(now); go(100, every)
+            counts.add(tuple(taken()))
+print("short ones between looks", counts)
+for every in (12, 16, 20, 23):
+    for early in range(1, 8, 2):
+        go(100, every); time.sleep_ms(every - early); legs[2].to(0)
+        time.sleep_ms(early); now = time.ticks_add(now, every); extras.step(now)
+        legs[2].to(1); go(100, every)
+print("spikes seen once", taken())
+time.sleep_ms(40); now = time.ticks_ms(); time.sleep_ms(5); legs[2].to(0); time.sleep_ms(3); extras.step(now)
+go(80); legs[2].to(1); go(80)
+print("down just after the time was read", taken())
 legs[3].to(0); go(60); legs[3].to(1); go(1600)
 print("too long ago", taken())
 legs[1].to(1); go(60)
@@ -355,7 +378,7 @@ for held in (False, True):
     print("never answered", held, said)
 `);
   assert.equal(run.error, null, run.error ?? "");
-  assert.deepEqual(run.said, ["start []", "the held one, pressed again [2]", "a spike []", "one that bounces [1]", "while a message was on its way [3]", "still down when it was back [3]", "the message began 0 after it [3]", "the message began 4 after it [3]", "the message began 16 after it [3]", "a spike, then a message []", "too long ago []", "told [1, 1, 1, 0, 1, 0, 0]", "held [1, 1, 1, 0]", "never answered False [1, 1, 0, 0, 0, 1, 0]", "never answered True [1, 1, 0, 0, 0, 1, 0]"]);
+  assert.deepEqual(run.said, ["start []", "the held one, pressed again [2]", "a spike []", "one that bounces [1]", "while a message was on its way [3]", "still down when it was back [3]", "the message began 0 after it [3]", "the message began 4 after it [3]", "the message began 16 after it [3]", "a spike, then a message []", "short ones between looks {(3,)}", "spikes seen once []", "down just after the time was read [3]", "too long ago []", "told [1, 1, 1, 0, 1, 0, 0]", "held [1, 1, 1, 0]", "never answered False [1, 1, 0, 0, 0, 1, 0]", "never answered True [1, 1, 0, 0, 0, 1, 0]"]);
 });
 
 test("extra buttons on real pins go to the hub as four bits only while they're pressed, and a hub from before them still drives the robot", () => {

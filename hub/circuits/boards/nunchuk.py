@@ -36,6 +36,7 @@ OLD_TAP_MS = 1500
 LONG_AGO = 1 << 29
 SWAP, MENU, SLOWER, FASTER = 1, 2, 4, 8
 SETTLE_MS = 25
+TAP_MS = 10
 MOST_WAITING = 3
 
 
@@ -395,18 +396,23 @@ class Extras:
             self.fell[n] = time.ticks_ms()
 
     def step(self, now):
-        away = self.stepped is not None and since(now, self.stepped) >= SETTLE_MS
+        looked = self.stepped
+        away = looked is not None and since(now, looked) >= SETTLE_MS
         self.stepped = now
         for n, pin in enumerate(self.pins):
             bit = 1 << n
             fell = self.fell[n]
             if fell is not None and (self.down & bit or not away and pin.value()):
                 self.fell[n] = None
+                if not self.down & bit and self.moved[n] is not None and time.ticks_diff(looked, fell) >= TAP_MS:
+                    self.down |= bit
+                    self.moved[n] = None
+                    self.press(n, fell)
             elif away and fell is not None:
                 self.fell[n] = None
                 self.down |= bit
                 self.moved[n] = None
-                self.press(n, fell)
+                self.press(n, now if time.ticks_diff(fell, now) > 0 else fell)
             if bool(self.down & bit) != bool(pin.value()):
                 self.moved[n] = None
             elif self.moved[n] is None:
