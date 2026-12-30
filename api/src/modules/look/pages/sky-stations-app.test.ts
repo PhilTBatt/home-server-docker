@@ -25,7 +25,7 @@ test("Night sky and Departures answer the wall once they're open, his favourites
   const ask = async (page: string) => app.inject({ method: "GET", url: `/wall/look/${page}`, cookies: wall });
   const open = async (page: string) => assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words" } })).statusCode, 200, page);
   await open("sky");
-  assert.deepEqual((await ask("sky")).json<LookPage>().tabs.map((tab) => tab.id), ["sky", "moon", "planets"], "no space station until a real file has been read");
+  assert.deepEqual((await ask("sky")).json<LookPage>().tabs.map((tab) => tab.id), ["sky", "moon"]);
   await open("departures");
   assert.deepEqual((await ask("departures")).json<LookPage>().tabs.map((tab) => tab.name), ["Elmfield", "Stonebridge", "Another station"], "his own train's until he picks");
   const picked = await app.inject({ method: "PUT", url: "/stations/favourites", headers: hub, payload: { stations: ["XCC"] } });

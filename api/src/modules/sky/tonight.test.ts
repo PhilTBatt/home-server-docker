@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Constellation } from "astronomy-engine";
 import starList from "./stars.json" with { type: "json" };
-import { closestOfItsYear, moonFace, moonNow, screenAngle } from "./moon.js";
+import { closestOfItsYear, moonEdge, moonFace, moonNow, screenAngle } from "./moon.js";
 import { apart, brightNames, constellationOf, easyOnes, figures, middleOf, namedStars } from "./names.js";
+import type { StationPass } from "./passes.js";
 import { skyPage } from "./sky.js";
 import { clockAt, cloudsOf, darknessOf, halfHourWord, hourWord, londonNoon, nightOf, sideWords, skyEye, skyTonight, type SkyHour } from "./tonight.js";
 
@@ -105,10 +106,10 @@ test("the pick goes round with the year, and it's always one from the list that'
   assert.ok(seen.size >= 4 && seen.has("Orion") && seen.has("Leo") && seen.has("Cygnus"), [...seen].join());
 });
 
-test("the sky it draws is the night sky page's own at that time, cut to the way he's looking, with names on what's whole", () => {
+test("the sky it draws is the night sky page's own at that time, all the way round, with names on what's whole", () => {
   const tonight = skyTonight(sea, at("2026-12-23T21:40:00Z"), null);
   const page = skyPage(sea, new Date(tonight.scene.at));
-  assert.ok(tonight.scene.stars.length > 100);
+  assert.equal(tonight.scene.stars.length, page.stars.length, "every way, so the wall can turn to fit the moon in");
   for (const star of tonight.scene.stars) assert.ok(page.stars.some((one) => one.join() === star.join()));
   const orion = tonight.scene.figures.find((one) => one.name === "Orion");
   assert.equal(orion?.known, true);
@@ -123,12 +124,11 @@ test("the sky it draws is the night sky page's own at that time, cut to the way 
 test("the planets are the ones up in the dark: the brightest before half one is the one to look for, and the rest say when", () => {
   const { planets } = skyTonight(sea, at("2026-12-23T21:40:00Z"), null);
   assert.equal(planets?.main.name, "Jupiter");
-  assert.equal(planets?.scene.planets.some((one) => one.name === "Jupiter"), true);
-  assert.deepEqual(planets?.others.find((one) => one.name === "Saturn"), { name: "Saturn", words: "gone by midnight" });
-  assert.deepEqual(planets?.others.find((one) => one.name === "Venus"), { name: "Venus", words: "up after five" }, "brighter, but nobody's up for it");
+  const words = (name: string) => planets?.others.find((one) => one.name === name)?.words;
+  assert.equal(words("Saturn"), "gone by midnight");
+  assert.equal(words("Venus"), "up after five", "brighter, but nobody's up for it");
   const spring = skyTonight(sea, at("2027-03-10T20:00:00Z"), null).planets;
-  assert.equal(spring?.where, "in Leo");
-  assert.deepEqual(spring?.others, [{ name: "Mars", words: "next to it" }]);
+  assert.deepEqual([spring?.main.name, spring?.others.map((one) => [one.name, one.words])], ["Jupiter", [["Mars", "in the south"]]]);
   const cleared = skyTonight(sea, at("2026-12-23T21:40:00Z"), hoursFrom("2026-12-23T21:00:00Z", [...many("rain", 4), ...many("clear", 8)])).planets;
   assert.ok(cleared !== null && cleared.main.from >= Date.parse("2026-12-24T01:00:00Z"), "not before it clears");
 });
@@ -136,14 +136,47 @@ test("the planets are the ones up in the dark: the brightest before half one is 
 test("the planet to look for is one that's up while it's clear, at its highest before the cloud comes back", () => {
   const until = (now: string, start: string, clear: number) => skyTonight(sea, at(now), hoursFrom(start, [...many("clear", clear), ...many("cloudy", 12)])).planets;
   const jupiter = until("2026-12-23T21:40:00Z", "2026-12-23T21:00:00Z", 2);
-  assert.deepEqual([jupiter?.main.name, new Date(jupiter?.main.best ?? 0).toISOString(), jupiter?.scene.at], ["Jupiter", "2026-12-23T23:00:00.000Z", "2026-12-23T23:00:00.000Z"], "he's highest at half three, behind the cloud");
-  assert.equal(jupiter?.scene.planets.some((one) => one.name === "Jupiter"), true);
+  assert.deepEqual([jupiter?.main.name, new Date(jupiter?.main.best ?? 0).toISOString()], ["Jupiter", "2026-12-23T23:00:00.000Z"], "he's highest at half three, behind the cloud");
   const early = until("2026-12-23T18:00:00Z", "2026-12-23T18:00:00Z", 2);
   assert.equal(early?.main.name, "Saturn", "Jupiter isn't up until it's clouded over");
   assert.ok(early !== null && early.main.best <= Date.parse("2026-12-23T20:00:00Z"));
-  assert.deepEqual(early.others.find((one) => one.name === "Jupiter"), { name: "Jupiter", words: "up after ten" });
+  assert.equal(early.others.find((one) => one.name === "Jupiter")?.words, "up after ten");
   const allNight = until("2026-12-23T21:40:00Z", "2026-12-23T21:00:00Z", 12);
   assert.deepEqual(allNight?.main, skyTonight(sea, at("2026-12-23T21:40:00Z"), null).planets?.main);
+});
+
+test("the moon is always in the picture: where it is, or where it comes up or went down and when, and only left out when there's nothing of it to see", () => {
+  const moonOf = (when: string) => skyTonight(sea, at(when), null).scene.moon;
+  assert.equal(moonOf("2026-12-22T21:40:00Z")?.away, undefined);
+  const later = moonOf("2026-12-30T19:00:00Z");
+  assert.match(later?.away ?? "", /^up at 00:\d\d$/);
+  assert.ok(later !== null && later.alt === 0 && later.az > 80 && later.az < 120, "in the east, where it comes up");
+  const early = moonOf("2027-03-10T20:00:00Z");
+  assert.match(early?.away ?? "", /^gone at 20:\d\d$/);
+  assert.ok(early !== null && early.alt === 0 && early.az > 270, "in the west, where it went down");
+  assert.equal(moonOf("2027-10-02T19:00:00Z")?.away, "not up tonight");
+  assert.equal(moonOf("2027-04-06T21:00:00Z"), null, "a new moon");
+  const minutes = Array.from({ length: 90 }, (_, i) => moonOf(new Date(Date.parse("2027-01-13T22:00:00Z") + i * 60_000).toISOString())?.away);
+  assert.ok(minutes[0] === undefined && minutes[89]?.startsWith("gone at 22:"));
+  assert.ok(!minutes.includes("not up tonight"), "nor for the few minutes its edge is still over the horizon and its middle isn't");
+  const night = { from: Date.parse("2027-03-10T19:00:00Z"), to: Date.parse("2027-03-11T05:00:00Z") };
+  assert.equal(moonEdge(sea, Date.parse("2027-03-10T23:00:00Z"), night)?.way, "gone");
+  assert.equal(moonEdge(sea, Date.parse("2027-03-10T23:00:00Z"), null)?.way, "up");
+});
+
+test("a pass of the space station is in tonight's picture, takes it over ten minutes before, and goes as it ends", () => {
+  const pass: StationPass = { starts: "2027-01-10T18:12:00.000Z", ends: "2027-01-10T18:17:00.000Z", minutes: 5, from: "west", to: "east", highest: 40, facing: 190, bright: "very", path: [[270, 10], [190, 40], [100, 10]] };
+  const seen = (when: string) => skyTonight(sea, at(when), null, pass);
+  assert.equal(seen("2027-01-10T16:40:00Z").station?.leads, false);
+  assert.equal(seen("2027-01-10T18:01:59Z").station?.leads, false);
+  const soon = seen("2027-01-10T18:02:00Z");
+  assert.deepEqual([soon.station?.leads, soon.scene.at], [true, pass.starts], "and the stars are where they'll be then");
+  assert.equal(seen("2027-01-10T18:16:59Z").station?.leads, true);
+  assert.equal(seen("2027-01-10T18:17:00Z").station, null);
+  assert.equal(seen("2027-01-09T21:00:00Z").station, null, "tomorrow night's isn't in tonight's");
+  const dawn: StationPass = { ...pass, starts: "2027-01-10T07:15:00.000Z", ends: "2027-01-10T07:20:00.000Z" };
+  assert.equal(skyTonight(sea, at("2027-01-10T06:55:00Z"), null, dawn).station, null, "the picture's of the evening by then");
+  assert.equal(skyTonight(sea, at("2027-01-10T07:06:00Z"), null, dawn).station?.leads, true);
 });
 
 test("where one thing is from another is said the way it looks: right is further round clockwise", () => {

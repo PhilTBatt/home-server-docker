@@ -1,8 +1,8 @@
 import type { ForecastRead } from "../../forecast/types.js";
 import type { StationPass } from "../../sky/passes.js";
-import { sceneOf, skyEye, skyTonight, clockAt, hourWord, londonNoon, type SkyHour, type SkyScene, type SkyTonight } from "../../sky/tonight.js";
+import { skyTonight, clockAt, hourWord, londonNoon, type SkyHour, type SkyTonight } from "../../sky/tonight.js";
 import { directionOf, type SkySettings } from "../../sky/sky.js";
-import { stationCredit, type SpaceStation, type StationView } from "../../sky/station.js";
+import { stationCredit, type SpaceStation } from "../../sky/station.js";
 import { londonNow } from "../../trains/alerts.js";
 import { bodyOf, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader } from "../types.js";
@@ -45,28 +45,55 @@ export function cloudWords(sky: SkyTonight, now: number): string | null {
   return clouds.now || clouds.gone === null ? `clear until ${hourWord(clouds.to)}` : `clear by ${hourWord(clouds.from)}`;
 }
 
-function drawOf(scene: SkyScene, more: Record<string, unknown> = {}): Record<string, unknown> {
-  return { kind: "sky", ...scene, ...more };
+function brightWords(mag: number): string {
+  if (mag < -1.5) return "the very bright one";
+  return mag < 0.6 ? "the bright, steady one" : "the steady one that isn’t twinkling";
 }
 
-export function tonightBody(sky: SkyTonight): LookBody {
+export function planetWords(sky: SkyTonight): string {
+  if (sky.planets === null) return "";
+  const { main, others } = sky.planets;
+  const at = Date.parse(sky.scene.at);
+  const away = (one: { from: number; to: number }) => at < one.from || at > one.to;
+  const shown = sky.scene.planets.find((one) => one.name === main.name);
+  const first = shown !== undefined && !away(main) ? `${main.name} is ${brightWords(main.mag)} in the ${directionOf(shown.az)}` : at < main.from ? `${main.name} is up after ${hourWord(main.from)}` : `${main.name} is up until ${hourWord(main.to)}`;
+  return ` ${[first, ...others.filter(away).map((one) => `${one.name} is ${one.words}`)].join(", ")}.`;
+}
+
+export type StationNext = { pass: StationPass | null };
+
+function stationRow(station: StationNext | null, now: number): [string, string | null] {
+  if (station === null) return ["Space station", null];
+  return ["Space station", station.pass === null ? "none in the next few days" : `${whenWords(Date.parse(station.pass.starts), now)}, ${station.pass.from}`];
+}
+
+function pictureOf(sky: SkyTonight): Record<string, unknown> {
+  const { station, pick } = sky;
+  const pass = station === null ? {} : { pass: { path: station.pass.path, starts: clockAt(Date.parse(station.pass.starts)), ends: clockAt(Date.parse(station.pass.ends)), leads: station.leads } };
+  return { kind: "sky", ...sky.scene, ...(pick === null ? {} : { main: pick.id }), ...pass };
+}
+
+export function tonightBody(sky: SkyTonight, station: StationNext | null = null): LookBody {
   const now = Date.parse(sky.now);
   const { pick, clouds, dark } = sky;
+  const draw = pictureOf(sky);
+  const credit = station === null ? sky.credit : `${stationCredit} · ${sky.credit}`;
+  const away = sky.scene.moon?.away;
+  const rest: [string, string | null][] = [stationRow(station, now), ["Clouds", cloudWords(sky, now)]];
   if (dark === null || pick === null) {
-    return emptyBody({ kick: "Tonight", big: dark === null ? "Too light for stars" : "Nothing easy up", sub: dark === null ? "It doesn’t get dark at all tonight. The moon’s next door." : "None of the easy ones are high enough tonight.", rows: [["Clouds", cloudWords(sky, now)]], tone: "civic", draw: drawOf(sky.scene) });
+    return { ...emptyBody({ kick: "Tonight", big: dark === null ? "Too light for stars" : "Nothing easy up", sub: dark === null ? "It doesn’t get dark at all tonight." : `None of the easy ones are high enough tonight.${planetWords(sky)}`, rows: [["The moon", away ?? null], ...rest], tone: "civic", draw }), credit };
   }
-  const best = Math.max(pick.best, now);
-  const about = pick.best <= now ? "now" : clockAt(best);
+  const cloudy = clouds.state === "cloudy";
+  const looking = pick.direction.includes("-") ? pick.direction : `looking ${pick.direction}`;
+  const when = cloudy ? "Tonight" : pick.best <= now ? "Best now" : `Tonight at ${clockAt(pick.best)}`;
   const start = dark.from > now ? `Dark from about ${clockAt(dark.from)}. ` : "";
   const barely = dark.proper ? "" : " It won’t get properly dark.";
-  const its = reflexive[pick.him];
-  const sub = clouds.state === "cloudy"
-    ? "Cloudy all night, so nothing to see. Here’s what’s behind it."
+  const sub = cloudy
+    ? `Cloudy all night, so nothing to see. Here’s what’s behind it at ${clockAt(Math.max(pick.best, now))}.`
     : clouds.state === "clear" && !clouds.now && clouds.gone !== null
-      ? `You’ll see ${pick.him} after ${hourWord(clouds.from)}, once ${clouds.gone}.${barely}`
-      : `${start}${its} ${pick.what}.${barely}`;
-  const rows: [string, string | null][] = [["Best at", clouds.state === "cloudy" ? null : about], ["The moon", pick.moon.words], ["Clouds", cloudWords(sky, now)]];
-  return bodyOf({ kick: pick.direction.includes("-") ? `Tonight, ${pick.direction}` : `Tonight, looking ${pick.direction}`, big: pick.name, sub, tone: "civic", rows, credit: sky.credit, draw: drawOf(sky.scene, { main: pick.id }) });
+      ? `You’ll see ${pick.him} after ${hourWord(clouds.from)}, once ${clouds.gone}.${planetWords(sky)}${barely}`
+      : `${start}${reflexive[pick.him]} ${pick.what}.${planetWords(sky)}${barely}`;
+  return bodyOf({ kick: `${when}, ${looking}`, big: pick.name, sub, tone: "civic", rows: [["The moon", away ?? pick.moon.words], ...rest], credit, draw });
 }
 
 export function moonBody(sky: SkyTonight): LookBody {
@@ -82,22 +109,6 @@ export function moonBody(sky: SkyTonight): LookBody {
   const nights = moon.nights.map((one, i) => ({ day: i === 0 ? "Tonight" : shortDay.format(new Date(one.at)), lit: one.lit, growing: one.growing, full: one.full }));
   const { lit, tilt, face, middleLat, middleLon } = moon;
   return bodyOf({ kick: "Tonight’s moon", big: percent < 1 ? "New moon" : `${percent}% lit`, sub: percent < 1 ? `Nothing to see of it tonight. ${full}`.trim() : sub, tone: "soft", rows, credit: sky.credit, draw: { kind: "moon", lit, tilt, face, middleLat, middleLon, nights } });
-}
-
-export function brightWords(mag: number): string {
-  if (mag < -1.5) return "The very bright one";
-  return mag < 0.6 ? "A bright, steady one" : "A steady one, not twinkling";
-}
-
-export function planetsBody(sky: SkyTonight): LookBody {
-  const now = Date.parse(sky.now);
-  const { planets, clouds } = sky;
-  if (planets === null) return emptyBody({ kick: "Tonight", big: "No planets", sub: "None of the bright ones are up while it’s dark.", rows: [["Clouds", cloudWords(sky, now)]], tone: "civic", draw: drawOf(sky.scene) });
-  const { main } = planets;
-  const kick = main.from <= now ? "Up now" : `Tonight, after ${hourWord(main.from)}`;
-  const cloudy = clouds.state === "cloudy" ? " It’s cloudy all night, though." : "";
-  const shown = planets.others.slice(0, 2).map((one): [string, string] => [one.name, one.words]);
-  return bodyOf({ kick, big: main.name, sub: `${brightWords(main.mag)}, ${planets.where}.${cloudy}`, tone: "next", rows: [...shown, ["Telescope", "not needed"]], credit: sky.credit, draw: drawOf(planets.scene, { planet: main.name }) });
 }
 
 const minuteWords = ["", "One minute", "Two minutes", "Three minutes", "Four minutes", "Five minutes", "Six minutes", "Seven minutes"];
@@ -118,25 +129,20 @@ export function passKick(pass: StationPass, now: number): string {
   return `${day}, ${clockAt(starts)}`;
 }
 
-export function stationBody(settings: SkySettings, view: StationView, hours: readonly SkyHour[] | null, sky: SkyTonight, reminders = false): LookBody {
+export function passBody(sky: SkyTonight, pass: StationPass, hours: readonly SkyHour[] | null, reminders = false): LookBody {
   const now = Date.parse(sky.now);
-  const { pass } = view;
-  const credit = `${stationCredit} · ${sky.credit}`;
-  if (pass === null) return { ...emptyBody({ kick: "Space station", big: "No good pass", sub: "Not in the next few days. I’ll keep working it out.", tone: "jarvis", draw: drawOf(sky.scene) }), credit };
   const starts = Date.parse(pass.starts);
-  const ends = Date.parse(pass.ends);
   const up = starts <= now;
   const across = pass.from === pass.to ? `in the ${pass.from}` : `${pass.from} to ${pass.to}`;
   const remind = starts - 2 * 60_000;
-  const scene = sceneOf(settings, skyEye(settings), starts, pass.facing);
   return bodyOf({
     kick: passKick(pass, now),
     big: up ? "Look up now" : `Look up at\u00a0${clockAt(starts)}`,
-    sub: `${minuteWords[pass.minutes] ?? `${pass.minutes} minutes`}, ${across}.${clearAt(hours, starts)}`,
+    sub: `The space station’s ${up ? "going" : "coming"} over. ${minuteWords[pass.minutes] ?? `${pass.minutes} minutes`}, ${across}.${clearAt(hours, starts)}`,
     tone: "jarvis",
     rows: [["Bright", pass.bright], ["Highest", `${pass.highest}°, ${directionOf(pass.facing)}`], ["Remind you", !reminders || up || remind <= now ? null : `${clockAt(remind)}? Just ask`]],
-    credit,
-    draw: drawOf(scene, { pass: { path: pass.path, starts: clockAt(starts), ends: clockAt(ends) } }),
+    credit: `${stationCredit} · ${sky.credit}`,
+    draw: pictureOf(sky),
   });
 }
 
@@ -144,9 +150,9 @@ export function skyLook(parts: SkyParts): LookReader | undefined {
   const { settings } = parts;
   if (settings === undefined) return undefined;
   let kept: { key: string; sky: SkyTonight } | null = null;
-  const tonight = (now: Date, hours: readonly SkyHour[] | null): SkyTonight => {
-    const key = `${Math.floor(now.getTime() / 60_000)} ${hours === null ? "" : hours.map((one) => one.at + one.sky).join()}`;
-    if (kept?.key !== key) kept = { key, sky: skyTonight(settings, now, hours) };
+  const tonight = (now: Date, hours: readonly SkyHour[] | null, pass: StationPass | null): SkyTonight => {
+    const key = `${Math.floor(now.getTime() / 60_000)} ${hours === null ? "" : hours.map((one) => one.at + one.sky).join()} ${pass?.starts ?? ""}`;
+    if (kept?.key !== key) kept = { key, sky: skyTonight(settings, now, hours, pass) };
     return kept.sky;
   };
   return async (ask) => {
@@ -165,7 +171,7 @@ export function skyLook(parts: SkyParts): LookReader | undefined {
         return null;
       }
     };
-    const sky = safely(() => tonight(ask.now, hours));
+    const sky = safely(() => tonight(ask.now, hours, station?.pass ?? null));
     const body = (make: (sky: SkyTonight) => LookBody) => (sky === null ? null : safely(() => make(sky))) ?? failedBody("the sky");
     return pageOf({
       id: "sky",
@@ -174,10 +180,8 @@ export function skyLook(parts: SkyParts): LookReader | undefined {
       now: ask.now,
       guest: ask.guest,
       tabs: [
-        { id: "sky", name: "Tonight", body: body(tonightBody) },
+        { id: "sky", name: "Tonight", body: body((all) => (all.station?.leads === true ? passBody(all, all.station.pass, hours, parts.reminders) : tonightBody(all, station))) },
         { id: "moon", name: "The moon", body: body(moonBody) },
-        { id: "planets", name: "Planets", body: body(planetsBody) },
-        station !== null && { id: "spacestation", name: "Space station", body: body((all) => stationBody(settings, station, hours, all, parts.reminders)) },
       ],
     });
   };

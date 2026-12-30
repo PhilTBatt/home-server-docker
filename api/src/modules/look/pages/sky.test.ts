@@ -6,7 +6,7 @@ import type { SpaceStation, StationView } from "../../sky/station.js";
 import { skyTonight, type SkyHour } from "../../sky/tonight.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookBody } from "../types.js";
-import { clearAt, hoursOf, moonBody, passKick, planetsBody, skyLook, stationBody, tonightBody, whenWords } from "./sky.js";
+import { clearAt, hoursOf, moonBody, passBody, passKick, planetWords, skyLook, tonightBody, whenWords } from "./sky.js";
 
 const sea = { latitude: 54, longitude: 3 };
 const evening = "2026-12-22T21:40:00Z";
@@ -19,19 +19,19 @@ const forecast = (more: Partial<ForecastRead["sources"][number]> = {}, on = true
 
 test("tonight says who to look for, and when it clears if it isn't yet", () => {
   const wet = tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", [...many("rain", 4), ...many("clear", 8)])));
-  assert.deepEqual([wet.kick, wet.big, wet.sub, wet.tone], ["Tonight, south-west", "Orion", "You’ll see him after one, once the rain’s gone.", "civic"]);
-  assert.deepEqual(wet.rows.map((row) => row[0]), ["Best at", "The moon", "Clouds"]);
-  assert.deepEqual([wet.rows[0][1], wet.rows[2][1]], ["01:00", "clear by one"]);
-  assert.match(wet.rows[1][1], /%$/);
-  assert.equal(tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", many("clear", 12)))).rows[2][1], "clear all night");
-  assert.equal(tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", [...many("clear", 4), ...many("rain", 8)]))).rows[2][1], "clear until one");
+  assert.deepEqual([wet.kick, wet.big, wet.sub, wet.tone], ["Tonight at 01:00, south-west", "Orion", "You’ll see him after one, once the rain’s gone. Jupiter is the very bright one in the south-east, Venus is up after five.", "civic"]);
+  assert.deepEqual(wet.rows.map((row) => row[0]), ["The moon", "Clouds"]);
+  assert.equal(wet.rows[1][1], "clear by one");
+  assert.match(wet.rows[0][1], /%$/);
+  assert.equal(tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", many("clear", 12)))).rows[1][1], "clear all night");
+  assert.equal(tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", [...many("clear", 4), ...many("rain", 8)]))).rows[1][1], "clear until one");
   assert.ok(wet.credit?.includes("Yale Bright Star Catalogue"));
 });
 
 test("cloudy all night says so, the forecast off leaves the clouds out, and by day it says when it gets dark", () => {
   const cloudy = tonightBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", many("cloudy", 12))));
-  assert.equal(cloudy.sub, "Cloudy all night, so nothing to see. Here’s what’s behind it.");
-  assert.deepEqual(cloudy.rows.map((row) => row[0]), ["The moon", "Clouds"]);
+  assert.match(cloudy.sub, /^Cloudy all night, so nothing to see\. Here’s what’s behind it at 23:\d\d\.$/);
+  assert.deepEqual([cloudy.kick, cloudy.rows[1]], ["Tonight, looking south", ["Clouds", "cloudy all night"]]);
   const unknown = tonightBody(at(evening));
   assert.ok(!unknown.rows.some((row) => row[0] === "Clouds"));
   assert.doesNotMatch(unknown.sub, /cloud|clear|rain/i);
@@ -42,7 +42,7 @@ test("midsummer says it won't get properly dark, and no dark at all is one plain
   assert.match(tonightBody(at("2027-06-20T20:00:00Z")).sub, /It won’t get properly dark\.$/);
   const light = tonightBody(skyTonight({ latitude: 68, longitude: 3 }, new Date("2027-06-20T20:00:00Z"), null));
   assert.deepEqual([light.state, light.big], ["empty", "Too light for stars"]);
-  assert.equal(planetsBody(skyTonight({ latitude: 68, longitude: 3 }, new Date("2027-06-20T20:00:00Z"), null)).state, "empty");
+  assert.ok((light.draw as { moon: unknown }).moon !== null, "the moon's still in the picture");
 });
 
 test("the moon: how much is lit, when it's full, and its times with the day when that isn't today", () => {
@@ -62,20 +62,38 @@ test("the moon: how much is lit, when it's full, and its times with the day when
   assert.equal(whenWords(Date.parse("2026-12-25T10:00:00Z"), Date.parse(evening)), "10:00 on Fri");
 });
 
-test("the planets: the one to look for, what it's by, and the others", () => {
-  const body = planetsBody(at("2027-03-10T20:00:00Z"));
-  assert.deepEqual([body.kick, body.big, body.sub], ["Up now", "Jupiter", "The very bright one, in Leo."]);
-  assert.deepEqual(body.rows, [["Mars", "next to it"], ["Telescope", "not needed"]]);
-  assert.match(planetsBody(at(evening, hoursFrom("2026-12-22T21:00:00Z", many("cloudy", 12)))).sub, /It’s cloudy all night, though\.$/);
-  assert.equal(planetsBody(at(evening)).kick, "Up now", "it's been up since before twenty to ten");
-  assert.equal(planetsBody(at("2026-12-22T19:00:00Z")).kick, "Tonight, after ten");
+test("one picture has it all: the constellation, the moon, the planets and tonight's pass, and the words say which planet's which", () => {
+  const with1 = { ...pass, starts: "2026-12-23T05:12:00.000Z", ends: "2026-12-23T05:16:00.000Z" };
+  const sky = skyTonight(sea, new Date(evening), null, with1);
+  const body = tonightBody(sky, view(with1));
+  const draw = body.draw as { main: string; moon: object; planets: { name: string }[]; pass: object };
+  assert.deepEqual([draw.main, draw.planets.map((one) => one.name).includes("Jupiter")], ["Orion", true]);
+  assert.ok(draw.moon !== null);
+  assert.deepEqual(draw.pass, { path: pass.path, starts: "05:12", ends: "05:16", leads: false });
+  assert.deepEqual(body.rows[1], ["Space station", "05:12 tomorrow, west"]);
+  assert.ok(body.credit?.startsWith("Space station: NASA"));
+  assert.deepEqual(tonightBody(at(evening), view(null)).rows[1], ["Space station", "none in the next few days"]);
+  assert.equal((tonightBody(at(evening), view(pass)).draw as { pass?: unknown }).pass, undefined, "tomorrow's isn't drawn tonight");
+  assert.match(body.sub, / Jupiter is the very bright one in the [a-z-]+, Venus is up after five\.$/);
+  assert.match(tonightBody(at("2026-12-23T18:00:00Z", hoursFrom("2026-12-23T18:00:00Z", [...many("clear", 2), ...many("cloudy", 14)]))).sub, / Saturn is the steady one that isn’t twinkling in the south/);
+  assert.match(tonightBody(at("2026-12-30T19:00:00Z")).rows[0][1], /^up at 00:/, "a moon that isn't up yet says when");
+});
+
+test("a planet that isn't up at the picture's time is said to be up later or gone, whatever else there is to say", () => {
+  const planet = (name: "Mars" | "Saturn" | "Venus", from: string, to: string, words: string) => ({ name, from: Date.parse(from), to: Date.parse(to), words });
+  const sky = at("2026-12-23T21:40:00Z");
+  const main = { ...(sky.planets as NonNullable<typeof sky.planets>).main };
+  const others = [planet("Mars", "2026-12-23T20:00:00Z", "2026-12-24T06:00:00Z", "in the south"), planet("Saturn", "2026-12-23T17:00:00Z", "2026-12-23T21:30:00Z", "gone by ten"), planet("Venus", "2026-12-24T05:15:00Z", "2026-12-24T06:30:00Z", "up after five")];
+  const said = (from: string, to: string) => planetWords({ ...sky, scene: { ...sky.scene, at: "2026-12-23T23:00:00.000Z" }, planets: { main: { ...main, from: Date.parse(from), to: Date.parse(to) }, others } });
+  assert.match(said("2026-12-23T20:00:00Z", "2026-12-24T06:00:00Z"), /^ Jupiter is the very bright one in the [a-z-]+, Saturn is gone by ten, Venus is up after five\.$/);
+  assert.equal(said("2026-12-24T01:10:00Z", "2026-12-24T06:00:00Z"), " Jupiter is up after one, Saturn is gone by ten, Venus is up after five.");
+  assert.equal(said("2026-12-23T18:00:00Z", "2026-12-23T22:00:00Z"), " Jupiter is up until ten, Saturn is gone by ten, Venus is up after five.");
+  assert.equal(tonightBody(sky, view(null)).rows.length, 2);
 });
 
 test("what's up or best now is said to be, at any minute, and never a quarter of an hour late", () => {
-  const late = (clock: string) => at(`2027-03-10T${clock}:00Z`);
-  for (const clock of ["21:01", "21:14", "23:58"]) assert.equal(planetsBody(late(clock)).kick, "Up now", clock);
-  const best = (clock: string) => tonightBody(at(clock)).rows.find((row) => row[0] === "Best at")?.[1];
-  assert.deepEqual([best("2027-03-30T21:20:00Z"), best("2027-03-30T22:58:00Z"), best("2027-03-30T23:01:00Z")], ["22:45", "now", "now"], "past its best, it's best now, not at the next quarter");
+  const best = (clock: string) => tonightBody(at(clock)).kick;
+  assert.deepEqual([best("2027-03-30T21:20:00Z"), best("2027-03-30T22:58:00Z"), best("2027-03-30T23:01:00Z")], ["Tonight at 22:45, looking south", "Best now, south-west", "Best now, south-west"], "past its best, it's best now, not at the next quarter");
 });
 
 test("a sky that's clear when it gets dark is clear until the cloud comes, not clear by then", () => {
@@ -84,22 +102,20 @@ test("a sky that's clear when it gets dark is clear until the cloud comes, not c
   assert.equal(dusk([...many("cloudy", 6), ...many("clear", 12)]), "clear by ten");
 });
 
-test("the space station: when, for how long, which way, whether it'll be clear, and a reminder only when reminders are on", () => {
-  const sky = at(evening);
-  const clear = hoursFrom("2026-12-22T21:00:00Z", many("clear", 30));
-  const body = stationBody(sea, view(pass), clear, sky, true);
-  assert.deepEqual([body.kick, body.big, body.sub], ["Tomorrow, 18:12", "Look up at\u00a018:12", "Four minutes, west to east. It’ll be clear."]);
+test("the space station takes the words over as it's coming: when, for how long, which way, whether it'll be clear, and a reminder only when reminders are on", () => {
+  const soon = skyTonight(sea, new Date("2026-12-23T18:05:00Z"), null, pass);
+  const clear = hoursFrom("2026-12-23T18:00:00Z", many("clear", 3));
+  const body = passBody(soon, pass, clear, true);
+  assert.deepEqual([body.kick, body.big, body.sub], ["Tonight, 18:12", "Look up at\u00a018:12", "The space station’s coming over. Four minutes, west to east. It’ll be clear."]);
   assert.deepEqual(body.rows, [["Bright", "very"], ["Highest", "61°, south"], ["Remind you", "18:10? Just ask"]]);
   assert.ok(body.credit?.startsWith("Space station: NASA"));
-  const plain = stationBody(sea, view(pass), null, sky);
-  assert.equal(plain.sub, "Four minutes, west to east.");
+  const plain = passBody(soon, pass, null);
   assert.equal(plain.rows.length, 2);
-  assert.deepEqual((plain.draw as { pass: unknown }).pass, { path: pass.path, starts: "18:12", ends: "18:16" });
-  const none = stationBody(sea, view(null), clear, sky);
-  assert.deepEqual([none.state, none.big], ["empty", "No good pass"]);
+  assert.deepEqual((plain.draw as { pass: unknown }).pass, { path: pass.path, starts: "18:12", ends: "18:16", leads: true });
   const now = Date.parse("2026-12-23T18:13:00Z");
   assert.equal(passKick(pass, now), "Now, until 18:16");
-  assert.equal(stationBody(sea, view(pass), null, at("2026-12-23T18:13:00Z"), true).big, "Look up now");
+  const over = passBody(skyTonight(sea, new Date(now), null, pass), pass, null, true);
+  assert.deepEqual([over.big, over.sub], ["Look up now", "The space station’s going over. Four minutes, west to east."]);
   assert.equal(passKick(pass, Date.parse("2026-12-23T09:00:00Z")), "Tonight, 18:12");
   assert.equal(passKick(pass, Date.parse("2026-12-20T09:00:00Z")), "Wednesday, 18:12");
   assert.equal(passKick({ ...pass, starts: "2026-12-23T06:12:00.000Z" }, Date.parse("2026-12-23T01:00:00Z")), "This morning, 06:12");
@@ -115,14 +131,13 @@ test("the clouds come only from a forecast that's on, answered and isn't old", (
   assert.equal(hoursOf(forecast({ state: "failed" })), null);
 });
 
-test("the page has the space station's tab only once a real file's been read, and a forecast that breaks takes nothing down", async () => {
+test("two tabs, whatever's been read: the sky and the moon, and a forecast or a station that breaks takes nothing down", async () => {
   const station = (one: StationView | null): SpaceStation => ({ view: () => one, ready: async () => one });
-  const ask = { tab: null, guest: false, now: new Date(evening), picked: null };
-  const tabs = async (parts: Parameters<typeof skyLook>[0]) => (await (skyLook(parts) as NonNullable<ReturnType<typeof skyLook>>)(ask)).tabs.map((tab) => tab.id);
-  assert.deepEqual(await tabs({ settings: sea }), ["sky", "moon", "planets"]);
-  assert.deepEqual(await tabs({ settings: sea, station: station(null) }), ["sky", "moon", "planets"]);
-  assert.deepEqual(await tabs({ settings: sea, station: station(view(pass)) }), ["sky", "moon", "planets", "spacestation"]);
-  assert.deepEqual(await tabs({ settings: sea, station: { view: () => null, ready: async () => Promise.reject(new Error("x")) }, hours: () => { throw new Error("x"); } }), ["sky", "moon", "planets"]);
+  const read = async (parts: Parameters<typeof skyLook>[0], now = evening) => (skyLook(parts) as NonNullable<ReturnType<typeof skyLook>>)({ tab: null, guest: false, now: new Date(now), picked: null });
+  const broken = { settings: sea, station: { view: () => null, ready: async () => Promise.reject(new Error("x")) }, hours: () => { throw new Error("x"); } };
+  for (const parts of [{ settings: sea }, { settings: sea, station: station(null) }, { settings: sea, station: station(view(pass)) }, broken]) assert.deepEqual((await read(parts)).tabs.map((tab) => tab.id), ["sky", "moon"]);
+  assert.ok(!(await read({ settings: sea, station: station(null) })).tabs[0].body?.rows.some((row) => row[0] === "Space station"), "nothing said of it until a real file's been read");
+  assert.equal((await read({ settings: sea, station: station(view(pass)) }, "2026-12-23T18:05:00Z")).tabs[0].body?.big, "Look up at\u00a018:12");
   assert.equal(skyLook({}), undefined);
 });
 
