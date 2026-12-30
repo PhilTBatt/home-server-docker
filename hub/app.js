@@ -116,7 +116,7 @@ import { cardOn, cardRules, guestCardsOn, pageOf, tabIds, tiles } from "./sectio
 import { forgetTile, onTileRead, tileFailed, tileRead, tileSeen } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
-import { askMostMs, backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
+import { askMostMs, backOnline, cardWaitMs, copyOpenMs, createKept, fromCopy, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
 import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
@@ -5925,7 +5925,7 @@ async function checkLogin(tries = 0) {
   let response;
   try {
     const early = takeEarly("/api/health");
-    response = early === null ? await fetch("/api/health", { signal: within(openWaitMs) }) : await earlyWithin(early, openWaitMs).then((got) => got ?? Promise.reject(new Error("no answer")));
+    response = early === null ? await fetch("/api/health", { signal: within(openWaitMs) }) : await earlyWithin(early, fromCopy(window) ? copyOpenMs : openWaitMs).then((got) => got ?? Promise.reject(new Error("no answer")));
     if (response.status === 502 || response.status === 504) throw new Error("the hub is away");
   } catch {
     dropEarly();

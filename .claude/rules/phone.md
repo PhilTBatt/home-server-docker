@@ -5,6 +5,8 @@ paths:
   - "hub/shared-card.js"
   - "hub/app-*.js"
   - "hub/app-look.css"
+  - "hub/kept.js"
+  - "hub/kept.test.js"
   - "hub/place-map.js"
   - "hub/train-line.js"
   - "hub/pic-tile.js"
@@ -85,3 +87,4 @@ paths:
 - Android's web view never tells an app about a page that failed inside the hub's own worker (`app-worker.js`), found by running it: `onPageCommitVisible` in `HubPages.kt` looks for the error page itself, so keep that beside `onReceivedError`.
 - The train on the lock screen (`LiveTrain.kt`, `LiveWords.kt`, record 0390) is only as fresh as the widget's last ask: never give it a service, a wakeup alarm or a timer of its own. `ride` in `GET /widget` is the one place that answer names a station, only while `hisTrain` says he's going, or he tapped a train home (`take` in `my-train.ts`, record 0391), and only for that train, and a place the board or the timetable guessed (`where.reported` false) is never sent as one that was seen.
 - A length limit in `api/src/modules/talk/` that refuses is checked on the whole tidied text (`tidyText(text, text.length)`, then the length): cutting to one over the limit first lets a long one through short when what's cut squashes down or ends in an emoji.
+- **When the hub never answers** (a signal with no data on it): the worker waits `pageWaitMs` for the page, then opens the copy marked `copyTiming`. `checkLogin` reads that mark (`fromCopy` in `hub/kept.js`) and gives the login check it already sent `copyOpenMs`, one second, before `openKept`; every later try, and a page the hub sent itself, still gets `openWaitMs`. What shows is what was kept, each part with its "As of" time, and the hub answering later puts the live page back as before. Don't shorten `openWaitMs` or `pageWaitMs` to the same end: on slow 4G the hub's real answer can take seconds, and a shorter wait would show the copy in its place.

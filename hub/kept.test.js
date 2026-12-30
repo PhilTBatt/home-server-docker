@@ -1,11 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createKept, keepable, keptAge, keptFeatures, keptLine, keptMostChars, keptNote, keptRoutes } from "./kept.js";
-import { keptCache } from "./offline-worker.js";
+import { copyOpenMs, createKept, keepable, keptAge, keptFeatures, keptLine, keptMostChars, keptNote, keptRoutes, openWaitMs } from "./kept.js";
+import { copyTiming, keptCache } from "./offline-worker.js";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, fixture, pageReplies } from "./page-replies.js";
-import { offline, openPage, replied } from "./page-rig.js";
+import { offline, openPage, replied, silent } from "./page-rig.js";
 
 const minute = 60_000;
 const three = ["/api/bins", "/api/forecast/here", "/api/trains"];
@@ -207,6 +207,40 @@ test("with no signal and nothing kept, the app says it can't reach the hub, as b
   const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches: fakeCaches() } });
   assert.equal(page.shown("dashboard"), false);
   assert.equal(page.text("message"), "Couldn't reach the hub. Trying again...");
+});
+
+const copied = { now: () => Date.now(), getEntriesByType: () => [{ serverTiming: [{ name: copyTiming }] }] };
+
+test("when the hub never answers, a page that had to open from the phone's own copy shows what it kept a second later, not after waiting for the hub all over again", async () => {
+  const caches = fakeCaches();
+  await online(caches);
+  const page = await openPage({ features: silent, replies: { "/api/health": silent }, otherwise: silent, around: { caches, performance: copied } });
+  await page.pass(copyOpenMs - 100);
+  assert.equal(page.shown("dashboard"), false);
+  await page.pass(200);
+  assert.equal(page.shown("dashboard"), true);
+  assert.deepEqual(tiles(page).map(([id]) => id), ["train", "bins"]);
+  for (const [id, words] of tiles(page)) assert.match(words, /As of 08:05$/, id);
+  const first = await openPage({ features: silent, replies: { "/api/health": silent }, otherwise: silent, around: { caches } });
+  await first.pass(openWaitMs - 100);
+  assert.equal(first.shown("dashboard"), false, "a page the hub sent itself still gives the hub its full five seconds");
+  await first.pass(200);
+  assert.equal(first.shown("dashboard"), true);
+});
+
+test("opened from the phone's own copy with nothing kept, the next try gives the hub its full five seconds", async () => {
+  /** @type {(reply: unknown) => void} */
+  let answer = () => {};
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/health": silent }, around: { caches: fakeCaches(), performance: copied } });
+  await page.pass(copyOpenMs + 100);
+  assert.deepEqual([page.shown("dashboard"), page.text("message")], [false, "Couldn't reach the hub. Trying again..."]);
+  page.replies["/api/health"] = () => new Promise((done) => void (answer = done));
+  await page.pass(1_100);
+  await page.pass(openWaitMs - 500);
+  answer({ ok: true });
+  await page.settle();
+  await page.pass(100);
+  assert.equal(page.shown("dashboard"), true);
 });
 
 test("opened while the hub starts again, the app waits for it instead of stopping at Caddy's 502", async () => {
