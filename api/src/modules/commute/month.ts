@@ -1,6 +1,6 @@
-import { isLate, type CommuteJourney, type CommuteWay } from "./record.js";
+import { isLate, mostMinutesLate, type CommuteJourney, type CommuteWay } from "./record.js";
 
-export type Reliable = { way: CommuteWay; train: string; days: number; onTime: number; averageLate: number };
+export type Reliable = { way: CommuteWay; train: string; days: number; onTime: number; averageLate: number | null };
 export type MonthStats = { month: string; journeys: number; known: number; trains: number; late: number; cancelled: number; lost: number; changes: { made: number; missed: number } | null; reliable: Reliable | null; worst: Reliable | null };
 export type MonthLine = { month: string; journeys: number; late: number; lost: number };
 
@@ -20,25 +20,28 @@ export function monthsBefore(month: string, count: number): string[] {
 }
 
 function trainsByDays(journeys: readonly CommuteJourney[]): Reliable[] {
-  const groups = new Map<string, { way: CommuteWay; train: string; days: number; onTime: number; lateSum: number }>();
+  const groups = new Map<string, { way: CommuteWay; train: string; days: number; onTime: number; ran: number; lateSum: number }>();
   for (const journey of journeys) {
     for (const train of journey.trains) {
       const key = `${journey.way}|${train.due}`;
-      const group = groups.get(key) ?? { way: journey.way, train: train.due, days: 0, onTime: 0, lateSum: 0 };
+      const group = groups.get(key) ?? { way: journey.way, train: train.due, days: 0, onTime: 0, ran: 0, lateSum: 0 };
       group.days++;
       if (!train.cancelled && train.late !== null && !isLate(train.late)) group.onTime++;
-      group.lateSum += train.cancelled ? 0 : (train.late ?? 0);
+      if (!train.cancelled && train.late !== null) {
+        group.ran++;
+        group.lateSum += train.late;
+      }
       groups.set(key, group);
     }
   }
   return [...groups.values()]
     .filter((group) => group.days >= reliableLeastDays)
-    .map((group) => ({ way: group.way, train: group.train, days: group.days, onTime: group.onTime, averageLate: Math.round((group.lateSum / group.days) * 10) / 10 }))
-    .sort((a, b) => b.onTime / b.days - a.onTime / a.days || a.averageLate - b.averageLate || b.days - a.days || (a.way === b.way ? 0 : a.way === "morning" ? -1 : 1) || a.train.localeCompare(b.train));
+    .map((group) => ({ way: group.way, train: group.train, days: group.days, onTime: group.onTime, averageLate: group.ran === 0 ? null : Math.round((group.lateSum / group.ran) * 10) / 10 }))
+    .sort((a, b) => b.onTime / b.days - a.onTime / a.days || (a.averageLate ?? mostMinutesLate + 1) - (b.averageLate ?? mostMinutesLate + 1) || b.days - a.days || (a.way === b.way ? 0 : a.way === "morning" ? -1 : 1) || a.train.localeCompare(b.train));
 }
 
 export function reliableOf(journeys: readonly CommuteJourney[]): Reliable | null {
-  return trainsByDays(journeys)[0] ?? null;
+  return trainsByDays(journeys).find((train) => train.averageLate !== null) ?? null;
 }
 
 export function worstOf(journeys: readonly CommuteJourney[]): Reliable | null {

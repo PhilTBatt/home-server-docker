@@ -94,6 +94,9 @@ export function createReach(client: RttClient, settings: ReachSettings, options:
   let shown: { from: ReachFrom; at: number } | null = null;
   const shownNow = () => (shown !== null && now() - shown.at < shownForMs ? shown : null);
 
+  const tramsNow = async (): Promise<TramLegs | null> => (await options.trams?.()) ?? null;
+  const tramsCame = async (map: ReachMap | null): Promise<boolean> => map !== null && !map.trams.on && (await tramsNow().catch(() => null)) !== null;
+
   const compute = async (from: ReachFrom, key: string, moment: { day: string; leaves: number }, progress: (reads: number) => void): Promise<Kept> => {
     const started = now();
     const base = { from, day: moment.day, time: settings.time, standIn };
@@ -102,7 +105,7 @@ export function createReach(client: RttClient, settings: ReachSettings, options:
     if (origin === null) return waiting(reachWhys.noPlace);
     const places = standIn ? standInPlaces() : await (options.places?.() ?? Promise.resolve(null));
     if (places === null) return waiting(reachWhys.noStations);
-    const trams = standIn ? standInTrams() : await (options.trams?.() ?? Promise.resolve(null));
+    const trams = standIn ? standInTrams() : await tramsNow();
     const railSpots: Spot[] = places.all().map((one) => ({ code: one.code, at: [one.lon, one.lat] }));
     const tramList = trams === null ? [] : tramSpots(trams.network);
     const railStarts = nearby(origin, railSpots, mostStartWalkMinutes, 2);
@@ -179,7 +182,7 @@ export function createReach(client: RttClient, settings: ReachSettings, options:
       const base = { from, day: moment.day, time: settings.time, standIn };
       if (from === "work" && !standIn && settings.work === null) return finish({ ...base, state: "waiting", why: reachWhys.noWork, map: null, reads: null });
       const held = kept.get(from);
-      if (held !== undefined && held.key === key && now() < held.until) return finish(held.read);
+      if (held !== undefined && held.key === key && now() < held.until && !(await tramsCame(held.read.map))) return finish(held.read);
       let slot = running.get(from);
       if (slot === undefined || slot.key !== key) {
         const progress = { reads: 0 };

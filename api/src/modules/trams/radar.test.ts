@@ -85,6 +85,11 @@ test("waits count from TfGM's last update, a stop's arrived or departing tram is
   assert.throws(() => liveDots({ nope: [] }, network, now), { message: "TfGM's reply wasn't a list of stops" });
 });
 
+test("a live dot isn't left standing at a stop its tram was due to leave over a minute ago", async () => {
+  const network = networkOf(await sample());
+  for (const Status0 of ["Due", "Departing"]) assert.deepEqual(liveDots({ value: [liveRow({ Dest0: "Dell End", Status0, Wait0: "1", LastUpdated: "2026-12-01T07:55:00Z" })] }, network, now).dots, [], Status0);
+});
+
 test("destinations match without \" via …\", TfGM's own suffix or case", () => {
   assert.equal(destinationKey("Alder Cross via Somewhere"), "alder cross");
   assert.equal(destinationKey("ALDER CROSS (Made-up Metrolink)"), "alder cross");

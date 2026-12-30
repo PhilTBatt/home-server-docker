@@ -109,6 +109,20 @@ export function readLeaveKept(value: unknown): LeaveKept | null {
   return { day: fields.day, sent: fields.sent, lastSent: fields.lastSent, stoppedBy: fields.stoppedBy };
 }
 
+function savesInTurn(path: string): (kept: unknown) => Promise<void> {
+  let turn: Promise<unknown> = Promise.resolve();
+  return (kept) => {
+    const text = JSON.stringify(kept);
+    const mine = turn.then(async () => {
+      const temporary = `${path}.tmp`;
+      await writeFile(temporary, text, { mode: 0o600 });
+      await rename(temporary, path);
+    });
+    turn = mine.catch(() => undefined);
+    return mine;
+  };
+}
+
 export function createLeaveStore(path: string): LeaveStore {
   return {
     async load() {
@@ -118,11 +132,7 @@ export function createLeaveStore(path: string): LeaveStore {
         return null;
       }
     },
-    async save(kept) {
-      const temporary = `${path}.tmp`;
-      await writeFile(temporary, JSON.stringify(kept), { mode: 0o600 });
-      await rename(temporary, path);
-    },
+    save: savesInTurn(path),
   };
 }
 
@@ -147,11 +157,7 @@ export function createChosenStore(path: string): ChosenStore {
         return null;
       }
     },
-    async save(chosen) {
-      const temporary = `${path}.tmp`;
-      await writeFile(temporary, JSON.stringify(chosen), { mode: 0o600 });
-      await rename(temporary, path);
-    },
+    save: savesInTurn(path),
   };
 }
 
@@ -255,6 +261,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
         if (!failing) hooks.warn?.(`the leave nudge couldn't read the departure board: ${error instanceof Error ? error.message : "no reason given"}`);
         failing = true;
       }
+      if (stoppedBy !== null) return stateOf(now, time.weekday);
     }
     const chosen = target(now);
     if (chosen.train === null) {

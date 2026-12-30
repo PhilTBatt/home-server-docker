@@ -128,6 +128,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
   const now = options.now ?? Date.now;
   const client: RttClient = explorer.client;
   const routes = new Map<string, { day: string; route: RoutePoint[] }>();
+  let lastShown: { ask: string; train: MapTrain } | null = null;
 
   const routeOf = async (watch: TrainWatch, budget: { left: number }): Promise<RoutePoint[] | null> => {
     const key = `${watch.identity}|${watch.date}`;
@@ -160,10 +161,12 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
         const route = view.stops.map((stop) => ({ code: stop.code, name: stop.name }));
         const ends = view.stops.flatMap((stop, i) => (stop.asked !== null || (i === view.stops.length - 1 && !view.stops.some((one) => one.asked === "to")) ? [i] : []));
         const dot = dotOf(known, route, view.where, at);
-        trains.push(trainOnMap(known, "shown", `${view.train.departs}${view.train.bus === true ? " bus" : ""} from ${view.train.from}${view.train.cancelled ? ", cancelled" : ""}`, shownTone, route, ends, dot));
+        lastShown = { ask: JSON.stringify(ask), train: trainOnMap(known, "shown", `${view.train.departs}${view.train.bus === true ? " bus" : ""} from ${view.train.from}${view.train.cancelled ? ", cancelled" : ""}`, shownTone, route, ends, dot) };
+        trains.push(lastShown.train);
       } catch (error) {
         const words = failure(error).body.error;
-        why = typeof words === "string" ? words : "Couldn't get the train";
+        why = (typeof words === "string" ? words : "Couldn't get the train").slice(0, mostWhy);
+        if (lastShown?.ask === JSON.stringify(ask)) trains.push(lastShown.train);
       }
     }
     const budget = { left: mostRouteReads };
@@ -179,7 +182,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
         trains.push(trainOnMap(known, "watch", `${watch.at} from ${watch.from}${watch.now?.state === "cancelled" ? ", cancelled" : ""}`, watchTones[i % watchTones.length], route, ends, dot));
       }
     }
-    const page: TrainMapPage = trains.length === 0 ? emptyMap(client.standIn, at, credit, why, known.kept) : { kind: "trainmap", state: "ok", why: null, standIn: client.standIn, at, trains, places: known.kept, credit };
+    const page: TrainMapPage = trains.length === 0 ? emptyMap(client.standIn, at, credit, why, known.kept) : { kind: "trainmap", state: "ok", why, standIn: client.standIn, at, trains, places: known.kept, credit };
     return { page, read: mostRouteReads - budget.left };
   };
 
@@ -189,7 +192,7 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
     async page(guest) {
       const started = now();
       const watched = guest ? [] : (options.watched?.() ?? []).filter(isTrainWatch).map((one) => `${one.identity}|${one.date}`);
-      const { page, read } = await kept.read(`${guest}|${JSON.stringify(explorer.shown())}|${watched.join(",")}`, () => build(guest), (one) => one.page.why === null);
+      const { page, read } = await kept.read(`${guest}|${JSON.stringify(explorer.shown())}|${watched.join(",")}`, () => build(guest), (one) => one.page.why === null || one.page.trains.length > 0);
       options.log?.({ trains: page.trains.length, placed: page.trains.reduce((sum, one) => sum + one.known, 0), stops: page.trains.reduce((sum, one) => sum + one.total, 0), dots: page.trains.filter((one) => one.dot !== null).length, read, places: page.places, ms: now() - started, standIn: page.standIn });
       return page;
     },

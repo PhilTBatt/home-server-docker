@@ -3,7 +3,7 @@ import { dayAfter, londonMidnight, type PlaySession } from "../playtime/log.js";
 import type { FeedAnswer } from "../events/feed.js";
 import type { Location, NamedVisit } from "../location/location.js";
 import { homeId } from "../location/location.js";
-import type { ProjectsRead } from "../projects/types.js";
+import { projectsCaps, type ProjectsRead } from "../projects/types.js";
 import { drawTrail, legsOf, minuteOf, pointAt, type DrawnPoint, type Leg } from "./draw.js";
 import { hoursKept, type DayTally } from "./tally.js";
 import { unseenCharacters } from "../../unseen.js";
@@ -93,6 +93,8 @@ function sum(values: readonly number[]): number {
 export function createDayMap(sources: DayMapSources, options: { now?: () => number; music?: boolean; log?: (facts: Record<string, number | string>) => void } = {}): DayMap {
   const now = options.now ?? Date.now;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let musicFailed = false;
+  let musicReadTo = 0;
 
   const dayFor = (choice: DayChoice) => {
     const today = londonNow(new Date(now())).day;
@@ -129,6 +131,11 @@ export function createDayMap(sources: DayMapSources, options: { now?: () => numb
       }
     }
     return hours;
+  };
+
+  const commitsRead = (midnight: number, end: number): boolean => {
+    const projects = sources.commits?.().projects ?? [];
+    return projects.length > 0 && projects.every((one) => one.month !== null && !(Date.parse(one.at ?? "") < end && one.source.state !== "ok") && !(one.commits.length >= projectsCaps.commits && one.commits.every((commit) => Date.parse(commit.at) >= midnight)));
   };
 
   const modesFor = (day: string, midnight: number) => {
@@ -216,7 +223,7 @@ export function createDayMap(sources: DayMapSources, options: { now?: () => numb
           walkKm: Math.round(sum(legs.filter((leg) => leg.kind === "walk").map((leg) => leg.metres)) / 100) / 10,
         },
         gaming: games.map((game) => ({ game: game.name, from: clock(game.from), to: clock(game.to) })),
-        counts: { jarvis: sum(counts.jarvis), pages: sum(counts.pages), songs: options.music === true ? sum(counts.songs) : null, commits: commits === null ? null : sum(commits) },
+        counts: { jarvis: sum(counts.jarvis), pages: sum(counts.pages), songs: options.music === true && !(musicFailed && musicReadTo < until) ? sum(counts.songs) : null, commits: commits === null || !commitsRead(midnight, until) ? null : sum(commits) },
         modes: modes.list.map((one) => ({ at: clock(midnight + one.m * 60_000), to: one.to })),
       };
     },
@@ -224,12 +231,16 @@ export function createDayMap(sources: DayMapSources, options: { now?: () => numb
       if (options.music !== true || sources.recent === undefined) return 0;
       await sources.tally.load();
       const after = sources.tally.lastSong() ?? now() - musicLookBackMs;
+      const at = now();
       try {
         const played = await sources.recent(Math.max(after, now() - musicLookBackMs));
         const added = await sources.tally.songs(played);
+        musicFailed = false;
+        musicReadTo = at;
         options.log?.({ event: "songs", added });
         return added;
       } catch {
+        musicFailed = true;
         options.log?.({ event: "songs", added: -1 });
         return -1;
       }

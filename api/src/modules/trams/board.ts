@@ -19,6 +19,7 @@ export const tramsKeepMs = 60_000;
 export const tramRows = 6;
 export const mostWait = 90;
 export const staleMs = 10 * 60_000;
+export const goneAfterMs = 60_000;
 export const mostRowsRead = 5_000;
 export const mostSlots = 4;
 
@@ -78,6 +79,7 @@ export function boardOf(rows: Record<string, unknown>[], stops: TramStops, now: 
       const wait = wholeWait(row[`Wait${slot}`]);
       if (destination === null || wait === null || unknownDestinations.includes(destination.toLowerCase()) || !towardsMatch(destination, stops.towards)) continue;
       const leavesAt = base + wait * 60_000;
+      if (leavesAt < at - goneAfterMs) continue;
       const inMinutes = Math.max(0, Math.round((leavesAt - at) / 60_000));
       const leaves = clockText(londonNow(new Date(leavesAt)).minutes);
       const key = `${destination.toLowerCase()} ${leaves}`;

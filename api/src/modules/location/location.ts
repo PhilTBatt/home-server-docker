@@ -220,6 +220,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
   let placesSeen: PlacesRead["state"] | null = null;
   let latest: Fix | null = null;
   let forgets = 0;
+  let owed: string | null = null;
 
   const serial = <Value>(work: () => Promise<Value>): Promise<Value> => {
     const next = queue.then(work, work);
@@ -333,21 +334,26 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
 
   const replay = async (from: string, places: Place[] | null): Promise<number> => {
     const start = kept.starts[from];
-    const known: Change[] = [...days.entries()].flatMap(([day, summary]) => summary.visits.flatMap((visit) => [...(day >= from ? [{ kind: "arrived" as const, place: visit.place, at: visit.from }] : []), ...(visit.to !== null && dayOf(visit.to) >= from ? [{ kind: "left" as const, place: visit.place, at: visit.to }] : [])]));
+    const waiting = start.place.candidate;
+    const arrivedSince = (day: string, visit: Visit) => day >= from || (waiting !== null && visit.place === waiting.place && visit.from === waiting.from);
+    const leftSince = (visit: Visit) => visit.to !== null && (dayOf(visit.to) >= from || (waiting !== null && waiting.place === null && visit.place === start.place.at && visit.to === waiting.from));
+    const known: Change[] = [...days.entries()].flatMap(([day, summary]) => summary.visits.flatMap((visit) => [...(arrivedSince(day, visit) ? [{ kind: "arrived" as const, place: visit.place, at: visit.from }] : []), ...(visit.to !== null && leftSince(visit) ? [{ kind: "left" as const, place: visit.place, at: visit.to }] : [])]));
     const replayed = Object.keys(kept.starts).filter((day) => day >= from);
     const trailDays = (await store.trailDays()).filter((day) => day >= from);
     const all = [...new Set([...replayed, ...trailDays])].sort();
+    const trails = new Map<string, string[] | "missing">();
+    for (const day of all) trails.set(day, await store.read(day));
     if (start.place.at !== null) {
-      for (const [day, summary] of days) if (day < from) for (const visit of summary.visits) if (visit.place === start.place.at && visit.to !== null && visit.to >= londonMidnight(from)) visit.to = null;
+      for (const [day, summary] of days) if (day < from) for (const visit of summary.visits) if (visit.place === start.place.at && leftSince(visit)) visit.to = null;
     }
+    for (const [day, summary] of days) if (day < from) summary.visits = summary.visits.filter((visit) => !arrivedSince(day, visit));
     for (const day of all) {
       days.set(day, { points: 0, metres: 0, visits: [] });
       delete kept.starts[day];
     }
     kept = { ...kept, place: start.place, anchor: start.anchor };
     let changes = 0;
-    for (const day of all) {
-      const lines = await store.read(day);
+    for (const lines of trails.values()) {
       const fixes = (lines === "missing" ? [] : lines.flatMap((line) => readTrailLine(line) ?? [])).sort((a, b) => a.at - b.at);
       let last = -1;
       for (const fix of fixes) {
@@ -411,12 +417,21 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         for (const fix of fresh) if (fix.acc <= positionAccuracy && (latest === null || fix.at > latest.at)) latest = fix;
         const lastBefore = kept.place.last;
         const late = fresh.filter((fix) => lastBefore !== null && fix.at <= lastBefore);
-        const replayFrom = read.state !== "ok" ? undefined : late.map((fix) => dayOf(fix.at)).filter((day) => Object.hasOwn(kept.starts, day)).sort()[0];
+        const replayFrom = read.state !== "ok" ? undefined : [...late.map((fix) => dayOf(fix.at)), ...(owed === null ? [] : [owed])].filter((day) => Object.hasOwn(kept.starts, day)).sort()[0];
         let changes = 0;
         try {
           for (const fix of late) if (replayFrom === undefined || dayOf(fix.at) < replayFrom) summaryOf(dayOf(fix.at)).points++;
-          if (replayFrom !== undefined) changes = await replay(replayFrom, places);
-          else {
+          if (replayFrom !== undefined) {
+            owed = replayFrom;
+            try {
+              changes = await replay(replayFrom, places);
+              owed = null;
+            } catch (error) {
+              if (late.length > 0) throw error;
+              log?.({ event: "not saved", why: reasonOf(error) });
+            }
+          }
+          if (owed !== null || replayFrom === undefined) {
             for (const fix of fresh.filter((one) => !late.includes(one))) changes += advance(fix, read.state === "ok" ? places : null);
           }
           trimStarts(at);
@@ -457,7 +472,11 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
       const at = now();
       const read = await readPlacesNow();
       const places = read.state === "ok" ? read.places : [];
-      const names = (day: string) => dayView(places, day).visits.map(({ name, from, to }) => ({ name, from, to }));
+      const names = (day: string) => {
+        const [from, to] = [londonMidnight(day), londonMidnight(dayAfter(day, 1))];
+        const visits = [...days.values()].flatMap((summary) => summary.visits).filter((visit) => visit.from < to && (visit.to === null || visit.to > from));
+        return visits.sort((a, b) => a.from - b.from).map((visit) => ({ name: named(places, visit.place), from: iso(visit.from) as string, to: iso(visit.to) }));
+      };
       const today = dayOf(at);
       return {
         at: new Date(at).toISOString(),

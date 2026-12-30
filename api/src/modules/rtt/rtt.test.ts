@@ -245,6 +245,24 @@ test("the client shares one read between everyone who asks, keeps a running trai
   assert.equal(asked.length, 4);
 });
 
+test("on the night the clocks go back a window touching the repeated hour is asked wider and cut to its real times, so it's never empty or backwards", async () => {
+  const [service] = lineUpBody().services;
+  const leaving = (identity: string, stamp: string) => ({ ...service, temporalData: { departure: { scheduleAdvertised: stamp }, scheduledCallType: "ADVERTISED_OPEN", displayAs: "CALL" }, scheduleMetadata: { ...service.scheduleMetadata, identity } });
+  const services = [leaving("Q00001", "2026-10-25T01:20:00+01:00"), leaving("Q00002", "2026-10-25T01:50:00+01:00"), leaving("Q00003", "2026-10-25T01:10:00Z"), leaving("Q00004", "2026-10-25T01:50:00Z")];
+  const { fetcher, asked } = fakeFetch(() => json({ ...lineUpBody(), services }));
+  const client = createRttClient(access, { fetcher, now: () => Date.parse("2026-10-24T20:00:00Z") });
+  const seen = async (from: string, to: string) => {
+    const got = await client.lineUp("TQA", Date.parse(from), Date.parse(to));
+    return got.services.map((one) => one.train.identity);
+  };
+  assert.deepEqual(await seen("2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z"), ["Q00002", "Q00003"], "01:30 to 01:30, an hour later");
+  assert.deepEqual(await seen("2026-10-25T00:30:00Z", "2026-10-25T01:15:00Z"), ["Q00002", "Q00003"], "01:30 to 01:15, three quarters of an hour later");
+  assert.deepEqual(asked.map((one) => [new URL(one.url).searchParams.get("timeFrom"), new URL(one.url).searchParams.get("timeTo")]), [["2026-10-25T00:30:00", "2026-10-25T02:30:00"], ["2026-10-25T00:30:00", "2026-10-25T02:15:00"]]);
+  assert.deepEqual(await seen("2026-10-24T23:50:00Z", "2026-10-25T02:10:00Z"), ["Q00001", "Q00002", "Q00003", "Q00004"]);
+  const last = new URL(asked[2].url).searchParams;
+  assert.deepEqual([last.get("timeFrom"), last.get("timeTo")], ["2026-10-25T00:50:00", "2026-10-25T02:10:00"], "neither end repeats, so it's asked as it is");
+});
+
 test("RTT's answers become plain reasons: 204 no trains, 404 not found, 401 a token problem, 429 a hold until Retry-After, a redirect or no answer unreachable, and nothing more is asked while held", async () => {
   let status = 204;
   let at = morning;

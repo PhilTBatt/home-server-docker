@@ -176,6 +176,16 @@ test("the weather when you get in comes from home's forecast for that hour, says
   assert.equal(arrivalWeather(null, Date.parse("2026-03-10T08:51:00Z")), null);
 });
 
+test("when the forecast can't tell what the sky will do, the weather when you get in says dry only on a low chance of rain, and nothing at all without one", () => {
+  const read = (rainChance: number | null, sky = "unknown"): ForecastRead => ({ on: true, chosen: "openmeteo", summary: null, credit: "", sources: [{ source: "openmeteo", state: "ok", why: null, fetchedAt: "2026-03-10T07:00:00.000Z", stale: false, now: null, days: [], hours: [{ at: "2026-03-10T08:00:00.000Z", temp: 9, feels: null, rainChance, rainMm: null, sky, windMph: null, gustMph: null, day: true }] as never }] });
+  const words = (rainChance: number | null, sky?: string) => arrivalWeather(read(rainChance, sky), Date.parse("2026-03-10T08:51:00Z"))?.text;
+  assert.equal(words(null), undefined);
+  assert.equal(words(5), "Dry when you get in at 08:51, 9°C");
+  assert.equal(words(40), "40% chance of rain when you get in at 08:51, 9°C");
+  assert.equal(words(70), "Rain likely (70%) when you get in at 08:51, 9°C");
+  assert.equal(words(null, "cloudy"), "Dry and cloudy when you get in at 08:51, 9°C");
+});
+
 test("show me the 08:33 from a station: the whole run from the stand-in, by name or code, with the dot, the weather, the credit and what's left of the limit", async () => {
   let now = at(8 * 60 + 50);
   const client = standInClient(() => now);

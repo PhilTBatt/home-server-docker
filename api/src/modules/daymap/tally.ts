@@ -118,11 +118,14 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
     await saveAtomically(join(folder, tallyFile), JSON.stringify(Object.fromEntries([...days.entries()].sort(([a], [b]) => (a < b ? -1 : 1)))));
   };
 
-  const serial = (work: () => Promise<void>) => {
+  const queued = (work: () => Promise<void>) => {
     const next = queue.then(work, work);
     queue = next.catch(() => undefined);
-    return next.catch(() => options.log?.({ event: "not saved" }));
+    next.catch(() => options.log?.({ event: "not saved" }));
+    return next;
   };
+
+  const serial = (work: () => Promise<void>) => queued(work).catch(() => undefined);
 
   const dayOf = (day: string) => {
     const found = days.get(day);
@@ -168,11 +171,15 @@ export function createDayTally(options: { folder?: string | null; now?: () => nu
       return { days: held.length, oldest: held.length === 0 ? null : `${held[0]}T00:00:00.000Z` };
     },
     forget() {
-      return serial(async () => {
+      return queued(async () => {
         await ensure();
+        const before = days;
         days = new Map();
         readable = true;
-        await save();
+        await save().catch((error: unknown) => {
+          days = before;
+          throw error;
+        });
         if (folder !== null) await rm(join(folder, `${tallyFile}.bad`), { force: true });
       });
     },

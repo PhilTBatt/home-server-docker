@@ -88,6 +88,17 @@ test("a cancelled connection is a change missed, and a connection that left the 
   assert.deepEqual(cancelled?.change, { planned: null, caught: null, made: null, late: null }, "with no train known, the change isn't known either");
 });
 
+test("an earlier connection running late that gets him in sooner is a change made, and one he only got because he'd missed his own isn't", () => {
+  const late803 = (expected: string, arrivesExpected: string) => leg("08:03", "08:13", { expected, arrivesExpected });
+  const onTime = train("07:14", "On time", { arrives: "08:00", arrivesExpected: "On time" });
+  const sooner = journeyFrom(changing, [{ trains: [onTime], connections: [late803("08:10", "08:20"), leg("08:12", "08:25")] }]);
+  assert.deepEqual([sooner?.change, sooner?.lost], [{ planned: "08:12", caught: "08:03", made: true, late: 7 }, 0]);
+  const missed = journeyFrom(changing, [{ trains: [train("07:14", "07:34", { arrives: "08:00", arrivesExpected: "08:20" })], connections: [late803("08:26", "08:36"), leg("08:12", "08:25")] }]);
+  assert.deepEqual([missed?.change?.caught, missed?.change?.made, missed?.lost], ["08:03", false, 11], "the 08:12 had gone by the time he got there");
+  const cancelled = journeyFrom(changing, [{ trains: [onTime], connections: [late803("08:10", "08:20"), leg("08:12", "08:25", { cancelled: true, expected: "Cancelled" })] }]);
+  assert.deepEqual([cancelled?.change?.caught, cancelled?.change?.made], ["08:03", false], "a cancelled one is still a change missed");
+});
+
 test("trams aren't counted: every journey keeps an empty slot for the tram leg", () => {
   assert.equal(journeyFrom(plain, [{ trains: [train("07:14")], connections: null }])?.tram, null);
   assert.equal(journeyFrom(plain, [{ trains: [train("06:10")], connections: null }]), null, "no train in the window, no journey");
@@ -123,6 +134,18 @@ test("the most reliable train is the one most often on time over at least three 
   ];
   assert.deepEqual(reliableOf(journeys), { way: "morning", train: "08:14", days: 3, onTime: 3, averageLate: 0.3 });
   assert.equal(reliableOf(journeys.slice(3)), null, "a train seen on fewer than three days isn't ranked");
+});
+
+test("a day a train was cancelled or its lateness wasn't known isn't counted as on time in its average", () => {
+  const seen = (due: string, lates: (number | "cancelled" | null)[]) => lates.map((late, n) => made(`2026-12-0${n + 1}`, { trains: [{ due, late: late === "cancelled" ? null : late, cancelled: late === "cancelled" }] }));
+  assert.equal(reliableOf(seen("07:14", [20, null, null, null]))?.averageLate, 20);
+  assert.equal(reliableOf(seen("07:14", [0, 4, "cancelled"]))?.averageLate, 2);
+  const often = seen("07:14", [20, null, "cancelled"]);
+  const little = seen("07:44", [7, 7, 7]);
+  assert.deepEqual([reliableOf([...often, ...little])?.train, worstOf([...often, ...little])?.train], ["07:44", "07:14"], "7 minutes each day beats 20 minutes and two days it wasn't there");
+  const never = seen("07:14", ["cancelled", "cancelled", null]);
+  assert.equal(reliableOf(never), null, "one that was never seen to run isn't the most reliable");
+  assert.deepEqual(worstOf([...never, ...little]), { way: "morning", train: "07:14", days: 3, onTime: 0, averageLate: null });
 });
 
 test("the worst train needs three days like the best, must have let him down at least once, and is never the only train there is", () => {

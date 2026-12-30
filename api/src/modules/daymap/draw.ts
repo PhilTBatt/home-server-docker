@@ -106,7 +106,6 @@ export function rideAround(legs: readonly Leg[], minute: number): Leg | null {
 
 export function pointAt(drawn: readonly DrawnPoint[], minute: number): { x: number; y: number } | null {
   if (drawn.length === 0) return null;
-  const at = drawn.findIndex((point) => point.m >= minute);
-  if (at === -1) return { x: drawn[drawn.length - 1].x, y: drawn[drawn.length - 1].y };
-  return { x: drawn[at].x, y: drawn[at].y };
+  const { x, y } = drawn[Math.max(0, drawn.findLastIndex((point) => point.m <= minute))];
+  return { x, y };
 }
