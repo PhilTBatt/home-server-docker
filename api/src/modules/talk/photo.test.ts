@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 import { test } from "node:test";
+import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
@@ -12,9 +13,10 @@ import { createModes } from "../modes/modes.js";
 import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { madeJpeg } from "../notebook/stand-in.js";
 import { hubSettings } from "../settings/registry.js";
-import { notRunning, photosOld } from "./desk.js";
+import { createTalkDesk, mostWrittenChars, notRunning, photosOld, typesOld } from "./desk.js";
+import { talk } from "./routes.js";
 import { createPhotoHold, mostPhotosADay, photoKeptMs } from "./photo.js";
-import { notAPhoto, photoDayFull, photoForJarvis, photoFromPhone, photoGone, photoGuest, photoHeader, photoOff, typedWanted } from "./photo-routes.js";
+import { notAPhoto, photoDayFull, photoForJarvis, photoFromPhone, photoGone, photoGuest, photoHeader, photoOff, typedWanted, writtenFromPhone, writtenGuest, writtenLocked, writtenWanted } from "./photo-routes.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "on", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -135,7 +137,6 @@ test("what isn't a JPEG the hub can clean is refused, and so is a question with 
   assert.equal((await one.photo({ type: "image/png" })).statusCode, 415);
   const key = (await one.photo()).json().key as string;
   for (const text of ["", "   ", 7, "x".repeat(201), `What is this?\n\n${"Tell me about the part in the corner. ".repeat(8)}`, `${"x".repeat(200)}\u{1f996}`]) assert.deepEqual((await one.type(key, text)).json(), typedWanted);
-  assert.deepEqual((await one.type(null)).json(), photoGone);
   assert.deepEqual((await one.type("../etc/passwd")).json(), photoGone);
   assert.equal((await one.type(key)).statusCode, 202, "a question that was refused didn't use it up");
   await work;
@@ -160,6 +161,52 @@ test("never in guest mode: none is taken, and one already waiting isn't handed o
   await one.modes?.set({ mode: "guest", until: null, by: "phone" }, new Date());
   assert.equal((await one.take(key)).statusCode, 404);
   await one.app.close();
+});
+
+test("what he types reaches Jarvis as his words with no photo and photos off, whole up to the most, and only once a Jarvis says he reads it", async () => {
+  const lines: string[] = [];
+  const stream = new Writable({ write: (chunk, _encoding, done) => void (lines.push(String(chunk)), done()) });
+  const one = await appWith({ LOGIN_SESSIONS: "on" }, { stream });
+  const status = async () => (await one.app.inject({ url: "/talk/status", headers: hub })).json().types;
+  assert.deepEqual([(await one.type(null)).statusCode, (await one.type(null)).json().error, await status()], [503, notRunning, undefined]);
+  const older = one.seen(false);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual([(await one.type(null)).statusCode, (await one.type(null)).json().error, await status()], [409, typesOld, undefined], "an older one would cut it short without a word");
+  const reads = one.app.inject({ url: "/talk/next?taps=1&types=1", headers: jarvis });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(await status(), true);
+  for (const text of ["", "  \n ", 7, null, "x".repeat(mostWrittenChars + 1)]) assert.deepEqual([(await one.type(null, text)).statusCode, (await one.type(null, text)).json()], [400, writtenWanted]);
+  const long = `quiet mode off ${"x".repeat(mostWrittenChars - 15)}`;
+  const sent = await one.type(null, `  ${long.replace("mode off", "mode\n off")} `);
+  assert.equal(sent.statusCode, 202);
+  const taken = (await Promise.all([older, reads])).find((reply) => reply.statusCode === 200);
+  assert.deepEqual([taken?.headers["talk-id"], taken?.headers["content-type"], taken?.headers[photoHeader], taken?.body], [sent.json().id, "text/plain; charset=utf-8", undefined, long]);
+  assert.ok(lines.some((line) => line.includes("something typed on the phone")) && !lines.some((line) => line.includes("quiet mode")), "the log never has the words");
+  await one.app.close();
+});
+
+test("only the phone's login on the hub's own page types to him, and never in guest mode or a lockdown", async () => {
+  const one = await appWith({ LOGIN_SESSIONS: "on" }, { guest: true });
+  const reads = one.app.inject({ url: "/talk/next?taps=1&types=1", headers: jarvis });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  for (const headers of [{ ...own, ...hub }, { ...own, ...jarvis }]) assert.deepEqual((await one.type(null, "hello", { headers, cookies: {} })).json(), writtenFromPhone);
+  for (const headers of [{}, { origin: "https://example.com" }, { origin: "https://hub.home", "sec-fetch-site": "cross-site" }]) assert.deepEqual((await one.type(null, "hello", { headers: headers as Record<string, string> })).json(), writtenFromPhone);
+  await one.modes?.set({ mode: "guest", until: null, by: "phone" }, new Date());
+  const said = await one.type(null, "hello");
+  assert.deepEqual([said.statusCode, said.json(), (await one.app.inject({ url: "/talk/status", headers: hub })).json().types], [409, writtenGuest, undefined]);
+  await one.modes?.set({ mode: "normal", until: null, by: "phone" }, new Date());
+  assert.equal((await one.type(null, "hello")).statusCode, 202);
+  assert.equal((await reads).body, "hello");
+  await one.app.close();
+  const shut = Fastify();
+  shut.decorateRequest("caller", "login");
+  const desk = createTalkDesk();
+  desk.take(Date.now());
+  desk.knows({ thinks: false, photos: false, types: true }, Date.now());
+  await shut.register(talk, { features: readConfig(fewest).features, desk, shut: () => "locked", photo: { on: false, origins: [own.origin], ownerOf: async () => "a" } });
+  const locked = await shut.inject({ method: "POST", url: "/typed", headers: own, payload: { text: "hello" } });
+  assert.deepEqual([locked.statusCode, locked.json(), (await shut.inject("/status")).json().types], [423, writtenLocked, undefined]);
+  await shut.close();
 });
 
 test("with no Jarvis running the phone's told that", async () => {

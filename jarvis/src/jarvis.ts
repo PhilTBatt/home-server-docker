@@ -673,7 +673,7 @@ try {
     pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
     wall: withDip(quieting?.chat ?? shown?.chat, dipWatch?.chat),
     features: hubSwitches?.events,
-    phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece, home) => phoneVoice((home === true ? homely(speaking) : speaking).engine, text, signal, true, piece, undefined, online === null || home === true ? {} : { last: online.last, lastUnsaid: online.unsaid }) } : undefined,
+    phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece, home) => phoneVoice((home === true ? homely(speaking) : speaking).engine, text, signal, true, piece, undefined, online === null || home === true ? {} : { last: online.last, lastUnsaid: online.unsaid }) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       const [hubNow] = await Promise.all([readHub(closing.signal), hubSwitches?.again(closing.signal)]);

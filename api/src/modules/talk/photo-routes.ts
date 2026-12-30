@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { cleanJpeg, mostPhotoBytes } from "../notebook/jpeg.js";
 import { fromOwnPage } from "../settings/flip.js";
-import { mostTypedChars, notRunning, photosOld, tidyText, type TalkDesk } from "./desk.js";
+import { mostTypedChars, mostWrittenChars, notRunning, photosOld, tidyText, typesOld, type TalkDesk } from "./desk.js";
 import { mostPhotosADay, photoKeptMs, photoKeyPattern, type PhotoHold } from "./photo.js";
 import type { Shut } from "./think-routes.js";
 
@@ -19,6 +19,10 @@ export const photoDayFull = { error: `At most ${mostPhotosADay} photos a day go 
 export const photoGone = { error: "That photo has gone: it's kept for 2 minutes and used once, so add it again" };
 export const photoForJarvis = { error: "Only Jarvis, with his own token, takes the photo: it's his Claude key that looks" };
 export const typedWanted = { error: `text must be your question about the photo, up to ${mostTypedChars} characters` };
+export const writtenWanted = { error: `text must be what you want to say to Jarvis, up to ${mostWrittenChars} characters` };
+export const writtenFromPhone = { error: "What's typed to Jarvis only comes from the hub's own page on your phone: it stands for what Phil said" };
+export const writtenGuest = { error: "The hub's in guest mode, so nothing you type goes to Jarvis until that's off" };
+export const writtenLocked = { error: "The hub is locked down, so nothing you type goes to Jarvis" };
 
 export type PhotoDoor = { refused(request: FastifyRequest, reply: FastifyReply): boolean; asked(request: FastifyRequest, reply: FastifyReply): Promise<string | null | false>; open(): boolean };
 
@@ -57,21 +61,30 @@ export function photoRoutes(app: FastifyInstance, parts: PhotoParts): PhotoDoor 
     return reply.code(201).header("cache-control", "no-store").send({ key: held.key, seconds: photoKeptMs / 1000 });
   });
 
-  app.post("/typed", { bodyLimit: 4 * 1024 }, async (request, reply) => {
-    if (refused(request, reply)) return reply;
+  const unwritten = (request: FastifyRequest, reply: FastifyReply): boolean => {
+    const why = shut();
+    if (request.caller !== "login" || !fromOwnPage(request.headers, origins, true)) void reply.code(403).send(writtenFromPhone);
+    else if (why !== null) void reply.code(why === "guest" ? 409 : 423).send(why === "guest" ? writtenGuest : writtenLocked);
+    else if (!desk.typesNow(now())) void reply.code(desk.jarvisSeen(now()) ? 409 : 503).send({ error: desk.jarvisSeen(now()) ? typesOld : notRunning });
+    else return false;
+    return true;
+  };
+
+  app.post("/typed", { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    const about = request.headers[photoHeader] !== undefined;
+    if (about ? refused(request, reply) : unwritten(request, reply)) return reply;
     const body = request.body;
     const text = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).text : undefined;
     const typed = typeof text === "string" ? tidyText(text, text.length).replace(/\s+/g, " ") : "";
-    if (typed === "" || typed.length > mostTypedChars) return reply.code(400).send(typedWanted);
+    if (typed === "" || typed.length > (about ? mostTypedChars : mostWrittenChars)) return reply.code(400).send(about ? typedWanted : writtenWanted);
     const photo = await asked(request, reply);
     if (photo === false) return reply;
-    if (photo === null) return reply.code(409).send(photoGone);
     const added = desk.typed(typed, photo, now());
     if ("refused" in added) {
-      hold.drop(photo);
+      if (photo !== null) hold.drop(photo);
       return reply.code(added.status).send({ error: added.refused });
     }
-    app.log.info({ talk: { id: added.id, typed: true, photo: true } }, "a typed question about a photo is waiting for Jarvis");
+    app.log.info({ talk: { id: added.id, typed: true, ...(photo === null ? {} : { photo: true }) } }, photo === null ? "something typed on the phone is waiting for Jarvis" : "a typed question about a photo is waiting for Jarvis");
     return reply.code(202).send(added);
   });
 

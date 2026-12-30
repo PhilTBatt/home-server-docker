@@ -835,7 +835,7 @@ test("the hub's reply is read strictly, so a broken one never draws", () => {
 
 test("on the page: the button waits for a Jarvis who takes it, sits in the talk sheet, and what was kept opens the sheet by itself", async () => {
   const sheet = html.slice(html.indexOf('<section id="talk-sheet"'), html.indexOf('<section id="now-playing"'));
-  assert.match(sheet, /<button id="talk-think" type="button" hidden>Think out loud<\/button>/);
+  assert.match(sheet, /<button id="talk-think" type="button" hidden><svg [^>]*>.*?<\/svg><span>Think out loud<\/span><\/button>/);
   const without = await openPage({ features: { talk: true }, replies: { "/api/talk/status": { jarvis: true } } });
   assert.equal(without.byId("talk-think").hidden, true);
   assert.equal(without.asked("/api/talk/think"), 0);

@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { askClaudeOnce, type AskOnceRequest } from "./ask-once.js";
-import { hubDesk, mostPhoneChars } from "./phone.js";
+import { hubDesk, mostPhoneChars, mostTypedChars } from "./phone.js";
 import { isJpeg, mostPhotoBytes, photoCutSay, photoEmptySay, photoFailedSay, photoLook, photoRules, photoSystem, photoTaker, type PhotoLine } from "./photo-question.js";
 import { pricesPerMTok } from "./prices.js";
 import { spentIn } from "./spend.js";
@@ -124,6 +125,12 @@ test("he says he can look at photos when he asks the hub for work, and the key c
     assert.deepEqual((await desk.next(never)).request, { id, audio: new Uint8Array(0), typed: "what is this?", photo: key });
     assert.deepEqual(await desk.next(never), { status: 200, request: null, fields: { error: "its photo couldn't be read" } });
     assert.equal(hub.asked[0], "GET /talk/next?taps=1&backs=1&thinks=1&photos=1");
+    const reads = hubDesk("t", hub.url, true, false, true, true, true, true);
+    assert.match(readFileSync(new URL("../../api/src/modules/talk/desk.ts", import.meta.url), "utf8"), new RegExp(`mostWrittenChars = ${mostTypedChars};`));
+    const written = "x".repeat(mostTypedChars);
+    replies.push({ headers: { "talk-id": id, "content-type": "text/plain; charset=utf-8" }, body: written });
+    assert.deepEqual((await reads.next(never)).request, { id, audio: new Uint8Array(0), typed: written }, "and what he typed comes whole");
+    assert.equal(hub.asked.at(-1), "GET /talk/next?taps=1&backs=1&thinks=1&photos=1&types=1");
   } finally {
     await hub.close();
   }

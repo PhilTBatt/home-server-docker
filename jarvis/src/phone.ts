@@ -206,18 +206,19 @@ function limited(signal: AbortSignal, ms: number): AbortSignal {
 
 export class DeskRefused extends Error {}
 
-export const mostTypedChars = 200;
+const mostTappedChars = 200;
+export const mostTypedChars = 1000;
 export const typedType = "text/plain";
 
-export function typedFrom(text: string): string {
-  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, mostTypedChars);
+export function typedFrom(text: string, most: number): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
 }
 
 export const markHeader = "talk-mark";
 export const backHeader = "talk-back";
 const backPattern = /^[0-9a-f]{8}$/;
 
-export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false, backs = false, thinks = false, photos = false): PhoneDesk {
+export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false, backs = false, thinks = false, photos = false, types = false): PhoneDesk {
   const auth = { Authorization: `Bearer ${token}` };
   const sent = async (path: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> => {
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
@@ -227,7 +228,7 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
   };
   return {
     async next(signal) {
-      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : []), ...(backs ? ["backs=1"] : []), ...(thinks ? ["thinks=1"] : []), ...(photos ? ["photos=1"] : [])];
+      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : []), ...(backs ? ["backs=1"] : []), ...(thinks ? ["thinks=1"] : []), ...(photos ? ["photos=1"] : []), ...(types ? ["types=1"] : [])];
       const response = await fetch(`${url}/talk/next${asks.length === 0 ? "" : `?${asks.join("&")}`}`, { headers: auth, redirect: "error", signal: limited(signal, nextMs) });
       if (response.status === 200 && backs && response.headers.get(backHeader) !== null) {
         const id = response.headers.get("talk-id") ?? "";
@@ -257,7 +258,7 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
       }
       if (response.status === 200 && taps && (response.headers.get("content-type") ?? "").startsWith(typedType)) {
         const id = response.headers.get("talk-id") ?? "";
-        const typed = typedFrom(await response.text());
+        const typed = typedFrom(await response.text(), types ? mostTypedChars : mostTappedChars);
         if (!idPattern.test(id) || typed === "") return { status: 200, request: null, fields: { error: "its tapped answer couldn't be read" } };
         return { status: 200, request: { id, audio: new Uint8Array(0), typed, ...photo }, fields: {} };
       }

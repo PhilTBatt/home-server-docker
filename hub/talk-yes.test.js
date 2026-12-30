@@ -144,7 +144,7 @@ test("the question is shown whole: it wraps, the sheet scrolls, nothing clips it
 
 test("the talk sheet's That wasn't me button starts hidden, shows only while the hub says Jarvis takes it, and posts with no words", () => {
   const sheet = html.slice(html.indexOf('<section id="talk-sheet"'), html.indexOf('<section id="now-playing"'));
-  assert.match(sheet, /<button id="talk-not-me" type="button" hidden>That wasn't me<\/button>/, "in the sheet that exists, not a card of its own");
+  assert.match(sheet, /<button id="talk-not-me" type="button" hidden><svg [^>]*>.*?<\/svg><span>That wasn't me<\/span><\/button>/, "in the sheet that exists, not a card of its own");
   assert.match(app, /talkNotMe\.hidden = !\(running && isObject\(got\.reply\) && got\.reply\.notMe === true\);/);
   assert.equal(app.split("talkNotMe.hidden").length, 2, "nothing else shows it");
   assert.match(app, /fetch\("\/api\/talk\/not-me", \{ method: "POST" \}\)/, "the press carries nothing but itself");

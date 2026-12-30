@@ -133,9 +133,9 @@ test("the talk box is never taller than the screen has room for: sideways or wit
   assert.match(ruleOf("  .talk-sheet", short), /max-height: none;/);
   assert.match(ruleOf("  .bottom:has(.talk-sheet:not([hidden])) > .now-playing", short), /display: none;/);
   assert.ok(style.indexOf("@media (max-height: 500px)") > style.indexOf("\n.talk-sheet {"), "it comes after what it changes");
-  const shorter = /@media \(max-height: 300px\) \{\n([^]*?)\n\}/.exec(style)?.[1] ?? "";
-  assert.match(ruleOf("  .talk-buttons", shorter), /position: static;/, "with that little room the buttons would cover the words");
-  assert.match(ruleOf("\n.talk-sheet"), /scroll-padding-bottom: 90px;/, "the box he types in comes up clear of the row of buttons that stays at the bottom");
+  const shorter = /@media \(max-height: 420px\) \{\n([^]*?)\n\}/.exec(style)?.[1] ?? "";
+  assert.match(ruleOf("  .talk-foot", shorter), /position: static;/, "with that little room the buttons would cover the words");
+  assert.match(ruleOf("\n.talk-sheet"), /scroll-padding: 72px 0 150px;/, "a box he types in comes up clear of the name at the top and the buttons at the bottom, which both stay");
   assert.match(ruleOf("\n#talk-taps"), /flex-wrap: wrap;/, "a third answer goes under the others, never off the side");
 });
 

@@ -99,7 +99,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
 
   app.get("/status", quiet, async () => {
     desk.sweep(now());
-    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}), ...(desk.marksNow(now()) ? { notMe: true } : {}), ...(desk.thinksNow(now()) ? { thinks: true } : {}), ...(shut() !== "guest" && thinking.now(now()) !== null ? { thinking: true } : {}), ...(photoDoor.open() ? { photos: true } : {}) };
+    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}), ...(desk.marksNow(now()) ? { notMe: true } : {}), ...(desk.thinksNow(now()) ? { thinks: true } : {}), ...(shut() !== "guest" && thinking.now(now()) !== null ? { thinking: true } : {}), ...(photoDoor.open() ? { photos: true } : {}), ...(shut() === null && desk.typesNow(now()) ? { types: true } : {}) };
   });
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
@@ -161,8 +161,8 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
 
   thinkRoutes(app, { desk, thinking, now, shut, ...(options.saveNote === undefined ? {} : { save: options.saveNote }) });
 
-  const work = (taps: boolean, marks: boolean, backs: boolean, thinks: boolean, looks: boolean) => {
-    desk.knows({ thinks, photos: looks }, now());
+  const work = (taps: boolean, marks: boolean, backs: boolean, thinks: boolean, looks: boolean, types: boolean) => {
+    desk.knows({ thinks, photos: looks, types }, now());
     const taken = desk.take(now(), taps, marks, backs, thinks && shut() === null, looks && shut() === null);
     return taken ?? (thinks && shut() === null ? thinking.take(now()) : null);
   };
@@ -174,13 +174,14 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     const backs = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).backs === "1";
     const thinks = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).thinks === "1";
     const looks = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).photos === "1";
-    let taken = work(taps, marks, backs, thinks, looks);
+    const types = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).types === "1";
+    let taken = work(taps, marks, backs, thinks, looks, types);
     if (taken === null) {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
       await desk.waitForWork(waitMs, AbortSignal.any([gone.signal, closing.signal]));
       if (gone.signal.aborted || closing.signal.aborted) return reply.code(204).send();
-      taken = work(taps, marks, backs, thinks, looks);
+      taken = work(taps, marks, backs, thinks, looks, types);
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");

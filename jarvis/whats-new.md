@@ -370,6 +370,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-30: The hub app's Workshop page is tidier. The six studios are behind one wide Studios tile, with what you last worked on at the top of that page, and there's a tile for the Nunchuk. The tiny AI is hidden for now.
 - 2026-12-30: The night sky on the wall is one picture now, with the constellation, the moon, the planets and the space station all in it. The moon keeps its own close-up tab, and asking for the planets or the space station opens the one picture.
 - 2026-12-30 HUB: Pick an example on the wall's Ask Jarvis page, with the Nunchuk, a click or your phone's copy of the wall, and I do it there and then, out loud.
+- 2026-12-30 TALK: Open my box on your phone and you can type to me as well as talk. I answer in words and stay quiet, unless you press Play.
 
 ## Already told
 

@@ -3,6 +3,7 @@ import { endAsks } from "./ask-ends.js";
 import { dropEarly, takeEarly } from "./first-reads.js";
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { createPhotoIn } from "./photo-in.js";
+import { createTalkType } from "./talk-type.js";
 import { lookAgainMs, onArrival, playWords, slotFor, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, askedWords, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { askMicrophone, canHold, createHoldTalk, holdWords, listenTo, microphoneWords, readyWorklet } from "./talk-hold.js";
@@ -86,7 +87,7 @@ import { trainCardShown } from "./office-day.js";
 import { reminderGroups, reminderTime } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
-import { shortcutIn, talkAsleep, talkReady } from "./shortcuts.js";
+import { readyWords, shortcutIn } from "./shortcuts.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
@@ -780,8 +781,8 @@ const talkMostMisses = 3;
 const changesSettleMs = 1_500;
 const askingWords = "Jarvis is asking:";
 const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
-/** @type {{ asks: number, late: string, misses: number, context: AudioContext | null, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null, again: string | null }} */
-const talking = { asks: 0, late: "", misses: 0, context: null, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], settled: null, again: null };
+/** @type {{ cleared: number, quiet: boolean, asks: number, late: string, misses: number, context: AudioContext | null, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null, again: string | null }} */
+const talking = { cleared: 0, quiet: false, asks: 0, late: "", misses: 0, context: null, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], settled: null, again: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -1870,6 +1871,7 @@ async function logOutDevice(session, button) {
       devicesLoggedOut();
       if (session.current) {
         closeTalk();
+        typeBox.forget();
         emailPage.forget();
         dropWifi();
       }
@@ -3185,9 +3187,11 @@ function takeShortcut() {
   shortcutAsked.go = null;
   if (go === "talk" && !talkButton.hidden && talkSheet.hidden) {
     clearTalk();
-    openTalk(talkButton.classList.contains("asleep") ? talkAsleep : talkReady);
+    const ready = () => readyWords(talkButton.classList.contains("asleep"), !byId("talk-type").hidden);
+    const first = ready();
+    openTalk(first);
     void loadTalkStatus().then(() => {
-      if (talkStatus.textContent === talkReady && talkButton.classList.contains("asleep")) talkStatus.textContent = talkAsleep;
+      if (talkStatus.textContent === first) talkStatus.textContent = ready();
     });
   }
   if (go === "note" && !openNoteButton.hidden) openNote();
@@ -4741,6 +4745,7 @@ async function loadTalkStatus() {
   showThinkButton();
   if (!("text" in got) && isObject(got.reply) && got.reply.thinking === true) think.found();
   if (!("text" in got) && (running || !photoIn.has())) photoIn.offer(running && isObject(got.reply) && got.reply.photos === true);
+  if (!("text" in got)) typeBox.offer(running && isObject(got.reply) && got.reply.types === true);
   if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
 }
 
@@ -4789,6 +4794,7 @@ function backToTalk() {
  * @param {"guest" | "locked"} why
  */
 function hushTalk(why) {
+  typeBox.offer(false);
   if (think.stage() === "sorting" || (talking.id === null && talkHeard.hidden && talkAnswer.hidden && (why === "locked" || talkAsked.hidden))) return;
   clearTalk();
   if (why === "guest") {
@@ -4952,6 +4958,7 @@ function openTalk(status) {
 }
 
 function clearTalk() {
+  talking.cleared += 1;
   stopTalkPolling();
   stopVoice();
   talking.voices = [];
@@ -4959,6 +4966,7 @@ function clearTalk() {
   talking.coming = false;
   talking.fetching = null;
   talking.played = false;
+  talking.quiet = false;
   talking.asks = 0;
   talking.late = "";
   talking.misses = 0;
@@ -5017,6 +5025,7 @@ const think = createThinkAloud({
   draw(view, full, open) {
     drawThink(view);
     talkSheet.classList.toggle("thinks", full);
+    talkSheet.classList.toggle("think-over", ["sent", "gone"].includes(think.stage()));
     if (open) talkShown(true);
     showThinkButton();
   },
@@ -5077,6 +5086,46 @@ async function askTyped(text) {
   }
 }
 
+const typeBox = createTalkType({
+  form: byId("talk-type"),
+  text: /** @type {HTMLTextAreaElement} */ (byId("talk-type-text")),
+  button: /** @type {HTMLButtonElement} */ (byId("talk-type-send")),
+  asking: () => !talkAsking.hidden,
+  answer: (yes) => void answerTalk(yes),
+  send: sendTyped,
+});
+
+/**
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+async function sendTyped(text) {
+  wakeSound();
+  think.aside();
+  const { cleared } = talking;
+  talking.late = "";
+  talkStatus.textContent = holdWords.sending;
+  const unsent = (/** @type {string} */ why) => {
+    if (cleared === talking.cleared) talkStatus.textContent = talking.late = why;
+    return false;
+  };
+  try {
+    const response = await fetch("/api/talk/typed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
+      return unsent(`Couldn't send it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
+    }
+    if (cleared === talking.cleared) {
+      followTalk(reply.id);
+      talking.quiet = true;
+    }
+    return true;
+  } catch {
+    return unsent(holdWords.unreachable);
+  }
+}
+
 const hold = createHoldTalk({
   context() {
     wakeSound();
@@ -5134,10 +5183,10 @@ function showTalkView(view) {
   }
   const words = {
     waiting: "Waiting for Jarvis to pick it up...",
-    taken: "Jarvis is listening to it...",
+    taken: talking.quiet ? "Jarvis is reading it..." : "Jarvis is listening to it...",
     heard: "Jarvis is thinking...",
     asking: "Jarvis needs a yes or no first:",
-    answered: view.voiceComing && voicePieces(view) === 0 ? "His voice is on its way..." : "",
+    answered: view.voiceComing && !talking.quiet && voicePieces(view) === 0 ? "His voice is on its way..." : "",
     failed: "Jarvis couldn't answer.",
   };
   talkStatus.textContent = statusWith(talking.late, view.state, words[view.state]);
@@ -5253,6 +5302,10 @@ function playAll() {
 async function startVoice(context) {
   talking.played = true;
   talkPlay.hidden = false;
+  if (talking.quiet) {
+    talkPlay.textContent = "Play";
+    return;
+  }
   await context.resume();
   if (context.state !== "running") {
     talkPlay.textContent = "Play";
@@ -6201,6 +6254,7 @@ logoutButton.addEventListener("click", async () => {
     if ("caches" in window) void window.caches.delete("hub-shared-file").catch(() => false);
     showView(false);
     closeTalk();
+    typeBox.forget();
     emailPage.forget();
     dropWifi();
     message.textContent = "Logged out.";

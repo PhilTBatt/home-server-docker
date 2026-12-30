@@ -70,7 +70,7 @@ async function photoPage(replies = {}, status = { jarvis: true, photos: true }) 
 
 test("the two buttons are there only while the hub says a photo can be asked about, and a picked one shows small, with where it goes and a way to take it off", async () => {
   const sheet = html.slice(html.indexOf('<section id="talk-sheet"'), html.indexOf('<section id="now-playing"'));
-  assert.match(sheet, /<div id="talk-photo" class="talk-choices" role="group" aria-label="Ask about a photo" hidden>/);
+  assert.match(sheet, /<div id="talk-photo" class="talk-photo" role="group" aria-label="Ask about a photo" hidden>/);
   const without = await photoPage({}, { jarvis: true });
   assert.equal(without.byId("talk-photo").hidden, true);
   const page = await photoPage();

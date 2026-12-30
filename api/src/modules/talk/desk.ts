@@ -23,6 +23,7 @@ export const mostAnswers = 3;
 export const mostAnswerChars = 40;
 export const mostAskedChars = 300;
 export const mostTypedChars = 200;
+export const mostWrittenChars = 1000;
 export const answersKeptMs = 3 * 60_000;
 export const answerPattern = /^[\p{L}\p{N} ',.!?&-]+$/u;
 
@@ -66,9 +67,10 @@ type Entry = {
 export type TalkDesk = {
   jarvisSeen(at: number): boolean;
   add(audio: Buffer, at: number, pointing?: Pointing | null, photo?: string | null): Added;
-  typed(text: string, photo: string, at: number): Added;
-  knows(able: { thinks: boolean; photos: boolean }, at: number): void;
+  typed(text: string, photo: string | null, at: number): Added;
+  knows(able: { thinks: boolean; photos: boolean; types: boolean }, at: number): void;
   photosNow(at: number): boolean;
+  typesNow(at: number): boolean;
   take(at: number, taps?: boolean, marks?: boolean, backs?: boolean, thinks?: boolean, photos?: boolean): Taken | null;
   notMe(at: number): Added;
   putBack(change: string, at: number): Added;
@@ -133,6 +135,7 @@ export const notRunning = "Jarvis isn't running on the server";
 export const backsOff = "This Jarvis is older than the hub and can't put things back from the phone: restart him with home-hub-jarvis restart";
 export const thinksOff = "This Jarvis is older than the hub and can't hear you think out loud: restart him with home-hub-jarvis restart";
 export const photosOld = "This Jarvis is older than the hub and can't look at a photo: restart him with home-hub-jarvis restart";
+export const typesOld = "This Jarvis is older than the hub and can't read what you type: restart him with home-hub-jarvis restart";
 export const thinkWaiting = "Jarvis is already sorting that";
 export const backWaiting = "That's already waiting for Jarvis";
 export const notMeWaiting = "That's already waiting for Jarvis";
@@ -150,6 +153,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   let backsSeen = -Infinity;
   let thinksSeen = -Infinity;
   let photosSeen = -Infinity;
+  let typesSeen = -Infinity;
   let offered: { key: string; answers: string[]; at: number; question: string | null } | null = null;
 
   function sweep(at: number): void {
@@ -230,16 +234,20 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       const full = room(at);
       if (full !== null) return full;
       const id = makeId();
-      entries.set(id, { id, state: "waiting", audio: null, typed: text, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, photo });
+      entries.set(id, { id, state: "waiting", audio: null, typed: text, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, ...(photo === null ? {} : { photo }) });
       for (const wake of [...waiters]) wake();
       return { id };
     },
     knows(able, at) {
       if (able.thinks) thinksSeen = at;
       if (able.photos) photosSeen = at;
+      if (able.types) typesSeen = at;
     },
     photosNow(at) {
       return at - photosSeen <= seenMs;
+    },
+    typesNow(at) {
+      return at - typesSeen <= seenMs;
     },
     take(at, taps = false, marks = false, backs = false, thinks = false, photos = false) {
       sweep(at);
