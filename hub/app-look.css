@@ -86,8 +86,8 @@ html {
   position: fixed;
   top: var(--row-high);
   bottom: 0;
-  left: max(0px, calc(50vw - 15rem));
-  width: min(100vw, 30rem);
+  left: max(0px, calc(50vw - var(--app-wide) / 2));
+  width: min(100vw, var(--app-wide));
   overflow: clip;
   z-index: 1;
 }
@@ -1175,5 +1175,110 @@ html {
 
   .now-switch::before {
     transition: translate 0.16s;
+  }
+}
+
+@media (min-width: 1000px), (min-width: 760px) and (min-height: 700px) {
+  :root {
+    --app-wide: 50rem;
+  }
+
+  .pic-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  :root {
+    --app-wide: 80rem;
+  }
+
+  .tab:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    column-gap: 14px;
+  }
+
+  .tab > * {
+    grid-column: 1 / -1;
+  }
+
+  .tab:has(> .pic-tiles:not([hidden], :empty)) > .view {
+    grid-column: 1;
+  }
+
+  .tab > .view:not([hidden]) ~ .pic-tiles {
+    grid-column: 2;
+  }
+
+  #page-home:not([hidden]) {
+    row-gap: 0;
+    grid-template-rows: repeat(9, auto) 1fr;
+  }
+
+  #page-home > :not(.status-line:empty) {
+    margin-bottom: 9px;
+  }
+
+  #page-home > :is(.home-now, .home-top, .status-line, #ring) {
+    grid-column: 1;
+  }
+
+  #page-home > .page-top {
+    grid-row: 1;
+  }
+
+  #page-home > .morning-card {
+    grid-row: 2;
+  }
+
+  #page-home > .for-you {
+    grid-row: 3;
+  }
+
+  #page-home > .needs {
+    grid-row: 4;
+  }
+
+  #page-home > .home-now {
+    grid-row: 5;
+  }
+
+  #page-home > .home-top {
+    grid-row: 6;
+  }
+
+  #page-home > #home-status {
+    grid-row: 7;
+  }
+
+  #page-home > #on-my-way-late {
+    grid-row: 8;
+  }
+
+  #page-home > #ring {
+    grid-row: 9;
+  }
+
+  #page-home > #home-tiles {
+    grid-column: 2;
+    grid-row: 5 / span 6;
+  }
+
+  #house-map-plan {
+    max-width: calc((100dvh - 330px) * 16 / 9);
+    margin-inline: auto;
+  }
+
+  .daymap-map {
+    max-height: calc(100dvh - 330px);
+  }
+
+  .bottom > #talk-sheet {
+    width: calc(100% - 20px);
+    max-width: 40rem;
+    margin-inline: auto;
   }
 }
