@@ -78,6 +78,9 @@ check "and passes /api/ to the API" "1" "$(grep -cx '		reverse_proxy api:3000' <
 check "and serves the hub folder" "1" "$(grep -cx '		root \* /srv/hub' <<< "$secure")"
 check "with any file called caddy-root.crt hidden, whatever path asks for it, and the hub's packages, page sources, build settings and a sensor board's secrets.py too, so only what's built is served" "1" "$(grep -A2 -x '		file_server {' <<< "$secure" | grep -cx '			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json secrets.py')"
 
+check "a built part an older page asks for by a name that's gone is sent to the script that gets the page again, and nothing but a part that isn't there is" "			path_regexp ^/dist/chunk-[A-Z0-9]+\\.js\$
+			not file|		redir @part_gone /old-page.js|1" "$(grep -A2 -x '		@part_gone {' <<< "$secure" | tail -n 2)|$(grep -x '		redir @part_gone .*' <<< "$secure")|$(grep -c 'redir @part_gone' "$caddyfile")"
+
 policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"
 check "the https site sends the content security policy" "1" "$(grep -cxF "		Content-Security-Policy \"$policy\"" <<< "$secure")"
 check "and nosniff" "1" "$(grep -cx '		X-Content-Type-Options "nosniff"' <<< "$secure")"
