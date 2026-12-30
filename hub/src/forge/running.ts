@@ -70,6 +70,7 @@ export function runDesign(built: Built, design: Design, clock: () => number = ()
     return false;
   };
   type Hit = { a: string; b: string; volume: number; at: Box3 };
+  const met = new Map<string, Map<string, { solidA: Solid3; solidB: Solid3; hit: Hit | null }>>();
   const hitBetween = (a: string, b: string, poses: Moves): Hit | null => {
     const poseA = poses[a];
     const poseB = poses[b];
@@ -80,11 +81,16 @@ export function runDesign(built: Built, design: Design, clock: () => number = ()
     const solidA = solidAt(a, poseA);
     const solidB = solidAt(b, poseB);
     if (solidA === null || solidB === null) return null;
+    const others = met.get(a) ?? new Map<string, { solidA: Solid3; solidB: Solid3; hit: Hit | null }>();
+    const before = others.get(b);
+    if (before !== undefined && before.solidA === solidA && before.solidB === solidB) return before.hit;
     const both = solidA.intersect(solidB);
     const volume = both.isEmpty() ? 0 : both.volume();
     const at = volume > touch ? both.boundingBox() : null;
     both.delete();
-    return at === null ? null : { a, b, volume, at };
+    const hit = at === null ? null : { a, b, volume, at };
+    met.set(a, others.set(b, { solidA, solidB, hit }));
+    return hit;
   };
   const all = [...locals.keys()];
   const hitsFor = (ids: readonly string[], values: Values, giving: ReadonlySet<string> | null = null): Hit | null => {

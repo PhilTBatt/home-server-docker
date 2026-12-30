@@ -26,19 +26,32 @@ export function softOf(motor: Motor, dt: number): number {
   return (motor.speed * motor.radius * motor.radius) / (motor.torque * dt);
 }
 
+let shares = new Float64Array(16);
+let gives = new Float64Array(4);
+
 export function pushesOf(wheels: readonly Turner[], most: number, out: number[]): void {
   out.length = 0;
-  for (let at = 0; at < wheels.length; at += 1) out.push(0);
+  const count = wheels.length;
+  if (gives.length < count) {
+    shares = new Float64Array(count * count);
+    gives = new Float64Array(count);
+  }
+  for (let at = 0; at < count; at += 1) {
+    const here = wheels[at] as Turner;
+    out.push(0);
+    gives[at] = 1 / here.mass + (here.arm * here.arm) / here.inertia + here.soft;
+    for (let other = 0; other < count; other += 1) {
+      const one = wheels[other] as Turner;
+      shares[at * count + other] = (one.x * here.x + one.z * here.z) / here.mass + (one.arm * here.arm) / here.inertia;
+    }
+  }
   for (let pass = 0; pass < passes; pass += 1) {
-    for (let at = 0; at < wheels.length; at += 1) {
+    for (let at = 0; at < count; at += 1) {
       const here = wheels[at] as Turner;
       let speed = here.speed;
-      for (let other = 0; other < wheels.length; other += 1) {
-        const one = wheels[other] as Turner;
-        if (one.body === here.body) speed += (out[other] as number) * ((one.x * here.x + one.z * here.z) / here.mass + (one.arm * here.arm) / here.inertia);
-      }
+      for (let other = 0; other < count; other += 1) if ((wheels[other] as Turner).body === here.body) speed += (out[other] as number) * (shares[at * count + other] as number);
       const push = out[at] as number;
-      const next = push + (here.want - speed - here.soft * push) / (1 / here.mass + (here.arm * here.arm) / here.inertia + here.soft);
+      const next = push + (here.want - speed - here.soft * push) / (gives[at] as number);
       out[at] = next > most ? most : next < -most ? -most : next;
     }
   }
@@ -106,13 +119,17 @@ export function footprintOf(part: Part, angle: number): [number, number][] {
 type Hit = { deep: number; nx: number; nz: number; x: number; z: number };
 
 export function hitOf(shape: readonly (readonly [number, number])[], block: Block): Hit | null {
-  const [wide, deep] = [block.size[0] / 2, block.size[2] / 2];
+  const wide = block.size[0] / 2;
+  const deep = block.size[2] / 2;
+  const bx = block.at[0];
+  const bz = block.at[2];
   let best: Hit | null = null;
   const look = (nx: number, nz: number, own: boolean): boolean => {
     let low = Infinity;
     let high = -Infinity;
-    for (const [x, z] of shape) {
-      const far = (x - block.at[0]) * nx + (z - block.at[2]) * nz;
+    for (let at = 0; at < shape.length; at += 1) {
+      const point = shape[at] as readonly [number, number];
+      const far = (point[0] - bx) * nx + (point[1] - bz) * nz;
       if (far < low) low = far;
       if (far > high) high = far;
     }
@@ -128,25 +145,29 @@ export function hitOf(shape: readonly (readonly [number, number])[], block: Bloc
   };
   if (!look(1, 0, false) || !look(0, 1, false)) return null;
   for (let at = 0; at < shape.length; at += 1) {
-    const [x, z] = shape[at] as readonly [number, number];
-    const [nx, nz] = shape[(at + 1) % shape.length] as readonly [number, number];
-    const long = Math.hypot(nx - x, nz - z) || 1;
-    if (!look((nz - z) / long, (x - nx) / long, true)) return null;
+    const from = shape[at] as readonly [number, number];
+    const to = shape[at + 1 === shape.length ? 0 : at + 1] as readonly [number, number];
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    if (!look((to[1] - from[1]) / long, (from[0] - to[0]) / long, true)) return null;
   }
   const hit = best as Hit | null;
   if (hit === null) return null;
   const points: readonly (readonly [number, number])[] = hit.x === 1 ? [[block.at[0] - wide, block.at[2] - deep], [block.at[0] + wide, block.at[2] - deep], [block.at[0] + wide, block.at[2] + deep], [block.at[0] - wide, block.at[2] + deep]] : shape;
   const way = hit.x === 1 ? 1 : -1;
   let most = -Infinity;
-  for (const [x, z] of points) most = Math.max(most, way * (x * hit.nx + z * hit.nz));
+  for (let at = 0; at < points.length; at += 1) {
+    const point = points[at] as readonly [number, number];
+    most = Math.max(most, way * (point[0] * hit.nx + point[1] * hit.nz));
+  }
   let count = 0;
   let sx = 0;
   let sz = 0;
-  for (const [x, z] of points) {
-    if (way * (x * hit.nx + z * hit.nz) < most - 0.5) continue;
+  for (let at = 0; at < points.length; at += 1) {
+    const point = points[at] as readonly [number, number];
+    if (way * (point[0] * hit.nx + point[1] * hit.nz) < most - 0.5) continue;
     count += 1;
-    sx += x;
-    sz += z;
+    sx += point[0];
+    sz += point[1];
   }
   return { deep: hit.deep, nx: hit.nx, nz: hit.nz, x: sx / count, z: sz / count };
 }
@@ -155,7 +176,11 @@ export function farTo(block: Block, x: number, y: number, z: number, dx: number,
   if (Math.abs(y - block.at[1]) > block.size[1] / 2) return Infinity;
   let enter = 0;
   let leave = Infinity;
-  for (const [from, way, middle, half] of [[x, dx, block.at[0], block.size[0] / 2], [z, dz, block.at[2], block.size[2] / 2]] as const) {
+  for (let k = 0; k < 3; k += 2) {
+    const from = k === 0 ? x : z;
+    const way = k === 0 ? dx : dz;
+    const middle = block.at[k] as number;
+    const half = (block.size[k] as number) / 2;
     if (Math.abs(way) < 1e-9) {
       if (Math.abs(from - middle) > half) return Infinity;
       continue;
@@ -193,6 +218,7 @@ export function createRolling(robot: Robot, scene: Scene): Sim {
   const hearEvery = Math.round(hearSeconds * rollStepsASecond);
   const push: number[] = [];
   let [x, z, angle] = [cx, cz, 0];
+  let [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   let [vx, vz, w] = [0, 0, 0];
   let steps = 0;
   let heardAt = -Infinity;
@@ -200,8 +226,21 @@ export function createRolling(robot: Robot, scene: Scene): Sim {
   let stalled = 0;
   let against = false;
   const placed = (px: number, pz: number): [number, number] => {
-    const [a, b] = [px - cx * 1000, pz - cz * 1000];
-    return [x * 1000 + a * Math.cos(angle) + b * Math.sin(angle), z * 1000 - a * Math.sin(angle) + b * Math.cos(angle)];
+    const a = px - cx * 1000;
+    const b = pz - cz * 1000;
+    return [x * 1000 + a * cos + b * sin, z * 1000 - a * sin + b * cos];
+  };
+  const outline = shape.map((): [number, number] => [0, 0]);
+  const here = (): readonly (readonly [number, number])[] => {
+    for (let at = 0; at < shape.length; at += 1) {
+      const point = shape[at] as [number, number];
+      const into = outline[at] as [number, number];
+      const a = point[0] - cx * 1000;
+      const b = point[1] - cz * 1000;
+      into[0] = x * 1000 + a * cos + b * sin;
+      into[1] = z * 1000 - a * sin + b * cos;
+    }
+    return outline;
   };
   const nearby = (block: Block): boolean => {
     const dx = Math.max(0, Math.abs(x * 1000 - block.at[0]) - block.size[0] / 2);
@@ -215,18 +254,18 @@ export function createRolling(robot: Robot, scene: Scene): Sim {
       const [px, pz] = placed(sensor.at[0], sensor.at[2]);
       let far = sensorReach;
       for (const one of hearAngles) {
-        const way = angle - one;
-        for (const block of blocks) far = Math.min(far, farTo(block, px, sensor.at[1] + lift, pz, Math.cos(way), -Math.sin(way)));
+        const [dx, dz] = [Math.cos(angle - one), -Math.sin(angle - one)];
+        for (const block of blocks) far = Math.min(far, farTo(block, px, sensor.at[1] + lift, pz, dx, dz));
       }
       heard.set(sensor.id, far / sensorReach);
     }
   };
-  const overlap = (): number => blocks.reduce((most, block) => Math.max(most, nearby(block) ? (hitOf(shape.map(([px, pz]) => placed(px, pz)), block)?.deep ?? 0) : 0), 0);
+  const overlap = (): number => blocks.reduce((most, block) => Math.max(most, nearby(block) ? (hitOf(here(), block)?.deep ?? 0) : 0), 0);
   const collide = (): boolean => {
     let any = false;
     for (const block of blocks) {
       if (!nearby(block)) continue;
-      const hit = hitOf(shape.map(([px, pz]) => placed(px, pz)), block);
+      const hit = hitOf(here(), block);
       if (hit === null) continue;
       any = true;
       const [rx, rz] = [hit.x / 1000 - x, hit.z / 1000 - z];
@@ -256,8 +295,8 @@ export function createRolling(robot: Robot, scene: Scene): Sim {
       wheels.forEach((wheel, at) => {
         const [ox, oz] = wheel.out;
         const turner = wheel.turner;
-        turner.x = -oz * Math.cos(angle) + ox * Math.sin(angle);
-        turner.z = oz * Math.sin(angle) + ox * Math.cos(angle);
+        turner.x = -oz * cos + ox * sin;
+        turner.z = oz * sin + ox * cos;
         turner.speed = vx * turner.x + vz * turner.z + w * turner.arm;
         turner.want = commandAt(commands, at) * wheel.motor.speed * wheel.motor.radius;
       });
@@ -275,14 +314,16 @@ export function createRolling(robot: Robot, scene: Scene): Sim {
         if (Math.abs((given / dt) * motor.radius) > motor.torque * 0.95) busy += 1;
       });
       stalled += busy / wheels.length;
-      const before = [x, z, angle] as const;
+      const before = [x, z, angle, cos, sin] as const;
       x += vx * dt;
       z += vz * dt;
       angle += w * dt;
+      cos = Math.cos(angle);
+      sin = Math.sin(angle);
       against = collide();
       for (let pass = 1; against && pass < pushPasses && overlap() > wedgedMm; pass += 1) collide();
       if (against && overlap() > wedgedMm) {
-        [x, z, angle] = before;
+        [x, z, angle, cos, sin] = before;
         [vx, vz, w] = [0, 0, 0];
       }
       steps += 1;
