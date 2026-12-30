@@ -4,7 +4,7 @@ import type { NetworkPage } from "../network/network.js";
 import type { Devices } from "./devices.js";
 import { deviceKinds, isDeviceId, mostNameLength } from "./settings.js";
 
-export const devicesOff = { error: "Device tracking is switched off: set DEVICES to on in api/.env" };
+export const devicesOff = { error: "Device tracking is switched off on this hub" };
 
 export const devices: FastifyPluginAsync<{ devices?: Devices; guest: () => boolean; network?: () => Promise<NetworkPage> }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

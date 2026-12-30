@@ -35,7 +35,6 @@ export const measured = {
   DECK: "on",
   DRIVE_MODE: "on",
   EXPLAIN: "on",
-  EXPLORER: "on",
   MODELS: "on",
   MISSION: "on",
   NFC: "on",

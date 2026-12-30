@@ -6,6 +6,7 @@ import { featuresShown } from "./shown.js";
 
 const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", LOGIN_GUARD: "off" };
 const config = readConfig(env);
+const noTracker = { devices: { on: false, ping: false }, explorer: { on: false }, houseMap: undefined };
 
 async function featuresOf(more: Partial<typeof config>): Promise<Record<string, unknown>> {
   const app = await buildApp({ logger: false, config: { ...config, ...more } });
@@ -15,7 +16,7 @@ async function featuresOf(more: Partial<typeof config>): Promise<Record<string, 
   return reply.json() as Record<string, unknown>;
 }
 
-const always = { connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true };
+const always = { devices: true, explorer: true, houseMap: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true };
 
 test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
   assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });
@@ -44,8 +45,8 @@ test("with NFC on the features list says nfc, so the phone page asks for GET /nf
   assert.equal((await featuresOf({ nfc: { on: true } })).nfc, true);
 });
 
-test("with DEVICES on the features list says devices, so the phone asks for GET /devices only then", async () => {
-  assert.equal("devices" in (await featuresOf({})), false);
+test("with the device tracker the features list says devices, so the phone asks for GET /devices only then", async () => {
+  assert.equal("devices" in (await featuresOf(noTracker)), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false } })).devices, true);
 });
 
@@ -53,23 +54,23 @@ test("a phone page left open from before still reads devicesR9 and projectsR9, e
   const devices = { devices: { on: true, ping: false } };
   const projects = { projects: { repos: [], token: "github_pat_not_real" } };
   const walled = { features: { ...config.features, wall: true } };
-  for (const more of [{}, devices, projects, walled]) assert.deepEqual(["devicesR9", "projectsR9"].filter((key) => key in featuresShown({ ...config, ...more }, false)), [], JSON.stringify(more));
+  for (const more of [{}, devices, projects, walled]) assert.deepEqual(["devicesR9", "projectsR9"].filter((key) => key in featuresShown({ ...config, ...noTracker, ...more }, false)), [], JSON.stringify(more));
   const both = featuresShown({ ...config, ...devices, ...projects, ...walled }, false);
   assert.deepEqual([both.devicesR9, both.projectsR9], [true, true]);
 });
 
-test("with EXPLORER on the features list says explorer, so the phone asks for GET /explorer only then", async () => {
-  assert.equal("explorer" in (await featuresOf({ devices: { on: true, ping: false } })), false);
+test("with the explorer the features list says explorer, so the phone asks for GET /explorer only then", async () => {
+  assert.equal("explorer" in (await featuresOf({ ...noTracker, devices: { on: true, ping: false } })), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false }, explorer: { on: true } })).explorer, true);
 });
 
 test("with HOUSE_MAP on the features list says houseMap, so the phone asks for GET /house-map only then", async () => {
-  assert.equal("houseMap" in (await featuresOf({ devices: { on: true, ping: false } })), false);
+  assert.equal("houseMap" in (await featuresOf({ ...noTracker, devices: { on: true, ping: false } })), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false }, houseMap: { on: true } })).houseMap, true);
-  assert.equal("houseMap" in featuresShown({ ...config, houseMap: { on: true } }, false), false, "never without DEVICES");
+  assert.equal("houseMap" in featuresShown({ ...config, ...noTracker, houseMap: { on: true } }, false), false, "never without the device tracker");
 });
 
-test("with ROOM_TWIN on the features list says roomTwin, so the phone shows its card only then, with or without DEVICES", async () => {
+test("with ROOM_TWIN on the features list says roomTwin, so the phone shows its card only then, with or without the device tracker", async () => {
   assert.equal("roomTwin" in (await featuresOf({})), false);
   assert.equal((await featuresOf({ roomTwin: { on: true } })).roomTwin, true);
 });

@@ -22,7 +22,7 @@ export type Explorer = { page(guest: boolean): Promise<ExplorerPage> };
 export type ExplorerOptions = { scoutPath?: string; now?: () => number; devices?: Pick<Devices, "page"> };
 
 export const unnamedHeard = "Unnamed device";
-export const explorerOff = { error: "The explorer is switched off: set EXPLORER (and DEVICES) to on in api/.env" };
+export const explorerOff = { error: "The explorer is switched off on this hub" };
 export const notLookedYet = "The explorer hasn't looked yet: it asks once an hour";
 export const lookStale = "The explorer hasn't looked for a while: see home-hub-scout@<user>.timer";
 

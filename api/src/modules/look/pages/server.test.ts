@@ -211,6 +211,16 @@ test("an old look at the Wi-Fi counts nobody as here, and a shield that's off or
   assert.ok((await page({ network: undefined, devices: undefined })).tabs.every((tab) => tab.id !== "network"));
 });
 
+test("with no scout's file and nothing it ever saw, the shield's own list is shown, or no Network tab without one; once it has seen something, a failed look says so", async () => {
+  const failed = (list: Known[]): DevicesPage => ({ ...devices(list), scout: { ...devices([]).scout, state: "failed", why: "The hub hasn't read the scout's file yet" } });
+  const never = await page({ devices: async () => failed([]) });
+  const without = await page({ devices: undefined });
+  assert.deepEqual(bodyOn(never, "network"), bodyOn(without, "network"));
+  assert.notEqual(bodyOn(never, "network").big, "Can’t see who’s here");
+  assert.ok((await page({ network: undefined, devices: async () => failed([]) })).tabs.every((tab) => tab.id !== "network"));
+  assert.equal(bodyOn(await page({ devices: async () => failed(usual) }), "network").big, "Can’t see who’s here");
+});
+
 test("the split never counts a lookup twice, and a week's total isn't mixed with a day's", async () => {
   const split = lookupSplit(1_000, 100, [{ id: "phones", name: "Phones and updates", count: 300 }, { id: "rest", name: "The rest", count: 700 }]);
   assert.deepEqual(split.bands.map((band) => [band.name, band.says]), [["Phones, updates", "300"], ["The rest", "600"], ["Blocked", "100"]]);

@@ -20,10 +20,10 @@ test("GET /explorer gives the page, in guest form while the hub is in guest mode
   assert.equal((await app.inject({ method: "POST", url: "/explorer" })).statusCode, 404, "there's nothing to send it");
 });
 
-test("GET /explorer is a 404 saying how to switch it on while EXPLORER is off", async () => {
+test("GET /explorer is a 404 saying it's switched off with no explorer to read", async () => {
   const app = Fastify();
   app.register(explorer, { prefix: "/explorer", guest: () => false });
   const reply = await app.inject({ method: "GET", url: "/explorer" });
   assert.deepEqual([reply.statusCode, reply.json()], [404, explorerOff]);
-  assert.match(explorerOff.error, /EXPLORER \(and DEVICES\) to on/);
+  assert.match(explorerOff.error, /^The explorer is switched off/);
 });

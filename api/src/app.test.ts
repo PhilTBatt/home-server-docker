@@ -3211,7 +3211,7 @@ function standDevices() {
 
 const devicesOn = { ...config, devices: { on: true, ping: false } };
 
-test("with DEVICES off, GET /devices and naming are 404s, and the devices page isn't listed or opened", async () => {
+test("without the device tracker, GET /devices and naming are 404s, and the devices page isn't listed or opened", async () => {
   const { tracker, asked } = standDevices();
   const app = await buildRealApp({ logger: false, config, devices: tracker });
   assert.equal((await app.inject({ method: "GET", url: "/devices", headers: goodHeader })).statusCode, 404);
@@ -3222,7 +3222,7 @@ test("with DEVICES off, GET /devices and naming are 404s, and the devices page i
   assert.deepEqual(asked, []);
 });
 
-test("with DEVICES on, the hub's token reads and names devices, the wall's token can't, and the wall reads the page only while it's open", async () => {
+test("with the device tracker, the hub's token reads and names devices, the wall's token can't, and the wall reads the page only while it's open", async () => {
   const { tracker, asked } = standDevices();
   const app = await buildRealApp({ logger: false, config: devicesOn, devices: tracker });
   const reply = await app.inject({ method: "GET", url: "/devices", headers: goodHeader });
@@ -3263,7 +3263,7 @@ function standExplorer() {
   return { reader, asked };
 }
 
-test("with EXPLORER off, or on without DEVICES, GET /explorer is a 404 and the explorer page isn't listed or opened", async () => {
+test("without the explorer, or without the device tracker it needs, GET /explorer is a 404 and the explorer page isn't listed or opened", async () => {
   const { reader, asked } = standExplorer();
   for (const one of [config, { ...config, explorer: { on: true } }]) {
     const app = await buildRealApp({ logger: false, config: one, explorer: reader });
@@ -3274,7 +3274,7 @@ test("with EXPLORER off, or on without DEVICES, GET /explorer is a 404 and the e
   assert.deepEqual(asked, []);
 });
 
-test("with EXPLORER on, the hub's token reads GET /explorer, the wall's can't, and the wall reads the page only while it's open, with no addresses in guest mode", async () => {
+test("with the explorer, the hub's token reads GET /explorer, the wall's can't, and the wall reads the page only while it's open, with no addresses in guest mode", async () => {
   const { reader, asked } = standExplorer();
   const { tracker } = standDevices();
   const on = { ...devicesOn, explorer: { on: true } };
@@ -3293,7 +3293,7 @@ test("with EXPLORER on, the hub's token reads GET /explorer, the wall's can't, a
   assert.deepEqual(asked, [false, false, true, true]);
 });
 
-test("with HOUSE_MAP off, or on without DEVICES, every /house-map route is a 404 and the house page isn't listed or opened", async () => {
+test("without the house map, or without the device tracker it needs, every /house-map route is a 404 and the house page isn't listed or opened", async () => {
   const { tracker, asked } = standDevices();
   for (const one of [devicesOn, { ...config, houseMap: { on: true as const } }]) {
     const app = await buildRealApp({ logger: false, config: one, devices: tracker });
@@ -3391,7 +3391,7 @@ test("with ROOM_TWIN on the hub's token sets the room and layouts, the wall's ca
   const details = (await wall.inject({ method: "GET", url: "/wall/pages/room", cookies: { wall_token: wallToken } })).json().details;
   assert.deepEqual([details.kind, details.layout.name, details.layouts], ["room", "Now", 2]);
   const alone = await buildRealApp({ logger: false, config: { ...config, roomTwin: { on: true as const } }, roomTwinFile });
-  assert.equal((await alone.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).json().devices.state, "off", "without DEVICES the room has furniture and the projector only");
+  assert.equal((await alone.inject({ method: "GET", url: "/room-twin", headers: goodHeader })).json().devices.state, "off", "without the device tracker the room has furniture and the projector only");
 });
 
 const xboxShown = { platform: "xbox", source: { state: "ok", why: null }, at: "2026-11-29T18:00:00.000Z", online: "online", playing: { id: "1111111111", name: "Test Racer", since: "2026-11-29T17:40:00.000Z", detail: null }, recent: [], achievements: [], budget: { perHour: 120, usedLastHour: 4 } };

@@ -9,6 +9,7 @@ export const builtInHub = [
   "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "PARTS", "LAB_NOTEBOOK", "SETTINGS", "SETTINGS_GENERAL", "BINS", "STATION_BOARDS", "LEAVE_NUDGE",
   "WATCHERS_ACT",
   "DISRUPTIONS",
+  "DEVICES", "EXPLORER",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
@@ -44,9 +45,13 @@ export function there(env: Readonly<Record<string, string | undefined>>, ...name
   return names.every((name) => (env[name] ?? "") !== "");
 }
 
+const scoutRead: readonly string[] = ["DEVICES", "EXPLORER"];
+
 export function builtInLine(env: Readonly<Record<string, string | undefined>>): string | null {
   const left = builtInHub.filter((name) => (env[name]?.trim() ?? "") !== "");
-  return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}`;
+  const scouts = left.filter((name) => scoutRead.includes(name));
+  const keep = scouts.length === 0 ? "" : `. Keep ${scouts.join(" and ")} until the new home-hub-scout is installed, since the one from before still reads ${scouts.length === 1 ? "it" : "them"}: bash host/hub-update.sh offers it`;
+  return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}${keep}`;
 }
 
 const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES" } as const;
