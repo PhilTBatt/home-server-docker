@@ -525,6 +525,7 @@ const logoutButton = byId("logout");
 const logoutStatus = byId("logout-status");
 const downloadsList = byId("downloads");
 const libraryText = byId("library");
+const downloadsFirst = 6;
 const wifiText = byId("wifi");
 const serverText = byId("server");
 const backupText = byId("backup");
@@ -1011,14 +1012,37 @@ function formatEta(seconds) {
  * @param {Download} download
  * @returns {string}
  */
-function downloadLine({ name, percent, speedKBps, etaSeconds, state }) {
-  const start = `${name}: ${percent}%`;
-  if (state === "uploading" || state.endsWith("UP")) return `${start}, finished`;
-  if (speedKBps === 0) return `${start}. Not moving`;
+function downloadSays({ speedKBps, etaSeconds, state }) {
+  if (state === "uploading" || state.endsWith("UP")) return "Finished";
+  if (speedKBps === 0) return "Not moving";
   const speed = speedKBps >= 1000 ? `${Number((speedKBps / 1000).toFixed(1))} MB/s` : `${speedKBps} KB/s`;
-  if (etaSeconds === null) return `${start} at ${speed}`;
+  if (etaSeconds === null) return speed;
   const days = Math.round(etaSeconds / 86400);
-  return `${start} at ${speed}, ${etaSeconds < 86400 ? formatEta(etaSeconds) : `${days} day${days === 1 ? "" : "s"}`} left`;
+  return `${speed}, ${etaSeconds < 86400 ? formatEta(etaSeconds) : `${days} day${days === 1 ? "" : "s"}`} left`;
+}
+
+/**
+ * @param {Download} download
+ * @returns {HTMLLIElement}
+ */
+function downloadRow(download) {
+  const row = document.createElement("li");
+  row.className = "downloads-row";
+  const bar = wordsIn("span", "downloads-bar", "");
+  bar.setAttribute("aria-hidden", "true");
+  const done = document.createElement("span");
+  done.style.width = `${download.percent}%`;
+  bar.append(done);
+  row.append(wordsIn("span", "downloads-name", download.name), " ", wordsIn("span", "downloads-far", `${download.percent}%`), " ", wordsIn("span", "downloads-says small", downloadSays(download)), bar);
+  return row;
+}
+
+/** @type {Download[]} */
+let downloadsNow = [];
+const downloadsSeeAll = createSeeAll(byId("downloads-all"), { most: downloadsFirst, all: (total) => `See all ${total}`, redraw: () => drawDownloads() });
+
+function drawDownloads() {
+  downloadsList.replaceChildren(...downloadsSeeAll.shown(downloadsNow).map(downloadRow));
 }
 
 /**
@@ -1037,19 +1061,16 @@ function formatUptime(seconds) {
 async function loadDownloads() {
   const got = await fetchReply("/api/media/downloads", "Couldn't load downloads");
   if ("text" in got) {
+    downloadsSeeAll.shown([]);
     downloadsList.replaceChildren(listItem(got.text));
     levels.label("media/downloads", null);
     return false;
   }
   const downloads = /** @type {Download[]} */ (got.reply);
   levels.label("media/downloads", downloads.length === 0 ? null : `Downloads ${downloads.length}`);
-  if (downloads.length === 0) {
-    downloadsList.replaceChildren(listItem("Nothing downloading."));
-    return;
-  }
-  downloadsList.replaceChildren(
-    ...downloads.map((one) => listItem(downloadLine(one))),
-  );
+  downloadsNow = downloads;
+  drawDownloads();
+  if (downloads.length === 0) downloadsList.replaceChildren(listItem("Nothing downloading."));
 }
 
 async function loadLibrary() {
@@ -1059,7 +1080,8 @@ async function loadLibrary() {
     return false;
   }
   const counts = /** @type {LibraryCounts} */ (got.reply);
-  libraryText.textContent = `${countsWords({ films: counts.movies, shows: counts.series })} · ${counts.episodes} ${counts.episodes === 1 ? "episode" : "episodes"}`;
+  const episodes = `${counts.episodes} ${counts.episodes === 1 ? "episode" : "episodes"}`;
+  libraryText.textContent = knownFeatures?.library === true ? episodes : `${countsWords({ films: counts.movies, shows: counts.series })} · ${episodes}`;
 }
 
 async function loadWifi() {

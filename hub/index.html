@@ -96,8 +96,10 @@
         <div id="segments-media" class="segments" role="group" aria-label="Watch and play" hidden></div>
         <div id="view-media-watch" class="stack view" hidden>
           <section id="lib-card" class="card lib-card" aria-labelledby="lib-heading" hidden>
-            <h2 id="lib-heading">Your library</h2>
-            <p id="lib-status" class="small" aria-live="polite">Loading...</p>
+            <div class="lib-top">
+              <h2 id="lib-heading">Your library</h2>
+              <p id="lib-status" class="small" aria-live="polite">Loading...</p>
+            </div>
             <form id="lib-search-form" class="lib-search" role="search">
               <label for="lib-search-text" class="lib-hidden-label">Search the library</label>
               <input id="lib-search-text" type="search" maxlength="100" placeholder="Search films and shows" autocomplete="off">
@@ -155,9 +157,10 @@
         <div id="view-media-downloads" class="stack view" hidden>
           <section id="downloads-card" class="card">
             <h2>Downloads</h2>
-            <ul id="downloads">
+            <ul id="downloads" class="downloads-list">
               <li>Loading...</li>
             </ul>
+            <button id="downloads-all" class="see-all" type="button" hidden></button>
           </section>
         </div>
         <div class="pic-tiles" data-doors="media"></div>
