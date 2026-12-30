@@ -43,6 +43,8 @@ export function picoButtonName(kind, button, labels = {}) {
   if (kind !== "shortcuts" && Object.hasOwn(joystick, button)) return joystick[button];
   const key = /^key-([0-9a-d]|star|hash)$/.exec(button)?.[1];
   if (key !== undefined) return `Key ${legendOf(key)}`;
+  const face = kind === "oldphone" ? /^b([1-6])$/.exec(button)?.[1] : undefined;
+  if (face !== undefined) return `Button ${face}`;
   const dial = /^dial-([12])$/.exec(button)?.[1];
   return dial === undefined ? undefined : `Dial ${dial}`;
 }
@@ -111,6 +113,20 @@ const controller = {
     { button: "press", tag: "circle", at: { cx: 70, cy: 94, r: 18 } },
     ...["a", "b", "x", "y"].map((button, at) => ({ button, tag: "rect", at: { x: 254, y: 10 + at * 43, width: 54, height: 39, rx: 10 }, letter: /** @type {[string, number, number]} */ ([button.toUpperCase(), 281, 35 + at * 43]) })),
   ],
+  full: false,
+};
+
+/** @type {Drawing} */
+const oldphone = {
+  viewBox: "0 0 320 300",
+  body: "M100 4H220Q240 4 240 24V276Q240 296 220 296H100Q80 296 80 276V24Q80 4 100 4Z",
+  marks: "M146 14h28M108 42h44M108 56h76",
+  still: [{ look: "glass", tag: "rect", at: { x: 94, y: 24, width: 132, height: 48, rx: 6 } }],
+  shapes: [1, 2, 3, 4, 5, 6].map((number, at) => {
+    const x = 94 + (at % 2) * 70;
+    const y = 82 + Math.floor(at / 2) * 68;
+    return { button: `b${number}`, tag: "rect", at: { x, y, width: 62, height: 60, rx: 10 }, letter: [String(number), x + 31, y + 38], big: true };
+  }),
   full: false,
 };
 
@@ -244,6 +260,6 @@ function board(parts, nameOf) {
  */
 export function picoDrawing(gadget, nameOf = (part) => part) {
   const parts = gadget.parts ?? usualParts[gadget.kind] ?? [];
-  const own = gadget.kind === "controller" && parts.includes("screen") ? controller : gadget.kind === "shortcuts" ? shortcuts(parts) : gadget.kind === "roombox" ? roombox(parts) : null;
+  const own = gadget.kind === "oldphone" ? oldphone : gadget.kind === "controller" && parts.includes("screen") ? controller : gadget.kind === "shortcuts" ? shortcuts(parts) : gadget.kind === "roombox" ? roombox(parts) : null;
   return own ?? board(parts, nameOf);
 }

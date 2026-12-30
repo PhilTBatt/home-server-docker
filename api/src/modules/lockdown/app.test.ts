@@ -430,9 +430,9 @@ test("the routes that need no credential are a fixed list, found by sending noth
   for (const [method, path] of routes) {
     if (!turnedAway(await app.inject({ method: method as never, url: urlOf(path) }))) open.push(`${method} ${path.replace(/(.)\/$/, "$1")}`);
   }
-  assert.deepEqual(open.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/pair", "GET /wall/pair", "POST /wall/logout", pageServeRoute].sort(), "a new route that needs no credential must be added to this list, with a small bodyLimit if it takes a body");
+  assert.deepEqual(open.sort(), ["POST /auth/login", "POST /auth/logout", "POST /gadgets/join", "POST /wall/pair", "GET /wall/pair", "POST /wall/logout", pageServeRoute].sort(), "a new route that needs no credential must be added to this list, with a small bodyLimit if it takes a body");
   const withBody = open.filter((route) => !route.startsWith("GET "));
-  assert.deepEqual(withBody.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/logout", "POST /wall/pair"]);
+  assert.deepEqual(withBody.sort(), ["POST /auth/login", "POST /auth/logout", "POST /gadgets/join", "POST /wall/logout", "POST /wall/pair"]);
   for (const route of withBody) {
     const [method, path] = route.split(" ") as [string, string];
     for (const type of ["application/json", "text/plain"]) {

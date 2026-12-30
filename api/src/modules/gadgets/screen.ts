@@ -88,6 +88,7 @@ export function controllerScreen(parts: ScreenParts): ScreenOf {
 }
 
 export const followPart = "follow";
+export const followParts: readonly string[] = [followPart, "page"];
 export const mostFollowTitle = 40;
 export const mostFollowUnder = 60;
 export const mostFollowUsed = 999;

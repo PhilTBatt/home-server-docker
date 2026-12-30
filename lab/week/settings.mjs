@@ -124,4 +124,5 @@ export const settings = {
   ROADMAP: "on",
   GADGETS_TALK_BUTTON: "off",
   PICO_GADGETS: "on",
+  OLD_PHONES: "on",
 };

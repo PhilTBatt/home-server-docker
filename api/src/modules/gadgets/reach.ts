@@ -4,7 +4,7 @@ import { plainAddress } from "../../proxy.js";
 import { driveModeKeys } from "../drive/who.js";
 import type { Gadget, Gadgets } from "./gadgets.js";
 
-export const gadgetRoutes: readonly string[] = ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys];
+export const gadgetRoutes: readonly string[] = ["POST /gadgets/presses", "GET /gadgets/mine", "GET /gadgets/page", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file", "POST /gadgets/run", "POST /gadgets/pads", "GET /gadgets/sticks", "POST /gadgets/sticks", ...driveModeKeys];
 export const gadgetRefused = { error: "A gadget's token is taken over https, or from the server itself, and only on a gadget's own routes" };
 
 export type Net = { address: string; netmask: string };

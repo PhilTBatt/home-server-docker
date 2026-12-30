@@ -86,6 +86,7 @@ const shownSources = {
   door: (config: Config) => config.door !== undefined,
   sensors: (config: Config) => config.sensors?.on === true,
   picoGadgets: (config: Config) => config.picoGadgets?.on === true,
+  oldPhones: (config: Config) => config.login.oldPhones === true,
   driveMode: (config: Config) => config.driveMode?.on === true,
   jarvisDrives: (config: Config) => config.jarvisDrives?.on === true,
   trial: (config: Config) => config.trial?.on === true,

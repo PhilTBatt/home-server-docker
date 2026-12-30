@@ -13,6 +13,7 @@ import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import type { Face } from "./face.js";
 import type { Lamp } from "./lamp.js";
 import { createRunners, runsAny, type MoveGroup, type Runner } from "./moves.js";
+import { createJoinCodes, oldPhoneRoutes } from "./old-phone.js";
 import { padRoutes } from "./pad-routes.js";
 import { createPads, padsFileName } from "./pads.js";
 import { createPairing, type Pairing } from "./pairing.js";
@@ -49,6 +50,7 @@ export type GadgetsSetUp = {
   screen(of: ScreenOf): void;
   testReadings(minutes: number): TestReadings | undefined;
   forgetPrinted(): void;
+  forgetCodes(): void;
   saved: SavedButtons;
   refusedWords: RefusedWords;
   lamp(lamp: Lamp | undefined): void;
@@ -103,6 +105,9 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
   app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? (screenOf?.(gadget) ?? pico.followed(gadget)) : undefined) });
+  const codes = createJoinCodes();
+  gadgets.watch((id) => codes.forget(id));
+  app.register(oldPhoneRoutes, { prefix: wiring.prefix, ...shared, on: wiring.pico?.on === true, joins: wiring.pico?.oldPhones === true, server: wiring.pico?.server, codes, presses, followed: pico.followed, heard: pico.heard, now: clock });
   pico.reads((id, yes) => presses.reads(id, yes));
   const padGadgets = () => gadgets.list().filter((gadget) => gadget.kind === "pad");
   return {
@@ -122,6 +127,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
     forgetPrinted: pico.forgetPrinted,
+    forgetCodes: () => codes.clear(),
     screen: (of) => void (screenOf = of),
     lamp: (lamp) => pico.lamp(lamp),
     face: (face) => pico.face(face),

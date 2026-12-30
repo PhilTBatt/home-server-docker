@@ -17,6 +17,8 @@ export const gadgetOptions: readonly GadgetOption[] = [
   { id: "shifted", name: "The small screen's picture sits two dots to one side (an SH1106 screen)", part: "follow", start: false },
   { id: "playing", name: "Show what's playing on Spotify, not the wall's page", part: "follow", start: false },
   { id: "jarvis", name: "Show what Jarvis is doing, not the wall's page (with both on, the music shows while he's quiet)", part: "follow", start: false },
+  { id: "playing", name: "Show what's playing on Spotify, not the wall's page", part: "page", start: true },
+  { id: "jarvis", name: "Show what Jarvis is doing, not the wall's page (with both on, the music shows while he's quiet)", part: "page", start: false },
 ];
 
 export const optionsFileName = "gadget-options.json";

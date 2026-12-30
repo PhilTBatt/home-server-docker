@@ -11,10 +11,10 @@ import { createSavedParts, isPicoKind } from "./pico.js";
 import { picoMine, picoRoutes, picoShown } from "./pico-routes.js";
 import { createRuns } from "./run.js";
 import { runRoutes, takesCode } from "./run-routes.js";
-import { followPart, type FollowOf, type FollowShown, type ScreenOf } from "./screen.js";
+import { followParts, type FollowOf, type FollowShown, type ScreenOf } from "./screen.js";
 import { createUpdates } from "./update.js";
 
-export type PicoWiring = { on: boolean; server: string; sensors?: SensorParts; lights?: boolean };
+export type PicoWiring = { on: boolean; oldPhones?: boolean; server: string; sensors?: SensorParts; lights?: boolean };
 type Shared = { prefix: string; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; file?: string; root?: () => Promise<string | null>; python?: ReturnType<typeof createPython>; screen?: () => ScreenOf | undefined };
 
 export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: PicoWiring = { on: false, server: "" }) {
@@ -45,7 +45,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     const board = wiring.sensors?.boards.find(id) ?? null;
     if (board !== null && !setUpTheOldWay(board, gadget)) void wiring.sensors?.boards.remove(id);
   });
-  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, code: (gadget, name) => (takesCode(gadget, saved) && !shared.locked() && !shared.guest() ? runs.file(gadget.id, name, clock().getTime()) : null), server: wiring.server, sensors: wiring.sensors, lights: wiring.lights, root: shared.root, python: shared.python, now: shared.now });
+  app.register(picoRoutes, { prefix: shared.prefix, oldPhones: wiring.oldPhones === true, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, code: (gadget, name) => (takesCode(gadget, saved) && !shared.locked() && !shared.guest() ? runs.file(gadget.id, name, clock().getTime()) : null), server: wiring.server, sensors: wiring.sensors, lights: wiring.lights, root: shared.root, python: shared.python, now: shared.now });
   app.register(runRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, runs, now: shared.now });
   return {
     lamp(next: Lamp | undefined) {
@@ -55,7 +55,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     face: (next: Face | undefined) => void (face = next),
     follow: (next: FollowOf | undefined) => void (follow = next),
     reads: (next: (id: string, yes: boolean) => void) => void (reads = next),
-    followed: (gadget: Gadget): Promise<{ follow: FollowShown }> | undefined => (wiring.on && isPicoKind(gadget.kind) && saved.of(gadget).includes(followPart) ? follow?.(gadget, options(gadget)).then((view) => ({ follow: view })) : undefined),
+    followed: (gadget: Gadget): Promise<{ follow: FollowShown }> | undefined => (wiring.on && isPicoKind(gadget.kind) && saved.of(gadget).some((part) => followParts.includes(part)) ? follow?.(gadget, options(gadget)).then((view) => ({ follow: view })) : undefined),
     mine: (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
       if (query?.reads !== undefined && wiring.on && gadget.kind === "clipon") reads?.(gadget.id, query.reads === "yes");
       const found = mine(gadget, query);

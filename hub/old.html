@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080c13">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>Home Hub buttons</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="old.css">
+  </head>
+  <body>
+    <form class="join" id="join" action="old.html" hidden>
+      <h1>Join your hub</h1>
+      <p>On your own phone, open the hub's Gadgets page, add an old phone or tablet, and type the 8 numbers it shows here.</p>
+      <label for="code">The 8 numbers</label>
+      <input id="code" type="tel" maxlength="11" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="go" id="go" type="submit">Join</button>
+      <p class="join-said" id="join-said" role="status" aria-live="polite"></p>
+    </form>
+    <div class="page" id="page" hidden>
+      <div class="top">
+        <div class="time" id="time">--:--</div>
+        <div class="day" id="day"></div>
+        <div class="title" id="title"></div>
+        <div class="under" id="under"></div>
+      </div>
+      <div class="buttons" id="buttons"></div>
+      <div class="foot">
+        <span class="name" id="name"></span>
+        <button class="forget" id="forget" type="button">Forget this hub</button>
+      </div>
+      <div class="said" id="said" role="status" aria-live="polite" hidden></div>
+    </div>
+    <noscript><p class="join">This page needs JavaScript, and this browser has it switched off.</p></noscript>
+    <script src="old.js"></script>
+  </body>
+</html>

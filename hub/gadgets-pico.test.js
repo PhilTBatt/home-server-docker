@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
 import { buttonName, clipDrawing, eachKeySays, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
-import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, stuckOneSays, stuckView, stuckWireSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
+import { boardLine, buildLessons, codeEndedSays, codeLasts, guideLine, isHomeAddress, isPhoneCode, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, phoneJoinedSays, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, stuckOneSays, stuckView, stuckWireSays, takenSoon, unsavedSays, updateView } from "./gadgets-pico.js";
 import { drawnWide, leastTap, picoDrawing, plainTag } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -837,4 +837,108 @@ test("what a tap did is said for a little while and then goes by itself", async 
   assert.equal(page.text("gadgets-status"), "Removed Sofa controller.");
   await page.pass(saidForMs + 6_000);
   assert.equal(page.text("gadgets-status"), "");
+});
+
+const phoneButtons = ["b1", "b2", "b3", "b4", "b5", "b6"];
+const phoneSet = { b1: { press: { move: "lights-switch" } }, b5: { press: { move: "home" } } };
+const oldPhone = { ...base, version: undefined, id: "oldphone-1", name: "Bench phone", kind: "oldphone", parts: ["page"], names: phoneButtons, buttons: phoneSet, defaults: phoneSet, options: { playing: false, jarvis: false } };
+const phoneKinds = { ...kinds, kinds: [...kinds.kinds, { id: "oldphone", name: "Old phone or tablet", parts: ["page"], says: "An old phone's browser as a small screen with six buttons." }], parts: [...kinds.parts, { id: "page", name: "Its page", kinds: ["oldphone"] }], options: [...kinds.options, { id: "playing", name: "Show what's playing on Spotify, not the wall's page", part: "page", start: false }] };
+const phoneCode = { id: "oldphone-1", code: "12345678", seconds: 600 };
+const phonePage = (/** @type {any[]} */ gadgets, /** @type {Record<string, unknown>} */ more = {}) => withThese(gadgets, { "/api/gadgets/pico": phoneKinds, "POST /api/gadgets/oldphone-1/code": phoneCode, ...more });
+const joinedAt = (/** @type {Page} */ page, /** @type {string} */ tokenAt) => (page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [{ ...oldPhone, tokenAt }] });
+
+test("an old phone is drawn as a phone with six numbered buttons, each big enough to tap on the narrowest phone, and has no token, file or program of its own to see to", async () => {
+  const plan = picoDrawing(oldPhone);
+  assert.deepEqual(plan.shapes.map((shape) => [shape.button, shape.letter?.[0]]), phoneButtons.map((button, at) => [button, String(at + 1)]));
+  for (const shape of plan.shapes) for (const side of [Number(shape.at.width), Number(shape.at.height)]) assert.ok(side * (258 / drawnWide) >= leastTap, `${shape.button} is ${side}`);
+  for (const one of plan.shapes) for (const other of plan.shapes) if (one !== other) assert.ok(Math.abs(Number(one.at.x) - Number(other.at.x)) >= Number(one.at.width) || Math.abs(Number(one.at.y) - Number(other.at.y)) >= Number(one.at.height), "none on top of another");
+  assert.deepEqual([buttonName("oldphone", "b3"), buttonName("test", "b3")], ["Button 3", "Button b3"]);
+  const page = await phonePage([oldPhone], { "PUT /api/gadgets/oldphone-1/options": { id: "oldphone-1", options: { playing: true } } });
+  assert.deepEqual([acts(row(page)), row(page).querySelectorAll(".gp-key").length, row(page).textContent.includes("version")], [["Set it up again", "Remove"], 6, false]);
+  const tick = row(page).querySelector(".gp-tick").querySelector("input");
+  tick.checked = true;
+  await changed(page, tick);
+  assert.equal(page.text("gadgets-status"), `Saved for Bench phone. ${soonSays}`);
+  const empty = await phonePage([]);
+  assert.match(empty.text("gadgets-empty-pico"), /an old phone or tablet, tap Add a gadget/);
+});
+
+test("adding an old phone goes straight to its code, never the Wi-Fi form, with the code in two halves, how long it lasts, where to type it and what a certificate warning means", async () => {
+  const page = await phonePage([], { "POST /api/gadgets/pico": () => {
+    joinedAt(page, added);
+    return replied(201, { gadget: { id: "oldphone-1", name: "Bench phone", kind: "oldphone", parts: ["page"] }, most: 16 });
+  } });
+  await page.click("gadgets-add");
+  page.byId("gadgets-add-kind").value = "oldphone";
+  await changed(page, page.byId("gadgets-add-kind"));
+  assert.equal(page.shown("gadgets-add-fitted"), false, "nothing to fit");
+  page.byId("gadgets-add-name").value = "Bench phone";
+  await send(page, "gadgets-add-form");
+  assert.deepEqual(sent(page), [["POST", "/api/gadgets/pico", { kind: "oldphone", name: "Bench phone", parts: ["page"] }], ["POST", "/api/gadgets/oldphone-1/code", null]]);
+  assert.deepEqual([page.shown("gadgets-phone"), page.shown("gadgets-setup-form"), page.shown("gadgets-phone-code"), page.text("gadgets-phone-number"), page.text("gadgets-phone-lasts"), page.shown("gadgets-phone-old")], [true, false, true, "1234 5678", "It works once, and only for the next 10 minutes.", false]);
+  const words = page.text("gadgets-phone-code");
+  assert.match(words, /open https:\/\/hub\.home\/old\.html\. If it can't find that, open https:\/\/, then the server's own name, then \/old\.html instead/);
+  assert.match(words, /can't tell the hub from something pretending to be it.*README, under The hub page on the phone.*nothing has checked who's answering\. Only do that on your own Wi-Fi/);
+  await page.pass(6_000);
+  assert.equal(page.shown("gadgets-phone-code"), true, "not joined while its token's the one it was added with");
+  joinedAt(page, at);
+  await page.pass(6_000);
+  assert.deepEqual([page.text("gadgets-phone-status"), page.text("gadgets-phone-number"), page.shown("gadgets-phone-code"), page.shown("gadgets-phone-again")], [phoneJoinedSays, "", false, false]);
+});
+
+test("a new old phone the page couldn't read back at first isn't said to have joined when it turns up", async () => {
+  const page = await phonePage([], { "POST /api/gadgets/pico": () => replied(201, { gadget: { id: "oldphone-1", name: "Bench phone", kind: "oldphone", parts: ["page"] }, most: 16 }) });
+  await page.click("gadgets-add");
+  page.byId("gadgets-add-kind").value = "oldphone";
+  await changed(page, page.byId("gadgets-add-kind"));
+  page.byId("gadgets-add-name").value = "Bench phone";
+  await send(page, "gadgets-add-form");
+  assert.equal(page.shown("gadgets-phone-code"), true);
+  joinedAt(page, added);
+  await page.pass(6_000);
+  assert.equal(page.shown("gadgets-phone-code"), true);
+  joinedAt(page, at);
+  await page.pass(6_000);
+  assert.equal(page.text("gadgets-phone-status"), phoneJoinedSays);
+});
+
+test("setting an old phone up again says the one that's on keeps working, a code that runs out goes with a way to ask for another, and shutting the sheet or guests arriving drops the code", async () => {
+  const page = await phonePage([oldPhone], { "POST /api/gadgets/oldphone-1/code": { ...phoneCode, server: "made-up" } });
+  const open = async () => page.click(act(row(page), "Set it up again"));
+  await open();
+  assert.match(page.text("gadgets-phone-old"), /keeps working until a new code is used/);
+  assert.deepEqual([page.shown("gadgets-phone-old"), page.text("gadgets-phone-server")], [true, "https://made-up/old.html"]);
+  await page.pass(600_000);
+  assert.deepEqual([page.text("gadgets-phone-status"), page.text("gadgets-phone-number"), page.shown("gadgets-phone-again")], [codeEndedSays, "", true]);
+  await page.click("gadgets-phone-again");
+  assert.deepEqual([sent(page).filter(([, path]) => path === "/api/gadgets/oldphone-1/code").length, page.text("gadgets-phone-number"), page.text("gadgets-phone-status")], [2, "1234 5678", ""]);
+  await shut(page);
+  assert.equal(page.text("gadgets-phone-number"), "");
+  joinedAt(page, at);
+  await page.pass(6_000);
+  assert.equal(page.text("gadgets-phone-status"), "", "nothing's said about a sheet that's shut");
+  await open();
+  assert.equal(page.text("gadgets-phone-number"), "1234 5678");
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [], guest: true };
+  await page.pass(6_000);
+  assert.deepEqual([page.byId("gadgets-sheet").open, page.text("gadgets-phone-number")], [false, ""]);
+});
+
+test("a code that can't be had says why with a way to try again, a reply that isn't a code is never shown, and one that comes back after the sheet's shut is dropped", async () => {
+  const page = await phonePage([oldPhone], { "POST /api/gadgets/oldphone-1/code": () => replied(409, { error: "The hub's in guest mode" }) });
+  await page.click(act(row(page), "Set it up again"));
+  assert.deepEqual([page.text("gadgets-phone-status"), page.shown("gadgets-phone-code"), page.shown("gadgets-phone-again")], ["Couldn't get a code: The hub's in guest mode.", false, true]);
+  page.replies["POST /api/gadgets/oldphone-1/code"] = { id: "oldphone-1", code: "12<b>", seconds: 600 };
+  await page.click("gadgets-phone-again");
+  assert.deepEqual([page.shown("gadgets-phone-code"), page.text("gadgets-phone-status")], [false, "Couldn't get a code: the hub's reply wasn't one."]);
+  /** @type {(value: unknown) => void} */
+  let answer = () => undefined;
+  page.replies["POST /api/gadgets/oldphone-1/code"] = () => new Promise((resolve) => (answer = resolve));
+  await page.click("gadgets-phone-again");
+  await shut(page);
+  answer(replied(200, phoneCode));
+  await page.settle();
+  assert.equal(page.text("gadgets-phone-number"), "");
+  assert.deepEqual([codeLasts(600), codeLasts(90)], ["It works once, and only for the next 10 minutes.", "It works once, and only for the next minute."]);
+  for (const odd of [null, { ...phoneCode, code: 12345678 }, { ...phoneCode, seconds: 0 }, { ...phoneCode, seconds: 1e9 }, { ...phoneCode, server: "a b" }]) assert.equal(isPhoneCode(odd), false, JSON.stringify(odd));
 });

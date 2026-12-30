@@ -1979,7 +1979,7 @@
           <div id="gadgets-empty" hidden>
             <p>No gadgets yet.</p>
             <p class="small">A gadget is something with buttons that you've let join the hub. For a game pad, plug it into the server, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. If it says the pad service isn't installed, that comes first: ask in a chat for the steps.</p>
-            <p id="gadgets-empty-pico" class="small" hidden>For one you've built from a Pico, tap Add a gadget.</p>
+            <p id="gadgets-empty-pico" class="small" hidden>For one you've built from a Pico, or an old phone or tablet, tap Add a gadget.</p>
           </div>
           <p id="gadgets-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
           <ul id="gadgets-list" class="rl-list"></ul>
@@ -2142,6 +2142,22 @@
               <p id="gadgets-fitted-status" class="small" aria-live="polite"></p>
               <button id="gadgets-fitted-go" class="primary gp-go" type="submit">Save what's fitted</button>
             </form>
+            <div id="gadgets-phone" hidden>
+              <p id="gadgets-phone-old" class="small" hidden>The phone or tablet that's on now keeps working until a new code is used. Then that one stops and the new one takes over.</p>
+              <div id="gadgets-phone-code" hidden>
+                <p id="gadgets-phone-number" class="gp-code" aria-label="The code"></p>
+                <p id="gadgets-phone-lasts" class="small"></p>
+                <h3 class="quiet-label">Then, on the old phone or tablet</h3>
+                <ol class="gp-steps">
+                  <li>Put it on your home Wi-Fi. <span class="gp-done">Done when: it shows the Wi-Fi sign.</span></li>
+                  <li>In its browser, open <span class="gp-command">https://hub.home/old.html</span>. If it can't find that, open <span id="gadgets-phone-server" class="gp-command"></span> instead. <span class="gp-done">Done when: it asks for a code.</span></li>
+                  <li>Type the code above. <span class="gp-done">Done when: it shows the clock and your buttons, and this says it's joined.</span></li>
+                </ol>
+                <p class="small">A warning about the certificate means it hasn't been given the hub's own certificate, so it can't tell the hub from something pretending to be it. Installing the certificate stops the warning: the steps are in the README, under The hub page on the phone. If you go past the warning instead, what's sent is still encrypted, but nothing has checked who's answering. Only do that on your own Wi-Fi.</p>
+              </div>
+              <p id="gadgets-phone-status" aria-live="polite"></p>
+              <button id="gadgets-phone-again" class="rl-button gp-back" type="button" hidden>New code</button>
+            </div>
             <div id="gadgets-token" hidden>
               <textarea id="gadgets-lines" class="rs-lines" rows="2" readonly spellcheck="false" aria-label="The new token"></textarea>
               <button id="gadgets-copy" class="primary" type="button">Copy the token</button>

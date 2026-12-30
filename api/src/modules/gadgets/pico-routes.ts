@@ -18,9 +18,11 @@ import { readHeard, setupMs, tapMs, type Updates } from "./update.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
+export const oldPhonesOff = { error: "Old phones and tablets are switched off: set OLD_PHONES to on in api/.env" };
 export const picoShape = { error: `Send exactly { kind, name, parts }: kind one of ${picoKinds.join(", ")}, name 1 to 40 characters, parts a list of what's fitted from GET /gadgets/pico; or exactly { board } to add an old sensor board again` };
 export const partsShape = { error: "Send exactly { parts }: a list of what's fitted, each once, from the parts GET /gadgets/pico gives for that kind, with one that sends readings at most" };
 export const notPico = { error: "That gadget isn't a Pico gadget, so it has no parts, files or set-up" };
+export const joinsByCode = { error: "An old phone or tablet has no set-up file: get it a code from the Gadgets page and type that on it" };
 export const setupShape = { error: "Send exactly { wifiName, wifiPassword, address }: the Wi-Fi's name (1 to 32 characters) and password (up to 63), and the server's address on the home network. For a second Wi-Fi add otherWifiName and otherWifiPassword, both together. A handheld takes { address } and nothing else" };
 export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
 export const noSensors = { error: "That gadget has no sensors fitted: add them to its parts on the phone first" };
@@ -28,7 +30,7 @@ export const fileUnknown = { error: "That isn't one of this gadget's files" };
 export const chipUnknown = { error: "MicroPython is kept for rp2040 and rp2350 only" };
 export const noUpdate = { error: "There's no update waiting for that gadget: it runs this version already, or it hasn't been heard from since the hub started, so switch it on and wait a minute" };
 
-export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date; python?: ReturnType<typeof createPython> };
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; oldPhones: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date; python?: ReturnType<typeof createPython> };
 
 export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined, face: () => Face | undefined = () => undefined, follow: () => ((gadget: Gadget) => ReturnType<FollowOf>) | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
@@ -52,7 +54,7 @@ export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now:
     const update = updates.view(gadget.id, version, now().getTime());
     const ran = running(gadget.id);
     const later = update.heardAt !== null && ran !== null && ran > Date.parse(update.heardAt);
-    return { parts, ...(deviceFiles[gadget.kind] === undefined ? { version } : {}), update: later ? { ...update, heardAt: new Date(ran).toISOString() } : update };
+    return { parts, ...(deviceFiles[gadget.kind] === undefined && gadget.kind !== "oldphone" ? { version } : {}), update: later ? { ...update, heardAt: new Date(ran).toISOString() } : update };
   };
 }
 
@@ -131,6 +133,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const name = tidyName(ask.name);
     const parts = isPicoKind(ask.kind) ? readParts(ask.parts, ask.kind) : null;
     if (Object.keys(ask).sort().join(",") !== "kind,name,parts" || !isPicoKind(ask.kind) || name === null || parts === null) return reply.code(400).send(pinShared(ask.parts) ?? picoShape);
+    if (ask.kind === "oldphone" && !options.oldPhones) return reply.code(404).send(oldPhonesOff);
     const added = await gadgets.add({ name, kind: ask.kind }, now(), (id) => options.sensors?.boards.find(id) != null);
     return joined(added, parts, "a Pico gadget was added from the phone, and waits to be set up", reply);
   });
@@ -169,6 +172,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const gadget = pico(request.params.id);
     if (gadget === null) return reply.code(404).send(gadgetUnknown);
     if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
+    if (gadget.kind === "oldphone") return reply.code(409).send(joinsByCode);
     const own = deviceFiles[gadget.kind];
     const ask = readSetupAsk(request.body, own?.onlyAddress);
     if (ask === null) return reply.code(400).send(setupShape);
