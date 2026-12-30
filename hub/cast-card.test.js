@@ -54,7 +54,7 @@ test("at most six are listed and the rest counted, with plain words when nothing
 });
 
 test("the card shows only when the features list says cast, and asks the explorer only when it's on, at most every 5 minutes", () => {
-  assert.match(index, /<section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>/);
+  assert.match(index, /<section id="cast-card" class="stack" aria-labelledby="cast-heading" hidden>/);
   assert.match(app, /  castCard\.hidden = features\.cast !== true;\n  if \(features\.cast === true\) showCastWays\(\);\n/);
   assert.deepEqual(wiringProblems("cast-card", "cast", "loadCastFound"), []);
   assert.match(app, /  "cast-card": \{ every: castEveryMs, /);

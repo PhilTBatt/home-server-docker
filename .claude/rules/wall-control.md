@@ -72,3 +72,4 @@ paths:
 - The wall's desk (`wall/jarvis.ts`) hides words it has forgotten only while they keep being sent: any other words, or none, end that. `createBuiltPages`' `keep` marks the page as kept only if it's still the one showing, since `show` doesn't wait for a save.
 - `control` in `sets.ts` stirs the desk every time, since pause, stay, go on and a step back on the first page change only the show, and a screen's long poll would hear of them up to 20 seconds late. Stir, never open the page again: it isn't another opening.
 - `keepLights`' `forget` (a lockdown calls it) drops the read that's going as well as what's kept, as `leads.ts` and `keepHome` do by their `round`: a slow bulb's answer must never put back what was just forgotten.
+- On the phone's Wall page the Nunchuk's moves and the ways to cast are shut folds; what's happening now (`nunchuk-where`, `nunchuk-said`) and anything wrong stays outside them.

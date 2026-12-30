@@ -186,7 +186,7 @@
               </section>
               <button id="wand-aim" class="wand-aim" type="button" aria-describedby="wand-centre-hint"><span class="wand-inner" aria-hidden="true"></span><span id="wand-spot" class="wand-spot" aria-hidden="true"></span><span class="wand-aim-words">Hold to aim</span></button>
               <p class="wand-pointing"><span class="wand-label">Pointing at</span><span id="wand-pointing" class="wand-target" aria-live="polite">Nothing yet</span></p>
-              <p id="wand-status" class="small wand-status" aria-live="polite">Flick up to send to the wall. Flick down to pull it to your phone.</p>
+              <p id="wand-status" class="small wand-status" aria-live="polite">Flick up to send it, down to pull it here.</p>
               <button id="wand-open" class="wand-open" type="button">Open</button>
               <div class="wand-three">
                 <button id="wand-back" class="wand-outline" type="button">Back</button>
@@ -210,22 +210,22 @@
                 </div>
               </details>
               <details class="fold">
-                <summary><span class="fold-words"><span class="fold-name">Spin the orbit</span><span class="fold-sub">Twist the phone like a dial, or turn this one and let go</span></span></summary>
+                <summary><span class="fold-words"><span class="fold-name">Spin the orbit</span><span class="fold-sub">Twist the phone, or turn this dial</span></span></summary>
                 <div id="wand-dial" class="wand-dial" role="slider" tabindex="0" aria-label="Spin the orbit, in turns" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="no turn"><span id="wand-dial-mark" class="wand-dial-mark" aria-hidden="true"></span></div>
               </details>
               <div class="rows">
-                <p id="touch-wall" hidden><a id="touch-wall-open" class="row door" href="/wall.html?touch=1"><span class="row-words"><span class="door-name">Touch the wall</span><span class="row-sub">Hold the phone sideways: it shows the wall, and your taps, drags, swipes and pinches go to it</span></span></a></p>
-                <p id="hands-link" hidden><a class="row door" href="hands.html"><span class="row-words"><span class="door-name">Use your hands</span><span class="row-sub">Point, pinch and grab in front of a camera, and the wall follows your hand</span></span></a></p>
+                <p id="touch-wall" hidden><a id="touch-wall-open" class="row door" href="/wall.html?touch=1"><span class="row-words"><span class="door-name">Touch the wall</span><span class="row-sub">Hold it sideways: your touches go to the wall</span></span></a></p>
+                <p id="hands-link" hidden><a class="row door" href="hands.html"><span class="row-words"><span class="door-name">Use your hands</span><span class="row-sub">Point, pinch and grab in front of a camera</span></span></a></p>
               </div>
             </div>
           </div>
         </div>
         <div id="view-wall-trackpad" class="stack view" hidden>
           <section id="trackpad-card" class="card" aria-labelledby="trackpad-heading" hidden>
-            <h2 id="trackpad-heading" class="card-label">Trackpad</h2>
+            <h2 id="trackpad-heading" class="unseen">Trackpad</h2>
             <div id="trackpad-pad" class="trackpad-pad" role="group" aria-label="Swipe pad for the wall. Buttons that do the same are below it.">
               <p class="trackpad-lead">Swipe to move, tap to choose</p>
-              <p class="small">Keep dragging to go further. Two fingers left or right change the page.</p>
+              <p class="small">Drag on for more. Two fingers turn the page.</p>
             </div>
             <div class="trackpad-row">
               <button id="trackpad-back" type="button">Back<span class="trackpad-hold">Hold for Home</span></button>
@@ -253,8 +253,11 @@
             <h2 id="nunchuk-heading" class="card-label">Nunchuk</h2>
             <p id="nunchuk-where" role="status"></p>
             <div id="nunchuk-body" hidden>
-              <dl id="nunchuk-does" class="nunchuk-does"></dl>
               <p id="nunchuk-said" class="small nunchuk-said" aria-live="polite"></p>
+              <details class="fold wall-moves">
+                <summary><span class="fold-words"><span class="fold-name">What each button does</span><span class="fold-sub">As it's set now</span></span></summary>
+                <dl id="nunchuk-does" class="nunchuk-does"></dl>
+              </details>
               <p id="nunchuk-pins-label" class="small">What it works</p>
               <div id="nunchuk-pins" class="segments nunchuk-choices" role="group" aria-labelledby="nunchuk-pins-label"></div>
               <p id="nunchuk-steers-label" class="small">How it steers the robot</p>
@@ -292,17 +295,19 @@
             <button id="projector-forget" class="plain" type="button" hidden>Forget the pairing</button>
           </section>
 
-          <section id="cast-card" class="card" aria-labelledby="cast-heading" hidden>
-            <h2 id="cast-heading" class="card-label">Cast the wall</h2>
+          <section id="cast-card" class="stack" aria-labelledby="cast-heading" hidden>
+            <details class="fold">
+            <summary><span class="fold-words"><span class="fold-name" id="cast-heading">Cast the wall</span><span class="fold-sub">From this phone, the Xbox or a laptop</span></span></summary>
             <div id="cast-ways" class="cast-ways"></div>
             <p id="cast-found" class="small" hidden></p>
             <ul id="cast-found-list" class="cast-found" hidden></ul>
             <p id="cast-note" class="small"></p>
+            </details>
           </section>
 
           <section id="pair-screen" class="card" hidden>
             <h2>Pair a screen</h2>
-            <p>Type the code the wall shows, to let that screen show the wall. It can only show the wall.</p>
+            <p class="small">Lets a screen show the wall, and nothing else.</p>
             <div id="pair-open" hidden>
               <button id="pair-open-button" type="button">Pair a screen</button>
               <p id="pair-open-status" aria-live="polite"></p>
@@ -310,8 +315,10 @@
             </div>
             <form id="pair-form">
               <label for="pair-code">Code on the screen</label>
-              <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
-              <button id="pair-button" type="submit">Pair</button>
+              <div class="lists-add-row">
+                <input id="pair-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+                <button id="pair-button" type="submit">Pair</button>
+              </div>
             </form>
             <p id="pair-status" aria-live="polite"></p>
           </section>

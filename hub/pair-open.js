@@ -23,7 +23,7 @@ export function readPairOpen(body) {
  * @returns {string}
  */
 export function pairOpenLine(seconds) {
-  if (seconds <= 0) return "Pairing is closed. Tap Pair a screen first, and the screen shows a code within a few seconds.";
+  if (seconds <= 0) return "Pairing is closed. Tap Pair a screen, and the screen shows a code.";
   if (seconds <= 60) return "Pairing is open for less than a minute more. Type the code the screen shows.";
   return `Pairing is open for ${Math.ceil(seconds / 60)} more minutes. Type the code the screen shows.`;
 }
@@ -35,7 +35,7 @@ export function pairOpenLine(seconds) {
 export function pairRefusedCount(refused) {
   if (refused <= 0) return "";
   const times = refused === 1 ? "once" : `${refused.toLocaleString("en-GB")} times`;
-  return `A screen has asked for a code while pairing was closed ${times} since the hub's API last started. A screen left on its pairing page asks every few seconds.`;
+  return `A screen has asked for a code while pairing was closed ${times} since the hub last started. One left on its pairing page keeps asking.`;
 }
 
 /**

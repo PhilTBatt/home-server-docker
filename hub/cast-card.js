@@ -8,7 +8,7 @@
  */
 
 export const castTargetsShown = 6;
-export const castCardNote = "The hub can't start a cast by itself: a web page can only cast with Google's own script from the internet, which the hub's pages never load. These ways need nothing new on the hub.";
+export const castCardNote = "The hub can't start a cast itself: that takes a script of Google's, which its pages never load.";
 
 const hostPattern = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::\d{1,5})?$/i;
 

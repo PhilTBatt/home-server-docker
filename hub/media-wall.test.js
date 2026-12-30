@@ -207,7 +207,7 @@ test("one move the hub never answers doesn't end the aiming: the next goes once 
 
 test("what a lost signal left on the wand goes once the hub's back, and the wall's pages are asked for again", async () => {
   const page = await wandPage({ "/api/wall/pages": offline });
-  const hint = "Flick up to send to the wall. Flick down to pull it to your phone.";
+  const hint = "Flick up to send it, down to pull it here.";
   assert.match(page.text("wand-pages"), /Couldn't/);
   page.replies["/api/wall/pages"] = { pages: [{ id: "moon", title: "The moon", private: false }] };
   await page.pass(7_000, 500);
@@ -246,7 +246,7 @@ test("a TV or the projector that couldn't be told says why in plain words, never
 });
 
 test("Back and Take it each end when the hub never answers or can't be reached, and what they said goes with the trouble, wherever it was said", async () => {
-  const hint = "Flick up to send to the wall. Flick down to pull it to your phone.";
+  const hint = "Flick up to send it, down to pull it here.";
   const slow = "The hub didn't answer in time. Look at the wall to see whether it moved.";
   const page = await wandPage({ "POST /api/wall/page/back": neverAnswers, "/api/wand/take": neverAnswers });
   for (const button of ["wand-back", "wand-take"]) {

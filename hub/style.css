@@ -2694,16 +2694,30 @@ dialog::backdrop {
   gap: 16px;
 }
 
-.tvs-row {
-  display: grid;
+.tvs-row,
+#projector-card:not([hidden]) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
   gap: 8px;
-  justify-items: start;
 }
 
-.tvs-row .projector-buttons,
-.tvs-row form {
-  justify-self: stretch;
+.tvs-row > *,
+#projector-card > * {
+  flex: 0 0 100%;
   margin: 0;
+}
+
+.tvs-row > button,
+#projector-card > button {
+  flex: 0 1 auto;
+  padding-inline: 12px;
+  font-size: 0.9rem;
+}
+
+.tvs-row > .projector-buttons,
+#projector-card > .projector-buttons {
+  flex: 1 1 9rem;
 }
 
 .tvs-row h3 {
@@ -7531,6 +7545,10 @@ dialog::backdrop {
 .trackpad-status {
   min-height: 1.45em;
   margin: 10px 8px 6px;
+}
+
+.wall-moves {
+  margin-bottom: 12px;
 }
 
 .nunchuk-does {
