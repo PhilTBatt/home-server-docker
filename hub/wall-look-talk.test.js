@@ -74,9 +74,15 @@ test("what he says is a short first line and all the rest of it, never a headlin
 test("the hub's own facts come under his words first, then what he looked at, and odd ones are left out", () => {
   const using = [{ id: "server", name: "The server", state: "done" }];
   const rows = (/** @type {unknown} */ given) => bodyOf({ activity: "speaking", said: "Two are down.", using, rows: given }).rows;
-  assert.deepEqual(rows([["Running", "19 of 21"]]), [["Running", "19 of 21"], ["Looked at", "The server"], ["To stop", "say “stop”"]]);
+  assert.deepEqual(rows([["Running", "19 of 21"]]), [["Running", "19 of 21"], ["Looked at", "The server"]]);
   assert.deepEqual(rows([["Wind", "strong now"], ["Next", "18:30 Five-a-side"], ["Rain", "none"]]), [["Wind", "strong now"], ["Next", "18:30 Five-a-side"], ["Rain", "none"]]);
-  for (const odd of [undefined, null, "x", [["one"], ["", "x"], [1, 2], null]]) assert.deepEqual(rows(odd), [["Looked at", "The server"], ["To stop", "say “stop”"]]);
+  for (const odd of [undefined, null, "x", [["one"], ["", "x"], [1, 2], null]]) assert.deepEqual(rows(odd), [["Looked at", "The server"]]);
+});
+
+test("while he talks nothing says how to stop him, since the hub isn't told whether ears can hear anyone over him", () => {
+  assert.deepEqual(bodyOf({ activity: "speaking", said: "Two are down." }).rows, []);
+  const more = [{ said: "Two are down." }, { said: "Two are down.", heard }, { using: [{ id: "server", name: "The server", state: "done" }] }, { rows: [["Running", "19 of 21"]] }, { muted: true }];
+  for (const one of more) assert.doesNotMatch(JSON.stringify(talkPage({ ...base, activity: "speaking", ...one }, 0)), /to stop|“stop”|hey jarvis/i, JSON.stringify(one));
 });
 
 test("a yes says how it counts, and only a question from his phone says to tap", () => {
