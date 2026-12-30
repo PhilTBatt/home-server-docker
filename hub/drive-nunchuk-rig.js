@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { Simulator } from "rp2040js";
 import { bench, engine, files, quickSteps } from "./circuits-pico-bench.js";
 
+const { keep } = await import(new URL("./src/circuits/pico-keep.ts", import.meta.url).href);
+
 export const wires = `import math
 import time
 
@@ -22,11 +24,13 @@ def times(a, b):
 
 
 def by(a, v):
-    return [sum(a[r][n] * v[n] for n in range(3)) for r in range(3)]
+    x, y, z = v
+    return [one[0] * x + one[1] * y + one[2] * z for one in a]
 
 
-def flip(a):
-    return [[a[c][r] for c in range(3)] for r in range(3)]
+def swing(degrees):
+    angle = math.radians(degrees)
+    return math.cos(angle), math.sin(angle)
 
 
 def within(low, value, high):
@@ -46,24 +50,42 @@ class Wires:
         self.grip = grip
         self.mount = mount
         self.gone = self.awake = self.plain = self.live = self.first = False
-        self.asked = None
+        self.asked = self.leant = None
         self.turning = True
         self.registers = {0x75: 0x68, 0x6B: 0x40}
         self.log = []
 
-    def held(self, at):
-        fore, lean, twist, x, y, c, z = self.move(at)
-        return times(times(times(turn(2, -twist), turn(0, -fore)), turn(1, lean)), self.grip), x, y, c, z
+    def row(self, a, b, d, side):
+        c, s = side
+        a, d = a * c - d * s, a * s + d * c
+        _, (_, c, _), (_, s, _) = self.grip
+        return a, b * c + d * s, d * c - b * s
+
+    def up(self, fore, lean):
+        if (fore, lean) != self.leant:
+            c, s = swing(-fore)
+            self.leant = fore, lean
+            self.high = self.row(0, s, c, swing(lean))
+        return self.high
+
+    def held(self, fore, lean, twist):
+        c, s = swing(-twist)
+        high, low = swing(-fore)
+        side = swing(lean)
+        return self.row(c, -s * high, s * low, side), self.row(s, c * high, -c * low, side), self.row(0, low, high, side)
 
     def body(self, turning=True):
         at = time.ticks_ms()
-        now, x, y, c, z = self.held(at)
+        fore, lean, twist, x, y, c, z = self.move(at)
         rate = None
         if turning:
-            was = self.held(at - 5)[0]
-            step = times(flip(now), [[(now[r][n] - was[r][n]) / 0.005 for n in range(3)] for r in range(3)])
-            rate = [math.degrees(one) for one in (step[2][1], step[0][2], step[1][0])]
-        return now[2], rate, x, y, c, z
+            was = self.move(at - 5)[:3]
+            rate = [0, 0, 0]
+            if was != (fore, lean, twist):
+                now = self.held(fore, lean, twist)
+                was = self.held(*was)
+                rate = [math.degrees(sum(now[r][a] * ((now[r][b] - was[r][b]) / 0.005) for r in range(3))) for a, b in ((2, 1), (0, 2), (1, 0))]
+        return self.up(fore, lean), rate, x, y, c, z
 
     def parts(self):
         up, _, x, y, c, z = self.body(False)
@@ -113,7 +135,13 @@ class Wires:
         elif data == b"\\x00":
             self.asked = time.ticks_us()
 
+    def wait(self, began, micros):
+        left = micros - time.ticks_diff(time.ticks_us(), began)
+        if left > 0:
+            time.sleep_us(left)
+
     def readfrom_into(self, address, into):
+        began = time.ticks_us()
         if self.gone or address != 0x52:
             raise OSError(5)
         soon = self.asked is None or time.ticks_diff(time.ticks_us(), self.asked) < (300 if self.copy else 150)
@@ -127,6 +155,7 @@ class Wires:
             into[:] = self.alone()
         else:
             into[:] = bytes((one - 0x17 & 0xFF) ^ 0x17 for one in self.alone())
+        self.wait(began, 10500 if self.live else 6000)
 
     def readfrom_mem(self, address, register, count):
         into = bytearray(count)
@@ -136,10 +165,12 @@ class Wires:
     def readfrom_mem_into(self, address, register, into):
         if self.gone or not self.gyro or address != 0x68:
             raise OSError(5)
+        began = time.ticks_us()
         if register == 0x3B:
             into[:] = self.imu() if self.registers[0x6B] == 0 else bytes(len(into))
         else:
             into[:] = bytes((self.registers.get(register, 0),))
+        self.wait(began, 16000)
 
 
 def between(now, start, end):
@@ -147,11 +178,15 @@ def between(now, start, end):
 
 
 def ease(now, start, end):
-    x = max(0, min(1, (now - start) / (end - start)))
+    if not start < now < end:
+        return 0 if now <= start else 1
+    x = (now - start) / (end - start)
     return x * x * (3 - 2 * x)
 
 
 def lean(now, start, much, long=1):
+    if not start < now < start + long:
+        return 0
     return much * (ease(now, start, start + long / 2) - ease(now, start + long / 2, start + long))
 `;
 
@@ -206,6 +241,13 @@ export function hold(code, also = []) {
   return { ended: run.state.ended, error: run.state.error, seen, said, run };
 }
 
+/** @param {Seen[]} seen @param {number} at */
+export const near = (seen, at) => seen.reduce((best, one) => (Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best));
+/** @param {Seen[]} seen */
+export const taps = (seen) => seen.flatMap((one) => one.taps);
+/** @param {Seen[]} seen @param {"drive" | "slide" | "spin"} what @param {number} from @param {number} to */
+export const most = (seen, what, from, to) => seen.filter((one) => one.at >= from && one.at < to).map((one) => one[what]).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+
 const bootrom = readFileSync(new URL("./circuits/pico/bootrom-b1.bin", import.meta.url));
 const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.29.0.bin", import.meta.url));
 
@@ -214,7 +256,7 @@ const firmware = readFileSync(new URL("./circuits/pico/micropython-rp2-pico-v1.2
  * @typedef {{ device: number[], whole: number[], names: string[], says: number[], reports: { at: number, bytes: number[] }[] }} Found
  */
 
-export function createHost() {
+function makeHost() {
   const sim = new Simulator();
   const steps = quickSteps(sim.rp2040, () => false);
   const chip = sim.rp2040;
@@ -229,22 +271,17 @@ export function createHost() {
   /** @type {Found} */
   const found = { device: [], whole: [], names: [], says: [], reports: [] };
   const state = { awake: true, plugged: true, polls: true, resets: 0, ready: false, text: "" };
-  /** @type {{ setup: Setup, got: number[], done: (bytes: number[]) => void } | null} */
-  let asking = null;
-  /** @type {{ end: number, bytes: number[] }[]} */
-  let waiting = [];
-  /** @type {number[]} */
-  let typed = [];
-  let typing = 0;
+  /** @type {{ asking: { setup: Setup, got: number[], done: (bytes: number[]) => void } | null, waiting: { end: number, bytes: number[] }[], typed: number[], typing: number, pulled: boolean, frame: number }} */
+  const line = { asking: null, waiting: [], typed: [], typing: 0, pulled: false, frame: 0 };
   const words2 = (/** @type {number} */ value) => [value & 255, value >> 8];
   const ask = (/** @type {Setup} */ setup, /** @type {(bytes: number[]) => void} */ done) => {
-    asking = { setup, got: [], done };
+    line.asking = { setup, got: [], done };
     usb.sendSetupPacket(new Uint8Array([setup.type, setup.ask, ...words2(setup.value), ...words2(setup.index), ...words2(setup.long)]));
   };
   const read = (/** @type {number} */ value, /** @type {number} */ index, /** @type {number} */ long, /** @type {(bytes: number[]) => void} */ done, type = 0x80) => ask({ type, ask: 6, value, index, long }, done);
   const next = () => {
-    const now = asking;
-    asking = null;
+    const now = line.asking;
+    line.asking = null;
     now?.done(now.got);
   };
   const named = (/** @type {number[]} */ which, /** @type {() => void} */ then) => {
@@ -288,34 +325,33 @@ export function createHost() {
   usb.onUSBEnabled = () => {
     if (state.plugged) usb.resetDevice();
   };
-  let pulled = false;
   const control = usb.handleSieCtrlWrite.bind(usb);
   usb.handleSieCtrlWrite = (/** @type {number} */ value) => {
     const up = (value & 1 << 16) !== 0;
-    if (up && !pulled && state.plugged) usb.resetDevice();
+    if (up && !line.pulled && state.plugged) usb.resetDevice();
     if (!up) {
       state.ready = false;
-      asking = null;
+      line.asking = null;
     }
-    pulled = up;
+    line.pulled = up;
     control(value);
   };
   usb.onResetReceived = () => {
     state.resets += 1;
     state.ready = false;
-    waiting = [];
-    typing = 0;
+    line.waiting = [];
+    line.typing = 0;
     enumerate();
   };
   usb.onEndpointRead = (/** @type {number} */ end, /** @type {number} */ long) => {
     if (end === 0) usb.endpointReadDone(0, new Uint8Array(0));
-    if (end === 2) typing = long;
+    if (end === 2) line.typing = long;
   };
   usb.onEndpointWrite = (/** @type {number} */ end, /** @type {Uint8Array} */ bytes) => {
-    if (end === 0 && asking !== null) {
-      const inwards = (asking.setup.type & 0x80) !== 0;
-      asking.got.push(...bytes);
-      if (!inwards || bytes.length < 64 || asking.got.length >= asking.setup.long) {
+    if (end === 0 && line.asking !== null) {
+      const inwards = (line.asking.setup.type & 0x80) !== 0;
+      line.asking.got.push(...bytes);
+      if (!inwards || bytes.length < 64 || line.asking.got.length >= line.asking.setup.long) {
         if (inwards) usb.endpointReadDone(0, new Uint8Array(0));
         next();
       }
@@ -326,25 +362,25 @@ export function createHost() {
   };
   const ready = usb.indicateBufferReady.bind(usb);
   usb.indicateBufferReady = (/** @type {number} */ end, /** @type {boolean} */ out) => {
-    if (end === 3 && !out && !(state.polls && state.awake && state.plugged)) waiting.push({ end, bytes: [] });
+    if (end === 3 && !out && !(state.polls && state.awake && state.plugged)) line.waiting.push({ end, bytes: [] });
     else ready(end, out);
   };
-  let frame = 0;
   const each = () => {
     const now = Math.floor(sim.clock.nanos / 1e6);
-    if (now === frame) return;
-    frame = now;
+    if (now === line.frame) return;
+    line.frame = now;
     if (state.awake && state.plugged) usb.sofFrameNumber = now & 0x7ff;
-    if (state.polls && state.awake && state.plugged) for (const one of waiting.splice(0)) ready(one.end, false);
-    if (state.ready && typing > 0 && typed.length > 0) {
-      const some = typed.splice(0, Math.min(typing, 32));
-      typing = 0;
+    if (state.polls && state.awake && state.plugged) for (const one of line.waiting.splice(0)) ready(one.end, false);
+    if (state.ready && line.typing > 0 && line.typed.length > 0) {
+      const some = line.typed.splice(0, Math.min(line.typing, 32));
+      line.typing = 0;
       usb.endpointReadDone(2, new Uint8Array(some));
     }
   };
   return {
     found,
     state,
+    keep: () => keep([sim, line, state, found]),
     now: () => sim.clock.nanos / 1e6,
     start() {
       const there = this.until(() => state.ready, 3000);
@@ -374,14 +410,34 @@ export function createHost() {
     },
     /** @param {string} text */
     type(text) {
-      typed.push(...new TextEncoder().encode(text));
+      line.typed.push(...new TextEncoder().encode(text));
     },
   };
 }
 
+/** @type {{ host: ReturnType<typeof makeHost>, back: () => void } | null} */
+let kept = null;
+
+export function createHost() {
+  if (kept !== null) {
+    kept.back();
+    return kept.host;
+  }
+  const host = makeHost();
+  if (!host.start()) return host;
+  host.type("\r\x01");
+  host.go(50);
+  const from = host.state.text.length;
+  const sent = gadgetFiles(engine.installer);
+  host.type(sent.join(""));
+  if (!host.until(() => host.state.text.slice(from).split("OK\x04\x04>").length > sent.length, 20000)) throw new Error(`the files didn't load: ${host.state.text.slice(-400)}`);
+  kept = { host, back: host.keep() };
+  return host;
+}
+
 const simFiles = ["secrets.py", "network.py", "socket.py", "ssl.py", "ntptime.py"];
 const boardFiles = ["drive_mix.py", "nunchuk.py", "nunchuk_usb.py", "part_nunchuk.py", "gadget_link.py"];
-const kept = `import gc
+const program = `import gc
 gc.collect()
 import json, sys, time, socket, wires
 from wires import between, lean
@@ -399,10 +455,10 @@ sys.modules["part_nunchuk"].names["I2C"] = lambda *a, **k: bus
 const asKept = "def kept():\n    return dict(MINE)\nprint('began')\nmain()\n";
 
 /** @param {string} move */
-export const gadget = (move) => `${kept}${move}\n${files.gadgetProgram.replace(/main\(\)\n$/, asKept)}`;
+export const gadget = (move) => `${program}${move}\n${files.gadgetProgram.replace(/main\(\)\n$/, asKept)}`;
 
 /** @param {(files: Record<string, string>) => string | null} installer */
-export function gadgetFiles(installer) {
+function gadgetFiles(installer) {
   const all = [...simFiles.map((name) => [name, files.boardSim[name]]), ...boardFiles.map((name) => [name, files.boardShared[name]]), ["wires.py", wires]];
-  return all.map(([name, text]) => `${installer({ [name]: text })}\x04`).join("");
+  return all.map(([name, text]) => `${installer({ [name]: text })}\x04`);
 }

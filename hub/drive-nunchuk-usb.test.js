@@ -1,9 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { engine } from "./circuits-pico-bench.js";
 import { extraOf, pushOf } from "./drive-sticks.js";
-import { createHost, gadget, gadgetFiles } from "./drive-nunchuk-rig.js";
+import { createHost, gadget } from "./drive-nunchuk-rig.js";
 
 const says = [0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02, 0xc0];
 
@@ -51,10 +50,10 @@ test("what it says it is over USB, byte by byte: the Pico's own serial port as i
   assert.deepEqual(before.names, ["MicroPython", "Board in FS mode"]);
   host.type("\r\x01");
   host.go(50);
-  host.type(`${gadgetFiles(engine.installer)}${gadget(`
+  host.type(gadget(`
 def move(now):
     return lean(now, 4, 30, 1.2), 0, 0, 0, between(now, 2.8, 3.1), between(now, 2.4, 2.6), between(now, 3.4, 6)
-`)}`);
+`));
   host.hub(3);
   host.type("\x04");
   assert.ok(host.until(() => host.state.text.includes("began"), 20000), host.state.text.slice(-400));
@@ -123,10 +122,10 @@ test("a laptop that wakes up late, with no Wi-Fi anywhere, still finds a control
   assert.ok(host.start());
   host.type("\r\x01");
   host.go(50);
-  host.type(`${gadgetFiles(engine.installer)}${gadget(`
+  host.type(gadget(`
 def move(now):
     return 0, 0, 0, 0, 0, False, now > 6
-`)}`);
+`));
   host.hub(3);
   host.type("\x04");
   assert.ok(host.until(() => host.state.text.includes("began"), 25000), host.state.text.slice(-400));
@@ -146,10 +145,10 @@ test("holding C as it starts leaves the USB as it was, so a mistake there can al
   const whole = host.found.whole;
   host.type("\r\x01");
   host.go(50);
-  host.type(`${gadgetFiles(engine.installer)}${gadget(`
+  host.type(gadget(`
 def move(now):
     return 0, 0, 0, 0, 0, now < 2, False
-`)}`);
+`));
   host.type("\x04");
   assert.ok(host.until(() => host.state.text.includes("without the USB part"), 25000), host.state.text.slice(-400));
   host.go(1000);
