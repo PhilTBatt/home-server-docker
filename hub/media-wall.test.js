@@ -155,6 +155,7 @@ test("a Pause or Next that didn't go through is said over the bottom bar on whic
 test("a long speaker name keeps to one line, and the link under Listen says where it goes", () => {
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const hint of [/id="lib-search-text"[^>]*placeholder="([^"]*)"/, /id="phrases-find"[^>]*placeholder="([^"]*)"/]) assert.ok((hint.exec(html)?.[1] ?? "x".repeat(99)).length <= 15, "a search box's hint fits a narrow phone");
   assert.match(css, /\.playing-device \{[^}]*-webkit-line-clamp: 1;/);
   assert.match(html, /<span id="playing-device" class="small playing-device">/);
   assert.match(html, /<a class="button-link" href="spotify\.html">Spotify sign-in<\/a>/);
