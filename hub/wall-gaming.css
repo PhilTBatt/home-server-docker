@@ -33,37 +33,12 @@ body.g9-on .stage > .clock {
   inset: 0;
 }
 
-.g9-card {
-  position: absolute;
-  right: 40px;
-  bottom: 40px;
-  width: 330px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 20px 22px;
-  border-radius: 16px;
-  border: 1px solid #1a2333;
-  background: rgba(8, 12, 19, 0.92);
-  --g9-tone: var(--warm);
-}
-
 .g9-kicker {
   font-size: 14px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 600;
   color: var(--g9-tone, var(--accent));
-}
-
-.g9-name {
-  font-family: var(--heading);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--text);
-  overflow-wrap: anywhere;
 }
 
 .g9-platform,
@@ -83,39 +58,9 @@ body.g9-on .stage > .clock {
   border: 1.5px solid currentColor;
 }
 
-.g9-session,
-.g9-music {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: 8px;
-}
-
-.g9-music {
-  padding-top: 10px;
-  border-top: 1px solid #1a2333;
-}
-
 .g9-small {
   font-size: 14px;
   color: var(--muted);
-}
-
-.g9-length {
-  font-family: var(--heading);
-  font-size: 24px;
-  font-weight: 500;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.g9-song {
-  font-size: 16px;
-  color: var(--soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .g9-online {

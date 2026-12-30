@@ -56,9 +56,6 @@ function texts(trees, name) {
   return flat(trees).filter((one) => one.class.split(" ").includes(name)).map(words);
 }
 
-const now = Date.parse("2026-11-30T21:00:00.000Z");
-/** @type {import("./wall-game.js").WallGame} */
-const game = { platform: "steam", name: "Test Fortress", since: "2026-11-30T19:18:00.000Z" };
 const friends = { on: 3, off: 5, stars: [{ platform: /** @type {"steam"} */ ("steam"), name: "Player One", state: /** @type {"online"} */ ("online"), game: "Test Fortress", same: true }, { platform: /** @type {"xbox"} */ ("xbox"), name: "Player Two", state: /** @type {"away"} */ ("away"), game: null, same: false }] };
 
 test("the views file has the six draw and forget functions the wall's guard asks for", async () => {
@@ -66,14 +63,10 @@ test("the views file has the six draw and forget functions the wall's guard asks
   for (const name of ["drawGaming", "forgetGaming", "drawPlayTime", "forgetPlayTime", "drawSpark", "forgetSpark"]) assert.equal(typeof got[/** @type {"drawGaming"} */ (name)], "function", name);
 });
 
-test("gaming mode: the corner card as GameTime look A, and friends as stars round Jarvis as GamingMode2 look A, names as text", async () => {
+test("gaming mode: friends as stars round Jarvis as GamingMode2 look A, names as text", async () => {
   const { Gaming } = await views();
-  const drawn = tree(Gaming({ view: gamingView(game, { title: "Harbour Light", by: "The Stand-ins" }, friends, { now, still: false }) }));
+  const drawn = tree(Gaming({ view: gamingView(friends, false) }));
   assert.equal(drawn[0].class, "g9-wall");
-  assert.deepEqual(texts(drawn, "g9-name"), ["Test Fortress"]);
-  assert.deepEqual(texts(drawn, "g9-length"), ["1 h 42 min"]);
-  assert.deepEqual(texts(drawn, "g9-song"), ["Harbour Light · The Stand-ins"]);
-  assert.deepEqual(texts(drawn, "g9-platform"), ["Steam"]);
   assert.deepEqual(texts(drawn, "g9-count"), ["3 on, 5 off"]);
   assert.deepEqual(texts(drawn, "g9-who"), ["Player One", "Player Two"]);
   assert.deepEqual(texts(drawn, "g9-what"), ["Test Fortress", "Away"]);
@@ -83,10 +76,8 @@ test("gaming mode: the corner card as GameTime look A, and friends as stars roun
   const first = friendsView(friends).stars[0];
   assert.deepEqual(stars[0].style, { left: `${first.x}px`, top: `${first.y}px` });
   assert.equal(flat(drawn).filter((one) => one.class === "g9-link").length, 1, "a line to Jarvis only for the same game");
-  const still = tree(Gaming({ view: gamingView(game, null, friends, { now, still: true }) }));
+  const still = tree(Gaming({ view: gamingView(friends, true) }));
   assert.equal(still[0].class, "g9-wall g9-still");
-  const alone = tree(Gaming({ view: gamingView(game, null, undefined, { now, still: false }) }));
-  assert.equal(flat(alone).some((one) => one.class.startsWith("g9-star") || one.class === "g9-online"), false, "no friends, no stars");
 });
 
 test("play time as the PlayTime board: the total, the comparison, each game's bars with units, eight weeks, private", async () => {

@@ -1,6 +1,5 @@
 // @ts-check
 
-import { gameCardView } from "./wall-game.js";
 import { playTimeShown } from "./wall-playtime.js";
 import { sparkView } from "./wall-achievements.js";
 
@@ -15,15 +14,13 @@ export const starAngles = [-145, -35, 145, -90, 180, 0];
 export const friendStarKeys = "game,name,platform,same,state";
 
 /**
- * @typedef {import("./wall-game.js").WallGame} WallGame
  * @typedef {import("./wall-playtime.js").PlayTimePage} PlayTimePage
  * @typedef {import("./wall-achievements.js").WallSpark} WallSpark
  * @typedef {{ platform: "steam" | "xbox", name: string, state: "online" | "away" | "busy", game: string | null, same: boolean }} WallFriendStar
  * @typedef {{ on: number, off: number, stars: WallFriendStar[] }} WallFriends
  * @typedef {{ x: number, y: number, side: "left" | "right" | "top", tone: "steam" | "xbox", name: string, line: string, same: boolean, delay: string }} FriendStarView
  * @typedef {{ count: string, stars: FriendStarView[] }} FriendsView
- * @typedef {{ kicker: string, name: string, platform: string, tone: string, length: string, started: string, song: string }} CornerView
- * @typedef {{ corner: CornerView, friends: FriendsView | null, still: boolean }} GamingView
+ * @typedef {{ friends: FriendsView, still: boolean }} GamingView
  * @typedef {{ name: string, platform: string, tone: string, colour: number, now: string, last: string, nowPct: number, lastPct: number }} PlayRowView
  * @typedef {{ label: string, minutes: string, pct: number, now: boolean }} PlayWeekView
  * @typedef {{ by: string, hours: string, minutes: string, versus: string, versusTone: "more" | "less" | "same", nowPct: number, lastPct: number, lastLine: string, rows: PlayRowView[], more: string, weeks: PlayWeekView[], playing: string, check: string, empty: boolean }} PlayTimeR9View
@@ -72,17 +69,6 @@ export function isWallFriends(value) {
 }
 
 /**
- * @param {WallGame} game
- * @param {{ title: string, by: string } | null} playing
- * @param {number} now
- * @returns {CornerView}
- */
-export function cornerView(game, playing, now) {
-  const card = gameCardView(game, playing, now);
-  return { kicker: "Playing", name: card.name, platform: card.platform, tone: card.tone, length: card.length, started: card.started, song: card.song === null ? "Nothing playing" : `${card.song.title} · ${card.song.by}` };
-}
-
-/**
  * @param {WallFriends} friends
  * @returns {FriendsView}
  */
@@ -100,14 +86,20 @@ export function friendsView(friends) {
 }
 
 /**
- * @param {WallGame} game
- * @param {{ title: string, by: string } | null} playing
- * @param {unknown} friends
- * @param {{ now: number, still: boolean }} at
+ * @param {WallFriends} friends
+ * @param {boolean} still
  * @returns {GamingView}
  */
-export function gamingView(game, playing, friends, at) {
-  return { corner: cornerView(game, playing, at.now), friends: isWallFriends(friends) ? friendsView(friends) : null, still: at.still };
+export function gamingView(friends, still) {
+  return { friends: friendsView(friends), still };
+}
+
+/**
+ * @param {{ friends: WallFriends | null, mode: string | null, opened: boolean, resting: boolean, bedtime: boolean, morningOn: boolean, lookingUp: boolean, bigTimer: boolean }} state
+ * @returns {boolean}
+ */
+export function friendsShown(state) {
+  return state.friends !== null && state.mode === "gaming" && !state.opened && !state.resting && !state.bedtime && !state.morningOn && !state.lookingUp && !state.bigTimer;
 }
 
 /**

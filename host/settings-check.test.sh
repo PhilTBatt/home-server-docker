@@ -101,6 +101,9 @@ printf 'WALL_GAMES=on\n' > "$work/left.env"
 output=$(bash "$here/settings-check.sh" files "$work/left.env" 2>&1)
 check "the same against the real lists of names: the wall game's old line passes and nothing is said" "0|" "$?|$output"
 check "and none of the files the check takes its names from has that name" "0" "$(cd "$here/.." && cat api/src/modules/settings/check.ts api/src/modules/settings/registry.ts api/src/config.ts api/src/built-in.ts | grep -c 'WALL_GAMES\b')"
+printf 'WALL_GAME_CARD=on\n' > "$work/left.env"
+output=$(bash "$here/settings-check.sh" files "$work/left.env" 2>&1)
+check "a line left for the old look's card of what's being played is no mistake either, against the real lists of names" "0|" "$?|$output"
 
 fresh
 printf 'MORNING=on\nAPI_TOKEN=sk-not-a-real-keyMORNING=on\n' > "$work/repo/api/.env"

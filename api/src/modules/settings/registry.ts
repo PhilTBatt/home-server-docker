@@ -62,7 +62,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "WALL_WEATHER_TOP", name: "the weather along the top", category: "pages", phone: "desk" },
   { key: "WALL_PROJECTS_BRAIN", name: "brain notes on the wall's project page", category: "pages", phone: "off-only" },
   { key: "WALL_ROOM_TWIN", name: "your room in 3D on the wall", category: "scenes", phone: "both" },
-  { key: "WALL_GAME_CARD", name: "what you're playing, on the wall", category: "games", phone: "both" },
   { key: "GUEST_WIFI", name: "the Wi-Fi code page", category: "pages", phone: "off-only" },
   { key: "MISSION", name: "what the lab did overnight", category: "lab", phone: "off-only" },
   { key: "MEMORY_WATCH", name: "watching the server's memory", category: "watching", phone: "desk" },

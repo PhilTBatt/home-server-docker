@@ -353,7 +353,7 @@ const drawnByPreact = ["server", "pages", "devices", "explorer", "playtime", "pr
 const mainLooks = {
   "the morning": { picture: { phase: "morning", morning: { phase: "sound", at: "08:05", snoozedUntil: null }, morningDay: { office: true, weather: null, reminders: [], calendar: null } }, draws: "drawMorning", shows: (wall) => wall.is("morning-r9") },
   "leave now": { picture: { phase: "morning", leave: { ...fixture("wall-train-view", "leave"), due: "2026-12-14T08:25:00.000Z" } }, draws: "drawLeave", shows: (wall) => wall.is("ln-on") },
-  "a game": { picture: { mode: "gaming", game: { ...fixture("wall-gaming-view", "game"), since: "2026-12-14T07:00:00.000Z" } }, draws: "drawGaming", shows: (wall) => wall.is("g9-on") },
+  "friends online": { picture: { mode: "gaming", friends: fixture("wall-gaming-view", "friends") }, draws: "drawGaming", shows: (wall) => wall.is("g9-on") },
 };
 
 test("a page whose file is slow to load says it's on its way, then draws by itself, with nothing reopened or reloaded", async () => {

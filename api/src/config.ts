@@ -161,7 +161,6 @@ export type WallSettings = {
   cityWindow?: true;
   showMum?: { stops: TourStop[] };
   surfaces?: true;
-  gameCard?: true;
   touch?: true;
   hands?: true;
   cast?: true;
@@ -619,7 +618,6 @@ function readSettings(env: Record<string, string | undefined>): Config {
   }
   if (features.wall) wall.map = true;
   if (features.wall) wall.mapMarks = true;
-  if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;
   if (readChoice("WALL_CAST_TALK", ["off", "on"] as const, false) === "on") {
     if (!features.wall || !features.talk) notAllowed.push("WALL_CAST_TALK (on needs WALL_TOKEN set and TALK=on too)");
     else wall.castTalk = true;

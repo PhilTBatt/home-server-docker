@@ -136,7 +136,7 @@ test("a shaped ring uses the board's five fixed places, so new things settle whe
   for (const slot of five ?? []) assert.notEqual(slot.side, "bottom");
 });
 
-test("the gaming ring keeps to the top and the left, clear of the game card on the right", () => {
+test("the gaming ring keeps to the top and the left", () => {
   const orbit = { cx: 640, cy: 375, rx: 440, ry: 245 };
   const slots = boardSlots(3, orbit, anglesFor("gaming"));
   assert.ok(slots !== null && slots.every((slot) => slot.x < 900));
