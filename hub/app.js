@@ -716,6 +716,9 @@ const shortcutAsked = { go: shortcutIn(location.hash) };
 /** @type {{ id: string | null, key: string | null }} */ const emailAsked = { id: emailLinkIn(location.hash), key: null };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
+const remindersFirst = 5;
+const remindersFolding = ["This week", "Later", "Set for later"];
+/** @type {Set<string>} */ const remindersOpened = new Set();
 const remindersStatus = byId("reminders-status");
 const todayCard = byId("today-card");
 const playTimeCard = byId("playtime-card");
@@ -4473,15 +4476,40 @@ async function loadReminders() {
   remindersStatus.textContent = [asideWords(reply, "your reminders", "reminders.json", "any you'd set before then are gone and won't go off. New ones work as usual"), groups.length === 0 ? "Nothing coming up." : ""].filter((one) => one !== "").join(" ");
   remindersList.replaceChildren(
     ...groups.map((group) => {
-      const box = document.createElement("div");
-      const list = document.createElement("ul");
-      list.className = "rows";
+      const box = wordsIn("div", "reminders-group", "");
+      const rows = wordsIn("div", "rows", "");
+      const list = wordsIn("ul", "rows-in", "");
       list.append(...group.rows.map(reminderRow));
-      box.append(wordsIn("h3", "quiet-label", group.title), list);
+      rows.append(list);
+      if (remindersFolding.includes(group.title) && group.rows.length > remindersFirst + 1) rows.append(remindersMore(group.title, list));
+      box.append(wordsIn("h3", "quiet-label", group.title), rows);
       return box;
     }),
   );
   tileRead("reminders-card", { reminders, aside: reply.aside });
+}
+
+/**
+ * @param {string} title
+ * @param {HTMLElement} list
+ * @returns {HTMLElement}
+ */
+function remindersMore(title, list) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "see-all";
+  const show = () => {
+    const open = remindersOpened.has(title);
+    [...list.children].forEach((row, index) => (/** @type {HTMLElement} */ (row).hidden = !open && index >= remindersFirst));
+    button.textContent = open ? "Show fewer" : `See all ${list.children.length}`;
+    button.setAttribute("aria-expanded", String(open));
+  };
+  button.addEventListener("click", () => {
+    if (!remindersOpened.delete(title)) remindersOpened.add(title);
+    show();
+  });
+  show();
+  return button;
 }
 
 /**

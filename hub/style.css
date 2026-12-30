@@ -1877,6 +1877,16 @@ div.health-fault,
   gap: 12px;
 }
 
+.calendar-day .row,
+.reminders-group .row {
+  min-height: 48px;
+  padding-block: 6px;
+}
+
+.reminders-group > .quiet-label {
+  margin-top: 4px;
+}
+
 .calendar-day .row-time {
   flex-basis: 4rem;
 }
@@ -6276,18 +6286,19 @@ dialog::backdrop {
 
 .deliveries-list {
   list-style: none;
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .deliveries-item {
+  margin: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 8px 12px;
+  padding: 5px 12px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
@@ -6413,8 +6424,12 @@ dialog::backdrop {
   margin: 0;
 }
 
-.lists-add-row > button,
-.lists-form > select {
+.lists-add-row > select {
+  flex: 0 0 7.5rem;
+  width: 7.5rem;
+}
+
+.lists-add-row > button {
   min-height: 44px;
 }
 
