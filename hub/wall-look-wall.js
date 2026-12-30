@@ -303,6 +303,7 @@ export function createWallLook(parts) {
       return covering;
     },
     covers: () => covering,
+    placesUp: () => (covering && !driveUp(show.now()) ? show.placed() : null),
     waiting: () => wantedAt !== -Infinity && !show.ready(),
     morning: () => covering && show.now()?.page === "morning",
     /** @param {boolean} [all] */

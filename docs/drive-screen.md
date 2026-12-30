@@ -4,7 +4,7 @@ What you look at while you drive the robot: what its camera sees, filling the sc
 
 ## Where it is
 - **Phone or laptop**: Workshop, then Drive mode. The page is `drive.html`, so on a laptop you can go straight to `https://hub.home/drive.html`.
-- **The TV**: say "enter drive mode", or "show me the drive page", or pick Drive mode from the wall's own menu (Every page, then under Workshop). On a laptop plugged into the TV, open the page and click the picture for full screen.
+- **The TV**: say "enter drive mode", or "show me the drive page", or open Workshop along the top and pick the Drive mode tile, or find it in the wall's own menu (Every page, then under Workshop). On a laptop plugged into the TV, open the page and click the picture for full screen.
 - Leave the page open and it wakes by itself when drive mode's turned on.
 
 It needs `DRIVE_MODE` on. With it off, the page and the wall both say so.

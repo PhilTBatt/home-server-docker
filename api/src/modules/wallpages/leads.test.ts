@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fastify from "fastify";
-import { createLeads, leadOf, lightsSaid, placeTiles, slowLeadMs, type LeadParts } from "./leads.js";
+import { createLeads, driveSays, leadOf, lightsSaid, placeTiles, slowLeadMs, type LeadParts } from "./leads.js";
 import { listedPages, placesOf } from "../look/listed.js";
 import { createLook, hidesNothing } from "../look/look.js";
 import { bodyOf, failedBody, pageOf } from "../look/parts.js";
@@ -49,6 +49,9 @@ test("every place comes with its pages and its four tiles, and what isn't there 
   for (const [id, tiles] of Object.entries(placeTiles)) assert.ok(tiles.length === 4 && new Set(tiles).size === 4 && tiles.every((one) => everyId.includes(one)), id);
   const sky = await made({ there: (id) => id !== "drive" }).leads.read({ guest: false, now }, hidesNothing);
   assert.deepEqual(sky.places[1].also, [{ id: "overnight", name: "While you slept", on: "sky" }]);
+  assert.deepEqual([sky.places[5].pages, sky.places[5].tiles].map((ones) => ones.map((one) => one.id)), [["printer", "bench", "robots"], ["printer", "bench", "robots"]], "drive mode's switched off");
+  const all = await made({ there: () => true }).leads.read({ guest: false, now }, hidesNothing);
+  assert.deepEqual([all.places[5].pages.at(-1), all.places[5].tiles.at(-1)], [{ id: "drive", name: "Drive mode" }, { id: "drive", name: "Drive mode", place: "workshop", says: [driveSays], bad: false }]);
   const none = await made({ there: (id) => id === "settings" }).leads.read({ guest: false, now }, hidesNothing);
   assert.deepEqual(none.places.map((place) => place.id), ["home", "settings"], "a place with no page of its own isn't there");
 });

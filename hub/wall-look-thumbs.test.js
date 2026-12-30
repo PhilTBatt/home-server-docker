@@ -6,7 +6,7 @@ import { lookPages } from "./wall-look-pages.js";
 import { drawThumb, thumbs } from "./wall-look-thumbs.js";
 
 test("every page a tile can open has its own small picture, and each one draws", () => {
-  const without = Object.keys(lookPages).filter((id) => !["home", "night", "morning", "leave", "drive", "overnight", "standby", "talk", "phone"].includes(id) && thumbs[/** @type {keyof typeof thumbs} */ (id)] === undefined);
+  const without = Object.keys(lookPages).filter((id) => !["home", "night", "morning", "leave", "overnight", "standby", "talk", "phone"].includes(id) && thumbs[/** @type {keyof typeof thumbs} */ (id)] === undefined);
   assert.deepEqual(without, []);
   for (const id of Object.keys(thumbs)) {
     const { context } = standInCanvas();
