@@ -14,4 +14,4 @@ RUN npm ci --omit=dev || npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY src/modules/sky/DATA-LICENCES.txt ./dist/modules/sky/DATA-LICENCES.txt
 USER node
-CMD ["node", "dist/server.js"]
+CMD ["node", "--max-semi-space-size=8", "dist/server.js"]
