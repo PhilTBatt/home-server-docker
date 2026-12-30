@@ -5,6 +5,9 @@ import type { GadgetsSetUp } from "../gadgets/setup.js";
 import type { Drive } from "../robots/drive.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageShownMs } from "../wall/pages.js";
+import type { WallDoes } from "../wall/routes.js";
+import { mostAgoMs } from "../gadgets/presses.js";
+import { wallBy } from "../gadgets/wall-moves.js";
 import type { Hand } from "../nunchuk/hand.js";
 import type { Choice, ExtraDo } from "../nunchuk/sets.js";
 import { createKeptSetup, type KeptSetup } from "./kept.js";
@@ -25,6 +28,7 @@ import { createWander } from "./wander.js";
 
 export const tickEveryMs = 50;
 export const wallAgainMs = 60_000;
+export const sameBMs = mostAgoMs;
 export const drivePage = "drive";
 export const controllerKinds: readonly GadgetKind[] = ["pad", "clipon", "controller", "nunchuk", "handheld"];
 
@@ -43,7 +47,8 @@ export type DriveModeSetUp = {
   held: () => boolean;
   gadgets: Pick<GadgetsSetUp, "gadgets" | "takeOver" | "heard">;
   studio: Pick<Drive, "join" | "stop" | "look">;
-  wall?: Pick<JarvisDesk, "keepPage">;
+  wall?: Pick<JarvisDesk, "keepPage" | "view">;
+  wallDoes?: () => WallDoes | undefined;
   hand: (session: Session) => Hand;
   choose: (next: Choice) => Promise<"saved" | "not saved">;
   himself?: { on: boolean; bedtime: () => boolean; partying?: () => boolean; file?: string };
@@ -143,6 +148,19 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       app.log.warn({ drive: { event: "wander given up" } }, "the robot driving itself broke, so it's stopped");
     }
   };
+  let leftAt = -Infinity;
+  let leaving = false;
+  const leaveWall = async (): Promise<void> => {
+    if (leaving) return;
+    leaving = true;
+    try {
+      if (wiring.wall?.view(Date.now()).page?.id === drivePage) await wiring.wallDoes?.()?.back(wallBy);
+    } catch {
+      app.log.warn({ drive: { event: "wall not put back" } }, "drive mode is off, but its page couldn't be taken off the wall");
+    } finally {
+      leaving = false;
+    }
+  };
   const pressed = (): void => {
     himself?.pressed();
     wander.pressed();
@@ -186,6 +204,8 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
         app.log.info({ drive: { event: "on", want: session.wants() } }, "drive mode went on");
       } else app.log.info({ drive: { event: "off", why, seconds: Math.round(counts.ms / 1000), sticks: counts.sticks, reports: counts.reports, pictures: counts.pictures } }, "drive mode went off");
       wiring.studio.look();
+      if (why === "button") leftAt = now();
+      if (why !== null && why !== "closing") void leaveWall();
     },
   });
   const session: Session = {
@@ -230,13 +250,14 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
     wiring.studio.join({ on: session.isOn, stop: () => session.stop("other"), sticks: (sticks, held) => void (held === padButtonsMost ? inner : session).sticks(padWho, padName, read(sticks, held)) });
     wiring.gadgets.takeOver(({ gadget, button }) => {
       if (controllerKinds.includes(gadget.kind)) pressed();
+      if (controllerKinds.includes(gadget.kind) && button === padLeaves && !session.isOn() && now() - leftAt < sameBMs) return {};
       if ((gadget.kind !== "pad" && gadget.kind !== "clipon") || !session.isOn() || wiring.held()) return null;
       if (button !== padLeaves) return padKeeps.includes(button) ? {} : null;
       session.stop("button");
-      return { press: { move: "close" } };
+      return {};
     }, session.isOn);
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, himself, wander, waits, logs, films, race, hand: wiring.hand({ ...session, sticks: inner.sticks }), choose: wiring.choose, chooseExtras: wiring.chooseExtras, filmFull: () => film?.full === true, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, himself, wander, waits, logs, films, race, hand: wiring.hand({ ...session, sticks: inner.sticks }), choose: wiring.choose, chooseExtras: wiring.chooseExtras, filmFull: () => film?.full === true, leaveWall: () => void leaveWall(), gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();

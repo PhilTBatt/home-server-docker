@@ -60,7 +60,7 @@ const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/h
 
 const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start", "POST /drive/wiring"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; chooseExtras: (next: readonly ExtraDo[]) => Promise<"saved" | "not saved">; filmFull: () => boolean; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; himself?: Himself; wander: Wander; waits: Waits; logs: LogStore; films: FilmStore; race: Race; hand: Hand; choose: (next: Choice) => Promise<"saved" | "not saved">; chooseExtras: (next: readonly ExtraDo[]) => Promise<"saved" | "not saved">; filmFull: () => boolean; leaveWall: () => void; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -100,7 +100,11 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
       if (!options.on) return reply.code(404).send(driveModeOff);
       askers.set(request, asker);
       if (asker.gadget !== null) options.heard?.(asker.gadget.id);
-      if (route === "POST /drive/stop") return session.stop("asked");
+      if (route === "POST /drive/stop") {
+        session.stop("asked");
+        if (asker.gadget === null) options.leaveWall();
+        return;
+      }
       if (route === "POST /drive/wander/stop") options.wander.stop();
       const no = shut(route);
       if (no !== null) return reply.code(no.code).send(no.words);

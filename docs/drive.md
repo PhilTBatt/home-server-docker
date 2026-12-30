@@ -28,6 +28,8 @@ A page on the wall goes away by itself after a while. While drive mode's on and 
 
 These end it: "stop drive mode", "turn the camera off", B on the Xbox pad or your controller, Leave drive mode in the drive page's menu, the big Stop on the 3DS, guests arriving, a lockdown, a restart of the hub, driving a robot on the TV from the Robotics studio, and ten minutes with nobody driving. Stop always works, with guests here and in a lockdown too.
 
+When it ends, the wall goes back to what it showed before the drive page. If you'd put another page up meanwhile, that one stays. After a restart or a lockdown it's the wall's own page, and with guests here it's never a private one.
+
 ## How it goes round
 ```
 Nunchuk, pad, 3DS, keys, touch --sticks--> hub --order--> robot
