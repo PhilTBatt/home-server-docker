@@ -942,6 +942,7 @@ sed -i '/id_ed25519$/d' "$repo/move/wipe.list"
 
 printf 'made on the new server\n' > "$copy/api/data/after.json"
 printf 'new note\n' > "$new/home/hub-memory/new.md"
+printf 'held at the new one\n' > "$copy/docker-compose.override.yaml"
 output=$(typed "done\n" back)
 check "the way back starts by turning the new server's backups off" "1|0" "$?|$(where back)"
 check_has "with its command" "sudo systemctl disable --now home-hub-backup.timer" "$output"
@@ -966,6 +967,7 @@ rm "$new/facts/drops-on-folders"
 output=$(typed "done\n" back)
 check_has "a folder that isn't there is named" "beszel/data isn't on the new server" "$output"
 check "with it stopped, what changed there is brought back, and it waits for the address" "3|made on the new server|new note" "$(where back)|$(cat "$repo/api/data/after.json" 2> /dev/null)|$(cat "$old/home/hub-memory/new.md" 2> /dev/null)"
+check "with it comes which version each ready-made app's data belongs to, so an older one isn't started on it here" "held at the new one" "$(cat "$repo/docker-compose.override.yaml" 2> /dev/null)"
 [ "$strangers" = no ] || check "what isn't yours here is left as it was" "4242|cert $secret" "$(stat -c %u "$repo/caddy/data/root.key")|$(cat "$repo/caddy/data/root.key")"
 fact new answers-at "$first"
 fact new addresses 192.0.2.20

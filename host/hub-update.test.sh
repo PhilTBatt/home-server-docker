@@ -1518,6 +1518,52 @@ git -C "$work/laptop" push -q 2>/dev/null
 output=$(typed_early "Install it to" n)
 check "nor for whether to install a file on the server" "1|" "$(grep -c 'Skipped. To install it later: sudo install host/digest.sh' <<< "$output")|$(grep '^sudo' "$work/docker.log")"
 
+app_repos() {
+  fresh_repos
+  printf 'services:\n  seerr:\n    image: example/seerr:latest@sha256:old\n  kuma:\n    image: example/kuma:2@sha256:old\n  whisper:\n    image: example/whisper:1@sha256:old\n' > "$work/laptop/docker-compose.yaml"
+  printf '#!/bin/bash\necho "apps $*" >> "$DOCKER_LOG"\n[ "$1" != "${APPS_FAIL:-}" ]\n' > "$work/laptop/host/hub-apps.sh"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m apps
+  git -C "$work/laptop" push -q 2>/dev/null
+  git -C "$work/server" pull -q 2>/dev/null
+}
+
+new_image() {
+  sed -i "s#example/$1\(.*\)@sha256:old#example/$1\1@sha256:new#" "$work/laptop/docker-compose.yaml"
+  git -C "$work/laptop" commit -q -am "a newer $1"
+  git -C "$work/laptop" push -q 2>/dev/null
+}
+
+app_repos
+was=$(git -C "$work/server" rev-parse HEAD)
+new_image seerr
+output=$(ANSWERS='y\n' update)
+check "a newer ready-made app is held where it is before anything starts, and moved once everything else is up" "apps hold $was
+docker compose up -d
+docker compose up -d --wait api
+apps move --after-update" "$(docker_log)"
+
+app_repos
+was=$(git -C "$work/server" rev-parse HEAD)
+new_image whisper
+output=$(ANSWERS='y\n' update)
+check "a change to docker-compose.yaml that moves no ready-made app still holds them first, and moves none" "apps hold $was
+docker compose up -d
+docker compose up -d --wait api" "$(docker_log)"
+
+app_repos
+was=$(git -C "$work/server" rev-parse HEAD)
+new_image kuma
+output=$(ANSWERS='y\n' APPS_FAIL=hold update)
+check "if they can't be held, the update stops with nothing started" "1|apps hold $was" "$?|$(docker_log)"
+
+app_repos
+new_image seerr
+check "patches.sh is told the moving is a part of its own, last" "start|apps" "$(cd "$work/laptop" && bash host/hub-update.sh --steps HEAD~1 HEAD | paste -sd '|')"
+
+apps_script="$(dirname "$script")/hub-apps.sh"
+check "it knows the same apps as host/hub-apps.sh" "$(sed -n 's/^order=(\(.*\))$/\1/p' "$apps_script")" "$(sed -n '/^app_images() {$/,/^}$/p' "$script" | grep -oE '\([a-z|]+\):/' | tr -d '():/' | tr '|' ' ')"
+
 check "nothing here asked for the real sudo, systemctl, ssh or scp, which would have changed the server" "" "$(cat "$work/reached.log")"
 
 echo "$passed passed, $failed failed"

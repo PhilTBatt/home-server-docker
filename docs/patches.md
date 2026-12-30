@@ -95,6 +95,9 @@ Just before it moves the repo on, it looks again for changes that aren't committ
 - `bash host/patches.sh fit`: whether everything lines up (below).
 - `bash host/patches.sh asked`: what you've asked Jarvis to put on the build list, to paste into a chat. `asked done` clears it once a chat has it, keeping the last lot in `asked-done.txt`.
 
+### An undo and the ready-made apps
+A batch can move the ready-made apps (Seerr, Sonarr, Jellyfin and the rest) to newer versions. The rebuild does that last, one app at a time, with a copy of each one's data (README, "Newer versions of the ready-made apps"). `undo`, and the way back from a rebuild that failed, take the patches out but leave each app on the version it's on, because its saved data belongs to that version by then. An app that went back by itself doesn't fail the run: it's named near the end of what the rebuild prints, and the patches stay in. To have an older app back with its older data: `bash host/hub-apps.sh back <app>`, before the undo, since the undo takes that script out if the same batch brought it.
+
 ### The fit check
 Git can merge two batches cleanly and they can still be wrong together: patch 505 existed only because newer pages opened behind the rebuilt app. `fit` looks for that kind of thing with ordinary code (`host/fit.mjs`, in a throwaway container with no network, given only files git tracks and your switches as names with on, off or set).
 

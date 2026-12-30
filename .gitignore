@@ -81,3 +81,5 @@ patches/
 /films/
 look/
 /move/
+app-copies/
+docker-compose.override.yaml

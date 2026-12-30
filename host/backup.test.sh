@@ -709,6 +709,14 @@ kill "$holder" 2> /dev/null
 wait "$holder" 2> /dev/null
 check "the lock file is root's alone" 600 "$(stat -c %a "$work/backup.lock")"
 
+fresh
+mkdir -p "$from/docker/app-copies"
+: > "$from/docker/app-copies/.lock"
+output=$(exec 8>> "$from/docker/app-copies/.lock"; flock 8; LOCK_WAIT=1 backup 2>&1)
+check "a backup waits for apps that are being moved to newer versions, then gives up with nothing stopped" "1 Apps are being moved to newer versions (host/hub-apps.sh), so this backup didn't start.|" "$? $output|$(log | grep -E 'stop|restic')"
+output=$(backup 2>&1)
+check "and runs once they're done" 0 "$?"
+
 check "the wait for another run is 5 minutes unless a test says otherwise" 1 "$(grep -c '^lock_wait=${HOME_HUB_BACKUP_LOCK_WAIT:-300}$' "$here/backup.sh")"
 fresh
 output=$(LOCK_WAIT="1 -n" backup 2>&1)
