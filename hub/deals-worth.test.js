@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isDealPageReply, mostWorthRows, worthCard } from "./deals-worth.js";
+import { isDealPageReply, mostWorthRows, worthCard, worthFirst } from "./deals-worth.js";
+import { pageReplies } from "./page-replies.js";
+import { openPage, replied } from "./page-rig.js";
 
 const row = { id: "ram", name: "DDR4 RAM", group: "ram", source: "ebay", snoozed: false, problem: false, matches: 2, best: 7900, under: 21, verdict: "great", guide: 10000, history: [{ pence: 12000, from: "2026-10-01" }, { pence: 10000, from: "2026-11-20" }] };
 const reply = { kind: "dealwatch", at: "2026-11-30T11:55:00.000Z", watching: 3, worth: 1, great: 1, prices: true, wide: { state: "none", why: "No UK deals feed has terms that clearly allow the hub to read it yet" }, rows: [row, { ...row, id: "ssd", name: "NVMe SSD", best: 6000, under: -20, verdict: "over", guide: 5000, history: [], snoozed: true }, { ...row, id: "gpu", name: "Graphics card", matches: null, best: null, under: null, verdict: "empty", history: [] }] };
@@ -21,6 +23,22 @@ test("the phone's Worth it? card lists every search with its price now, my norma
   );
   assert.deepEqual(view.steps, [{ name: "DDR4 RAM", text: "£120 from 1 Oct, then £100 from 20 Nov" }]);
   assert.match(view.wide, /^Wider UK deals: No UK deals feed/);
+});
+
+test("a long Worth it? shows six with See all, the great ones among them, and stays open as it's read again", async () => {
+  const rows = Array.from({ length: 12 }, (_, at) => ({ ...reply.rows[at === 9 ? 0 : 1], id: `row-${at}`, name: `Part ${at}` }));
+  const page = await openPage({ features: { dealsPage: true }, replies: { ...pageReplies(), "/api/deals/page": { ...reply, watching: 12, rows } } });
+  await page.open("deals");
+  const names = () => page.byId("deals-worth-list").children.map((/** @type {any} */ one) => one.querySelector("strong").textContent);
+  assert.deepEqual([names().length, names()[0], page.text("deals-worth-all")], [worthFirst, "Part 9", "See all 12"]);
+  await page.click("deals-worth-all");
+  assert.equal(names().length, 12);
+  await page.pass(310_000);
+  assert.equal(names().length, 12);
+  assert.ok(page.byId("deals-worth").querySelector(".fold").contains(page.byId("deals-worth-wide")), "the line on wider deals is in the fold");
+  page.replies["/api/deals/page"] = () => replied(500, { error: "Pretend trouble" });
+  await page.pass(310_000);
+  assert.deepEqual([names().length, page.shown("deals-worth-all"), page.text("deals-worth-summary")], [0, false, "Couldn't load the deal watcher's page."]);
 });
 
 test("a row's own note is said with its price, and an odd one is refused", () => {

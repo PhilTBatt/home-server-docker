@@ -15,7 +15,7 @@ import { isMorningView, morningShows } from "./morning-card.js";
 import { isNightlyView, nightlyShows } from "./nightly-tests.js";
 import { calendarCard, isCalendarReply } from "./calendar-card.js";
 import { isMailReply, mailCard, mailTabNote, mailTabWords, mailUnread } from "./mail-card.js";
-import { isDealPageReply, worthCard } from "./deals-worth.js";
+import { isDealPageReply, worthCard, worthFirst, worthOrder } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
 import { createEmailPage } from "./email-page.js";
@@ -658,6 +658,10 @@ const worthSummary = byId("deals-worth-summary");
 const worthList = byId("deals-worth-list");
 const worthSteps = byId("deals-worth-steps");
 const worthWide = byId("deals-worth-wide");
+const worthAll = byId("deals-worth-all");
+/** @type {ReturnType<typeof worthCard>["lines"]} */
+let worthLines = [];
+const worthSeeAll = createSeeAll(worthAll, { most: worthFirst, all: (total) => `See all ${total}`, redraw: () => drawWorth() });
 const explainForm = /** @type {HTMLFormElement} */ (byId("explain-form"));
 const explainInput = /** @type {HTMLInputElement} */ (byId("explain-item"));
 const explainButton = /** @type {HTMLButtonElement} */ (byId("explain-button"));
@@ -2285,14 +2289,28 @@ async function loadWorth() {
   if (!isDealPageReply(reply)) {
     worthSummary.textContent = "Couldn't load the deal watcher's page.";
     worthList.replaceChildren();
+    worthAll.hidden = true;
     worthSteps.replaceChildren();
     worthWide.textContent = "";
     return false;
   }
   const view = worthCard(reply);
   worthSummary.textContent = view.summary;
+  worthLines = worthOrder(view.lines);
+  drawWorth();
+  worthSteps.replaceChildren(
+    ...view.steps.map((one) => {
+      const item = document.createElement("li");
+      item.textContent = `${one.name}: ${one.text}`;
+      return item;
+    }),
+  );
+  worthWide.textContent = view.wide;
+}
+
+function drawWorth() {
   worthList.replaceChildren(
-    ...view.lines.map((one) => {
+    ...worthSeeAll.shown(worthLines).map((one) => {
       const item = document.createElement("li");
       item.className = `worth-line worth-${one.tone}`;
       const name = document.createElement("strong");
@@ -2307,14 +2325,6 @@ async function loadWorth() {
       return item;
     }),
   );
-  worthSteps.replaceChildren(
-    ...view.steps.map((one) => {
-      const item = document.createElement("li");
-      item.textContent = `${one.name}: ${one.text}`;
-      return item;
-    }),
-  );
-  worthWide.textContent = view.wide;
 }
 
 /**

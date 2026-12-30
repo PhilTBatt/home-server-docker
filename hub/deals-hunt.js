@@ -16,7 +16,7 @@ import { createSeeAll } from "./see-all.js";
 export const huntKinds = [["robot parts", "Robot parts"], ["phones", "Old phones"], ["laptops", "Dead laptops"], ["boards", "Boards"], ["screens and tills", "Screens and tills"], ["tools", "Tools"]];
 export const huntEveryMs = 2_000;
 export const huntMostMisses = 3;
-export const huntFirst = 6;
+export const huntFirst = 4;
 export const huntLostWords = "Lost touch with the hub. The look carries on there: come back to this page to see what it found.";
 export const huntNoneWords = "Your list has no searches for electronics yet. To add the ready-made ones, copy scrap.example.json into the deals folder as scrap.json and name it under more in searches.json.";
 

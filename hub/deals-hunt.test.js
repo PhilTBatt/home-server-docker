@@ -53,6 +53,7 @@ test("Hunt opens on robot parts with the last look, the seller's words in each r
   const page = await openPage({ features: { deals: true }, replies: { ...pageReplies(), "/api/deals/searches": listed } });
   await page.open("deals");
   assert.equal(page.shown("deals-hunt"), true);
+  assert.equal(page.byId("hunt-go").parentElement, page.byId("hunt-for").parentElement, "Have a look sits beside what to look for");
   assert.deepEqual([page.text("hunt-for"), page.text("hunt-go"), page.byId("hunt-go").disabled], ["Look for: Robot parts", "Have a look", false]);
   assert.match(page.text("hunt-status"), /^Looked for robot parts at 07:46: 9 found\. It used 7 eBay calls, with 743 left for looks today\.$/);
   const rows = () => page.byId("hunt-list").children;

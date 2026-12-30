@@ -9,7 +9,7 @@ import { createSeeAll } from "./see-all.js";
  * @typedef {{ damaged: boolean, ideas: Idea[] }} IdeasReply
  */
 
-export const ideasFirst = 6;
+export const ideasFirst = 4;
 export const ideaSearchStart = "https://www.ebay.co.uk/sch/i.html?";
 const priceStarts = ["https://uk.webuy.com/", "https://thepihut.com/"];
 export const starsLostWords = "The file of ideas you've saved can't be read, so none show and none can be saved just now.";
@@ -92,7 +92,7 @@ export function createIdeas({ fetchReply, pick, show }) {
     door.type = "button";
     door.className = "row door";
     const words = Object.assign(document.createElement("span"), { className: "row-words" });
-    words.append(Object.assign(document.createElement("span"), { className: "door-name", textContent: idea.name }), Object.assign(document.createElement("span"), { className: "row-sub", textContent: idea.goodFor }));
+    words.append(Object.assign(document.createElement("span"), { className: "door-name", textContent: idea.name }), Object.assign(document.createElement("span"), { className: "row-sub two-lines", textContent: idea.goodFor }));
     door.append(words, Object.assign(document.createElement("span"), { className: "row-price", textContent: ideaPrice(idea.price) }));
     door.addEventListener("click", () => show({ title: idea.name, facts: ideaFacts(idea), link: idea.link.startsWith(ideaSearchStart) ? idea.link : null }, door));
     item.append(door);

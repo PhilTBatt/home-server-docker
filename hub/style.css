@@ -3071,6 +3071,16 @@ dialog::backdrop {
   min-width: 0;
 }
 
+.deals-top > .pick[hidden] + .primary {
+  flex: 1 0 auto;
+}
+
+.deals-top > .primary {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
 .idea-row > .wand-star {
   flex: 0 0 auto;
   margin-right: 6px;

@@ -33,6 +33,7 @@ test("the ideas are under the look in Hunt, robot parts showing, and one opens w
   const page = await openPage({ features: { deals: true }, replies: pageReplies() });
   await page.open("deals");
   assert.equal(page.shown("deals-ideas"), true);
+  assert.equal(page.byId("ideas-list").querySelector(".row-sub").classList.contains("two-lines"), true);
   assert.deepEqual([page.text("ideas-for"), page.byId("ideas-list").children.length, page.text("ideas-all")], ["Ideas: Robot parts", ideasFirst, "See all 10 ideas"]);
   await page.click(page.byId("ideas-list").querySelector(".door"));
   assert.deepEqual([page.byId("deal-sheet").open, page.text("deal-title"), page.text("deal-open"), page.byId("deal-open").href], [true, first.name, "Search eBay for it", first.link]);
@@ -77,6 +78,7 @@ test("two stars tapped one after the other are both kept, one that never answers
   const slow = (/** @type {any} */ ask) => (ask.path.includes("robot-bit-2") ? new Promise(() => {}) : new Promise((done) => waiting.push(() => done({ starred: true }))));
   const page = await openPage({ features: { deals: true }, replies: { ...pageReplies(), "POST /api/deals/ideas/tt-motors/star": slow, "POST /api/deals/ideas/robot-bit-0/star": slow, "POST /api/deals/ideas/robot-bit-2/star": (/** @type {any} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, no) => signal.addEventListener("abort", () => no(new TypeError("fetch failed")))) } });
   await page.open("deals");
+  await page.click("ideas-all");
   const star = (/** @type {string} */ id) => page.byId("ideas-list").querySelector(`[data-star="${id}"]`);
   for (const id of ["tt-motors", "robot-bit-0", "tt-motors", "robot-bit-2"]) await page.click(star(id));
   assert.equal(starAsks(page).length, 3, "the same star isn't sent twice while it's on its way");
