@@ -15,10 +15,12 @@ export const controlsCallers = { error: "The wall's menu is read by the wall's o
 export const controlsPhoneOnly = { error: "Only the phone does this" };
 export const controlsLocked = { error: "The hub is locked down, so the wall's buttons wait until that's undone" };
 export const controlsGuest = { error: "The hub's in guest mode, so that's left as it is until that's off" };
-export const doShape = { error: "Send exactly { screen, press } and one of open with a page's name and aside if it is only passing, back: true, home: true, run with a move and with if it takes something, or star with a page's name and on" };
+export const doShape = { error: "Send exactly { screen, press } and one of open with a page's name and aside if it is only passing, back: true, home: true, run with a move and with if it takes something, say with an example's name and tap if it was tapped on the phone, or star with a page's name and on" };
 export const pressGone = { error: "That press was used already, or it was too long ago" };
 export const needsPress = { error: "Only choosing it with a controller does that from the wall" };
 export const notInMenu = { error: "That isn't in the menu just now" };
+export const notSayable = { error: "He can't do that one just now" };
+export const saysNeedPress = { error: "Pick it with the Nunchuk or a controller, or tap it on your phone's copy of the wall, or log in on this screen" };
 export const tooManyAsks = { error: "That's a lot of presses in a minute: wait a moment" };
 export const pressShape = { error: "Send exactly { do }: up, down, left, right, choose, back, more, all, menu, home, next or previous" };
 export const noScreen = { error: "No screen has the wall open. Open it on the TV first." };
@@ -41,8 +43,9 @@ export type PhonePress = (typeof phonePresses)[number];
 
 export const phoneGadget: Gadget = { id: "phone", kind: "pad", name: "Phone", addedAt: "", tokenAt: "" };
 const namePattern = /^[a-z]{1,20}$/;
+const linePattern = /^[a-z-]{1,32}$/;
 
-export type ControlsAsk = { screen: string; press: number | null } & ({ kind: "open"; open: string; aside?: true } | { kind: "back" } | { kind: "home" } | { kind: "run"; run: string; with?: string | number } | { kind: "star"; star: string; on: boolean });
+export type ControlsAsk = { screen: string; press: number | null } & ({ kind: "open"; open: string; aside?: true } | { kind: "back" } | { kind: "home" } | { kind: "run"; run: string; with?: string | number } | { kind: "say"; say: string; tap?: true } | { kind: "star"; star: string; on: boolean });
 
 export function readDo(body: unknown): ControlsAsk | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -55,6 +58,8 @@ export function readDo(body: unknown): ControlsAsk | null {
   if (keys === "aside,open") return typeof one.open === "string" && namePattern.test(one.open) && one.aside === true ? { ...from, kind: "open", open: one.open, aside: true } : null;
   if (keys === "back" || keys === "home") return one[keys] === true ? { ...from, kind: keys } : null;
   if (keys === "on,star") return typeof one.star === "string" && namePattern.test(one.star) && typeof one.on === "boolean" ? { ...from, kind: "star", star: one.star, on: one.on } : null;
+  if (keys === "say") return typeof one.say === "string" && linePattern.test(one.say) ? { ...from, kind: "say", say: one.say } : null;
+  if (keys === "say,tap") return typeof one.say === "string" && linePattern.test(one.say) && one.tap === true && press === null ? { ...from, kind: "say", say: one.say, tap: true } : null;
   if (keys !== "run" && keys !== "run,with") return null;
   if (typeof one.run !== "string" || !/^[a-z-]{1,32}$/.test(one.run)) return null;
   if (one.with === undefined) return { ...from, kind: "run", run: one.run };
@@ -75,6 +80,7 @@ export type ControlsRouteParts = {
   favourites: () => Favourites;
   aside?: <T extends { code: number }>(id: string, work: () => Promise<T>) => Promise<T>;
   step: (what: StepDo, gadget: Gadget, button: string) => Promise<RunDone> | null;
+  says: { tapped: (at: number) => "yes" | "already" | "no"; words: (id: string) => Promise<string | null>; tell: (words: string) => Promise<RunDone> };
   moved: (name: string) => void;
   origins: readonly string[];
   guest: () => boolean;
@@ -93,6 +99,15 @@ export const controlsRoutes: FastifyPluginAsync<ControlsRouteParts> = async (app
   const asks: number[] = [];
   const misses: number[] = [];
   const quiet = { logLevel: "warn" as const };
+  type Asked = { code: number; body: { ok: true } | { error: string } };
+  let lastTap: Promise<Asked> = Promise.resolve({ code: 200, body: { ok: true } });
+  const asked = async (id: string): Promise<Asked> => {
+    const words = await options.says.words(id);
+    if (words === null) return { code: 409, body: notSayable };
+    const done = await options.says.tell(words);
+    app.log.info({ controls: { say: id, ok: done.ok } }, "an example on Ask Jarvis was picked");
+    return done.ok ? { code: 200, body: { ok: true } } : { code: done.why === "locked" ? 423 : 409, body: { error: done.said } };
+  };
 
   app.addHook("preHandler", async (_request, reply) => {
     if (!options.on) return reply.code(404).send(controlsWallOff);
@@ -112,6 +127,20 @@ export const controlsRoutes: FastifyPluginAsync<ControlsRouteParts> = async (app
     const at = options.now();
     const claimed = ask.press === null ? null : options.controls.claim(ask.press, ask.screen, at);
     if (ask.press !== null && claimed === null) return reply.code(409).send(pressGone);
+    if (ask.kind === "say") {
+      if (ask.tap === true) {
+        const tapped = options.says.tapped(at);
+        if (tapped === "no") return reply.code(409).send(pressGone);
+        if (tapped === "yes") lastTap = asked(ask.say);
+        const answer = await lastTap;
+        return reply.code(answer.code).send(answer.body);
+      }
+      const his = claimed === null && request.caller === "login" && fromOwnPage(request.headers, options.origins, true);
+      if (claimed?.do !== "choose" && !his) return reply.code(403).send(saysNeedPress);
+      if (his && !room(asks, at, mostAsksAMinute)) return reply.code(429).send(tooManyAsks);
+      const answer = await asked(ask.say);
+      return reply.code(answer.code).send(answer.body);
+    }
     if (request.caller === "wall" && (ask.kind === "run" || ask.kind === "star") && claimed?.do !== "choose") return reply.code(403).send(needsPress);
     if (request.caller === "wall" && claimed === null) {
       if (!room(asks, at, mostAsksAMinute)) return reply.code(429).send(tooManyAsks);

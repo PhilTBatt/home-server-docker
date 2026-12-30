@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import type { ButtonYes } from "./button-yes.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
-import { buttonFreshMs, buttonLiveMs, buttonNextMs, buttonOutcomes, buttonWhats, lookingAsk, buttonsBackNote, buttonsOldEarsNote, buttonsOldHubNote, buttonsRefusedNote, buttonsUnreachableNote, buttonsUnreadNote, mostHoldMs, onGadgetButton, outcomeOfPress, readButtonReply, watchGadgetButtons, type ButtonChat, type ButtonOutcome, type ButtonReply, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
+import { buttonFreshMs, buttonLiveMs, buttonNextMs, buttonOutcomes, buttonWhats, lookingAsk, buttonsBackNote, buttonsOldEarsNote, buttonsOldHubNote, buttonsRefusedNote, buttonsUnreachableNote, buttonsUnreadNote, mostHoldMs, mostSayChars, onGadgetButton, outcomeOfPress, readButtonReply, watchGadgetButtons, type ButtonChat, type ButtonOutcome, type ButtonReply, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 async function settled() {
@@ -54,7 +54,7 @@ function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true;
   void (async () => {
     for await (const event of buttons.events) events.push(event);
   })();
-  const hub = async (ask: { id: string; what: string; talk?: string | null; question?: string } | null, live: string | null = null, talkOn: unknown = true) => {
+  const hub = async (ask: { id: string; what: string; talk?: string | null; question?: string; words?: string } | null, live: string | null = null, talkOn: unknown = true) => {
     replies.push({ status: 200, fields: { ask: ask === null ? null : { talk: null, ...ask }, live, ...(talkOn === "left out" ? {} : { talkOn }) } });
     wake();
     await settled();
@@ -74,7 +74,7 @@ function rig(more: { ears?: (path: string) => EarsAnswer | Error; noEars?: true;
 }
 
 test("the lists match the hub's, and nothing Jarvis can be handed or can answer is an unmute", { timeout: 10_000 }, async () => {
-  assert.deepEqual([...buttonWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"]);
+  assert.deepEqual([...buttonWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no", "say"]);
   assert.deepEqual([...buttonOutcomes], ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed", "late", "refused"]);
   const hubDesk = await readFile(new URL("../../api/src/modules/gadgets/jarvis-desk.ts", import.meta.url), "utf8");
   assert.ok(hubDesk.includes(`export const jarvisWhats = [${buttonWhats.map((what) => `"${what}"`).join(", ")}] as const;`));
@@ -112,6 +112,22 @@ test("a yes or a no names the question it's for, and is handed on only with one:
   await without.hub({ id: a, what: "yes", question: b });
   assert.deepEqual(without.told, [`${a} late`], "a chat that asks no questions this way says there's none");
   await without.end();
+});
+
+test("an example comes with the words to do, short and plain, and goes to the chat unless he's muted", { timeout: 10_000 }, async () => {
+  const live = { live: null, talkOn: false };
+  const words = "What's the time?";
+  assert.deepEqual(readButtonReply({ ask: { id: a, what: "say", talk: null, words }, ...live }), { ask: { id: a, what: "say", talk: null, words }, ...live });
+  for (const bad of [undefined, null, "", "  ", 3, [words], "x".repeat(mostSayChars + 1), "the time\nand more", "the\u2028time"]) assert.equal(readButtonReply({ ask: { id: a, what: "say", talk: null, words: bad }, ...live }), null, JSON.stringify(bad));
+  assert.deepEqual(readButtonReply({ ask: { id: a, what: "mute", talk: null, words }, ...live })?.ask, { id: a, what: "mute", talk: null });
+  const open = rig({ ears: () => answer(200, { state: "listening" }) });
+  await open.hub({ id: a, what: "say", words });
+  assert.deepEqual([open.events, open.earsCalls, open.told], [[{ kind: "gadget button", id: a, what: "say", words, at: 1_000_000 }], ["GET /state"], []]);
+  await open.end();
+  const muted = rig({ ears: () => answer(200, { state: "muted" }) });
+  await muted.hub({ id: a, what: "say", words });
+  assert.deepEqual([muted.events, muted.told], [[], [`${a} muted`]]);
+  await muted.end();
 });
 
 test("what ears says to a press becomes one of the fixed words, and its own words go no further", { timeout: 10_000 }, () => {

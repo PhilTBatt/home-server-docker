@@ -189,8 +189,11 @@ export type Wand = {
   pointed(at: number): Pointing;
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   tally(): WandTally;
+  claimTap(at: number): "yes" | "already" | "no";
   close(): void;
 };
+
+export const tapClaimMs = 3_000;
 
 export function createWand(options: { activeMs?: number } = {}): Wand {
   const liveMs = options.activeMs ?? activeMs;
@@ -204,6 +207,7 @@ export function createWand(options: { activeMs?: number } = {}): Wand {
   let lastGesture: { phoneSeq: number; at: number } | null = null;
   const pointings = new Map<string, { pointing: Pointing; at: number }>();
   const waiters = new Set<() => void>();
+  let tap: { at: number; claimed: boolean } | null = null;
   let idle: ReturnType<typeof setTimeout> | null = null;
   let counts: WandTally = { moves: 0, stale: 0, refused: 0, gestures: {} };
 
@@ -266,6 +270,7 @@ export function createWand(options: { activeMs?: number } = {}): Wand {
       if (shut?.(given) === true) return "shut";
       if (lastGesture !== null && given.seq <= lastGesture.phoneSeq && at - lastGesture.at < gestureKeptMs) return { seq, kept: false };
       lastGesture = { phoneSeq: given.seq, at };
+      if (given.kind === "tap") tap = { at, claimed: false };
       bump();
       if (given.kind === "stretch" && gestures.at(-1)?.kind === "stretch") gestures.pop();
       gestures.push({ seq, kind: given.kind, ...extrasOf(given), phoneSeq: given.seq, at });
@@ -285,6 +290,13 @@ export function createWand(options: { activeMs?: number } = {}): Wand {
       };
     },
     seq: () => seq,
+    claimTap(at) {
+      if (tap === null) return "no";
+      if (tap.claimed) return "already";
+      if (at - tap.at > tapClaimMs) return "no";
+      tap.claimed = true;
+      return "yes";
+    },
     point(screen, pointing, at) {
       pointings.delete(screen);
       pointings.set(screen, { pointing, at });

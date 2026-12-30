@@ -103,7 +103,12 @@ export function linesFor(tab: AskTab, can: AskCan): { id: string; head: string; 
   return found.slice(0, mostTiles);
 }
 
-export function topFor(tab: AskTab, can: AskCan): string | null {
+export function topFor(tab: AskTab, can: AskCan): { id: string; say: string } | null {
   const line = askTops.find((one) => one.tab === tab && works(one, can));
-  return line === undefined ? null : filled(line.says, can.names);
+  return line === undefined ? null : { id: line.id, say: filled(line.says, can.names) as string };
+}
+
+export function wordsOf(id: string, can: AskCan): string | null {
+  const line = [...askLines, ...askTops].find((one) => one.id === id);
+  return line === undefined || can.told === null || can.his === null || !works(line, can) ? null : (filled(line.says, can.names)?.replaceAll("’", "'") ?? null);
 }

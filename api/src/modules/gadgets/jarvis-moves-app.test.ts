@@ -445,6 +445,10 @@ test("Jarvis is told on every ask whether hold to talk is switched on, a chat wi
     const reply = await app.inject({ url: `/gadgets/jarvis/next?mic=${encodeURIComponent(word)}`, headers: jarvis });
     assert.deepEqual([reply.statusCode, reply.json()], [400, nextShape], word);
   }
+  for (const word of ["yes", "", "0", "1,1"]) {
+    const reply = await app.inject({ url: `/gadgets/jarvis/next?says=${encodeURIComponent(word)}`, headers: jarvis });
+    assert.deepEqual([reply.statusCode, reply.json()], [400, nextShape], word);
+  }
   const handed: string[] = [];
   let going = true;
   const loop = (async () => {
@@ -608,7 +612,7 @@ test("the desk is only made and only asked in the gadgets' own files, nothing th
   assert.deepEqual(using(/createJarvisDesk\(/), ["jarvis-desk.ts", "jarvis-moves.ts"]);
   assert.deepEqual(using(/desk\.ask\(/), ["jarvis-moves.ts"]);
   assert.deepEqual(using(/\.press\(gadget, /), ["press-routes.ts"]);
-  assert.equal((texts["jarvis-moves.ts"].match(/desk\.ask\(/g) ?? []).length, 3, "the runner's two asks and the answer to his question are the only ones");
+  assert.equal((texts["jarvis-moves.ts"].match(/desk\.ask\(/g) ?? []).length, 4, "the runner's two asks, the answer to his question and an example are the only ones");
   assert.match(texts["jarvis-moves.ts"], /tell: async \(answer: "yes" \| "no", question: string\) => \(await desk\.ask\(answer, undefined, pressWithinMs, question\)\)\.outcome/);
   assert.equal(/app\.(get|post|put|delete)[^\n]*\n(?:(?!\n  }\);)[\s\S])*desk\.ask\(/.test(texts["jarvis-moves.ts"]), false, "no route asks the desk");
   for (const name of ["jarvis-desk.ts", "jarvis-moves.ts"]) {
@@ -620,5 +624,6 @@ test("the desk is only made and only asked in the gadgets' own files, nothing th
   assert.match(appText, /const jarvisMoves = setUpJarvisMoves\(app, /);
   assert.deepEqual(appText.match(/[A-Za-z.]+\((?:"jarvis", )?jarvisMoves\)/g), ['gadgetSet.register("jarvis", jarvisMoves)', "tvSet.looking(jarvisMoves)"], "his runner goes to the gadgets' buttons and to the TV's Tell me more, and nowhere else");
   assert.match(appText, /const padAsks = createPadAsks\(\{[^\n]* tell: jarvisMoves\.tell, /, "and the way to answer him goes to the asks and nowhere else");
-  assert.equal((appText.match(/\bjarvisMoves\b/g) ?? []).length, 4);
+  assert.match(appText, /says: \{ tapped: \(at\) => wallWand\?\.claimTap\(at\) \?\? "no", words: \(id\) => sayable\(lookParts\.ask, id, [^\n]*, tell: jarvisMoves\.say \},/, "and an example goes to him only by the wall's buttons, in the hub's own words");
+  assert.equal((appText.match(/\bjarvisMoves\b/g) ?? []).length, 5);
 });

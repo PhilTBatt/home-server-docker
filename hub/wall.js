@@ -2898,6 +2898,7 @@ function targets() {
 }
 
 const screenName = touching ? null : newScreenId();
+const copyName = newScreenId();
 /** @type {{ word: "yes" | "no" | null, urgent: string, lit: string, places: boolean, again: AbortController, at: number }} */
 const moreTold = { word: null, urgent: "", lit: "", places: false, again: new AbortController(), at: -Infinity };
 
@@ -2922,7 +2923,7 @@ function controlPlace() {
 
 /**
  * @param {import("./wall-controls.js").Target} target
- * @returns {{ title: string, choose: string, now?: string, page?: string }}
+ * @returns {{ title: string, choose: string, now?: string, page?: string, say?: string }}
  */
 function controlWords(target) {
   if (newLook.covers()) return newLook.show.words(target);
@@ -2992,7 +2993,7 @@ const controls = createWallControls({
   putsBack: () => newLook.putsBack(),
   guest: () => state.picture?.mode === "guest",
   pageRun: () => (controlPlace().page === "music" ? musicRuns : []),
-  ask: (body) => askControls("do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ screen: screenName, press: null, ...body }) }),
+  ask: (body) => askControls("do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ screen: screenName ?? copyName, press: null, ...body }) }),
   menu: () => askControls("menu"),
   missed: tellMissed,
   changed: (what) => {
@@ -6042,6 +6043,7 @@ const newLook = createWallLook({
   failed: tellMissed,
   goes: (id, aside) => controls.goes(id, aside),
   mail: () => void newLook.show.go("inbox"),
+  says: (id) => controls.asksHim(id),
   fetch: async (address) => {
     const response = await fetch(address, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
     if (refused(response)) return { status: 401, body: null };

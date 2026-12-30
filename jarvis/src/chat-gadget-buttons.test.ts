@@ -60,7 +60,7 @@ function heard(spoken: string[]): AnswerSpeech {
   return { text: (text: string) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => {}, finish: () => false, done: () => Promise.resolve(), report: () => report };
 }
 
-function buttonChat(more: { looking?: LookingView; refuse?: true | (() => boolean); gate?: Promise<void> } = {}) {
+function buttonChat(more: { looking?: LookingView; refuse?: true | (() => boolean); gate?: Promise<void>; clock?: () => Date } = {}) {
   const asked: string[] = [];
   let follows = 0;
   const answering: AgentSession = {
@@ -90,6 +90,7 @@ function buttonChat(more: { looking?: LookingView; refuse?: true | (() => boolea
     lines: lines.items,
     session: more.looking === undefined ? quietSession() : answering,
     ...(more.looking === undefined ? {} : { looking: { gather: async () => more.looking ?? null }, followUp: { seconds: 5, gapMs: 1, ask: () => void follows++ } }),
+    ...(more.clock === undefined ? {} : { clock: more.clock }),
     write: (text) => void (output += text),
     prompt: () => void (output += "You: "),
     questionTimeoutMs: 1000,
@@ -109,9 +110,9 @@ function buttonChat(more: { looking?: LookingView; refuse?: true | (() => boolea
     levels,
     saved: () => saved,
     output: () => output,
-    async press(what: "stop-talking" | "louder" | "quieter" | "looking", at = Date.now()) {
+    async press(what: "stop-talking" | "louder" | "quieter" | "looking" | "say", at = Date.now(), words?: string) {
       const id = (++n).toString(16).padStart(16, "0");
-      news.push({ kind: "gadget button", id, what, at });
+      news.push({ kind: "gadget button", id, what, at, ...(words === undefined ? {} : { words }) });
       await settled();
       return id;
     },
@@ -218,5 +219,38 @@ test("a press that arrives while he is working out an answer waits for him, and 
   dropped = false;
   const again = await chat.press("louder");
   assert.deepEqual([chat.done.at(-1), chat.saved().answers], [`${again} done 70`, 70], "and a press he is free for is done at once");
+  await chat.end();
+});
+
+test("an example picked on Ask Jarvis is done just as if he'd heard it, one of his own phrases or a question, with no microphone opened after", { timeout: 5_000 }, async () => {
+  const chat = buttonChat({ looking: { page: null, guest: false } as unknown as LookingView, clock: () => new Date("2026-05-12T17:24:00Z") });
+  await settled();
+  const time = await chat.press("say", Date.now(), "What's the time?");
+  assert.deepEqual([chat.done, chat.asked], [[`${time} done`], []], "a phrase he knows never goes to Claude");
+  assert.match(chat.spoken.at(-1) ?? "", /18:24|6:24/);
+  const pump = await chat.press("say", Date.now(), "How does a heat pump work?");
+  assert.deepEqual([chat.done.at(-1), chat.asked.length], [`${pump} done`, 1]);
+  assert.match(chat.asked[0], /How does a heat pump work\?/);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(chat.follows(), 0);
+  const late = await chat.press("say", Date.now() - 60_000, "How does a heat pump work?");
+  assert.deepEqual([chat.done.some((line) => line.startsWith(late)), chat.asked.length], [false, 1]);
+  const none = await chat.press("say");
+  assert.deepEqual([chat.done.at(-1), chat.asked.length], [`${none} failed`, 1]);
+  await chat.end();
+
+  const dropped = buttonChat({ looking: { page: null, guest: false } as unknown as LookingView, refuse: true });
+  await settled();
+  await dropped.press("say", Date.now(), "How does a heat pump work?");
+  assert.equal(dropped.asked.length, 0, "one the hub has given up on isn't done late");
+  await dropped.end();
+});
+
+test("an example that starts guest mode starts it, as saying it would", { timeout: 5_000 }, async () => {
+  const chat = buttonChat({ looking: { page: null, guest: false } as unknown as LookingView });
+  await settled();
+  await chat.press("say", Date.now(), "Guest mode");
+  await chat.press("louder");
+  assert.match(chat.done.at(-1) ?? "", / guest$/);
   await chat.end();
 });

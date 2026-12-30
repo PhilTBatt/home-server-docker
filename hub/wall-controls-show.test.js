@@ -26,7 +26,7 @@ function wall(options = {}) {
   let menus = 0, tells = 0;
   const controls = createWallControls(/** @type {any} */ ({
     box, targets: () => on.things, place: () => on.place, now: () => now, still: () => false, locked: () => on.locked === true,
-    words: (/** @type {any} */ one) => ({ title: one.key, choose: one.kind === "more" ? "Tell me more" : "Open", ...(one.kind === "tab" && one.key === on.place.tab ? { now: "That's the one showing" } : {}), ...(on.leads?.[one.key] === undefined ? {} : { page: on.leads[one.key] }) }),
+    words: (/** @type {any} */ one) => ({ title: one.key, choose: one.kind === "more" ? "Tell me more" : "Open", ...(one.kind === "tab" && one.key === on.place.tab ? { now: "That's the one showing" } : {}), ...(on.leads?.[one.key] === undefined ? {} : { page: on.leads[one.key] }), ...(on.says?.[one.key] === undefined ? {} : { say: on.says[one.key] }) }),
     tap: (/** @type {any} */ one) => {
       tapped.push(one.key);
       return one.kind === "spot" ? on.opens : null;
@@ -880,6 +880,26 @@ test("a click in the drawing chooses the spot under it as the highlight's A does
   it.controls.click({ x: 950, y: 320 });
   await it.settle();
   assert.match(it.strip(), /^That page is private while guests are here/);
+});
+
+test("an example is asked of him with the press that chose it, a click sends none, and what the hub says to a no is shown", async () => {
+  const one = wall({ says: { tile: "the-time" } });
+  await one.press("up");
+  const chosen = one.press("choose");
+  assert.match(one.strip(), /^Asking him/);
+  await chosen;
+  assert.deepEqual([one.asked, one.tapped], [[{ press: 2, say: "the-time" }], []]);
+  const it = placed();
+  it.on.says = { one: "the-time" };
+  it.controls.click({ x: 750, y: 320 });
+  await it.settle();
+  it.controls.asksHim("the-date");
+  await it.settle();
+  assert.deepEqual([it.asked, it.tapped], [[{ press: null, say: "the-time" }, { press: null, say: "the-date", tap: true }], []]);
+  it.on.ask = { status: 409, body: { error: "Jarvis is muted" } };
+  it.controls.click({ x: 750, y: 320 });
+  await it.settle();
+  assert.match(it.strip(), /^Jarvis is muted/);
 });
 
 test("where two spots overlap a click takes the one whose middle is nearer", () => {

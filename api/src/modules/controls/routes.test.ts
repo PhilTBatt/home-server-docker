@@ -11,6 +11,9 @@ test("what a screen may ask for is exactly one thing, with who asks and the pres
   assert.deepEqual(readDo({ ...from, run: "lights-on" }), { ...from, kind: "run", run: "lights-on" });
   assert.deepEqual(readDo({ ...from, run: "timer", with: 5 }), { ...from, kind: "run", run: "timer", with: 5 });
   assert.deepEqual(readDo({ ...from, run: "scene", with: "film" }), { ...from, kind: "run", run: "scene", with: "film" });
+  assert.deepEqual(readDo({ ...from, say: "film-lights" }), { ...from, kind: "say", say: "film-lights" });
+  assert.deepEqual(readDo({ ...from, press: null, say: "film-lights", tap: true }), { screen: "tvscreen01", press: null, kind: "say", say: "film-lights", tap: true });
+  for (const bad of [{ press: 4, tap: true }, { press: null, tap: false }]) assert.equal(readDo({ ...from, say: "film-lights", ...bad }), null);
   for (const on of [true, false]) assert.deepEqual(readDo({ ...from, star: "server", on }), { ...from, kind: "star", star: "server", on });
 });
 
@@ -21,6 +24,8 @@ test("anything else is refused whole: two things at once, half of one, a name or
   for (const open of ["", "Server", "../x", "server?tab=x", "x".repeat(21), 4, null, ["server"]]) assert.equal(readDo({ ...from, open }), null, String(open));
   for (const yes of [false, 1, "true", null]) for (const what of ["back", "home"]) assert.equal(readDo({ ...from, [what]: yes }), null, `${what} ${yes}`);
   for (const run of ["", "Timer", "timer 5", "x".repeat(33), 4, null]) assert.equal(readDo({ ...from, run }), null, String(run));
+  for (const say of ["", "Film lights, please", "film_lights", "x".repeat(33), 4, null, ["film-lights"]]) assert.equal(readDo({ ...from, say }), null, String(say));
+  assert.equal(readDo({ ...from, say: "film-lights", with: "now" }), null);
   for (const amount of [null, {}, [], true, 1.5, "x".repeat(65)]) assert.equal(readDo({ ...from, run: "timer", with: amount }), null, JSON.stringify(amount));
   for (const star of [{ star: "server" }, { on: true }, { star: "server", on: 1 }, { star: "Server", on: true }, { star: 4, on: true }]) assert.equal(readDo({ ...from, ...star }), null, JSON.stringify(star));
 });

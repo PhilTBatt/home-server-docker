@@ -30,7 +30,7 @@ import { listedNow, mostOpened, placeIdOf } from "./modules/look/listed.js";
 import { setUpPageFavourites } from "./modules/wall/favourite-routes.js";
 import { starredMap, type PageFavourites } from "./modules/wall/favourites.js";
 import { createLook, type HomeReader } from "./modules/look/look.js";
-import { hisNeeds } from "./modules/look/pages/ask.js";
+import { hisNeeds, sayable } from "./modules/look/pages/ask.js";
 import { drivePageId } from "./modules/look/pages/drive.js";
 import { benchBody } from "./modules/look/pages/bench.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
@@ -1311,6 +1311,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       return done;
     },
     asks: padAsks,
+    says: { tapped: (at) => wallWand?.claimTap(at) ?? "no", words: (id) => sayable(lookParts.ask, id, new Date(options.wallNow?.() ?? Date.now()), guestNow()), tell: jarvisMoves.say },
     menu: {
       pages: async (guest) => (options.config.wall.look === "new" ? lookListed(guest).groups : [{ name: "Home", tone: "next" as const, pages: [{ id: "home", title: "Home" }] }, ...pageFavourites.menu().folders.map((folder) => ({ name: folder.title, tone: "civic" as const, pages: folder.pages }))]),
       favourites: () => pageFavourites.menu().favourites,
@@ -1388,7 +1389,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(pinRoutes, { prefix: "/wall/pin", binned: binnedPage, pins: wallPins, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails });
   app.register(builtRoutes, { prefix: "/wall/built", features: options.config.features, built: builtStore, desk, shelf: builtShelf, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), binned: binnedPage });
   app.register(mapMarksRoutes, { prefix: "/wall/map/marks", features: options.config.features, marks: mapMarks, desk, own: locationReader === undefined ? undefined : () => locationReader.spots(), hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id), guest: guestNow, books: trainLines.books, binned: binnedPage });
-  app.register(wand, { binned: binnedPage, locked: () => lockdownStore?.locked() === true, on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, hands: features.wall && options.config.wall.wand && options.config.wall.hands === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: wallWand ?? options.wand, wall: gadgetSet.wallNow, menu: options.config.wall.look === "new" });
+  app.register(wand, { binned: binnedPage, locked: () => lockdownStore?.locked() === true, on: features.wall && options.config.wall.wand, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, hands: features.wall && options.config.wall.wand && options.config.wall.hands === true, desk, privatePages: options.config.wall.privatePages, mode: wallMode, pageDetails, wand: wallWand ?? options.wand, now: options.wallNow, wall: gadgetSet.wallNow, menu: options.config.wall.look === "new" });
   app.register(wallVoice, { prefix: "/wall/voice", on: features.wall && options.config.wall.voice === true, mode: wallMode, voice: options.wallVoice });
   app.register(loudness, { on: features.wall && options.config.wall.music && options.config.wall.musicBars === true, desk, store: options.loudness });
   const spendStore = options.config.spend.on ? (options.spend ?? createSpend({ file: options.spendFile, log: (facts, line) => app.log.warn({ spend: facts }, line) })) : undefined;

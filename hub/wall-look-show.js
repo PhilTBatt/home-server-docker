@@ -27,7 +27,7 @@ import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep
  *   now: () => number, frame: (run: () => void) => number, cancel: (id: number) => void,
  *   makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean,
  *   picked: (page: string, tab: string) => void, again: () => void, fonts?: () => Promise<unknown>, opens?: (id: string) => void, failed?: (page: string, how: "not drawn" | "not read") => void,
- *   places?: boolean, goes?: (id: string, aside: boolean) => void, mail?: () => void,
+ *   places?: boolean, goes?: (id: string, aside: boolean) => void, mail?: () => void, says?: (id: string) => void,
  *   later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void,
  * }} ShowParts
  */
@@ -452,7 +452,7 @@ export function createLookShow(parts) {
       }
       return list;
     },
-    /** @param {{ kind: string, key: string }} target @returns {{ title: string, choose: string, now?: string, page?: string }} */
+    /** @param {{ kind: string, key: string }} target @returns {{ title: string, choose: string, now?: string, page?: string, say?: string }} */
     words(target) {
       const nothing = { title: up?.page.title ?? "", choose: "Choose" };
       if (up === null) return nothing;
@@ -473,6 +473,7 @@ export function createLookShow(parts) {
       }
       if (spot === undefined) return nothing;
       if (spot.open !== undefined) return { title: up.page.title, choose: "Open", page: spot.open };
+      if (spot.say !== undefined) return { title: spot.say.words, choose: "Ask him", say: spot.say.id };
       const picked = spot.pick === undefined ? undefined : up.tab.body?.draw?.picks?.[spot.pick];
       return { title: picked?.kick || picked?.big || up.page.title, choose: spot.pick !== undefined && open.pick === spot.pick ? "Put it back" : "Look closer" };
     },
@@ -526,6 +527,10 @@ export function createLookShow(parts) {
       if (target.kind === "mail") return openMail(), true;
       const spot = target.kind === "spot" ? (stage?.spots() ?? []).find((one) => one.key === target.key) : undefined;
       if (spot === undefined) return false;
+      if (spot.say !== undefined) {
+        parts.says?.(spot.say.id);
+        return true;
+      }
       if (spot.open !== undefined) {
         if (placed !== null && parts.opens === undefined) go(spot.open);
         else parts.opens?.(spot.open);

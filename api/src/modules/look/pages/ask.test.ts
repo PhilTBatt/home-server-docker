@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Phrase, PhrasesView } from "../../phrases/phrases.js";
 import { askLines, filled, lightToSay, linesFor, mostTiles, type AskCan, type HubNeed } from "../asks.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { askLook, quietWords, soonWords, type AskDraw, type AskParts } from "./ask.js";
+import { askLook, quietWords, sayable, soonWords, type AskDraw, type AskParts } from "./ask.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
@@ -45,6 +45,23 @@ test("with everything on there are four tabs of six, with his own names in them,
   assert.deepEqual(body(page, "ask").rows, [["Pages", "13"], ["You open most", "The server"], ["Guests see", "7 of them"]]);
   assert.deepEqual(body(page, "doit").rows, [["Always asks first", "restarts"], ["Never does", "buying"], ["Stop him", "“never mind”"]]);
   assert.deepEqual(body(page, "makeme").rows, [["Waiting for you", "1"], ["Kept", "2"], ["To keep it", "“keep this page”"]]);
+});
+
+test("a line that's his to do carries its own name, a picture that opens a page has none, and so do the words at the top", async () => {
+  const page = await read(parts());
+  assert.deepEqual(draw(page, "ask").tiles.map((tile) => tile.ask), [null, null, null, null, null, null]);
+  assert.deepEqual(draw(page, "doit").tiles.map((tile) => tile.ask), ["film-lights", "quiet-music", "remind-me", "pause-print", "restart-app", "wall-on-tv"]);
+  assert.deepEqual((["ask", "doit", "findout", "makeme"] as const).map((tab) => draw(page, tab).top), [null, "light-down", "heat-pump", "garden-page"]);
+});
+
+test("what he's asked is worked out from the line's name when it's picked: his own names in it, plain apostrophes, and nothing for one that isn't offered now", async () => {
+  const says = (id: string, given = parts(), guest = false) => sayable(given, id, now, guest);
+  assert.deepEqual(await Promise.all(["restart-app", "light-down", "hows-the-print", "my-train"].map((id) => says(id))), ["Restart Jellyfin", "Turn the desk lamp down", "How's the print?", "When's my train?"]);
+  for (const id of ["no-such-line", "constructor", "weather"]) assert.equal(await says(id), null, id);
+  assert.equal(await says("film-lights", parts({ hub: async () => new Set() })), null, "the lights went");
+  assert.deepEqual(await Promise.all(["restart-app", "remind-me", "last-backup", "film-lights", "light-down", "the-time"].map((id) => says(id, parts(), true))), [null, null, null, "Film lights, please", "Turn the lights down", "What's the time?"], "a guest's list is only what works for a guest");
+  assert.equal(await says("the-time"), null, "and theirs isn't his");
+  for (const given of [parts({}, null), parts({ phrases: () => told(ids, true) }), parts({ phrases: undefined }), parts({ running: () => false })]) assert.equal(await says("film-lights", given), null, "he isn't there to ask");
 });
 
 test("a phrase of his own that needs something the hub has off isn't offered, however sure he is of it", async () => {
