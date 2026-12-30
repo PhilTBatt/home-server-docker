@@ -251,7 +251,7 @@ export function createStage(context, parts, firstStep = 0) {
     }
     waited = from === null ? Math.max(0, gapNow() - Math.max(restGap, cost * 3, busy + frameMs)) : 0;
     if (owed) wake();
-    else if (moving()) rest(drawnAt + gapNow() - parts.now() - frameMs);
+    else if (moving()) rest(drawnAt + gapNow() - parts.now() - (changing ? frameMs : frameMs / 2));
   };
 
   /** @param {number} ms */
