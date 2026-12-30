@@ -1,0 +1,238 @@
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/chakra-petch-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("fonts/sora-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("fonts/sora-latin-600-normal.woff2") format("woff2");
+}
+
+:root {
+  --ground: #090a12;
+  --panel: rgba(18, 21, 32, 0.86);
+  --raised: #171b29;
+  --line: rgba(201, 211, 230, 0.2);
+  --hair: rgba(201, 211, 230, 0.11);
+  --text: #f6f4f0;
+  --muted: #b3bbcb;
+  --on-tone: #171208;
+  --bad: #ff6a55;
+  --tone: #b8afa2;
+  --accent: var(--tone);
+  --chosen: color-mix(in srgb, var(--tone) 14%, #12151f);
+  --chosen-line: color-mix(in srgb, var(--tone) 55%, transparent);
+  --heading: "Chakra Petch", "Arial Narrow", sans-serif;
+  --body: "Sora", system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--ground);
+  background-image: radial-gradient(64% 26% at 84% 12%, color-mix(in srgb, var(--tone) 13%, transparent), transparent), radial-gradient(70% 34% at 88% 16%, rgba(51, 40, 122, 0.42), transparent), radial-gradient(80% 34% at 100% 88%, rgba(15, 85, 96, 0.36), transparent);
+  background-attachment: fixed;
+}
+
+.switches-page {
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.page-top h1 {
+  font-size: 1.75rem;
+  line-height: 1.05;
+}
+
+.page-back {
+  color: var(--tone);
+}
+
+.switches-page .card {
+  gap: 6px;
+  margin-top: 9px;
+  border-color: var(--line);
+}
+
+.switches-page .card-label {
+  color: var(--text);
+  font: 600 1.05rem/1.25 var(--heading);
+}
+
+.switches-page .sign-in-link {
+  margin: 8px 0 2px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.switches-search {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.switches-search input {
+  margin-bottom: 0;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.switches-page input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.switches-only {
+  gap: 2px;
+  margin-top: 9px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.switches-only button {
+  position: relative;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 0.95rem/1 var(--heading);
+}
+
+.switches-only button[aria-pressed="true"] {
+  outline: none;
+  background: rgba(201, 211, 230, 0.13);
+  color: var(--text);
+}
+
+.switches-only button[aria-pressed="true"]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.switches-only button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tone);
+}
+
+.switches-group,
+.switches-row,
+.settings-row,
+.voice-word-form {
+  border-color: var(--hair);
+}
+
+.switches-group summary::before {
+  border-color: var(--muted);
+}
+
+.switches-group-name,
+.settings-name {
+  font: 600 1rem/1.3 var(--heading);
+}
+
+.switches-page summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.switches-key {
+  opacity: 1;
+}
+
+.switches-value {
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  opacity: 1;
+}
+
+.switches-row.is-on .switches-value {
+  border-color: var(--chosen-line);
+  color: var(--tone);
+}
+
+.settings-value {
+  color: var(--muted);
+  font-size: 0.92rem;
+  opacity: 1;
+}
+
+.settings-row.is-set .settings-value {
+  color: var(--text);
+}
+
+.switches-row.is-waiting {
+  padding-left: 6px;
+  border-left: 2px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, transparent);
+}
+
+.switches-mark {
+  color: var(--tone);
+  font-size: 0.85rem;
+}
+
+.switches-warning {
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--warm);
+  color: var(--text);
+}
+
+.switches-flip-status,
+.switches-bar {
+  border-radius: 14px;
+  background: #10131e;
+}
+
+.switches-flip-status {
+  top: calc(8px + env(safe-area-inset-top, 0px));
+}
+
+.switches-bar {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 calc(14px + env(safe-area-inset-bottom, 0px)) 0 var(--ground);
+}
+
+#switches-apply,
+#switches-ask-yes {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--on-tone);
+  font-weight: 600;
+}
+
+.switches-ask {
+  background: #10131e;
+}
