@@ -24,8 +24,21 @@ test("the card's controls are 44px targets, the card starts hidden, and its clas
   assert.doesNotMatch(card, /style=/);
   assert.match(style, /\.daymap-play \{[^}]*min-height: 44px;/);
   assert.match(style, /\.daymap-scrub \{[^}]*min-height: 44px;/);
-  const classes = [...card.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name !== "card" && name !== "card-label" && name !== "small" && name !== "pick");
+  const classes = [...card.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name !== "card" && name !== "card-label" && name !== "small" && name !== "pick" && name !== "unseen" && name !== "round");
   for (const name of classes) assert.match(name, /^daymap-/, name);
+});
+
+test("the map's speeds and their small print stay behind one button, and it says whether they're showing", async () => {
+  const page = await openPage({ features: { dayMap: true }, replies: pageReplies() });
+  await page.open("day");
+  assert.deepEqual([page.shown("daymap-speeds"), page.byId("daymap-replay").getAttribute("aria-expanded")], [false, "false"]);
+  await page.click("daymap-replay");
+  assert.deepEqual([page.shown("daymap-speeds"), page.byId("daymap-replay").getAttribute("aria-expanded")], [true, "true"]);
+  await page.click(page.page.querySelector('[data-play="8"]'));
+  await page.pass(61_000, 1_000);
+  assert.equal(page.shown("daymap-speeds"), true, "a refresh leaves them as he left them");
+  await page.click("daymap-replay");
+  assert.equal(page.shown("daymap-speeds"), false);
 });
 
 test("a name already written close by is left out on the phone's map, and one far off or with another name isn't", () => {

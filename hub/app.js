@@ -20,7 +20,7 @@ import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
 import { createEmailPage } from "./email-page.js";
 import { emailLinkIn, hiddenWords } from "./email-view.js";
-import { todayFirst, todayRows, todayWords } from "./today.js";
+import { countWords, latestWords, todayFirst, todayRows, todayWords } from "./today.js";
 import { backupLook, backupUnread, drawBackupIcon } from "./backup-card.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
@@ -3676,6 +3676,16 @@ async function loadCommute() {
   byId("commute-note").textContent = `${page.journeys.length > 5 ? `The list is the last 5 of ${page.journeys.length} journeys. ` : ""}${view.reliable} ${view.note}`;
 }
 
+/**
+ * @param {{ name: string, now: string }[]} rows
+ * @param {number} [count]
+ */
+function foldPlayed(rows, count = rows.length) {
+  byId("playtime-fold").hidden = rows.length === 0;
+  byId("playtime-count").textContent = rows.length === 0 ? "" : count === 1 ? "1 game" : `${count} games`;
+  byId("playtime-most").textContent = rows.length === 0 ? "" : `${rows[0].name}, ${rows[0].now}`;
+}
+
 async function loadPlayTime() {
   if (knownFeatures?.playTime !== true) return;
   /** @type {Response} */
@@ -3695,6 +3705,7 @@ async function loadPlayTime() {
     playTimeCard.hidden = false;
     for (const id of ["playtime-total", "playtime-last"]) byId(id).textContent = "";
     byId("playtime-list").replaceChildren();
+    foldPlayed([]);
     byId("playtime-note").textContent = hiddenWords.guest;
     tileRead("playtime-card", null);
     return true;
@@ -3733,7 +3744,8 @@ async function loadPlayTime() {
     }),
     ...(view.more === "" ? [] : [listItem(view.more)]),
   );
-  byId("playtime-note").textContent = view.check;
+  foldPlayed(view.rows, page.week.games.length);
+  byId("playtime-note").textContent = [view.empty ? "Nothing played this week or last." : "", view.check].filter((part) => part !== "").join(" ");
 }
 
 async function loadCalendar() {
@@ -4043,17 +4055,34 @@ function drawToday() {
   }));
 }
 
+/**
+ * @param {string} count
+ * @param {string} latest
+ * @param {string} earlier
+ * @param {boolean} [guest]
+ */
+function foldToday(count, latest, earlier, guest = false) {
+  byId("today-fold").hidden = latest === "";
+  todayStatus.hidden = latest !== "" && !guest;
+  byId("today-count").textContent = count;
+  byId("today-latest").textContent = latest;
+  byId("today-earlier").textContent = earlier;
+  byId("today-earlier").hidden = earlier === "";
+}
+
 async function loadToday() {
   const got = await fetchReply("/api/events/today?most=20", "Couldn't load today");
   const view = "text" in got ? null : todayRows(got.reply, (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }));
   if (view === null) {
     todayStatus.textContent = "text" in got ? got.text : "Couldn't read the API's reply.";
     todayView = null;
+    foldToday("", "", "");
     todayList.replaceChildren();
     todaySeeAll.shown([]);
     return false;
   }
   todayStatus.textContent = todayWords(view);
+  foldToday(countWords(view), latestWords(view), view.earlier === 0 ? "" : `The last ${view.rows.length} of them.`, view.guest === true);
   todayView = view;
   drawToday();
   tileRead("today-card", "text" in got ? null : got.reply);

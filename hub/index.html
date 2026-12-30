@@ -927,9 +927,24 @@
         <div id="segments-day" class="segments" role="group" aria-label="Your day" hidden></div>
         <div id="view-day-map" class="stack view" hidden>
           <section id="daymap-card" class="card" aria-labelledby="daymap-heading" hidden>
-            <h2 id="daymap-heading" class="card-label">Your day</h2>
-            <button type="button" id="daymap-day" class="pick" aria-haspopup="dialog">Today</button>
-            <p id="daymap-stats" class="daymap-stats"></p>
+            <h2 id="daymap-heading" class="unseen">Your day</h2>
+            <div class="daymap-top">
+              <button type="button" id="daymap-day" class="pick" aria-haspopup="dialog">Today</button>
+              <div class="daymap-said">
+                <p id="daymap-doing" class="daymap-doing" aria-live="polite"></p>
+                <p id="daymap-stats" class="daymap-stats"></p>
+              </div>
+              <button type="button" id="daymap-replay" class="round daymap-replay" aria-label="Play it back" aria-expanded="false" aria-controls="daymap-speeds"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5Z"></path></svg></button>
+            </div>
+            <div id="daymap-speeds" class="daymap-speeds" hidden>
+              <div class="daymap-controls" role="group" aria-label="Play the day">
+                <button type="button" class="daymap-play" data-play="rewind">Rewind</button>
+                <button type="button" class="daymap-play" data-play="1">1&times;</button>
+                <button type="button" class="daymap-play" data-play="8">8&times;</button>
+                <button type="button" class="daymap-play" data-play="60">60&times;</button>
+              </div>
+              <p id="daymap-note" class="small">1&times; is live, 8&times; takes 3 hours, 60&times; takes 24 minutes. Kept on the server; nothing while guests are here.</p>
+            </div>
             <svg id="daymap-map" class="daymap-map" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
               <g id="daymap-ghost" class="daymap-ghost"></g>
               <g id="daymap-walk" class="daymap-walk"></g>
@@ -938,28 +953,26 @@
               <g id="daymap-stops"></g>
               <g id="daymap-dot" class="daymap-dot"><circle class="daymap-dot-core" r="12"></circle></g>
             </svg>
-            <p id="daymap-doing" class="daymap-doing" aria-live="polite"></p>
-            <div id="daymap-where" class="daymap-row"></div>
-            <div id="daymap-did" class="daymap-row daymap-row-doing"></div>
-            <input id="daymap-scrub" class="daymap-scrub" type="range" min="0" max="1440" step="1" value="0" aria-label="Scrub through the day">
-            <div id="daymap-hours" class="daymap-hours" aria-hidden="true"></div>
-            <div class="daymap-controls" role="group" aria-label="Play the day">
-              <button type="button" class="daymap-play" data-play="rewind">Rewind</button>
-              <button type="button" class="daymap-play" data-play="1">1&times;</button>
-              <button type="button" class="daymap-play" data-play="8">8&times;</button>
-              <button type="button" class="daymap-play" data-play="60">60&times;</button>
+            <div class="daymap-strip">
+              <div id="daymap-where" class="daymap-row"></div>
+              <div id="daymap-did" class="daymap-row daymap-row-doing"></div>
+              <input id="daymap-scrub" class="daymap-scrub" type="range" min="0" max="1440" step="1" value="0" aria-label="Scrub through the day">
             </div>
-            <p id="daymap-note" class="small">1&times; is live. 8&times; plays the whole day in 3 hours, 60&times; in 24 minutes. Kept on the server; nothing while guests are here.</p>
+            <div id="daymap-hours" class="daymap-hours" aria-hidden="true"></div>
           </section>
         </div>
         <div id="view-day-timeline" class="stack view" hidden>
           <section id="today-card" class="stack" aria-labelledby="today-heading" hidden>
             <h2 id="today-heading" class="unseen">Today</h2>
             <p id="today-status" class="small" aria-live="polite">Loading...</p>
-            <div class="rows">
-              <ul id="today-list" class="rows-in"></ul>
-              <button id="today-all" class="see-all" type="button" hidden></button>
-            </div>
+            <details id="today-fold" class="fold" hidden>
+              <summary><span class="fold-words"><span id="today-count" class="fold-name"></span><span id="today-latest" class="fold-sub"></span></span></summary>
+              <div>
+                <ul id="today-list" class="rows-in"></ul>
+                <button id="today-all" class="see-all" type="button" hidden></button>
+                <p id="today-earlier" class="small" hidden></p>
+              </div>
+            </details>
           </section>
         </div>
         <div id="view-day-play" class="stack view" hidden>
@@ -967,7 +980,10 @@
             <h2 id="playtime-heading" class="card-label">Play time this week</h2>
             <p id="playtime-total" class="big-time">-</p>
             <p id="playtime-last" class="small"></p>
-            <ul id="playtime-list" class="playtime-list"></ul>
+            <details id="playtime-fold" class="fold" hidden>
+              <summary><span class="fold-words"><span id="playtime-count" class="fold-name"></span><span id="playtime-most" class="fold-sub"></span></span></summary>
+              <ul id="playtime-list" class="playtime-list"></ul>
+            </details>
             <p id="playtime-note" class="small"></p>
           </section>
         </div>

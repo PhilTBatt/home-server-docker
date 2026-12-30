@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied, silent } from "./page-rig.js";
@@ -71,6 +72,36 @@ test("play time says how many more games there were than it has room for", async
   const page = await openPage({ features: { playTime: true }, replies: { ...pageReplies(), "/api/playtime": { ...played, week: { ...played.week, games: Array.from({ length: 11 }, (_, at) => ({ ...played.week.games[0], id: String(at), name: `Game ${at}` })) } } } });
   await page.open("day");
   assert.match(page.text("playtime-list"), /Game 7.*and 3 more$/);
+});
+
+test("the games and the timeline are dropdowns that say how many and the newest, shut at first, left as he left them, and gone with nothing in them", async () => {
+  const events = Array.from({ length: 20 }, (_, at) => ({ at: new Date(Date.parse("2026-12-14T02:00:00Z") + at * 900_000).toISOString(), title: `Thing ${at}`, kind: "mode.switched", seq: at }));
+  const page = await openPage({ features: { events: true, playTime: true }, replies: { ...pageReplies(), "/api/events/today": { events, more: 5 } } });
+  await page.open("day/timeline");
+  const fold = page.byId("today-fold");
+  assert.deepEqual([page.shown("today-fold"), fold.open === true, page.text("today-count"), page.text("today-latest"), page.shown("today-status"), page.text("today-earlier")], [true, false, "25 things so far today", "06:45 Thing 19", false, "The last 20 of them."]);
+  fold.open = true;
+  page.replies["/api/events/today"] = { events: [...events, { ...events[19], title: "Newest" }], more: 5 };
+  await page.pass(31_000);
+  assert.deepEqual([page.byId("today-fold") === fold, fold.open, page.text("today-latest"), page.byId("today-list").children[0].textContent], [true, true, "06:45 Newest", "06:45Newest"]);
+  page.replies["/api/events/today"] = { events: events.slice(0, 1), more: 0, guest: true };
+  await page.pass(31_000);
+  assert.deepEqual([page.text("today-count"), page.shown("today-status"), page.text("today-status")], ["1 thing so far today", true, "1 thing so far today. The rest is hidden while guests are here."]);
+  page.replies["/api/events/today"] = { events: [], more: 0 };
+  await page.pass(31_000);
+  assert.deepEqual([page.shown("today-fold"), page.shown("today-status"), page.text("today-status")], [false, true, "Nothing yet today."]);
+  await page.open("day/play");
+  assert.deepEqual([page.shown("playtime-fold"), page.byId("playtime-fold").open === true, page.text("playtime-count"), page.text("playtime-most")], [true, false, "4 games", "Test Racer, 1 h 45"]);
+  const played = pageReplies()["/api/playtime"];
+  page.replies["/api/playtime"] = { ...played, week: { ...played.week, minutes: 0, games: [] }, check: [] };
+  await page.pass(31_000);
+  assert.deepEqual([page.shown("playtime-fold"), page.text("playtime-note")], [false, "Nothing played this week or last."]);
+});
+
+test("Your day's tiles are in even rows, four of them two by two", () => {
+  const css = readFileSync(new URL("./app-look.css", import.meta.url), "utf8");
+  assert.match(css, /#page-day > \.pic-tiles \{\n {4}grid-template-columns: repeat\(6, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.pic-tile:first-child:nth-last-child\(4\) ~ \.pic-tile,\n[^{}]*\{\n {4}grid-column: span 3;/);
 });
 
 test("the timeline shows the last few and See all, says how many there have been, and leaves nothing old when it can't ask", async () => {

@@ -43,7 +43,25 @@ export function todayRows(reply, timeOf) {
 export function todayWords(view) {
   const count = view.rows.length + view.earlier;
   if (count === 0) return view.guest ? hiddenWords.guest : "Nothing yet today.";
-  return `${count} ${count === 1 ? "thing" : "things"} so far today${view.earlier > 0 ? `, the last ${view.rows.length} here` : ""}.${view.guest ? " The rest is hidden while guests are here." : ""}`;
+  return `${countWords(view)}${view.earlier > 0 ? `, the last ${view.rows.length} here` : ""}.${view.guest ? " The rest is hidden while guests are here." : ""}`;
+}
+
+/**
+ * @param {TodayView} view
+ * @returns {string}
+ */
+export function countWords(view) {
+  const count = view.rows.length + view.earlier;
+  return `${count} ${count === 1 ? "thing" : "things"} so far today`;
+}
+
+/**
+ * @param {TodayView} view
+ * @returns {string}
+ */
+export function latestWords(view) {
+  const last = view.rows[0];
+  return last === undefined ? "" : `${last.time} ${last.title}`;
 }
 
 /** @type {Record<string, import("./tile-pictures.js").Ink>} */

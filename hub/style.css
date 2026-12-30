@@ -4580,10 +4580,26 @@ dialog::backdrop {
   display: none;
 }
 
+.daymap-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.daymap-said {
+  flex: 1;
+  min-width: 0;
+}
+
+.daymap-top > .pick {
+  flex: none;
+  min-height: 44px;
+}
+
 .daymap-controls {
   display: flex;
   gap: 8px;
-  margin: 8px 0;
 }
 
 .daymap-play {
@@ -4604,9 +4620,32 @@ dialog::backdrop {
 }
 
 .daymap-stats {
-  margin: 4px 0;
+  min-width: 0;
+  margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.daymap-replay {
+  flex: none;
+  color: var(--muted);
+}
+
+.daymap-replay[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.daymap-speeds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.daymap-speeds[hidden] {
+  display: none;
 }
 
 .daymap-map {
@@ -4691,21 +4730,36 @@ dialog::backdrop {
 }
 
 .daymap-doing {
-  margin: 8px 0 4px;
+  margin: 0;
   color: var(--accent);
   font-family: var(--heading);
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+.daymap-strip {
+  position: relative;
+  min-height: 44px;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
 }
 
 .daymap-row {
   position: relative;
   height: 18px;
-  margin: 4px 0;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
 }
 
 .daymap-row-doing {
   height: 12px;
+}
+
+.daymap-row-doing:empty {
+  display: none;
 }
 
 .daymap-band {
@@ -4739,10 +4793,38 @@ dialog::backdrop {
 }
 
 .daymap-scrub {
-  width: 100%;
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: calc(100% + 4px);
+  height: 100%;
   min-height: 44px;
-  margin: 4px 0 0;
-  accent-color: var(--accent);
+  margin: 0;
+  padding: 0;
+  border: none;
+  appearance: none;
+  background: transparent;
+}
+
+.daymap-scrub::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.daymap-scrub::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #03060a;
+}
+
+.daymap-scrub::-moz-range-thumb {
+  width: 4px;
+  height: 100%;
+  border: none;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .daymap-hours {
@@ -4767,10 +4849,10 @@ dialog::backdrop {
 }
 
 .daymap-guest .daymap-map,
-.daymap-guest .daymap-row,
-.daymap-guest .daymap-scrub,
+.daymap-guest .daymap-strip,
+.daymap-guest .daymap-speeds,
 .daymap-guest .daymap-hours,
-.daymap-guest .daymap-controls {
+.daymap-guest .daymap-replay {
   display: none;
 }
 
