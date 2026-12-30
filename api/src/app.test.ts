@@ -1614,15 +1614,15 @@ test("a real Beszel read logs only counts and the state, never a name, the email
   for (const hidden of ["secret-box", "secret-container", "hub@example.org", password, token]) assert.ok(!all.includes(hidden), hidden);
 });
 
-test("without Kuma's status page and with SECURITY_UPDATES off, GET /monitors and GET /updates are 404s saying what they need", async () => {
+test("without Kuma's status page or an update count to read, GET /monitors and GET /updates are 404s saying they're switched off", async () => {
   const app = await buildRealApp({ logger: false, config });
   const monitors = await app.inject({ method: "GET", url: "/monitors", headers: goodHeader });
   assert.deepEqual([monitors.statusCode, monitors.json()], [404, { error: "Kuma's monitors are switched off: they need KUMA_STATUS_PAGE in api/.env" }]);
   const updates = await app.inject({ method: "GET", url: "/updates", headers: goodHeader });
-  assert.deepEqual([updates.statusCode, updates.json()], [404, { error: "The update count is switched off: set SECURITY_UPDATES to on in api/.env" }]);
+  assert.deepEqual([updates.statusCode, updates.json()], [404, { error: "The update count is switched off" }]);
 });
 
-test("with Kuma's status page named and SECURITY_UPDATES on, the hub's token reads GET /monitors and GET /updates and the wall's token can't", async () => {
+test("with Kuma's status page named and updates counted, the hub's token reads GET /monitors and GET /updates and the wall's token can't", async () => {
   const asked = { kuma: 0, updates: 0 };
   const monitorsShown = { source: { state: "ok" as const, why: null }, title: null, monitors: [], up: 0, down: 0, pending: 0, maintenance: 0, unknown: 0, incident: null, dropped: 0 };
   const updatesShown = { source: { state: "ok" as const, why: null }, checkedAt: "2026-11-28T12:00:00.000Z", total: 3, security: 1, reboot: false, stale: false };

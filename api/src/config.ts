@@ -712,7 +712,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const kumaPage = kumaThere ? kumaSlug(read("KUMA_STATUS_PAGE", false)) : null;
   if (kumaThere) leftOff.push(...(kumaUrl === null ? ["KUMA_URL"] : []), ...(kumaPage === null ? ["KUMA_STATUS_PAGE"] : []));
   const kuma: KumaSettings = kumaUrl !== null && kumaPage !== null ? { on: true, url: kumaUrl, slug: kumaPage } : { on: false, url: defaultKumaUrl, slug: "" };
-  const updates = { on: readChoice("SECURITY_UPDATES", ["off", "on"] as const, false) === "on" };
+  const updates = { on: true };
   const drill = { on: readChoice("BACKUP_DRILL", ["off", "on"] as const, false) === "on" };
   const forecastOn = forecastNeeds.some((name) => there(env, name));
   const forecastSource = forecastOn ? readChoice("FORECAST_SOURCE", forecastSourceChoices, false) : "openmeteo";

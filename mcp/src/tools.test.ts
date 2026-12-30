@@ -914,7 +914,7 @@ test("get_updates asks GET /updates, returns it as text, and says it's counted h
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_updates");
-  for (const words of [/home-hub-updates\.timer/, /every hour/, /without installing anything/, /checkedAt/, /total/, /security/, /reboot/, /more than 3 hours old/, /up to an hour old/, /kept for 30 seconds/, /only reads/, /never installs anything/, /SECURITY_UPDATES, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/home-hub-updates\.timer/, /every hour/, /without installing anything/, /checkedAt/, /total/, /security/, /reboot/, /more than 3 hours old/, /up to an hour old/, /kept for 30 seconds/, /only reads/, /never installs anything/, /off until the timer has run once/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_updates", {});
   assert.deepEqual(fake.calls, ["GET /updates"]);
