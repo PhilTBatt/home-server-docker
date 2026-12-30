@@ -1,5 +1,6 @@
 // @ts-check
 import { icon } from "./icons.js";
+import { londonWhen } from "./london.js";
 
 /**
  * @typedef {{ lastRun: { time: string, problem: string | null } | null, lastSuccess: string | null, expected?: { staleDays: number, missing: boolean } }} BackupState
@@ -24,13 +25,13 @@ export const backupUnread = { words: "", ring: "unknown", old: false, at: null, 
  */
 export function backupLook(backup, now) {
   const run = backup.lastRun;
-  if (run === null) return backup.expected?.missing === true ? { words: "No backup has run yet, and one should have.", ring: "problem", old: true, at: null, ...wrong } : { words: "Never run.", ring: "off", old: false, at: null, ...quiet };
+  if (run === null) return backup.expected?.missing === true ? { words: "No backup has run yet, and one should have.", ring: "problem", old: true, at: null, ...wrong } : { words: "Never run", ring: "off", old: false, at: null, icon: "clock", tone: "yellow" };
   const at = Date.parse(run.time);
   if (Number.isNaN(at)) return { ...backupUnread, words: "Couldn't read when the last backup ran." };
-  const ran = new Date(at).toLocaleString();
+  const ran = londonWhen(at, now);
   const when = dayKey.format(at) === dayKey.format(now) ? clock.format(at) : dayName.format(at);
   if (run.problem !== null) {
-    const lastGood = backup.lastSuccess === null ? "No good backup yet." : `Last good backup: ${new Date(backup.lastSuccess).toLocaleString()}.`;
+    const lastGood = backup.lastSuccess === null ? "No good backup yet." : `Last good backup: ${londonWhen(Date.parse(backup.lastSuccess), now)}.`;
     return { words: `The last run (${ran}) failed: ${run.problem}. ${lastGood}`, ring: "problem", old: false, at: when, ...wrong };
   }
   const days = Math.floor((now - at) / dayMs);

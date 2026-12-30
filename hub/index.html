@@ -2262,67 +2262,71 @@
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Health</h1>
         </header>
-        <section id="doctor-card" class="card">
-          <h2>Is everything OK?</h2>
-          <p id="doctor-summary">Loading...</p>
-          <ul id="doctor-checks" class="doctor-checks"></ul>
-        </section>
-
-        <section id="explain-card" class="card" hidden>
-          <h2>Explain this problem</h2>
-          <p id="explain-text" aria-live="polite">Loading...</p>
-          <p id="explain-when" class="small"></p>
-          <button id="explain-ask" type="button">Ask Claude</button>
-        </section>
-
-        <section id="alerts-card" class="card">
-          <h2>Alerts</h2>
-          <ul id="alerts">
-            <li>Loading...</li>
-          </ul>
-        </section>
-
-        <div>
-          <h2 class="quiet-label">The rest</h2>
-          <div class="rows">
-            <section id="backup-card" class="row">
-              <span id="backup-icon" class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
-              <div class="row-words"><h3>Backups</h3><p id="backup" class="row-sub">Loading...</p></div>
-            </section>
-            <section id="status-card" class="row">
-              <span class="door-icon tone-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
-              <div class="row-words"><h3>Memory and disk</h3><p id="server" class="row-sub">Loading...</p></div>
-            </section>
-            <section id="wifi-card" class="row">
-              <span class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"></path></svg></span>
-              <div class="row-words"><h3>Wi-Fi</h3><p id="wifi" class="row-sub">Loading...</p></div>
-            </section>
-          </div>
+        <div class="health-now">
+          <section id="doctor-card">
+            <div class="health-verdict">
+              <span id="doctor-mark"></span>
+              <h2 id="doctor-summary">Checking</h2>
+              <p id="doctor-line" class="row-sub">Loading...</p>
+            </div>
+            <ul id="doctor-checks" class="doctor-checks"></ul>
+          </section>
+          <section id="alerts-card" aria-label="Alerts">
+            <ul id="alerts" class="doctor-checks">
+              <li class="unseen">Loading...</li>
+            </ul>
+          </section>
         </div>
-        <details id="doctor-fine" class="fold" hidden>
-          <summary><span class="fold-words"><span id="doctor-fine-count" class="fold-name"></span><span id="doctor-fine-first" class="fold-sub"></span></span></summary>
-          <p id="doctor-fine-all" class="small"></p>
-        </details>
-        <details id="doctor-off" class="fold" hidden>
-          <summary><span class="fold-words"><span id="doctor-off-count" class="fold-name"></span><span id="doctor-off-first" class="fold-sub"></span></span></summary>
-          <p id="doctor-off-all" class="small"></p>
-        </details>
-        <section id="speed-card" class="card">
-          <h2>Speed check</h2>
-          <p class="small">How quick this phone and the wall are, where a press's time goes, and how near your taps land. About two minutes, and the wall goes through its pages by itself.</p>
-          <button id="speed-start" class="primary" type="button">Check the speed</button>
-          <p id="speed-line" class="small" role="status"></p>
-          <p id="speed-when" class="small"></p>
-          <ul id="speed-last" class="rows" hidden></ul>
-          <details id="speed-pages" class="fold" hidden>
-            <summary><span class="fold-words"><span class="fold-name">Every page on the wall</span></span></summary>
-            <ul id="speed-pages-list" class="rows-in"></ul>
+
+        <div class="rows health-rows">
+          <section id="backup-card" class="row">
+            <span id="backup-icon" class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+            <div class="health-pair"><h3>Backups</h3><p id="backup" class="row-sub">Loading...</p></div>
+          </section>
+          <section id="status-card" class="row">
+            <span class="door-icon tone-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
+            <div class="health-pair"><h3>Memory and disk</h3><p id="server" class="row-sub">Loading...</p><div id="server-room" class="health-room" hidden></div></div>
+          </section>
+          <section id="wifi-card" class="row">
+            <span class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"></path></svg></span>
+            <div class="health-pair"><h3>Wi-Fi</h3><p id="wifi" class="row-sub">Loading...</p></div>
+          </section>
+        </div>
+        <div class="rows health-folds">
+          <section id="explain-card" hidden>
+            <details class="fold">
+              <summary><span class="fold-words"><span class="fold-name">Explain this problem</span></span></summary>
+              <p id="explain-text" aria-live="polite">Loading...</p>
+              <p id="explain-when" class="small"></p>
+              <button id="explain-ask" type="button">Ask Claude</button>
+            </details>
+          </section>
+          <details id="doctor-fine" class="fold" hidden>
+            <summary><span class="fold-words"><span id="doctor-fine-count" class="fold-name"></span><span id="doctor-fine-first" class="fold-sub"></span></span></summary>
+            <p id="doctor-fine-all" class="small"></p>
           </details>
-          <details id="speed-before" class="fold" hidden>
-            <summary><span class="fold-words"><span class="fold-name">Earlier checks</span></span></summary>
-            <ul id="speed-before-list" class="rows-in"></ul>
+          <details id="doctor-off" class="fold" hidden>
+            <summary><span class="fold-words"><span id="doctor-off-count" class="fold-name"></span><span id="doctor-off-first" class="fold-sub"></span></span></summary>
+            <p id="doctor-off-all" class="small"></p>
           </details>
-        </section>
+          <section id="speed-card">
+            <details id="speed-fold" class="fold">
+              <summary><span class="fold-words"><span class="fold-name">Speed check</span><span id="speed-when" class="fold-sub">Loading...</span></span></summary>
+              <p class="small">How quick this phone and the wall are, where a press's time goes, and how near your taps land. About two minutes, and the wall goes through its pages by itself.</p>
+              <button id="speed-start" class="primary" type="button">Check the speed</button>
+              <p id="speed-line" class="small" role="status"></p>
+              <ul id="speed-last" class="rows" hidden></ul>
+              <details id="speed-pages" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Every page on the wall</span></span></summary>
+                <ul id="speed-pages-list" class="rows-in"></ul>
+              </details>
+              <details id="speed-before" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Earlier checks</span></span></summary>
+                <ul id="speed-before-list" class="rows-in"></ul>
+              </details>
+            </details>
+          </section>
+        </div>
       </div>
 
       <div id="page-house" class="tab" hidden>

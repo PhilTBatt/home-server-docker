@@ -16,9 +16,10 @@ const old = { lastRun: { time: away(-24 * 24 * hour), problem: null }, lastSucce
 test("only a good backup that's recent gets the green tick", () => {
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   const looks = [good, failed, old, { lastRun: null, lastSuccess: null }].map((backup) => backupLook(backup, now));
-  assert.deepEqual(looks.map((look) => [look.icon, look.tone, look.ring, look.at]), [["tick", "mint", "ok", "03:05"], ["warning", "warm", "problem", "03:05"], ["warning", "warm", "problem", "20 Nov"], ["clock", "muted", "off", null]]);
+  assert.deepEqual(looks.map((look) => [look.icon, look.tone, look.ring, look.at]), [["tick", "mint", "ok", "03:05"], ["warning", "warm", "problem", "03:05"], ["warning", "warm", "problem", "20 Nov"], ["clock", "yellow", "off", null]]);
   for (const look of looks) assert.ok(iconNames.includes(look.icon) && style.includes(`\n.tone-${look.tone} {\n`), look.icon);
-  assert.match(looks[1].words, /^The last run \(.*\) failed: the drive wasn't there\. Last good backup: /);
+  assert.equal(looks[0].words, "Last ran today, 03:05.");
+  assert.equal(looks[1].words, "The last run (today, 03:05) failed: the drive wasn't there. Last good backup: 1 Dec, 20:05.");
   assert.match(looks[2].words, /, 24 days ago\. That's too old to count on\.$/);
   assert.match(backupLook({ ...failed, lastSuccess: null }, now).words, /failed: the drive wasn't there\. No good backup yet\.$/);
   assert.match(backupLook({ lastRun: { time: away(-30 * hour), problem: null }, lastSuccess: null, expected: { staleDays: 1, missing: true } }, now).words, /, 1 day ago\. /);
