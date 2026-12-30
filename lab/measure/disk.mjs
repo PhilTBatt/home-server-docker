@@ -16,7 +16,6 @@ const more = {
   CHORES: "on",
   CANVAS_PAGES: "on",
   DECK: "on",
-  DOG_LOG: "on",
   EXPLAIN: "on",
   FILAMENT: "on",
   WORKSHOP: "on",

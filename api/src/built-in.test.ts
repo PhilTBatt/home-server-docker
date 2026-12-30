@@ -29,9 +29,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("98 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 98);
-  assert.equal(new Set(builtInHub).size, 98);
+test("99 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 99);
+  assert.equal(new Set(builtInHub).size, 99);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -161,7 +161,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     assert.equal(on(readConfig({ ...fewest, ...needs })), true, what);
   }
   const bare = readConfig(fewest);
-  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap, bare.recap, bare.goodnight, bare.timings, bare.lists, bare.canvas, bare.wrapped].map((one) => one?.on), Array.from({ length: 17 }, () => true), "these need nothing");
+  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap, bare.recap, bare.goodnight, bare.timings, bare.lists, bare.canvas, bare.wrapped, bare.dogLog].map((one) => one?.on), Array.from({ length: 18 }, () => true), "these need nothing");
   assert.deepEqual([bare.media.jellyfin, bare.media.qbit], [true, true], "the hub never starts without their keys");
   assert.deepEqual([bare.parts, bare.settings?.on, bare.settings?.flip, bare.settingsGeneral?.on], [{ deals: false }, true, false, true]);
   assert.deepEqual(Object.entries(bare.wall).filter(([, value]) => value === true), [], "and with no WALL_TOKEN nothing of the wall's is on");

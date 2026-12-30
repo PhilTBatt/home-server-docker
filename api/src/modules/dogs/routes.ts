@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { EventSink } from "../events/feed.js";
 import { DogFileBad, dogBys, dogThings, type DogLog } from "./log.js";
 
-export const dogLogOff = { error: "The dog log is switched off: set DOG_LOG to on in api/.env" };
+export const dogLogOff = { error: "The dog log is switched off" };
 export const dogShape = { error: "Send { what: fed or walked, by: phone or voice }" };
 export const notSaved = { error: "The dog log couldn't be saved" };
 export const dogFileBad = { error: "The dog log's file can't be read, so nothing is logged until /data/dogs.json is fixed or removed" };

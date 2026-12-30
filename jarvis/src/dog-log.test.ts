@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
@@ -75,7 +76,8 @@ async function standIn(answer: (request: IncomingMessage, body: string) => [numb
 
 test("logging posts what and by voice with the hub's token, and says what the hub answered", async () => {
   let status = 201;
-  const hub = await standIn(() => [status, status === 404 ? { error: "The dog log is switched off: set DOG_LOG to on in api/.env" } : status === 500 ? { error: "The dog log couldn't be saved" } : { logged: status === 201 }]);
+  let off = "The dog log is switched off";
+  const hub = await standIn(() => [status, status === 404 ? { error: off } : status === 500 ? { error: "The dog log couldn't be saved" } : { logged: status === 201 }]);
   const signal = new AbortController().signal;
   try {
     assert.deepEqual(await logDogs("t0k", "fed", signal, hub.url), { say: "Noted, the dogs have been fed." });
@@ -84,6 +86,8 @@ test("logging posts what and by voice with the hub's token, and says what the hu
     assert.deepEqual(await logDogs("t0k", "walked", signal, hub.url), { say: "I'd already noted that." });
     status = 404;
     assert.deepEqual(await logDogs("t0k", "walked", signal, hub.url), { say: "I couldn't note that the dogs were walked. That's switched off in the hub.", note: dogLogOffNote });
+    off = "The dog log is switched off: set DOG_LOG to on in api/.env";
+    assert.equal((await logDogs("t0k", "walked", signal, hub.url)).note, dogLogOffNote, "an older hub's words are understood too");
     status = 500;
     assert.deepEqual(await logDogs("t0k", "fed", signal, hub.url), { say: "I couldn't note that the dogs were fed. The hub gave an error.", note: "the hub said: The dog log couldn't be saved" });
   } finally {
@@ -101,14 +105,21 @@ test("asking reads GET /dogs and answers from it, and a bad reply or a switched-
     assert.deepEqual(hub.seen, ["GET /dogs Bearer t0k "]);
     reply = [200, { day: "2026-11-29" }];
     assert.deepEqual(await askDogs("t0k", "fed", signal, hub.url, () => now), { say: "I couldn't check the dog log. The hub's answer made no sense.", note: "the hub's reply wasn't a dog log" });
-    reply = [404, { error: "The dog log is switched off: set DOG_LOG to on in api/.env" }];
-    assert.deepEqual(await askDogs("t0k", "walked", signal, hub.url, () => now), { say: "I couldn't check the dog log. That's switched off in the hub.", note: dogLogOffNote });
+    for (const error of ["The dog log is switched off", "The dog log is switched off: set DOG_LOG to on in api/.env"]) {
+      reply = [404, { error }];
+      assert.deepEqual(await askDogs("t0k", "walked", signal, hub.url, () => now), { say: "I couldn't check the dog log. That's switched off in the hub.", note: dogLogOffNote }, error);
+    }
   } finally {
     await hub.close();
   }
 });
 
-test("the code words are wired only while the hub's DOG_LOG is on", () => {
+test("the words he takes as the dog log being off are the hub's own", () => {
+  const hubs = /dogLogOff = \{ error: "([^"]+)" \}/.exec(readFileSync(new URL("../../api/src/modules/dogs/routes.ts", import.meta.url), "utf8"))?.[1];
+  assert.equal(hubs, "The dog log is switched off");
+});
+
+test("the code words are wired only while the hub says it has the dog log", () => {
   assert.deepEqual(dogCodeWords(false, "t0k"), {});
   assert.equal(typeof dogCodeWords(true, "t0k").dogs, "function");
 });

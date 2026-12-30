@@ -20,7 +20,7 @@ const always = { devices: true, explorer: true, houseMap: true, spend: true, con
 
 test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
   assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });
-  assert.deepEqual(await featuresOf({}), { ...config.features, ...always, phrases: true, parts: true });
+  assert.deepEqual(await featuresOf({}), { ...config.features, ...always, phrases: true, parts: true, dogLog: true });
   assert.deepEqual(featuresShown(config, true), { ...config.features, ...always, loginSessions: true });
 });
 

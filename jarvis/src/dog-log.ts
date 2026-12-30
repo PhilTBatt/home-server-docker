@@ -6,8 +6,8 @@ import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubW
 export type DogLast = { last: string | null; by: "phone" | "voice" | null; today: number };
 export type DogView = { day: string; fed: DogLast; walked: DogLast };
 
-export const dogLogOffNote = "the dog log is off in the hub, so set DOG_LOG=on in api/.env and restart the hub";
-const hubDogLogOff = "The dog log is switched off: set DOG_LOG to on in api/.env";
+export const dogLogOffNote = "the hub says its dog log is off, and it's built in now, so the hub needs updating";
+const hubDogLogOff = /^The dog log is switched off(?:$|:)/;
 const loggedFailed: Record<DogThing, string> = { fed: "I couldn't note that the dogs were fed.", walked: "I couldn't note that the dogs were walked." };
 const askFailed = "I couldn't check the dog log.";
 
@@ -52,7 +52,7 @@ export async function logDogs(token: string | null, what: DogThing, signal: Abor
     const { status, fields } = await hubAsk("/dogs", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ what, by: "voice" }) }, signal, url);
     if (status === 201) return { say: what === "fed" ? "Noted, the dogs have been fed." : "Noted, the dogs have been walked." };
     if (status === 200) return { say: "I'd already noted that." };
-    if (status === 404 && fields.error === hubDogLogOff) return { say: failed(loggedFailed[what], offInHubWhy), note: dogLogOffNote };
+    if (status === 404 && typeof fields.error === "string" && hubDogLogOff.test(fields.error)) return { say: failed(loggedFailed[what], offInHubWhy), note: dogLogOffNote };
     return { say: failed(loggedFailed[what], hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: failed(loggedFailed[what], hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
@@ -63,7 +63,7 @@ export async function askDogs(token: string | null, what: DogThing, signal: Abor
   if (token === null) return { say: failed(askFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/dogs", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404 && fields.error === hubDogLogOff) return { say: failed(askFailed, offInHubWhy), note: dogLogOffNote };
+    if (status === 404 && typeof fields.error === "string" && hubDogLogOff.test(fields.error)) return { say: failed(askFailed, offInHubWhy), note: dogLogOffNote };
     if (status !== 200) return { say: failed(askFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     const view = readDogView(fields);
     return view === null ? { say: failed(askFailed, hubOddWhy), note: "the hub's reply wasn't a dog log" } : spokenDogs(what, view, now());

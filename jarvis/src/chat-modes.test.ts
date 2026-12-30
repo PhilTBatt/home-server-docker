@@ -1526,7 +1526,7 @@ test("with the wall's pages on, saying open that asks the wand what's pointed at
   await off.end();
 });
 
-test("with the hub's DOG_LOG on, saying the dogs were fed or walked logs it through the hub, asking says the log, typed it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("with the hub's dog log there, saying the dogs were fed or walked logs it through the hub, asking says the log, typed it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, dogs: true });
   await chat.say("Jarvis, I've fed the dogs.");
   await chat.say("I've just walked the dogs, thanks.");

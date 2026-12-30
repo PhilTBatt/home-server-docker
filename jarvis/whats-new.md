@@ -329,6 +329,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Once I can read the server's own monitor, say show me the memory for what's using it. Your phone gets a message, one a day at most, if the server's nearly out.
 - 2026-12-29: You can put a clock or a card beside the wall. Open Fit to the wall on the screen or projector, and add one there.
 - 2026-12-29: Your day on your phone has a Year tab, with your games, places and commits added up so far.
+- 2026-12-29 DOG_LOG: Tell me I've fed the dogs, or we took the dogs out, and I note it. Then ask, has anyone fed the dogs?
 
 ## Already told
 
