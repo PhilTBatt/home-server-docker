@@ -4,11 +4,11 @@ import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { readSpend, spendBodyLimit, spendNotification, spendShape, type Spend } from "./spend.js";
 
-export const spendOff = { error: "The spend watcher is switched off: set SPEND to on in api/.env" };
+export const spendOff = { error: "The spend watcher is switched off" };
 export const spendByJarvis = { error: "Only Jarvis says what he has spent" };
 export const notSent = { error: "The phone notification couldn't be sent, so Jarvis will try again" };
 
-export const spendRoutes: FastifyPluginAsync<{ spend?: Spend; send: (notification: Notification) => Promise<void>; events?: EventSink; now?: () => Date }> = async (app, options) => {
+export const spendRoutes: FastifyPluginAsync<{ spend?: Spend; send?: (notification: Notification) => Promise<void>; events?: EventSink; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());
 
   app.get("/", async (_request, reply) => {
@@ -24,10 +24,11 @@ export const spendRoutes: FastifyPluginAsync<{ spend?: Spend; send: (notificatio
     const at = now();
     options.spend.tell(told, at);
     const warn = told.warn;
-    if (warn === null) return { warned: false };
+    const send = options.send;
+    if (warn === null || send === undefined) return { warned: false };
     let outcome: "sent" | "repeat";
     try {
-      outcome = await options.spend.warnOnce(told.totals, warn, () => options.send(spendNotification(told.totals, warn)));
+      outcome = await options.spend.warnOnce(told.totals, warn, () => send(spendNotification(told.totals, warn)));
     } catch {
       app.log.warn({ spend: { period: warn.period, percent: warn.percent } }, "a spend warning couldn't be sent to the phone");
       return reply.code(502).send(notSent);

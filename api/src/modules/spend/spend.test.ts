@@ -65,7 +65,7 @@ async function sentFile(): Promise<string> {
   return join(await mkdtemp(join(tmpdir(), "hub-spend-")), "spend", "sent.json");
 }
 
-async function setUp(options: { on?: boolean; fail?: boolean; file?: string; spend?: Spend } = {}) {
+async function setUp(options: { topic?: boolean; on?: boolean; fail?: boolean; file?: string; spend?: Spend } = {}) {
   const file = options.file ?? (await sentFile());
   const fails = { now: options.fail === true };
   const sent: Notification[] = [];
@@ -76,7 +76,7 @@ async function setUp(options: { on?: boolean; fail?: boolean; file?: string; spe
   await app.register(spendRoutes, {
     prefix: "/spend",
     spend: options.on === false ? undefined : (options.spend ?? createSpend({ file })),
-    send: async (notification) => {
+    send: options.topic === false ? undefined : async (notification) => {
       if (fails.now) throw new Error("ntfy replied 500");
       sent.push(notification);
     },
@@ -86,7 +86,16 @@ async function setUp(options: { on?: boolean; fail?: boolean; file?: string; spe
   return { app, sent, posts, file, fails };
 }
 
-test("off, both routes are 404s saying how to switch it on, and nothing is sent", async () => {
+test("with no ntfy topic to send to, the totals are kept and a warning is taken without being sent, told or remembered", async () => {
+  const { app, sent, posts, file } = await setUp({ topic: false });
+  const reply = await app.inject({ method: "POST", url: "/spend", payload: body({ warn: { period: "day", percent: 80 } }) });
+  assert.deepEqual([reply.statusCode, reply.json(), sent, posts], [200, { warned: false }, [], []]);
+  assert.equal((await app.inject({ method: "GET", url: "/spend" })).statusCode, 200);
+  await assert.rejects(readFile(file, "utf8"));
+  await app.close();
+});
+
+test("off, both routes are 404s saying it's switched off, and nothing is sent", async () => {
   const { app, sent, posts } = await setUp({ on: false });
   for (const method of ["GET", "POST"] as const) {
     const reply = await app.inject({ method, url: "/spend", payload: method === "POST" ? body({ warn: { period: "day", percent: 80 } }) : undefined });

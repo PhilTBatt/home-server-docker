@@ -16,7 +16,7 @@ async function featuresOf(more: Partial<typeof config>): Promise<Record<string, 
   return reply.json() as Record<string, unknown>;
 }
 
-const always = { devices: true, explorer: true, houseMap: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true, canvas: true };
+const always = { devices: true, explorer: true, houseMap: true, spend: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true, canvas: true };
 
 test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
   assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });
@@ -162,7 +162,7 @@ test("the hub's half of nine pairs is on the features list, each only while the 
     ["wallPins", { ...walled, wall: { ...config.wall, pins: true } }, { ...config, wall: { ...config.wall, pins: true } }],
     ["achievements", { ...config, achievements: { on: true }, steam }, { ...config, achievements: { on: true } }],
     ["timings", config, { ...config, timings: undefined }],
-    ["spend", { ...config, spend: { on: true } }, config],
+    ["spend", config, { ...config, spend: { on: false } }],
     ["recapSunday", { ...config, recap: { on: true, sunday: true } }, { ...config, recap: { on: true, sunday: false } }],
     ["patterns", { ...config, patterns: { on: true } }, config],
     ["teach", { ...config, teach: { repo: "alpha/one" } }, config],

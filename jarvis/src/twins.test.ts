@@ -20,7 +20,7 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 24 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 24 follows the hub's own switch, or the part it became, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
   assert.equal(twins.length, 24);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
@@ -97,7 +97,7 @@ test("each one's name in the hub's answer is one the hub really sends", () => {
   assert.equal(new Set(twins.map((twin) => twin.key)).size, twins.length);
 });
 
-test("his spend limits are kept ready and used only while the hub's SPEND is on", () => {
+test("his spend limits are kept ready and used only while the hub counts his spend", () => {
   const config = readConfig({ ...his, JARVIS_SPEND_DAY: "5" });
   assert.equal(withHub(config, allOff).spend, null);
   assert.deepEqual(withHub(config, allOn).spend, { day: 5, month: null });

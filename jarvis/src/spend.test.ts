@@ -156,7 +156,7 @@ test("the watcher tells the hub on start and after each logged answer, sends a d
   const warned = memoryWarned();
   const notes: string[] = [];
   const now = () => new Date("2026-11-29T12:00:00Z");
-  const watch = watchSpend({ book, limits: { day: 1, month: null }, send: async (body) => void sent.push(body), warned, note: (line) => notes.push(line), now, everyMs: 60_000 });
+  const watch = watchSpend({ book, limits: { day: 1, month: null }, send: async (body) => sent.push(body) > 0, warned, note: (line) => notes.push(line), now, everyMs: 60_000 });
   await watch.told();
   assert.deepEqual(sent, [{ day: { date: "2026-11-29", usd: 0 }, week: { from: "2026-11-23", usd: 0 }, month: { month: "2026-11", usd: 0 }, limits: { day: 1, month: null }, warn: null }]);
   watch.saw(`${JSON.stringify({ at: "2026-11-29T11:59:00Z", costUsd: 0.85 })}\n`);
@@ -185,7 +185,7 @@ test("a warning the hub didn't take is tried again and only marked sent once it'
     limits: { day: 2, month: null },
     send: async (body) => {
       if (refuse) throw new Error("the hub couldn't send the warning to the phone");
-      sent.push(body);
+      return sent.push(body) > 0;
     },
     warned,
     note: (line) => notes.push(line),
@@ -205,11 +205,28 @@ test("a warning the hub didn't take is tried again and only marked sent once it'
   watch.close();
 });
 
+test("a warning the hub answered without sending isn't marked sent, so it goes once the phone can be reached", async () => {
+  let canSend = false;
+  const sent: SpendBody[] = [];
+  const book = createSpendBook();
+  book.add(new Date("2026-11-29T11:00:00Z"), 2);
+  const warned = memoryWarned();
+  const watch = watchSpend({ book, limits: { day: 2, month: null }, send: async (body) => (sent.push(body), canSend && body.warn !== null), warned, note: () => {}, now: () => new Date("2026-11-29T12:00:00Z"), everyMs: 60_000 });
+  await watch.told();
+  assert.deepEqual([sent.map((body) => body.warn), warned.saved], [[{ period: "day", percent: 100 }], []]);
+  canSend = true;
+  watch.saw(`${JSON.stringify({ at: "2026-11-29T11:31:00Z", costUsd: 0.01 })}\n`);
+  await watch.told();
+  assert.deepEqual(sent.slice(1).map((body) => body.warn), [{ period: "day", percent: 100 }, null]);
+  assert.deepEqual(warned.saved, [{ day: { date: "2026-11-29", percent: 100, limit: 2 }, month: null }]);
+  watch.close();
+});
+
 test("a warning already sent before a restart isn't sent again", async () => {
   const sent: SpendBody[] = [];
   const book = createSpendBook();
   book.add(new Date("2026-11-29T11:00:00Z"), 4.5);
-  const watch = watchSpend({ book, limits: { day: 5, month: null }, send: async (body) => void sent.push(body), warned: memoryWarned({ day: { date: "2026-11-29", percent: 80, limit: 5 }, month: null }), note: () => {}, now: () => new Date("2026-11-29T12:00:00Z") });
+  const watch = watchSpend({ book, limits: { day: 5, month: null }, send: async (body) => sent.push(body) > 0, warned: memoryWarned({ day: { date: "2026-11-29", percent: 80, limit: 5 }, month: null }), note: () => {}, now: () => new Date("2026-11-29T12:00:00Z") });
   await watch.told();
   assert.deepEqual(sent.map((body) => body.warn), [null]);
   watch.close();
@@ -218,21 +235,26 @@ test("a warning already sent before a restart isn't sent again", async () => {
 test("spendToHub posts the totals with his token, never follows a redirect, and says plainly what went wrong", async () => {
   const seen: { method?: string; url?: string; auth?: string; body: string }[] = [];
   let status = 200;
+  let reply = "{}";
   const server = createServer((request, response) => {
     let body = "";
     request.on("data", (chunk) => (body += chunk));
     request.on("end", () => {
       seen.push({ method: request.method, url: request.url, auth: request.headers.authorization, body });
       response.writeHead(status, status === 302 ? { location: "http://127.0.0.1:1/" } : { "content-type": "application/json" });
-      response.end("{}");
+      response.end(reply);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const send = spendToHub("the-token", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
   const body: SpendBody = { day: { date: "2026-11-29", usd: 1 }, week: { from: "2026-11-23", usd: 1 }, month: { month: "2026-11", usd: 1 }, limits: { day: null, month: 10 }, warn: null };
   try {
-    await send(body, AbortSignal.timeout(2000));
+    assert.equal(await send(body, AbortSignal.timeout(2000)), false);
     assert.deepEqual(seen, [{ method: "POST", url: "/spend", auth: "Bearer the-token", body: JSON.stringify(body) }]);
+    for (const [said, sent] of [['{"warned":true}', true], ['{"warned":false,"repeat":true}', true], ['{"warned":false}', false], ["not json", false]] as const) {
+      reply = said;
+      assert.equal(await send(body, AbortSignal.timeout(2000)), sent, said);
+    }
     for (const [code, why] of [[404, spendOffWhy], [401, "the hub refused his token"], [400, "the hub didn't take the totals, so the API may be older than Jarvis"], [502, "the hub couldn't send the warning to the phone"], [500, "the hub answered 500"]] as const) {
       status = code;
       await assert.rejects(send(body, AbortSignal.timeout(2000)), { message: why });
@@ -250,7 +272,7 @@ test("his start line gives the totals, the limits and that a limit never stops a
   assert.equal(spendLine(totals, { day: null, month: null }), "Spend: $0.40 today, $1.23 this week, $12.00 this month (London time, from the answer log); no limits set");
 });
 
-test("with the hub's SPEND off and a limit set, he says once that the limit can't warn anyone", async () => {
+test("with a hub that doesn't count his spend and a limit set, he says once that the limit can't warn anyone", async () => {
   const notes: string[] = [];
   const watch = watchSpend({ book: createSpendBook(), limits: { day: 5, month: null }, send: async () => Promise.reject(new Error(spendOffWhy)), warned: memoryWarned(none), note: (line) => notes.push(line), everyMs: 5 });
   await watch.told();
@@ -259,12 +281,12 @@ test("with the hub's SPEND off and a limit set, he says once that the limit can'
   assert.deepEqual(notes, [`${spendOffWhy}, so his spending limits can't warn your phone`]);
 });
 
-test("with the hub's SPEND off he adds up and says nothing, and tells the hub as soon as it's on", async () => {
+test("with a hub that doesn't count his spend he adds up and says nothing, and tells the hub as soon as it's on", async () => {
   const notes: string[] = [];
   let off = true;
   let down = false;
   let sent = 0;
-  const watch = watchSpend({ book: createSpendBook(), limits: { day: null, month: null }, send: async () => { if (down) throw new TypeError("fetch failed"); if (off) throw new Error(spendOffWhy); sent++; }, warned: memoryWarned(none), note: (line) => notes.push(line), everyMs: 5 });
+  const watch = watchSpend({ book: createSpendBook(), limits: { day: null, month: null }, send: async () => { if (down) throw new TypeError("fetch failed"); if (off) throw new Error(spendOffWhy); return ++sent > 0; }, warned: memoryWarned(none), note: (line) => notes.push(line), everyMs: 5 });
   try {
     await watch.told();
     assert.deepEqual([sent, notes], [0, []]);

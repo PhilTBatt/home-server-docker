@@ -352,7 +352,8 @@ test("the hub's own list of categories fits the roomy layout, and every name on 
   const lines = registry.split("\n");
   const listed = lines.filter((line) => line.startsWith("  { id: ")).map((line) => ({ id: fieldOf(line, "id"), name: fieldOf(line, "name") }));
   const entries = lines.filter((line) => line.startsWith("  { key: ")).map((line) => ({ key: fieldOf(line, "key"), name: fieldOf(line, "name"), id: fieldOf(line, "category") }));
-  assert.ok(listed.length >= 16 && entries.length >= 140, `${listed.length} categories and ${entries.length} switches read from the hub's list`);
+  const written = [...registry.matchAll(/\bkey: "/g)].length;
+  assert.ok(listed.length >= 16 && written > 0 && entries.length === written, `${listed.length} categories and ${entries.length} switches read from the hub's list of ${written}`);
   assert.deepEqual(entries.filter((entry) => !listed.some((one) => one.id === entry.id)), [], "every switch is in a category that was read");
   const categories = listed.map(({ id, name }) => ({ id, name, rows: entries.filter((entry) => entry.id === id).map(({ key, name: plain }, i) => ({ key, name: plain, on: i % 2 === 0 })) }));
   assert.equal(categories.reduce((sum, one) => sum + one.rows.length, 0), entries.length);

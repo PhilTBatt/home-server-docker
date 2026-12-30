@@ -325,6 +325,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Say "show me the map" and a map of the UK opens on your wall. It needs no switch now.
 - 2026-12-29 JARVIS_HUB_TOOLS: Ask me to show you two towns on the map with a line between them, and I put them up on your wall.
 - 2026-12-29 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers now, and how long ago I sent them, with nothing to switch on.
+- 2026-12-29 SPEND: Ask me how much I've cost today, this week or this month. I add it up all the time now. Your phone only hears about it if you've set me a limit.
 
 ## Already told
 

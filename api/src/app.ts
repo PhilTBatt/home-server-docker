@@ -1403,7 +1403,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(explainRoutes, { prefix: "/explain", explainer });
   app.register(timingsRoutes, { prefix: "/timings", timings: timingsStore });
   app.register(phrasesRoutes, { prefix: "/phrases", phrases: phrasesStore });
-  app.register(spendRoutes, { prefix: "/spend", spend: spendStore, send: options.spendSend ?? ((notification) => sendToNtfy(options.config.ntfyTopic, notification)), events: feed });
+  app.register(spendRoutes, { prefix: "/spend", spend: spendStore, send: options.spendSend ?? (options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification)), events: feed });
   app.register(patternRoutes, { prefix: "/patterns", patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined });
   app.register(restartRoutes, { prefix: "/restart", restarts, guest: guestNow, locked: () => lockdownStore?.locked() === true });
   app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });

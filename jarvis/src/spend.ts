@@ -9,7 +9,7 @@ export const spendWarnedFile = fileURLToPath(new URL("../data/spend-warned.json"
 export const spendEveryMs = 5 * 60_000;
 export const spendTimeoutMs = 20_000;
 export const mostLimitUsd = 100_000;
-export const spendOffWhy = "the hub's spend watcher is off (SPEND in api/.env)";
+export const spendOffWhy = "the hub isn't counting his spend, so it's older than him";
 
 export type SpendLimits = { day: number | null; month: number | null };
 export type SpendPeriod = "day" | "month";
@@ -18,7 +18,7 @@ export type SpendTotals = { day: { date: string; usd: number }; week: { from: st
 export type SpendWarn = { period: SpendPeriod; percent: SpendPercent };
 export type Warned = { day: { date: string; percent: SpendPercent; limit: number } | null; month: { month: string; percent: SpendPercent; limit: number } | null };
 export type SpendBody = SpendTotals & { limits: SpendLimits; warn: SpendWarn | null };
-export type SpendSend = (body: SpendBody, signal: AbortSignal) => Promise<void>;
+export type SpendSend = (body: SpendBody, signal: AbortSignal) => Promise<boolean>;
 export type WarnedStore = { read(): Promise<Warned>; save(warned: Warned): Promise<void> };
 
 const london = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -174,12 +174,14 @@ export function warnedFile(file = spendWarnedFile): WarnedStore {
 export function spendToHub(token: string, url = hubApiUrl): SpendSend {
   return async (body, signal) => {
     const response = await fetch(`${url}/spend`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body), redirect: "error", signal });
-    await response.body?.cancel().catch(() => {});
+    if (response.status !== 200) await response.body?.cancel().catch(() => {});
     if (response.status === 404) throw new Error(spendOffWhy);
     if (response.status === 401) throw new Error("the hub refused his token");
     if (response.status === 400) throw new Error("the hub didn't take the totals, so the API may be older than Jarvis");
     if (response.status === 502) throw new Error("the hub couldn't send the warning to the phone");
     if (response.status !== 200) throw new Error(`the hub answered ${response.status}`);
+    const told = (await response.json().catch(() => null)) as { warned?: unknown; repeat?: unknown } | null;
+    return told?.warned === true || told?.repeat === true;
   };
 }
 
@@ -208,8 +210,9 @@ export function watchSpend(options: { book: SpendBook; limits: SpendLimits; send
     warned ??= await options.warned.read();
     const totals = options.book.totals(now());
     const warn = warningDue(totals, options.limits, warned);
+    let sent: boolean;
     try {
-      await options.send({ ...totals, limits: options.limits, warn }, AbortSignal.any([closing.signal, AbortSignal.timeout(options.timeoutMs ?? spendTimeoutMs)]));
+      sent = await options.send({ ...totals, limits: options.limits, warn }, AbortSignal.any([closing.signal, AbortSignal.timeout(options.timeoutMs ?? spendTimeoutMs)]));
     } catch (error) {
       if (closing.signal.aborted) return false;
       const why = error instanceof Error && error.name !== "TimeoutError" ? error.message : "the hub didn't answer in time";
@@ -221,7 +224,7 @@ export function watchSpend(options: { book: SpendBook; limits: SpendLimits; send
     }
     if (failing !== null && failing !== spendOffWhy) options.note("told the hub his spend again");
     failing = null;
-    if (warn === null) return false;
+    if (warn === null || !sent) return false;
     warned = afterWarning(totals, options.limits, warned, warn);
     await options.warned.save(warned).catch(() => options.note("couldn't save which spend warnings were sent, so one may come again after a restart"));
     return true;
