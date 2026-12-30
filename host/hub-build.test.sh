@@ -20,6 +20,14 @@ if [ -n "${DOCKER_WAITS:-}" ] && [[ "$*" == *"$DOCKER_WAITS"* ]]; then
   touch "$DOCKER_LOG.waiting"
   for _ in $(seq 50); do sleep 0.1 & wait $!; done
 fi
+if [[ -n "${PACKAGES:-}" && "$*" == *" npm ci "* ]]; then
+  kept=$(sed -n 's/.* -v \([^ ]*\):\/hub\/node_modules .*/\1/p' <<< "$*")
+  find "$kept" -mindepth 1 -delete
+  mkdir -p "$kept/esbuild" "$kept/preact"
+  echo code > "$kept/esbuild/index.js"
+  [ "$PACKAGES" = half ] && exit 1
+  echo code > "$kept/preact/index.js"
+fi
 if [ -s "${FAIL_ONCE:-/dev/null}" ] && [[ "$*" == *"$(cat "$FAIL_ONCE")"* ]]; then : > "$FAIL_ONCE"; exit 1; fi
 if [[ "$*" == *":/hub:ro "* && "$*" == *":/hub/dist "* ]]; then
   pages=$(sed -n 's/.* -v \([^ ]*\):\/hub:ro .*/\1/p' <<< "$*")
@@ -236,6 +244,48 @@ fresh
 output=$(DOCKER_FAIL="npm ci" build)
 check "with nothing built before, a build that fails leaves no empty hub/dist, so the next update tries again" "|node_modules package.json" "$(now_served)"
 check "git leaves both folders alone if one is ever left behind" "2" "$(git -C "$(dirname "$script")" check-ignore ../hub/dist.next/x ../hub/dist.old/x | wc -l)"
+
+installs_after() {
+  fresh
+  echo '{"lockfileVersion":3}' > "$work/docker/hub/package-lock.json"
+  mkdir -p "$work/docker/api"
+  echo 'FROM node:26-alpine@sha256:one' > "$work/docker/api/Dockerfile"
+  PACKAGES=yes build > /dev/null
+  : > "$work/docker.log"
+  (cd "$work/docker" && eval "$1")
+  output=$(PACKAGES=yes build)
+  echo "$?|$(grep -c ' npm ci ' "$work/docker.log")|$(grep -c ' npm run build' "$work/docker.log")"
+}
+check "packages that are here just as they were installed aren't installed again, and the pages are still built" "0|0|1" "$(installs_after true)"
+installs_after true > /dev/null
+check "though the builder is still started first, to see that it works" "docker compose images -q api
+$whole
+$run -v <a new folder>:/hub/dist sha256:0123abcd npm run build" "$(sed -E 's# -v /[^ ]*:/hub/dist # -v <a new folder>:/hub/dist #' "$work/docker.log")"
+output=$(PACKAGES=yes build)
+check_has "it says so" "The pages' packages are already here, just as they were installed for this package-lock.json, so they aren't installed again." "$output"
+check_has "and that it built" "Built the wall's Preact pages into hub/dist." "$output"
+check "a changed lock file installs them again" "0|1|1" "$(installs_after 'echo more >> hub/package-lock.json')"
+check "so does a changed package.json" "0|1|1" "$(installs_after 'echo more >> hub/package.json')"
+check "and a newer Node" "0|1|1" "$(installs_after 'echo "FROM node:26-alpine@sha256:two" > api/Dockerfile')"
+check "a package that's gone installs them again" "0|1|1" "$(installs_after 'rm -r hub/node_modules/preact')"
+check "so does one file that's gone" "0|1|1" "$(installs_after 'rm hub/node_modules/preact/index.js')"
+check "one that's changed to the same size" "0|1|1" "$(installs_after 'echo CODE > hub/node_modules/preact/index.js')"
+check "and one that wasn't there" "0|1|1" "$(installs_after 'echo x > hub/node_modules/preact/more.js')"
+check "with no lock file it's always installed" "0|1|1" "$(installs_after 'rm hub/package-lock.json')"
+check "and with the note gone" "0|1|1" "$(installs_after 'rm hub/node_modules/.installed')"
+check "a note that's a link isn't believed" "0|1|1" "$(installs_after 'mv hub/node_modules/.installed hub/note; ln -s ../note hub/node_modules/.installed')"
+installs_after true > /dev/null
+: > "$work/docker.log"
+echo "esbuild --version" > "$work/fail-once"
+FAIL_ONCE="$work/fail-once" PACKAGES=yes build > /dev/null
+check "packages that look right but can't start the builder are installed again" "0|1|1" "$?|$(grep -c ' npm ci ' "$work/docker.log")|$(grep -c ' npm run build' "$work/docker.log")"
+installs_after true > /dev/null
+echo more >> "$work/docker/hub/package-lock.json"
+PACKAGES=half build > /dev/null
+check "an install that stops half way leaves no note, so what it left is never taken for whole" "1|no|1" "$?|$([ -e "$work/docker/hub/node_modules/.installed" ] && echo yes || echo no)|$(ls "$work/docker/hub/node_modules" | grep -c esbuild)"
+: > "$work/docker.log"
+PACKAGES=yes build > /dev/null
+check "and the next build installs them" "0|1" "$?|$(grep -c ' npm ci ' "$work/docker.log")"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
