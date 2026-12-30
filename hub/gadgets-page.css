@@ -595,10 +595,19 @@
   color: var(--muted);
 }
 
+.gg-way.gg-unsaved {
+  border-style: dashed;
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.gg-way.gg-unsaved::after {
+  content: " \2022";
+}
+
 .gg-way[aria-pressed="true"] {
   border-color: var(--tone);
   background: var(--chosen);
-  color: var(--text);
 }
 
 .gg-cell.gp-lit {
