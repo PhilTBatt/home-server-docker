@@ -892,34 +892,29 @@ test("the wand and touching the wall are there with the wall and only with it, w
   }
 });
 
-test("the network's sources are off by default, AdGuard's address is the one inside Docker's network, and no login is needed while they're off", () => {
+test("the network's sources are off without their logins, and AdGuard's address is the one inside Docker's network", () => {
   assert.deepEqual(readConfig(complete).network, { adguard: false, adguardUrl: "http://adguard:3000", adguardUser: "", adguardPassword: "", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" });
-  assert.deepEqual(readConfig({ ...complete, NETWORK_ADGUARD: "off", NETWORK_TAILSCALE: "off" }).network, readConfig(complete).network);
 });
 
-test("NETWORK_ADGUARD=on needs the hub's own AdGuard login, and takes AdGuard's address if given", () => {
-  assert.throws(() => readConfig({ ...complete, NETWORK_ADGUARD: "on" }), { message: "Missing settings in api/.env: ADGUARD_USER, ADGUARD_PASSWORD" });
-  const on = readConfig({ ...complete, NETWORK_ADGUARD: "on", ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "pass word: é", ADGUARD_URL: "https://adguard.example:8443/" });
+test("AdGuard is read once the hub's own AdGuard login is there, and takes AdGuard's address if given", () => {
+  for (const half of [{ ADGUARD_USER: "hub-reader" }, { ADGUARD_PASSWORD: "p" }]) assert.equal(readConfig({ ...complete, ...half }).network.adguard, false, "half of the login is off, and never stops a start");
+  const on = readConfig({ ...complete, ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "pass word: é", ADGUARD_URL: "https://adguard.example:8443/" });
   assert.deepEqual(on.network, { adguard: true, adguardUrl: "https://adguard.example:8443", adguardUser: "hub-reader", adguardPassword: "pass word: é", tailscale: false, tailscaleClientId: "", tailscaleClientSecret: "" });
-  assert.equal(readConfig({ ...complete, NETWORK_ADGUARD: "on", ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", ADGUARD_URL: "http://192.0.2.5:3000/adguard" }).network.adguardUrl, "http://192.0.2.5:3000/adguard");
-  for (const value of ["http://192.0.2.5:3000/adguard", "not a url", "javascript:alert(1)"]) assert.equal(readConfig({ ...complete, ADGUARD_URL: value }).network.adguardUrl, "http://adguard:3000", "ADGUARD_URL is only read while NETWORK_ADGUARD is on");
+  assert.equal(readConfig({ ...complete, ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", ADGUARD_URL: "http://192.0.2.5:3000/adguard" }).network.adguardUrl, "http://192.0.2.5:3000/adguard");
+  for (const value of ["http://192.0.2.5:3000/adguard", "not a url", "javascript:alert(1)"]) assert.equal(readConfig({ ...complete, ADGUARD_URL: value }).network.adguardUrl, "http://adguard:3000", "ADGUARD_URL is only read once the login is there");
 });
 
-test("NETWORK_TAILSCALE=on needs the trust credential's client ID and secret", () => {
-  assert.throws(() => readConfig({ ...complete, NETWORK_TAILSCALE: "on" }), { message: "Missing settings in api/.env: TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET" });
-  const on = readConfig({ ...complete, NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "test-client-id-0123", TAILSCALE_CLIENT_SECRET: "test-client-secret-0123456789" });
+test("Tailscale is read once the trust credential's client ID and secret are both there", () => {
+  for (const half of [{ TAILSCALE_CLIENT_ID: "k" }, { TAILSCALE_CLIENT_SECRET: "s" }]) assert.equal(readConfig({ ...complete, ...half }).network.tailscale, false, "half of it is off, and never stops a start");
+  const on = readConfig({ ...complete, TAILSCALE_CLIENT_ID: "test-client-id-0123", TAILSCALE_CLIENT_SECRET: "test-client-secret-0123456789" });
   assert.deepEqual([on.network.tailscale, on.network.tailscaleClientId, on.network.tailscaleClientSecret, on.network.adguard], [true, "test-client-id-0123", "test-client-secret-0123456789", false]);
 });
 
-test("the network's switches are off or on, and its other settings are refused when they can't be right, never showing the value", () => {
+test("the network's logins and address are refused when they can't be right, never showing the value", () => {
   const refused = (env: Record<string, string>, named: string) => {
     const value = Object.values(env)[0];
-    assert.throws(() => readConfig({ ...complete, NETWORK_ADGUARD: "on", ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s", ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
+    assert.throws(() => readConfig({ ...complete, ADGUARD_USER: "hub-reader", ADGUARD_PASSWORD: "p", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s", ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
   };
-  for (const value of ["yes", "On", "1", "true"]) {
-    refused({ NETWORK_ADGUARD: value }, "NETWORK_ADGUARD");
-    refused({ NETWORK_TAILSCALE: value }, "NETWORK_TAILSCALE");
-  }
   for (const value of ["adguard.example:3000", "ftp://adguard", "http://user:pass@adguard:3000", "http://adguard:3000/?x=1", "http://adguard:3000/#x", "http://adg uard", "http://", "javascript:alert(1)", "http://adguard\\:3000"]) refused({ ADGUARD_URL: value }, "ADGUARD_URL");
   for (const value of ["hub reader", "hub:reader", "x".repeat(101), "tab\tname"]) refused({ ADGUARD_USER: value }, "ADGUARD_USER");
   for (const value of ["line\nbreak", "bell\u0007", "y".repeat(201)]) refused({ ADGUARD_PASSWORD: value }, "ADGUARD_PASSWORD");
@@ -927,9 +922,9 @@ test("the network's switches are off or on, and its other settings are refused w
   for (const value of ["test client", "w".repeat(201), "test-é"]) refused({ TAILSCALE_CLIENT_SECRET: value }, "TAILSCALE_CLIENT_SECRET");
 });
 
-test("the network's switches don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
+test("the network's sources don't join the hub's own switch list, so the switch chores and the switchboard are unchanged", () => {
   assert.equal(Object.keys(readConfig(complete).features).length, featureCount);
-  assert.ok(!Object.keys(readConfig({ ...complete, NETWORK_TAILSCALE: "on", TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" }).features).some((key) => /network/i.test(key)));
+  assert.ok(!Object.keys(readConfig({ ...complete, TAILSCALE_CLIENT_ID: "k", TAILSCALE_CLIENT_SECRET: "s" }).features).some((key) => /network/i.test(key)));
 });
 
 const beszelDefaults = { on: false, url: "http://beszel:8090", user: "", password: "", system: "" };

@@ -864,7 +864,7 @@ test("get_network asks GET /network, returns it as text, and says it holds priva
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_network");
-  for (const words of [/topBlocked/, /private/, /NETWORK_ADGUARD/, /NETWORK_TAILSCALE/, /404 while both are off/, /untrusted text/, /only reads/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/topBlocked/, /private/, /ADGUARD_USER and ADGUARD_PASSWORD/, /TAILSCALE_CLIENT_ID and TAILSCALE_CLIENT_SECRET/, /404 while neither is/, /untrusted text/, /only reads/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_network", {});
   assert.deepEqual(fake.calls, ["GET /network"]);

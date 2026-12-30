@@ -36,7 +36,7 @@ export const connectionList: readonly Connection[] = [
   { id: "football", name: "Football (football-data.org)", hosts: ["football-data.org"], switches: ["FOOTBALL"], on: (config) => config.football?.on === true },
   { id: "ntfy", name: "Phone alerts (ntfy)", hosts: ["ntfy.sh"], switches: ["NTFY_TOPIC"], on: (config) => config.ntfyTopic !== "" },
   { id: "healthchecks", name: "Healthchecks", hosts: ["hc-ping.com", "healthchecks.io"], switches: ["HEALTHCHECK_URL"], on: (config) => config.features.heartbeat },
-  { id: "tailscale", name: "Tailscale", hosts: ["api.tailscale.com"], switches: ["NETWORK_TAILSCALE"], on: (config) => config.network.tailscale },
+  { id: "tailscale", name: "Tailscale", hosts: ["api.tailscale.com"], switches: ["TAILSCALE_CLIENT_ID", "TAILSCALE_CLIENT_SECRET"], on: (config) => config.network.tailscale },
   { id: "dockerhub", name: "Docker Hub", hosts: ["docker.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["docker hub"] },
   { id: "ghcr", name: "GitHub images", hosts: ["ghcr.io"], switches: ["UPDATE_WATCH"], on: (config) => config.updateWatch?.on === true, expiry: ["ghcr"] },
   { id: "micropython", name: "MicroPython (for a new Pico)", hosts: ["micropython.org"], switches: ["PICO_GADGETS"], on: (config) => config.picoGadgets?.on === true },

@@ -18,7 +18,7 @@ export function readWhoHome(env: Record<string, string | undefined>, networkOn: 
   const switchText = env.WHO_HOME ?? "";
   if (switchText !== "" && switchText !== "off" && switchText !== "on") notAllowed.push("WHO_HOME (off or on)");
   if (switchText !== "on") return { settings: null, missing, notAllowed };
-  if (!networkOn) notAllowed.push("WHO_HOME (on needs NETWORK_ADGUARD=on or NETWORK_TAILSCALE=on too)");
+  if (!networkOn) notAllowed.push("WHO_HOME (on needs ADGUARD_USER and ADGUARD_PASSWORD, or TAILSCALE_CLIENT_ID and TAILSCALE_CLIENT_SECRET, set too)");
   const phoneText = env.HOME_PHONE ?? "";
   if (phoneText === "") {
     missing.push("HOME_PHONE");

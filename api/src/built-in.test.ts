@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "./app.js";
-import { binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, leaveNudgeNeeds, libraryNeeds, stationBoardNeeds, steamNeeds, there } from "./built-in.js";
+import { adguardNeeds, binsNeeds, builtInHub, builtInLine, disruptionNeeds, featureNeeds, forecastNeeds, leaveNudgeNeeds, libraryNeeds, stationBoardNeeds, steamNeeds, tailscaleNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -20,14 +20,16 @@ const coordinates = { FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
 const wall = { WALL_TOKEN: "test-wall-token-0123456789abcdef0123" };
 const steam = { STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
 const spotify = { SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef", SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html" };
+const adguard = { ADGUARD_USER: "hub", ADGUARD_PASSWORD: "made-up-password" };
+const tailscale = { TAILSCALE_CLIENT_ID: "made-up-id", TAILSCALE_CLIENT_SECRET: "made-up-secret" };
 const library = { LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef" };
-const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
+const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, ...adguard, ...tailscale, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("86 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 86);
-  assert.equal(new Set(builtInHub).size, 86);
+test("88 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 88);
+  assert.equal(new Set(builtInHub).size, 88);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -87,7 +89,7 @@ test("a part that's off says it's switched off, as Jarvis listens for, and names
   const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const waits: [string, readonly string[]][] = [
     ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds], ["/disruptions", disruptionNeeds],
-    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", [...steamNeeds, "XBOX=on"]], ["/achievements", [...steamNeeds, "XBOX=on"]], ["/steam", steamNeeds], ["/library", libraryNeeds], ["/deckbuilder", ["DECKBUILDER_TOKEN"]],
+    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", [...steamNeeds, "XBOX=on"]], ["/achievements", [...steamNeeds, "XBOX=on"]], ["/steam", steamNeeds], ["/library", libraryNeeds], ["/network", [...adguardNeeds, ...tailscaleNeeds]], ["/deckbuilder", ["DECKBUILDER_TOKEN"]],
   ];
   for (const [url, needs] of waits) {
     const reply = await app.inject({ url, headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
@@ -133,6 +135,8 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["Radarr", (config) => config.media.radarr, { RADARR_API_KEY: "made-up-key" }],
     ["Seerr, for reading", (config) => config.media.seerr && !config.media.requests, { SEERR_API_KEY: "made-up-key" }],
     ["asking Seerr for a film", (config) => config.media.requests, { SEERR_API_KEY: "made-up-key", MEDIA_REQUESTS: "on" }],
+    ["AdGuard on the network page", (config) => config.network.adguard && !config.network.tailscale, adguard],
+    ["Tailscale on the network page", (config) => config.network.tailscale && !config.network.adguard, tailscale],
     ["play time", (config) => config.playTime?.on === true, steam],
     ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
     ["the map of the UK", (config) => config.wall.map === true, wall],
@@ -173,10 +177,10 @@ test("half of a pair, or a key without the stations that go with it, still stops
   assert.equal(missing({ LEAVE_WALK_MINUTES: "12" }), "", "a walk with no train of yours isn't half of anything yet");
 });
 
-test("half of Steam's, the library's or Spotify's pair leaves that part off and never stops a start", () => {
-  const on = (config: Config) => [config.steam?.on === true, config.library?.on === true, config.features.spotify];
-  assert.deepEqual(on(readConfig({ ...fewest, ...steam, ...library, ...spotify })), [true, true, true]);
-  for (const [name, value] of Object.entries({ ...steam, ...library, ...spotify })) assert.deepEqual(on(readConfig({ ...fewest, [name]: value })), [false, false, false], name);
+test("half of Steam's, the library's, Spotify's, AdGuard's or Tailscale's pair leaves that part off and never stops a start", () => {
+  const on = (config: Config) => [config.steam?.on === true, config.library?.on === true, config.features.spotify, config.network.adguard, config.network.tailscale];
+  assert.deepEqual(on(readConfig({ ...fewest, ...steam, ...library, ...spotify, ...adguard, ...tailscale })), [true, true, true, true, true]);
+  for (const [name, value] of Object.entries({ ...steam, ...library, ...spotify, ...adguard, ...tailscale })) assert.deepEqual(on(readConfig({ ...fewest, [name]: value })), [false, false, false, false, false], name);
 });
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {

@@ -21,7 +21,7 @@ test("GET /network is a 404 saying how to switch it on while both sources are of
   app.register(network, { prefix: "/network" });
   const reply = await app.inject({ method: "GET", url: "/network" });
   assert.deepEqual([reply.statusCode, reply.json()], [404, networkOff]);
-  assert.match(networkOff.error, /NETWORK_ADGUARD or NETWORK_TAILSCALE/);
+  assert.match(networkOff.error, /ADGUARD_USER and ADGUARD_PASSWORD, or TAILSCALE_CLIENT_ID and TAILSCALE_CLIENT_SECRET/);
 });
 
 test("GET /network is the guests' view only for a caller the hub says is one", async () => {
