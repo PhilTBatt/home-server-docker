@@ -7,6 +7,8 @@ import { Writable } from "node:stream";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
+import { designNextWaitMs } from "../design/routes.js";
+import { photoNextWaitMs as pcPhotoNextWaitMs } from "../pc/photo-routes.js";
 import { createLoginSessions } from "../auth/sessions.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
@@ -16,7 +18,7 @@ import { madeJpeg } from "../notebook/stand-in.js";
 import { hubSettings } from "../settings/registry.js";
 import type { Circuit } from "./model.js";
 import { createPhotoDesk, mostChecksADay } from "./photo.js";
-import { circuitMovedOn, dayIsFull, noCircuitForPhoto, noSuchCheck, notABoardPhoto, nothingToCompare, oneAtATime, photoForJarvis, photoFromPhone, photoGuest, photoLocked, photoOff, photoReaders, photoSweepMs, photoRoutes, whichCircuit, answerShape, checkNotOpen } from "./photo-routes.js";
+import { circuitMovedOn, dayIsFull, noCircuitForPhoto, noSuchCheck, notABoardPhoto, nothingToCompare, oneAtATime, photoForJarvis, photoFromPhone, photoGuest, photoLocked, photoOff, photoReaders, photoSweepMs, photoRoutes, whichCircuit, answerShape, checkNotOpen, photoNextWaitMs } from "./photo-routes.js";
 import { circuitsFileBad, createCircuitStore } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
@@ -67,7 +69,7 @@ async function appWith(env: Record<string, string> = on, options: { stream?: Wri
   const lock = { on: false };
   const lockdown = { locked: () => lock.on, view: () => ({}) } as unknown as Lockdown;
   const sessionsFolder = await mkdtemp(join(tmpdir(), "circuits-photo-sessions-"));
-  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, circuitsFile: file, loginSessions: createLoginSessions({ file: join(sessionsFolder, "sessions.json") }), modes, lockdown });
+  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, jarvisWaitMs: 50, circuitsFile: file, loginSessions: createLoginSessions({ file: join(sessionsFolder, "sessions.json") }), modes, lockdown });
   const loggedIn = config.login.sessions === true ? (await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } })).cookies.find((one) => one.name === "hub_session")?.value : undefined;
   if (config.login.sessions === true) assert.ok(loggedIn, "the phone logged in");
   const phone: Record<string, string> = loggedIn === undefined ? tokenCookie : { hub_session: loggedIn };
@@ -357,4 +359,8 @@ test("the log has ids, counts and sizes only, and nothing is written anywhere bu
   assert.ok(!text.includes(clean.toString("base64").slice(0, 24)));
   assert.deepEqual(await readdir(folder), ["circuits.json"]);
   assert.equal(await readFile(file, "utf8"), before);
+});
+
+test("Jarvis's asks for a photo or a model are held for twenty seconds on the hub, though these tests hold them for less", () => {
+  assert.deepEqual([photoNextWaitMs, pcPhotoNextWaitMs, designNextWaitMs], [20_000, 20_000, 20_000]);
 });

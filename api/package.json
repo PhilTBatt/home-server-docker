@@ -4,7 +4,7 @@
   "private": true,
   "description": "An API for my home hub",
   "scripts": {
-    "test": "tsc && node --test \"dist/**/*.test.js\""
+    "test": "tsc && node --import ./dist/no-network.js --test \"dist/**/*.test.js\""
   },
   "keywords": [],
   "author": "",

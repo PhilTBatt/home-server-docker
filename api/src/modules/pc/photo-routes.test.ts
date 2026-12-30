@@ -72,7 +72,7 @@ async function appWith(options: { on?: boolean; stream?: Writable } = {}) {
   const config = readConfig(fewest);
   const sessionsFolder = await mkdtemp(join(tmpdir(), "pc-photo-sessions-"));
   const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, circuitsFile: join(sessionsFolder, "circuits.json"), loginSessions: createLoginSessions({ file: join(sessionsFolder, "sessions.json") }) });
-  app.register(pcPhotoRoutes, { prefix: at, store, on: options.on ?? true, origins: ownOrigins(config.hubHostname), guest: () => guest.on, locked: () => lock.on });
+  app.register(pcPhotoRoutes, { prefix: at, store, on: options.on ?? true, waitMs: 50, origins: ownOrigins(config.hubHostname), guest: () => guest.on, locked: () => lock.on });
   const loggedIn = (await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } })).cookies.find((one) => one.name === "hub_session")?.value;
   assert.ok(loggedIn, "the phone logged in");
   const phone = { hub_session: loggedIn };
@@ -92,7 +92,7 @@ test("with the saved builds' file damaged a photo is refused because they can't 
   await writeFile(file, "{ not json");
   const app = Fastify();
   app.decorateRequest("caller", "login");
-  await app.register(pcPhotoRoutes, { prefix: at, store: createPcStore({ file }), on: true, origins: [own.origin], guest: () => false, locked: () => false });
+  await app.register(pcPhotoRoutes, { prefix: at, store: createPcStore({ file }), on: true, waitMs: 50, origins: [own.origin], guest: () => false, locked: () => false });
   const reply = await app.inject({ method: "POST", url: at, headers: { ...own, "content-type": "image/jpeg", "build-id": "0123abcd", "build-rev": "1", "photo-kind": "inside" }, payload: madeJpeg({ scan, comment: true }) });
   assert.deepEqual([reply.statusCode, reply.json()], [409, pcFileBad]);
   await app.close();
