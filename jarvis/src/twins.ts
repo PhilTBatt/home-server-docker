@@ -3,6 +3,8 @@ import type { HubFeature, HubFeatures } from "./hub-features.js";
 import type { HubServer } from "./hub-tools.js";
 import { switchesOf } from "./switches.js";
 
+export const hubThere = "HUB";
+
 type Need = "actions" | "ears" | "log";
 export type Twin = { hub: string; was?: string; key: HubFeature; field: keyof Config; needs?: Need; builtIn?: true };
 
@@ -87,7 +89,7 @@ export function followedSwitches(his: Config): Record<string, string> {
 }
 
 export function offeredBy(his: Config): Record<string, string> {
-  return { ...switchesOf(his), ...followedSwitches(his) };
+  return { [hubThere]: his.hubToken === null ? "off" : "on", ...switchesOf(his), ...followedSwitches(his) };
 }
 
 export function emailOff(his: Pick<Config, "emailReader" | "jarvisDrives">): readonly string[] {

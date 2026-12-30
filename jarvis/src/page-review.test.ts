@@ -56,7 +56,7 @@ test("every word has an entry on the phrases list naming what it needs and sayin
   const mine = phrases.filter((phrase) => phrase.matcher === "pageReview.wordIn");
   assert.deepEqual(mine.map((phrase) => phrase.kind).sort(), (Object.keys(reviewWords) as string[]).sort());
   for (const phrase of mine) {
-    assert.deepEqual([phrase.switches, phrase.hub, phrase.phone, phrase.typed], [["JARVIS_HUB_TOOLS"], ["PAGE_REVIEW"], "says why", "to Claude"], phrase.id);
+    assert.deepEqual([phrase.viaHub, phrase.switches, phrase.hub, phrase.phone, phrase.typed], [true, [], ["PAGE_REVIEW"], "says why", "to Claude"], phrase.id);
     for (const said of phrase.says) assert.equal(reviewWordIn(said), phrase.kind, said);
   }
 });

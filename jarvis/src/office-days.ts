@@ -54,7 +54,7 @@ export function officeSay(name: string, office: boolean, changed: boolean, train
 }
 
 export async function setOfficeDay(token: string | null, word: OfficeWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
-  if (token === null) return { say: failed(officeFailedSay, hubToolsOffWhy), note: "office days go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(officeFailedSay, hubToolsOffWhy), note: "office days go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const { status, fields } = await hubAsk("/office-days/one-off", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ when: word.when, office: word.office, said: true }) }, signal, url);
     if (status === 404 && fields.error === "Office days are switched off") return { say: failed(officeFailedSay, offInHubWhy), note: officeOffNote };

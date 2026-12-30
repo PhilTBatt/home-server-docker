@@ -29,8 +29,8 @@ export function hisNeeds(view: JarvisSwitchesView | null): Set<HisNeed> | null {
   if (view === null) return null;
   const switches = new Map(view.switches);
   const on = (key: string) => (switches.get(key) ?? "off") !== "off";
-  const needs: [HisNeed, string][] = [["tools", "JARVIS_HUB_TOOLS"], ["actions", "JARVIS_HUB_ACTIONS"], ["web", "JARVIS_WEB"], ["canvas", "JARVIS_HUB_TOOLS"], ["pages", "JARVIS_PAGES"], ["ideas", "JARVIS_MAKE_IDEAS"]];
-  return new Set(needs.filter(([, key]) => on(key)).map(([need]) => need));
+  const needs: [HisNeed, string][] = [["actions", "JARVIS_HUB_ACTIONS"], ["web", "JARVIS_WEB"], ["pages", "JARVIS_PAGES"], ["ideas", "JARVIS_MAKE_IDEAS"]];
+  return new Set<HisNeed>(["tools", "canvas", ...needs.filter(([, key]) => on(key)).map(([need]) => need)]);
 }
 
 export type AskFacts = { can: AskCan; pages: readonly ListedPage[]; guestPages: number; most: string | null; made: AskMade | null; restarts: boolean; running?: boolean | null };

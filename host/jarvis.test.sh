@@ -276,8 +276,7 @@ check_has "with no argument, the sessions' notes are still mounted" "-v $work/cl
 fresh
 rm "$work/repo/api/.env"
 output=$(run)
-check "with no argument and no API token, it still refuses to start" "1" "$?"
-check_has "saying so" "No API_TOKEN found in api/.env." "$output"
+check "with no argument and no API token he still starts, with an empty one, and says so in his own log" "0|docker compose run --rm -e API_TOKEN jarvis | card= group= token=" "$?|$(cat "$work/docker.log")"
 
 voice_on() {
   printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_SOUND_CARD=%s\nJARVIS_VOICE=%s\n' "$card" "${1-kokoro}" > "$work/repo/jarvis/.env"
@@ -588,9 +587,9 @@ fresh
 voice_on
 rm "$work/repo/api/.env"
 output=$(run)
-check "with the voice on and no API token, it still refuses to start" "1" "$?"
-check "before running anything" "" "$(cat "$work/docker.log")"
-check_has "saying so" "No API_TOKEN found in api/.env." "$output"
+check "with the voice on and no API token he still starts, with an empty one" "0" "$?"
+check_has "with his voice" "$voice_run | card=1 group=$(group 1) token=" "$(grep " run --rm " "$work/docker.log")"
+check "and no token is made up" "" "$(grep " run --rm " "$work/docker.log" | sed 's/.* token=//')"
 
 fresh
 voice_on

@@ -10,7 +10,7 @@ import type { EarsAnswer, EarsCall } from "./ears-client.js";
 import { watchWake } from "./wake.js";
 
 const key = "sk-ant-test-key";
-const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
+const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on", API_TOKEN: "hub-token" };
 const at = "2026-11-29T12:00:00.000Z";
 const answerLine = (question: number, more: Record<string, unknown> = {}) => JSON.stringify({ v: 1, at, chat: "c", question, ok: true, error: null, firstWordsMs: 1500, totalMs: 4000, costUsd: 0.01, heard: { recordedMs: 2400, textMs: 600, wake: true, wakeMs: 120 }, ...more });
 const speechLine = (question: number, more: Record<string, unknown> = {}) => JSON.stringify({ v: 1, kind: "speech", at, chat: "c", question, firstSentenceMs: 1800, firstSoundMadeMs: 2200, firstSoundMs: 2250, longestSilenceMs: 100, spoken: 3, failed: 0, left: 0, stopped: false, gaveUp: false, tooLong: false, ...more });

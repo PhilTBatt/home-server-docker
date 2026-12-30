@@ -63,7 +63,7 @@ export function robotHeard(fields: Record<string, unknown>): boolean {
 
 export async function onDriveWord(token: string | null, word: DriveWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   const problem = word.kind === "on" ? driveStartFailed : driveStopFailed;
-  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "drive mode is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "drive mode is the hub's, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   const headers = { Authorization: `Bearer ${token}` };
   const post = (path: string, body: object) => hubAsk(path, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
   try {

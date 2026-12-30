@@ -161,7 +161,7 @@ test("a note that can't be saved says so with why, and an empty one or one with 
   assert.deepEqual(await saveVoiceNote("  ", token, signal, new Date(), asked.url), { say: "Say note this, then what to note." });
   assert.deepEqual(await saveVoiceNote("x", null, signal, new Date(), asked.url), { say: "I couldn't save that note. My hub tools are off.", note: hubOffNote });
   assert.equal(asked.asked.length, 0);
-  assert.equal(hubOffNote, "notes, finding your phone, train times and the server check go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh");
+  assert.equal(hubOffNote, "notes, finding your phone, train times and the server check go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh");
   const gone = await saveVoiceNote("x", token, signal, new Date(), "http://127.0.0.1:1");
   assert.equal(gone.say, "I couldn't save that note. The hub didn't answer.");
   assert.match(gone.note ?? "", /^couldn't reach the hub: /);

@@ -17,7 +17,7 @@ import { isLookUpLine } from "./look-up-report.js";
 import { spentIn } from "./spend.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const canvas = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
+const canvas = { ...base, API_TOKEN: "t0k" };
 const planToken = "fake-plan-token-0123456789abcdef";
 const hub = { command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], token: "hub-token", canvas: true as const };
 const settings = { model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" } };
@@ -55,7 +55,7 @@ test("JARVIS_PAGES is off unless on, needs the hub's tools and the plan's token,
   assert.equal(readConfig({ ...canvas, JARVIS_WEB_TOKEN: planToken }).webToken, null, "off, the plan's token is left alone as before");
   const on = readConfig({ ...canvas, JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken });
   assert.deepEqual([on.pages, on.webToken, on.web], [true, planToken, "off"]);
-  assert.throws(() => readConfig({ ...base, JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken }), { message: "JARVIS_PAGES is on, but his pages go up through the hub like his cards, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PAGES=off" });
+  assert.throws(() => readConfig({ ...base, JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken }), { message: "JARVIS_PAGES is on, but his pages go up through the hub like his cards, so it needs his login for the hub, and there's no API_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from api/.env, or set JARVIS_PAGES=off" });
   assert.throws(() => readConfig({ ...canvas, JARVIS_PAGES: "on" }), { message: "Missing setting: JARVIS_WEB_TOKEN (the token claude setup-token prints), which pages by Claude Code need" });
   assert.throws(() => readConfig({ ...canvas, JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: "two words" }), { message: "JARVIS_WEB_TOKEN must be the token alone on one line, with no spaces in it" });
   for (const value of ["yes", "On", "auto"]) assert.throws(() => readConfig({ ...canvas, JARVIS_PAGES: value, JARVIS_WEB_TOKEN: planToken }), { message: `JARVIS_PAGES must be on or off, not "${value}"` }, value);

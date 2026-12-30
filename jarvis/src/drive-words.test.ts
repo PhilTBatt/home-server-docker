@@ -90,7 +90,7 @@ test("switched off, locked down, guests, a hub that fails, one that isn't there 
   const silent = await onDriveWord("tok", { kind: "off" }, signal, "http://127.0.0.1:9");
   assert.match(silent.say, /Let go of the controller, or switch the robot off/);
   assert.match(silent.note ?? "", /^couldn't reach the hub: /);
-  assert.match((await onDriveWord(null, { kind: "off" }, signal)).note ?? "", /JARVIS_HUB_TOOLS=on/);
+  assert.match((await onDriveWord(null, { kind: "off" }, signal)).note ?? "", /put JARVIS_API_TOKEN in api\/\.env and start Jarvis again/);
   for (const line of [driveOnSay, driveAlreadySay, drivePretendSay, driveNotHeardSay, driveOffSay, camerasOffSay, driveNotShownSay, driveStartFailed, driveStopFailed, driveLockedSay, driveGuestSay, driveTimedSay, driveNotYoursSay]) assert.doesNotMatch(line, /!|sorry|apolog|unfortunately/i, line);
 });
 

@@ -9,7 +9,7 @@ Ask Jarvis out loud, in the room, to have a look round or to find something, and
 ## Turning it on
 1. `DRIVE_MODE=on` in `api/.env`, with the robot working (`drive.md`) and a phone on it as its eyes, with **Robot** picked on its camera page (`drive-cameras.md`). He never looks through a camera board or a camera watching the room.
    **Reload that page once after this update.** An old one still open can't show that he's looking, so he won't set off until you have.
-2. `LOGIN_SESSIONS=on` and `JARVIS_API_TOKEN`, the key Jarvis has to himself, in `api/.env`, and `JARVIS_HUB_TOOLS=on` in `jarvis/.env`. If he can already check a photo of your wiring, all three are there.
+2. `LOGIN_SESSIONS=on` and `JARVIS_API_TOKEN`, the login Jarvis has to himself, in `api/.env`. If he can already check a photo of your wiring, both are there.
 3. `JARVIS_DRIVES=on` in `api/.env`. Without `DRIVE_MODE=on`, `LOGIN_SESSIONS=on` and the key, the hub won't start and says so.
 4. On the server, from `~/docker`: `docker compose up -d --wait api`, then `home-hub-jarvis restart`.
 

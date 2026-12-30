@@ -106,7 +106,7 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
     assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 0 }, signal, hub.url), { say: pinBoundsSay });
     assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes: 721 }, signal, hub.url), { say: pinBoundsSay });
     assert.equal(hub.seen.length, before, "out of bounds never reaches the hub");
-    assert.match((await pinAction(null, { kind: "keep", page: null }, signal, hub.url)).note ?? "", /JARVIS_HUB_TOOLS/);
+    assert.match((await pinAction(null, { kind: "keep", page: null }, signal, hub.url)).note ?? "", /put JARVIS_API_TOKEN in api\/\.env and start Jarvis again/);
   } finally {
     await hub.close();
   }
@@ -159,7 +159,7 @@ test("faster halves the show's gap and slower doubles it within 5 seconds to 10 
 });
 
 test("the fact about keeping pages up is there only with the hub's WALL_PINS on and ears, never in a guest chat", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", API_TOKEN: "t0k" };
   const config = { ...readConfig(base), wallPins: true as const, ears: "wake" as const };
   const on = liveFacts(factsWiring(config, { voice: "off", guest: false, hubOn: true, atHub: null }).input);
   assert.match(on, /keep the trains up till I leave/);

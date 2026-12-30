@@ -1,6 +1,6 @@
 # What's new in Jarvis
 
-One line for each thing a patch lets Phil do, newest last, in Jarvis's own words: `- date SWITCH: words`, where the switch is the `jarvis/.env` setting it needs, or the hub's own where he follows that (`jarvis/src/twins.ts`), and is left out when it needs none. He says them only when Phil asks what's new, three at a time, and only those whose switch is on. Say what Phil can do or will notice, in a sentence or two he'd follow out loud, with no setting, file or command names: a test checks.
+One line for each thing a patch lets Phil do, newest last, in Jarvis's own words: `- date SWITCH: words`, where the switch is the `jarvis/.env` setting it needs, or the hub's own where he follows that (`jarvis/src/twins.ts`), or `HUB` for what only needs his login for the hub, and is left out when it needs none. He says them only when Phil asks what's new, three at a time, and only those whose switch is on. Say what Phil can do or will notice, in a sentence or two he'd follow out loud, with no setting, file or command names: a test checks.
 
 - 2026-12-16: There's a circuit studio on your phone, under More. Build a circuit, run it, watch the current move, or put a Pico on the board. It has thirteen lessons, ending in a button pad, room lights and a motion glove.
 - 2026-12-16 JARVIS_HUB_ACTIONS: With a circuit open on your phone, ask me to add an LED and a resistor to pin 3, or why it isn't lighting. I change it in steps and say what I did, and Undo on the phone takes it back.
@@ -16,19 +16,19 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-17: I only tell you what's new when you ask, three things at a time.
 - 2026-12-17: Ask me what I can do and I'll answer from what's switched on, not from an old list.
 - 2026-12-18 TALK: When I'm talking on your phone, tap Stop to hush me. My words stay up for you to read, and Play again says it all from the start.
-- 2026-12-18 JARVIS_HUB_TOOLS: Cancel it, on a reminder that repeats, skips just that one, and stop reminding me ends it for good. Once you've asked me something else, cancel that is about the something else.
-- 2026-12-18 JARVIS_HUB_TOOLS: Send that to my phone, after I've looked something up or read you a list, sends that, not an older answer.
+- 2026-12-18 HUB: Cancel it, on a reminder that repeats, skips just that one, and stop reminding me ends it for good. Once you've asked me something else, cancel that is about the something else.
+- 2026-12-18 HUB: Send that to my phone, after I've looked something up or read you a list, sends that, not an older answer.
 - 2026-12-18 TRAIN_ALERTS: If the second train of your journey runs late, your phone hears about it once. When I read out a connection I say when it's expected, if that isn't when it's due.
-- 2026-12-18 JARVIS_HUB_TOOLS: Say I'm not going into work and I ask whether that's a day off or working from home, then do it. Make today a non-work day works too.
-- 2026-12-18 JARVIS_HUB_TOOLS: Tell me to turn the alarm off in any words you like. While I'm waking you I go quiet for five minutes, then check you're up. Any other time I ask if you mean tomorrow's.
+- 2026-12-18 HUB: Say I'm not going into work and I ask whether that's a day off or working from home, then do it. Make today a non-work day works too.
+- 2026-12-18 HUB: Tell me to turn the alarm off in any words you like. While I'm waking you I go quiet for five minutes, then check you're up. Any other time I ask if you mean tomorrow's.
 - 2026-12-18: My can't-do list leaves out recordings that were probably the TV, and tells you how many it left out.
 - 2026-12-18: My settings are checked before I'm restarted, and the hub's before it's rebuilt. A wrong line is named, and what's running is left alone.
 - 2026-12-18: Patches go in with one command now, in whatever order they arrived, and one more takes the last lot back out. Only you can run it.
 - 2026-12-18: If two lots of patches clash, Claude Code can fit them together in a copy, on your plan, and you see what it changed before anything goes live. Only you can ask it to, as you put them in.
 - 2026-12-18: If your connection drops while patches are going in, the next run says where it got to, finishes the job and starts me again.
-- 2026-12-18 JARVIS_HUB_TOOLS: Ask me if any patches are waiting, what went in last, or what's next on the build list. Say add something to the build list and I keep it for the next chat that builds.
+- 2026-12-18 HUB: Ask me if any patches are waiting, what went in last, or what's next on the build list. Say add something to the build list and I keep it for the next chat that builds.
 - 2026-12-18 TALK: On your phone, at the top of my page, there's what I've changed in the last day, each with a button to put it back. It says which ones can't be.
-- 2026-12-18 JARVIS_HUB_TOOLS: There's a Find anything box at the top of your phone's home page: pages, reminders, countdowns, deliveries, settings and things you can say to me, all in one place.
+- 2026-12-18 HUB: There's a Find anything box at the top of your phone's home page: pages, reminders, countdowns, deliveries, settings and things you can say to me, all in one place.
 - 2026-12-18: Say Hey Jarvis again while I'm still working out what you said, and I drop the first and listen to the new one. I hear it straight after a cough now too.
 - 2026-12-18: If the server restarts, or the room's microphone service falls over, it comes back by itself now, still muted until you unmute it.
 - 2026-12-18: Your alerts don't go missing now. If your phone can't be reached at leaving time I keep trying, and the all clear after a server problem always comes.
@@ -36,16 +36,16 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-18: A HotUKDeals post buzzes your phone once, even when it fits several of your searches, and no power cable doesn't count as faulty any more.
 - 2026-12-18: If a reminder or a day off couldn't be saved, I say so now, instead of telling you it's set.
 - 2026-12-18: The Circuit studio tile on your phone opens the studio straight away, and its arrow takes you back to where you were.
-- 2026-12-18 JARVIS_HUB_TOOLS: When guest mode goes on, the tiles it covers on your phone hide straight away, and within ten seconds on any other phone. Calendar, email, reminders and countdowns still stay up.
+- 2026-12-18 HUB: When guest mode goes on, the tiles it covers on your phone hide straight away, and within ten seconds on any other phone. Calendar, email, reminders and countdowns still stay up.
 - 2026-12-18 TALK: Think out loud at me for up to ten minutes on your phone. I sort it into ideas, decisions and to-dos, ask about one bit you skipped, and send it to the brain when you say so.
-- 2026-12-18 JARVIS_HUB_TOOLS: Say show off when people are round and I put on a two-minute show: my memory as a galaxy, the night sky, the city growing with your patches counting up, and live trains. Nothing private is in it, only numbers.
+- 2026-12-18 HUB: Say show off when people are round and I put on a two-minute show: my memory as a galaxy, the night sky, the city growing with your patches counting up, and live trains. Nothing private is in it, only numbers.
 - 2026-12-18 WALL_PINS: Keep this up now keeps exactly what's up: the folder, the station, the film, the marks on the map or the card.
 - 2026-12-18: After the hub's been away the wall is back within seconds of it, and lockdown shuts whatever page it has open within a second.
 - 2026-12-18: When one of the wall's pages is still loading, the wall says so and it comes up by itself.
-- 2026-12-18 JARVIS_HUB_TOOLS: When I read you two reminders together, done or snooze answers both.
-- 2026-12-18 JARVIS_HUB_TOOLS: Say I'm off tomorrow after midnight and I take it as the morning you're about to wake up to. I name the day as well, so you can tell if I've got it wrong.
+- 2026-12-18 HUB: When I read you two reminders together, done or snooze answers both.
+- 2026-12-18 HUB: Say I'm off tomorrow after midnight and I take it as the morning you're about to wake up to. I name the day as well, so you can tell if I've got it wrong.
 - 2026-12-18 TALK: Long answers on your phone are whole now. If one's really too long I stop at a sentence and say so, and you can ask me to carry on.
-- 2026-12-18 JARVIS_HUB_TOOLS: Routines can start themselves. On your phone, at Routines, set the days and a time, and I say which one's starting and do it. Say not today to skip one, or ask me what's my next routine.
+- 2026-12-18 HUB: Routines can start themselves. On your phone, at Routines, set the days and a time, and I say which one's starting and do it. Say not today to skip one, or ask me what's my next routine.
 - 2026-12-18 TALK: Once photos are switched on at the server, take or pick one on your phone and ask me about it, out loud or typed. It goes to Claude, so it's off to start with.
 - 2026-12-18: Most of the hub's own parts are just there now, with no switch each. One that's off says which setting it's waiting for.
 - 2026-12-18: A lot of my settings are just how I work now, and the ones you used to set twice you set once, on the hub, and I follow. Old lines do nothing, and I list them when I start so you can delete them.
@@ -53,11 +53,11 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: Your phone's Home fills in sooner when you open the app, and a page on the wall comes up sooner the first time it's shown, because each asks for what it needs together instead of one thing after another.
 - 2026-12-19: With no signal, the phone app still opens on the last train times, weather and bin days it had, each marked with how old it is, and fills in once you're back. Nothing else is kept on the phone.
 - 2026-12-19 TALK: On your phone, tap Recent on my page or the talk sheet for what I heard you say, what I answered and what I did in the last day, with Put it back where I can. It's never kept for guests.
-- 2026-12-19 JARVIS_HUB_TOOLS: A routine can start when you get home, or when you leave or get to one of your places. Set it on your phone under Jarvis, then Routines. It starts once each time, never for a shaky position, and waits like the timed ones.
+- 2026-12-19 HUB: A routine can start when you get home, or when you leave or get to one of your places. Set it on your phone under Jarvis, then Routines. It starts once each time, never for a shaky position, and waits like the timed ones.
 - 2026-12-19: If Spotify's playing, it goes quieter while I listen and talk, then back to where it was. Change the volume meanwhile and yours stays. A speaker the hub can't turn down is left alone.
 - 2026-12-19: Say quiz me on my server, or on one part, like trains or security, in the room or on your phone. I ask five questions about what you built, mark your answers and say what you missed.
-- 2026-12-19 JARVIS_HUB_TOOLS: What I couldn't do is on your phone too: open Jarvis, then Inbox, and it's at the bottom. Tap Build this on one and it goes on the build list, the same as asking me to add it.
-- 2026-12-19 JARVIS_HUB_TOOLS: The hub now counts the wall's pages you open yourself, by voice, phone, hand or remote, beside the app's. Pages I put up, slideshows and tours don't count. Ask me what you use most.
+- 2026-12-19 HUB: What I couldn't do is on your phone too: open Jarvis, then Inbox, and it's at the bottom. Tap Build this on one and it goes on the build list, the same as asking me to add it.
+- 2026-12-19 HUB: The hub now counts the wall's pages you open yourself, by voice, phone, hand or remote, beside the app's. Pages I put up, slideshows and tours don't count. Ask me what you use most.
 - 2026-12-19: On your phone, More, then What I use shows what you open most, in the app and on the wall, with the counts and the last day, and at the end what you've never opened.
 - 2026-12-19 RECAP_SUNDAY: On Sundays the week's recap ends with what you used most that week, one page of the app and one of the wall, and how often.
 - 2026-12-19: Long-press Home Hub's icon on your phone for Talk to Jarvis, Next train, Note and Find anything. Talk opens ready, and I only listen once you hold the button. No need to reinstall: it turns up within a day or so.
@@ -83,7 +83,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: The Printer card on your phone can pause, resume and stop a print, switch its light and change its speed, and start one: send it the sliced file, pick a plate, and answer whether the plate is clear. I can't start a print.
 - 2026-12-22: Once model search is switched on, ask me to find a model for a cable clip. I search Printables, tell you the best few with who made them and their licence, and they are on the Workshop page and on the wall when you say show me the models.
 - 2026-12-22: Your models are kept on the Workshop page now. Add a 3MF or STL there, or share one to Home Hub from your downloads, and tap See it in 3D to turn it with a finger. Each keeps its author and licence.
-- 2026-12-22 JARVIS_HUB_TOOLS: Say show me the model and it is on the wall in 3D. Then turn it round, turn it left, tip it up, zoom in or next plate moves it. Show me the model for the hook finds the one linked on your print list.
+- 2026-12-22 HUB: Say show me the model and it is on the wall in 3D. Then turn it round, turn it left, tip it up, zoom in or next plate moves it. Show me the model for the hook finds the one linked on your print list.
 - 2026-12-22: Once your sensor boards are built and switched on, ask me how warm your room is, whether your window or door is open, or how damp the filament box is.
 - 2026-12-22: Your phone's My room page has a Sensors card once they're switched on: each board shows what it last said and when. Boards are added on the Gadgets page.
 - 2026-12-22: Say show me the sensors, and the wall shows your room's temperature and humidity, the door and window, and the filament box. Guests don't see it.
@@ -96,25 +96,25 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once the printer's switched on, its camera shows on the Printer card and on the wall beside the plate. It only runs during a print or while you're looking, with no sound, and it keeps the last picture of each print.
 - 2026-12-22: Once the printer's switched on, your phone is pinged when a print finishes or fails, and I say so aloud unless you're in bed, away, gaming or have guests. Tap the ping to see the last picture.
 - 2026-12-22: The Printer card on your phone keeps your past prints: each one's last picture, how it ended, how long it took and what filament it used. Tap one for the details.
-- 2026-12-22 JARVIS_HUB_TOOLS: Once the printer's switched on, ask me how's the print, what's printing or when will it be done, and I answer straight away. Say turn the printer light on or off and I switch it.
+- 2026-12-22 HUB: Once the printer's switched on, ask me how's the print, what's printing or when will it be done, and I answer straight away. Say turn the printer light on or off and I switch it.
 - 2026-12-22 JARVIS_HUB_ACTIONS: Say pause the print or stop the print and I ask for a yes first, since a stopped print can't be carried on. I can't start or resume one: that stays a tap on your phone.
 - 2026-12-22: Once designing is switched on, tap Design something with Claude on the Workshop page and say what you need. Claude writes the part, you slide its sizes, then save it or download the STL for Bambu Studio.
-- 2026-12-22 JARVIS_HUB_TOOLS: Once designing is switched on, say design me a hook for the hallway and I have Claude write it, then put it on the wall. Say make it 5 mm taller straight after and it changes.
+- 2026-12-22 HUB: Once designing is switched on, say design me a hook for the hallway and I have Claude write it, then put it on the wall. Say make it 5 mm taller straight after and it changes.
 - 2026-12-22: Each print now leaves a timelapse, a picture a layer. Tap a past print on your phone to play it, scrub it or save it as a video, or say show me the timelapse for the wall.
 - 2026-12-22: I can watch a print for you: every few minutes I look at the camera, and if it's plainly failed twice running I pause it where the printer allows and ping your phone. It costs a little each look, so it starts off.
 - 2026-12-22: Once the printer's smart plug is switched on, the hub turns the printer off after a finished print has cooled, never mid-print, and each past print shows what its electricity cost. Ask me if the printer's on and what it's drawing.
 - 2026-12-22: Once the printer's switched on, the Workshop page has an Upkeep card: each maintenance job, when it's due and its steps, with Done and Snooze a week. Your phone is pinged when one's due.
-- 2026-12-22 JARVIS_HUB_TOOLS: Ask me what does the printer need and I tell you which upkeep jobs are due or due soon.
+- 2026-12-22 HUB: Ask me what does the printer need and I tell you which upkeep jobs are due or due soon.
 - 2026-12-22: When you tap Print on a plate, your phone says when it'll be done, and if that's while you're asleep or out it suggests a start time that ends it when you're up, with a reminder if you want one. Nothing starts by itself.
 - 2026-12-22: The Printer card has a Quiet at bedtime tick. In Developer Mode the printer drops to its silent speed when bedtime starts during a print, and goes back to the speed it was when bedtime ends.
 - 2026-12-22: There's a Filament card on your phone's Workshop page, once the printer's on. Add your spools and it counts the grams each print takes, shows what's loaded, and puts the filament's cost on each print.
 - 2026-12-22: Mark a spool in the box or out and the hub keeps how long it's been out. Your phone pings when the filament box has been damp for two hours, or a spool that soaks up water has been out too long.
 - 2026-12-22: When a filament type runs low the hub hands the deal watcher a search for a kilo of it, with what you usually pay as the guide. It watches once you add that file to your search list.
-- 2026-12-22 JARVIS_HUB_TOOLS: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
+- 2026-12-22 HUB: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
 - 2026-12-22: Your phone's Workshop page has a Workshop log. Every print and every board you build gets an entry by itself; add photos and notes, say whether it worked, and it counts up which filament and settings work best.
-- 2026-12-22 JARVIS_HUB_TOOLS: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
-- 2026-12-23 JARVIS_HUB_TOOLS: The wall's pages have tabs now. Say what's blocked, show me the month or what's on Wednesday to go straight to one, and next tab or previous tab to move along. With a page up, a tab's name on its own is enough.
-- 2026-12-23 JARVIS_HUB_TOOLS: Say show me the memory for ten minutes, or keep the moon up, and I do it for one tab of a page just as I do for a whole page.
+- 2026-12-22 HUB: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
+- 2026-12-23 HUB: The wall's pages have tabs now. Say what's blocked, show me the month or what's on Wednesday to go straight to one, and next tab or previous tab to move along. With a page up, a tab's name on its own is enough.
+- 2026-12-23 HUB: Say show me the memory for ten minutes, or keep the moon up, and I do it for one tab of a page just as I do for a whole page.
 - 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23: Your train on the wall is one picture now: every stop, where the train is, and you. A change is two lines joined up, and in the evening it's your way home.
@@ -125,7 +125,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Security on the wall is four walls round the server. One that can't be checked is grey, and never counted as up.
 - 2026-12-23 PRINTER: Say show me the printer, and the wall draws the very thing you're printing, growing layer by layer, with the camera, the plate from above and the models you've got ready beside it.
 - 2026-12-23: Say show me my deals, and the wall has the best six under your prices, or everything I'm watching on one picture. Point at one to see how it compares with the price you set.
-- 2026-12-23 JARVIS_HUB_TOOLS: Say something funny and I find a few comedies in your library, or surprise me and I pick one thing you haven't watched. The wall's Library page has what's half watched, what's new and what's coming down.
+- 2026-12-23 HUB: Say something funny and I find a few comedies in your library, or surprise me and I pick one thing you haven't watched. The wall's Library page has what's half watched, what's new and what's coming down.
 - 2026-12-23: The wall's Games page stacks up each day of your week by game, says how it compares with this point last week, and while you're playing shows how long you've been at it and how long till bed.
 - 2026-12-23 JARVIS_HUB_ACTIONS: The wall's Now playing page has the real album cover, and Up next has the next six songs and when they finish. Say next song to skip, or play something after this.
 - 2026-12-23: Say show me how you work, and the wall follows your voice through me a step at a time, with how long each one really takes. The last step is what I know, drawn from your notes.
@@ -138,14 +138,14 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Good morning stays on the wall for twenty minutes after you say I'm up: today on the hills, your train and how far away it is, and what happened while you slept. Say back when you've seen it.
 - 2026-12-23: When something in your calendar is at a place you've saved, the wall counts you down to leaving for it, and draws the way you walked there last time.
 - 2026-12-23: When nothing else is up on the wall you see me listen, think and talk, with a ring for each thing I'm really looking at. When I've answered, the page it came from comes up for a moment.
-- 2026-12-24 JARVIS_HUB_TOOLS: X on the controller is Tell me more. In the wall's new look it presses the page's own button, and in the old look I tell you what's on the wall, as if you'd asked what am I looking at.
+- 2026-12-24 HUB: X on the controller is Tell me more. In the wall's new look it presses the page's own button, and in the old look I tell you what's on the wall, as if you'd asked what am I looking at.
 - 2026-12-23: The wall counts down a timer's last minute, big, and when you've asked me to find your phone it shows how long it'll keep ringing.
-- 2026-12-23 JARVIS_HUB_TOOLS: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
+- 2026-12-23 HUB: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 - 2026-12-23: You can keep up to four stations as tabs on the wall's departures. On your phone, show a station's board and press the star under it, and the magnifying glass has the list, to reorder or remove.
-- 2026-12-23 JARVIS_HUB_TOOLS: In a build walk-through, say go to step five and I jump straight there.
+- 2026-12-23 HUB: In a build walk-through, say go to step five and I jump straight there.
 - 2026-12-23: Whatever you're building goes on the workbench on the wall: a walk-through, your circuit, your PC or a model. In the studios on your phone it's More, then On the wall.
-- 2026-12-23 JARVIS_HUB_TOOLS: Say walk me through my PC and I'll take you through building it a step at a time, from the parts you've picked. Or the case for one of your boards: walk me through the room board's case.
-- 2026-12-23 JARVIS_HUB_TOOLS: With something on the workbench, say take it apart, put it back together, turn it left or zoom in.
+- 2026-12-23 HUB: Say walk me through my PC and I'll take you through building it a step at a time, from the parts you've picked. Or the case for one of your boards: walk me through the room board's case.
+- 2026-12-23 HUB: With something on the workbench, say take it apart, put it back together, turn it left or zoom in.
 - 2026-12-23: Drag on your phone to turn what's on the workbench, and pinch to zoom. Your phone stays on the page it's on.
 - 2026-12-23: The wall has a new look: a drawing on each page, tabs along the bottom, and left and right on the TV's remote go along them. If you'd rather have the old one back, ask Claude Code.
 - 2026-12-24: Everything you make with is in the Workshop on your phone now: the studios, the parts drawer, printing and your log. It opens with what you last worked on, and a tap takes you straight back into it.
@@ -157,11 +157,11 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: The Design studio checks a design as you change it: will it fit the bed, print without supports, are the walls thick enough, does a screw fit its hole, will it stand. Show me lights the place.
 - 2026-12-24: The Design studio has machines: gears, a rack, a hinge, a slider, a crank, a cam and a ratchet. Pick a gear and Mesh with another, or Make it move, then Run: it's worked out from the real shapes and stops where parts hit.
 - 2026-12-24: If you switch ideas from Claude on, the Design studio gives four different takes on what you ask for, as real designs. Open one, or grow four more from it. With a design open, type make that five millimetres thicker.
-- 2026-12-24 JARVIS_HUB_TOOLS: Ask me what's wrong with the design open in the Design studio, or to change it, like make the wall three millimetres.
+- 2026-12-24 HUB: Ask me what's wrong with the design open in the Design studio, or to change it, like make the wall three millimetres.
 - 2026-12-24: The Design studio has real mechanisms to take apart: a lock, a clock escapement, a planetary gearbox, a ratchet spanner and a camshaft. Run one, pull it apart, tap a part, and build it back up piece by piece.
 - 2026-12-24: With ideas from Claude on, name a real thing in the Design studio and get a working model of how it works inside, marked well known or a best guess. There's a separate switch for doing it from a photo.
 - 2026-12-24: A design can leave the Design studio: under the three dots, Print it or show it saves it to your models, adds it to the print list, or puts it on the wall's workbench.
-- 2026-12-24 JARVIS_HUB_TOOLS: Once a design has been saved to your models from the Design studio, say show me my design and I'll put it on the wall.
+- 2026-12-24 HUB: Once a design has been saved to your models from the Design studio, say show me my design and I'll put it on the wall.
 - 2026-12-23 JARVIS_VOICE: I say times, dates, money and part names the way a person would: the eighteen oh five, not eighteen colon zero five. The words on the wall and your phone stay as written.
 - 2026-12-23 JARVIS_VOICE: If I say a word wrong, tell me: it's pronounced chumley, or Cholmondeley is pronounced chumley. I say it back your way and keep to it. Say undo that and it goes back.
 - 2026-12-23 JARVIS_VOICE: I can speak in a voice you've designed yourself, made online, once you've given me a key for it. If it can't be reached I carry on in my usual spare one, and tell you why just the once.
@@ -170,9 +170,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 EMAIL_READER: Ask me what's important in your email, to look something up in it, or to write a reply. Replies wait on your phone, and only you can send them.
 - 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
 - 2026-12-23: There's a tiny AI to watch on your phone. Open Workshop and tap The tiny AI at the bottom: it writes a little dinosaur story and shows what it's thinking at every word, with ten short lessons.
-- 2026-12-24 JARVIS_HUB_TOOLS: With a page on the wall, say make this a favourite and it comes first on the map of pages. Take this off my favourites undoes it. On your phone, tap the star by a page under Wall, then Wand.
-- 2026-12-24 JARVIS_HUB_TOOLS: Once hold to talk is switched on, hold the right trigger on your controller, speak, and let go to send. It uses the room's microphone and does nothing while I'm muted. Whoever is holding the pad can use it.
-- 2026-12-24 JARVIS_HUB_TOOLS: A button on a gadget can stop me talking, mute me, or turn me up or down a step. Nothing on a button unmutes me: that's still done on the server.
+- 2026-12-24 HUB: With a page on the wall, say make this a favourite and it comes first on the map of pages. Take this off my favourites undoes it. On your phone, tap the star by a page under Wall, then Wand.
+- 2026-12-24 HUB: Once hold to talk is switched on, hold the right trigger on your controller, speak, and let go to send. It uses the room's microphone and does nothing while I'm muted. Whoever is holding the pad can use it.
+- 2026-12-24 HUB: A button on a gadget can stop me talking, mute me, or turn me up or down a step. Nothing on a button unmutes me: that's still done on the server.
 - 2026-12-24: There's a Gadgets page on your phone, under More. It draws your game pad, lights each button as you press it, and a tap on one chooses what a press does and what a hold does. Back to default undoes it.
 - 2026-12-24: The circuit studio has the parts for your gadgets: a BME280, the VEML7700 light sensor, the little OLED screen, which shows what your code draws, and the dial board, which you can turn and press. Each has a starter.
 - 2026-12-24: In the parts drawer on your phone, photograph some old bits and I say what each one is, what it's good for, what its label says and whether to keep it. Tick the ones you want and only those go in. It needs photos to Claude switched on.
@@ -205,14 +205,14 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-25: Add to a project is in the Circuit studio's menu now, as it is in the other three. Put the circuit you have open in something you're making, or start a new project with it.
 - 2026-12-25: Putting patches in says which step it's on, what that step usually takes and about how long is left. A download that drops is tried again, and never called a failed test. Only you can run it.
 - 2026-12-25: The breadboard in the circuit studio is drawn the way round a real one is now: with 1 on the left, row j is at the top and row a at the bottom. It was a mirror image before. Your saved circuits still mean the same.
-- 2026-12-25 JARVIS_HUB_TOOLS: I can walk you through building any circuit now, a part or wire at a time. Say let's build the one LED, or any starter's name, or let's build my, then your own circuit's name, then circuit.
-- 2026-12-25 JARVIS_HUB_TOOLS: If you haven't got a part the build needs, tell me. I work out what else in your parts drawer would do without burning anything out, or say nothing would.
-- 2026-12-25 JARVIS_HUB_TOOLS: Say help me build my circuit, and I'll walk you through whatever is open in the circuit studio. Stop halfway, and carry on with the build picks up at the same step another day.
+- 2026-12-25 HUB: I can walk you through building any circuit now, a part or wire at a time. Say let's build the one LED, or any starter's name, or let's build my, then your own circuit's name, then circuit.
+- 2026-12-25 HUB: If you haven't got a part the build needs, tell me. I work out what else in your parts drawer would do without burning anything out, or say nothing would.
+- 2026-12-25 HUB: Say help me build my circuit, and I'll walk you through whatever is open in the circuit studio. Stop halfway, and carry on with the build picks up at the same step another day.
 - 2026-12-25: Stop a build half way and it's the first button on the Build walk-through card on your phone's My room page. It opens at the step you'd got to.
 - 2026-12-25 JARVIS_FOLLOW_UP: Once the bench camera's switched on, open Build with Jarvis on your phone and I say each step as you build, then listen for your answer, no Hey Jarvis needed. Say hang on, that's done, or that one's fiddly, do another first.
-- 2026-12-25 JARVIS_HUB_TOOLS: While I'm watching you build, put a finger on a hole and ask is it this one, and I'll say which hole that is and which way to move. Ask why do I need that one, and I'll answer from the circuit.
+- 2026-12-25 HUB: While I'm watching you build, put a finger on a hole and ask is it this one, and I'll say which hole that is and which way to move. Ask why do I need that one, and I'll answer from the circuit.
 - 2026-12-25: While I'm watching you build, ask is that right, what's this part, or why isn't it lighting up, and I take a closer look through your phone. It goes to Claude and costs a few cents, so it's off until you switch the photo check on.
-- 2026-12-25 JARVIS_HUB_TOOLS: Printed something in several pieces? Open it in your models and tap Put it together, or say help me put the phone stand together. I'll take you through it a piece at a time, on the workbench on the wall.
+- 2026-12-25 HUB: Printed something in several pieces? Open it in your models and tap Put it together, or say help me put the phone stand together. I'll take you through it a piece at a time, on the workbench on the wall.
 - 2026-12-25: No parts to hand? Open the practice board on your laptop, in the circuit studio's menu. I guide you, you press a key to fit each piece, right or wrong on purpose. With the bench camera on, point your phone at it and I'll try to catch it.
 - 2026-12-25: Once designing is switched on, you can print a stand that holds your phone over the desk, and a tray that shows me where your breadboard is with no taps. Both are under Start from a board case. Measure your phone in its case first.
 - 2026-12-25: If the hub restarts or the Wi-Fi drops while I'm watching you build, your phone comes back to the same step by itself. A button in the right holes gets a that's it from me now, too.
@@ -245,7 +245,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26: Your controller's little screen shows the same menu as the wall now, moves as you press, and doesn't cut long names in half. Quick taps aren't lost when you're far away.
 - 2026-12-26 DRIVE_MODE: Your 3DS can drive the robot. What the robot sees is on the top screen, and the map and a big Stop are on the bottom. Add a gadget on your phone and pick Handheld for its key.
 - 2026-12-26 DRIVE_MODE: On the 3DS, Start opens a menu where you can switch on turning by tilting. Then you lean the whole console left or right to turn the robot.
-- 2026-12-27 JARVIS_HUB_TOOLS: Say show me lesson 3 step 4 and I put that step of the electronics lesson on the wall, with the board built up that far. Then say next step or go back. Ask on your phone and I give you a button that opens it there.
+- 2026-12-27 HUB: Say show me lesson 3 step 4 and I put that step of the electronics lesson on the wall, with the board built up that far. Then say next step or go back. Ask on your phone and I give you a button that opens it there.
 - 2026-12-27 DRIVE_MODE: Plug your Nunchuk into your phone with drive mode open and the phone turns into just the controller, with a big Stop. Open drive mode on a bigger screen for the picture, and the robot slows down when that screen falls behind.
 - 2026-12-27: Ask Claude Code on the server if everything's OK, or if any settings look odd, and it looks for ones that work but seem wrong, like a home set outside the UK. It says why and changes nothing.
 - 2026-12-27 DRIVE_MODE: Every drive of your robot is saved now, with no pictures. Past drives on the drive page plays one back on a map and puts two side by side, and says which numbers are measured and which are only counted.
@@ -297,10 +297,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-28 JARVIS_HUB_ACTIONS: Ask me to have a look for robot parts, or for something like cheap Roombas, and I'll go through your own eBay searches there and then and tell you what's worth a look.
 - 2026-12-28: There's a list of sixty cheap things worth having under Hunt on the Deals page, most of them robot parts. Each says what's inside, what it's good for and roughly what to pay, and a star saves it for later.
 - 2026-12-28: There's a ready-made list of 71 eBay searches for robot parts and scrap: old Roombas, motors, wheels, servos, cracked phones, till screens. Copy it in once, and they stay off until you ask me or the Deals page to have a look.
-- 2026-12-28 JARVIS_HUB_TOOLS: You can say things your own way now. Stick that lamp on, whack the weather up, or I'm off to bed all work straight away, without asking Claude. If I can't place every word, it goes to Claude as before.
-- 2026-12-28 JARVIS_HUB_TOOLS: Carry on from the last thing I did. Brighter, and the ceiling light, no, I meant the desk lamp, or actually scrap that. Ask for two things in one breath and I'll do both.
-- 2026-12-28 JARVIS_HUB_TOOLS: Say stop, however you like, and a robot you're driving and the door stop as well as me.
-- 2026-12-28 JARVIS_HUB_TOOLS: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
+- 2026-12-28 HUB: You can say things your own way now. Stick that lamp on, whack the weather up, or I'm off to bed all work straight away, without asking Claude. If I can't place every word, it goes to Claude as before.
+- 2026-12-28 HUB: Carry on from the last thing I did. Brighter, and the ceiling light, no, I meant the desk lamp, or actually scrap that. Ask for two things in one breath and I'll do both.
+- 2026-12-28 HUB: Say stop, however you like, and a robot you're driving and the door stop as well as me.
+- 2026-12-28 HUB: Ask for a light, a TV or a scene I haven't got and I'll tell you which ones I have.
 - 2026-12-28: If an update stops anything on the server coming back up, me included, it notices by itself now and the last lot of patches is taken back out.
 - 2026-12-28: When the disk's filling up, you can clear what old builds left behind, from the server's terminal. It only says what would go and how much that frees until you tell it to clear.
 - 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
@@ -323,8 +323,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Your phone can line a projector or a screen up with its camera, so the light lands on the right hole of your real board. It needs the bench camera switched on. No real projector has been tried.
 - 2026-12-29 DRIVE_MODE: Lift your robot's wheels and hold Check the wires in drive mode's menu to test its wiring. With its battery wire fitted, that checks the power too. Show the wiring lights it all up live on your phone and the TV.
 - 2026-12-29: Say "show me the map" and a map of the UK opens on your wall. It needs no switch now.
-- 2026-12-29 JARVIS_HUB_TOOLS: Ask me to show you two towns on the map with a line between them, and I put them up on your wall.
-- 2026-12-29 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers now, and how long ago I sent them, with nothing to switch on.
+- 2026-12-29 HUB: Ask me to show you two towns on the map with a line between them, and I put them up on your wall.
+- 2026-12-29 HUB: The Settings page on your phone shows my three volumes as numbers now, and how long ago I sent them, with nothing to switch on.
 - 2026-12-29 SPEND: Ask me how much I've cost today, this week or this month. I add it up all the time now. Your phone only hears about it if you've set me a limit.
 - 2026-12-29: Once I can read the server's own monitor, say show me the memory for what's using it. Your phone gets a message, one a day at most, if the server's nearly out.
 - 2026-12-29: You can put a clock or a card beside the wall. Open Fit to the wall on the screen or projector, and add one there.
@@ -339,7 +339,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 
 - 2026-12-03 JARVIS_BETTER: Ask me for a better page or look-up and I take longer over it.
 - 2026-12-03 WALL_PINS: You can ask me to keep a page up on the wall, for a while or until you leave.
-- 2026-12-03 JARVIS_HUB_TOOLS: I tell you the evening before the bins go out.
+- 2026-12-03 HUB: I tell you the evening before the bins go out.
 - 2026-12-03 DISRUPTIONS: I give you a heads-up when there's disruption on your commute, with a way round.
 - 2026-12-03: I know what I've said out loud, the morning and train changes included, so you can ask me about it.
 - 2026-12-03 MORNING: If you say stop during the morning, I go quiet for five minutes, and you can end or snooze the morning in your own words.
@@ -359,49 +359,49 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-05: You can measure the server for a couple of minutes with the measuring kit, and it prints the numbers in the terminal when it's done.
 - 2026-12-05: The measuring kit can try the Wi-Fi with power saving off for a few minutes, then put it back as it was, and show you both.
 - 2026-12-05 JARVIS_PAGES: Circuit pages I make now draw the same proper symbols every time: resistors, LEDs, batteries, switches, capacitors, transistors and ground.
-- 2026-12-05 JARVIS_HUB_TOOLS: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.
+- 2026-12-05 HUB: With the wall's glow states on, the wall's edge glows while I'm listening, thinking and speaking, so you know I heard you.
 - 2026-12-05: You can have Claude keep my instructions for an hour instead of five minutes, so my first answer after a quiet spell comes quicker, for a bit more each time they are written.
 - 2026-12-05: When I can't tell what you mean, I ask you one short question instead of guessing.
 - 2026-12-05: When I change something you hear a soft sound the moment it works, and a different one if it fails.
 - 2026-12-05: My short everyday lines, like Done and Looking that up, play straight away now, with no wait.
-- 2026-12-05 JARVIS_HUB_TOOLS: Ask me what you can say, and I'll give you a few, with the full list on your phone.
-- 2026-12-05 JARVIS_HUB_TOOLS: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
-- 2026-12-05 JARVIS_HUB_TOOLS: With the hub's folders on, the wall's pages are in five folders: say show me the train pages or open the server folder, and keeping a page asks which folder it goes in.
+- 2026-12-05 HUB: Ask me what you can say, and I'll give you a few, with the full list on your phone.
+- 2026-12-05 HUB: After I answer, say "send that to my phone", "put that on the wall" or "save that to the brain", and that is my last answer.
+- 2026-12-05 HUB: With the hub's folders on, the wall's pages are in five folders: say show me the train pages or open the server folder, and keeping a page asks which folder it goes in.
 - 2026-12-05 TALK: When I ask you something, your phone shows the likely answers as buttons to tap, and the wall shows what you can say.
-- 2026-12-05 JARVIS_HUB_TOOLS: Ask me what's next on the build list, or say show me the build list to see it on the wall.
+- 2026-12-05 HUB: Ask me what's next on the build list, or say show me the build list to see it on the wall.
 - 2026-12-05 JARVIS_PAGE_LIKE: Say make another like this one, about something new, and I'll make a page in the look of the one on the wall, or of a page you name.
 - 2026-12-05 JARVIS_MAKE_IDEAS: Ask me what you can make, from your parts drawer or parts you name, and we'll come up with ideas from simple to wild; pick one and I can make it a page with the circuit and the parts.
-- 2026-12-05 JARVIS_HUB_TOOLS: Say show me how you work, and every other half minute the page shows everything I can do, in plain words.
+- 2026-12-05 HUB: Say show me how you work, and every other half minute the page shows everything I can do, in plain words.
 - 2026-12-05 JARVIS_INTERRUPT: Say Hey Jarvis, stop while I'm talking and I stop at once, without answering.
 - 2026-12-05 REMINDERS_LATER: Ask me to do something later, like "stop the music in 30 minutes" or "when I'm home, put the music on". I check with you first.
 - 2026-12-05: When I say something by myself, say "not now" or "again in an hour" and I'll say it again later.
 - 2026-12-05: You can have Claude Code offered only the hub tools for features that are switched on, so its questions are shorter.
-- 2026-12-05 JARVIS_HUB_TOOLS: Ask me "how's my day?" and I tell you what's happened today and what's left.
+- 2026-12-05 HUB: Ask me "how's my day?" and I tell you what's happened today and what's left.
 - 2026-12-05 JARVIS_CONVERSATION: Say "let's chat" and I keep listening while you keep talking, no Hey Jarvis needed, until you say "that's all". Only your voice counts.
 - 2026-12-05 JARVIS_PAGE_MODE: Say "let's make a page about" anything and we'll build it together: I keep listening, so just tell me each change, and say done when you're finished.
 - 2026-12-08: Ears can check each Hey Jarvis for real speech, so a cough or a bang doesn't set me off, and it drops text that's only sounds, like [coughing].
-- 2026-12-08 JARVIS_HUB_TOOLS: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
+- 2026-12-08 HUB: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
 - 2026-12-08: You can check how well Whisper hears you: bash host/ears.sh hear-test records some sentences once, then shows what you said beside what it heard, with a score, for each Whisper setting you try.
 - 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if doing things later is on.
-- 2026-12-08 JARVIS_HUB_TOOLS: Ask me "what am I looking at?" and I explain the page on the wall.
+- 2026-12-08 HUB: Ask me "what am I looking at?" and I explain the page on the wall.
 - 2026-12-08: Ask me to find something and I can search everything the hub keeps at once, reminders, the phone inbox, deliveries and more, as well as the brain, if SEARCH is on.
-- 2026-12-08 JARVIS_HUB_TOOLS: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.
+- 2026-12-08 HUB: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.
 - 2026-12-08: I no longer answer a lone "oh" or a cough, I stay quiet when it's plainly the TV, and if I get you wrong, say "you misheard me" and I'll drop it.
 - 2026-12-08: When you next speak to me after a long quiet spell, I start a fresh chat first, so last night doesn't follow you into the morning. I only count the quiet since I was last started.
-- 2026-12-08 JARVIS_HUB_TOOLS: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.
+- 2026-12-08 HUB: Share a link or some words to the hub from any app on your phone, then say show me what I shared, or show me the things to print.
 - 2026-12-08: Your phone has a Switches page with every switch in categories you can search, if SETTINGS is on, and with SETTINGS_FLIP on a button there flips one after you say yes.
 - 2026-12-08: Your phone has a Settings page that says how things are set up and where each is changed, if SETTINGS_GENERAL is on.
 - 2026-12-08 WALL_TRACKPAD: Say "up a level" to go from a page on the wall to its folder, and, with page sets on, "next page" or "previous page" to move along. The trackpad on your phone does the same with a swipe, if WALL_TRACKPAD is on.
 - 2026-12-09: With SETTINGS_FLIP on, your phone's Switches page gathers changes: tap the switches you want, see a warning straight away if one can't start, then Apply makes them all with one restart.
-- 2026-12-09 JARVIS_HUB_TOOLS: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
+- 2026-12-09 HUB: The Settings page on your phone shows my three volumes as numbers, and how long ago I sent them, if SETTINGS_GENERAL is on.
 - 2026-12-09: The Settings page on your phone shows your three walks in minutes: home to the station, the change between trains, and train to tram, if SETTINGS_GENERAL is on.
 - 2026-12-09: Ears can keep voiceprints' names out of its log: with EARS_VOICE_QUIET_LOG on in ears/.env, its line for each recording says only the owner's voiceprint, another person's or nobody's, and I still get the name.
 - 2026-12-09: Ears can ignore a cough while I'm thinking or between sentences (all the time only with a microphone that doesn't hear me), and judge Hey Jarvis by one unbroken run of speech, if you set EARS_INTERRUPT_CHECK and EARS_NOISE_RUN in ears's settings, both with EARS_NOISE_CHECK=on. The wake report shows the figures to choose from.
 - 2026-12-09: I tell you in my window when ears can't hear you, because the microphone has gone quiet or Whisper is slow, and the wake report counts both. Ears can open a quiet microphone again by itself with EARS_MIC_REOPEN, and give up on a slow Whisper sooner with EARS_WHISPER_LIMIT.
-- 2026-12-09 JARVIS_HUB_TOOLS: Say show me the switches and, if SETTINGS is on, the wall shows every switch by category: a block for each, with how many are on and a dot for every switch.
+- 2026-12-09 HUB: Say show me the switches and, if SETTINGS is on, the wall shows every switch by category: a block for each, with how many are on and a dot for every switch.
 - 2026-12-13: The deal watcher hides listings whose titles say they're something else, like a power supply in a PC search or laptop RAM in a desktop one. It counts them, so you can check what it hid.
 - 2026-12-13: Two new commands on the server, the deal report and the deal audit, print what the deal watcher has found and what its title checks hid, for you to read or paste into a chat. Only you run them.
-- 2026-12-14 JARVIS_HUB_TOOLS: While your phone's ringing, stop on its own, got it, or stop pinging my phone in nearly any words stops it, and if you ask me another way I can stop it myself.
+- 2026-12-14 HUB: While your phone's ringing, stop on its own, got it, or stop pinging my phone in nearly any words stops it, and if you ask me another way I can stop it myself.
 - 2026-12-14: Ears can take one channel of a microphone that sends several, like the speech channel of a microphone array, with EARS_MIC_CHANNEL in ears/.env, and bash host/ears.sh mic-test channels shows every channel's figures for the same words so you can pick.
 - 2026-12-14 JARVIS_FOLLOW_UP: After a recording that ran the full 30 seconds, which is nearly always the TV, I answer but don't keep listening for a follow-up.
 - 2026-12-14: The wake report lays out every voice score in steps, so you can see your voice and other voices as two groups and choose EARS_VOICE_ID_THRESHOLD from the gap between them.
@@ -413,7 +413,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-14: With PAGE_REVIEW on in the hub, your phone has a Page review page: it puts the wall's pages up one at a time, you sort each into finished or needs work with a note, and it copies the to-do list for a build session.
 - 2026-12-14: With WALL_PAIR_WINDOW on in api/.env, a screen can only ask for a pairing code in the 5 minutes after you tap Pair a screen on the phone's Server tab, so nothing else on the network can take the pairing places.
 - 2026-12-14: Page review has a Bin: a binned page isn't opened on the wall, offered by me or shown in slideshows until you bring it back from the same page on your phone.
-- 2026-12-14 JARVIS_HUB_TOOLS: Say review the pages and I put the next unsorted page on the wall; then this one's finished, this one needs work, bin this page, or next page to review. Bring that page back un-bins it. Needs PAGE_REVIEW on in the hub.
+- 2026-12-14 HUB: Say review the pages and I put the next unsorted page on the wall; then this one's finished, this one needs work, bin this page, or next page to review. Bring that page back un-bins it. Needs PAGE_REVIEW on in the hub.
 - 2026-12-14: Your house map is on the privacy card on your phone's Server tab when PRIVACY is on in api/.env, and with PRIVACY_FORGET on its Forget there empties the plan.
 - 2026-12-14 JARVIS_EARS: Ask what set you off and I say when I last woke, how, and the noise check's figure and voice score if I have them; ask what did you hear for the words. Say that wasn't me, or that was the TV, within 3 minutes of a wake and I drop it and mark it as a false wake for the wake report. The phone's talk sheet has a That wasn't me button too.
 - 2026-12-14: bash host/jarvis-logs.sh gathers my hearing settings, the wake report, ears's log and a summary of my answers log into one file for a chat with Claude, without your words unless you add --words, and prints how to download it. With MCP_HEARING=on in api/.env, Claude Code can read the numbers-only part itself.
@@ -440,7 +440,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29 DRIVE_MODE: Your robot can go round a room by itself. On the drive screen open the menu and pick Let it drive itself. It turns away from what its distance sensor hears, and stops after three minutes or when you touch anything.
 - 2026-12-29: With the bench camera on, I can find your breadboard with a Pico and wires on it more often, and find it again after it's moved on a messy table. One end of the board has to be in view.
 - 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
-- 2026-12-29 JARVIS_HUB_TOOLS: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
+- 2026-12-29 HUB: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
 - 2026-12-29 JARVIS_HUB_ACTIONS: The Gadget studio can draw a two-wheeled robot now, with a holder for a spare phone as its eyes. Say "make me a robot" and I'll start it. No body has been printed yet.
-- 2026-12-29 JARVIS_HUB_TOOLS: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out, and you can say make it 5 millimetres taller.
+- 2026-12-29 HUB: Say make me a spacer 12 millimetres tall for an M3 screw, and I make the 3D model and put it on the TV. I know 16 parts, from hooks to wheels, and they're free. I'll ask for any size you leave out, and you can say make it 5 millimetres taller.
 - 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.

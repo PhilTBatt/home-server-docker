@@ -231,13 +231,13 @@ test("his clips and his stop go to the hub with his token, and the hub's 409s ar
 });
 
 test("JARVIS_SPEAKS_ON is server unless set, needs his voice and the hub's tools, and is told to the hub only when it isn't server", () => {
-  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_VOICE: "kokoro" };
+  const ready = { ...base, API_TOKEN: "a-token", JARVIS_VOICE: "kokoro" };
   for (const value of [undefined, "", "server", " server "]) assert.equal(readConfig({ ...ready, JARVIS_SPEAKS_ON: value }).speaksOn, undefined, JSON.stringify(value));
   assert.equal(readConfig({ ...ready, JARVIS_SPEAKS_ON: " wall " }).speaksOn, "wall");
   assert.equal(readConfig({ ...ready, JARVIS_SPEAKS_ON: "both" }).speaksOn, "both");
   for (const value of ["on", "Wall", "projector"]) assert.throws(() => readConfig({ ...ready, JARVIS_SPEAKS_ON: value }), { message: `JARVIS_SPEAKS_ON must be server, wall or both, not "${value}"` });
   assert.throws(() => readConfig({ ...ready, JARVIS_VOICE: "off", JARVIS_SPEAKS_ON: "wall" }), /his voice is off/);
-  assert.throws(() => readConfig({ ...ready, JARVIS_HUB_TOOLS: "off", JARVIS_SPEAKS_ON: "both" }), /needs JARVIS_HUB_TOOLS=on/);
+  assert.throws(() => readConfig({ ...ready, API_TOKEN: "", JARVIS_SPEAKS_ON: "both" }), /needs his login for the hub, and there's no API_TOKEN\./);
   assert.equal("JARVIS_SPEAKS_ON" in switchesOf(readConfig(ready)), false);
   assert.equal(switchesOf(readConfig({ ...ready, JARVIS_SPEAKS_ON: "wall" })).JARVIS_SPEAKS_ON, "wall");
   assert.match(wallVoiceLine("wall"), /server's speaker stays quiet/);

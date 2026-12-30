@@ -14,7 +14,7 @@ import { readNewThings } from "./whats-new.js";
 
 const source = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
 const least = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "on" };
-const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on" };
+const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_EARS: "wake", JARVIS_HUB_ACTIONS: "on" };
 const allOff: HubFeatures = { reminders: true, spotify: true, talk: false, wall: true, modes: true, trainAlerts: false, projector: false };
 const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [name, true]))) as HubFeatures;
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
@@ -43,7 +43,7 @@ test("the hub's switch isn't enough where he needs something of his own: the hub
     assert.deepEqual(twins.filter((twin) => !canFollow(config).includes(twin.key)).map((twin) => twin.hub), left);
     return left;
   };
-  assert.deepEqual(without({ JARVIS_HUB_TOOLS: "off", JARVIS_HUB_ACTIONS: "off" }), followedNames);
+  assert.deepEqual(without({ API_TOKEN: "", JARVIS_HUB_ACTIONS: "off" }), followedNames);
   assert.deepEqual(without({ JARVIS_HUB_ACTIONS: "off" }), ["REMINDERS_LATER", "PATTERNS"]);
   assert.deepEqual(without({ JARVIS_EARS: "off" }), ["TALK"]);
   assert.deepEqual(without({ JARVIS_LOG: "off" }), ["TIMINGS", "SPEND"]);

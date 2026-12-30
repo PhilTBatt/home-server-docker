@@ -111,7 +111,7 @@ function lightDid(word: LightWord): Did {
 export async function lightAction(token: string | null, word: LightWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   const { name, are } = called(word);
   const problem = `I couldn't set ${name}.`;
-  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "the lights go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "the lights go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const { status, fields } = await hubAsk("/lights/set", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ target: word.target, ...word.change }) }, signal, url);
     if (status === 200 && Array.isArray(fields.changed) && Array.isArray(fields.silent)) {

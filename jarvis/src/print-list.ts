@@ -16,7 +16,7 @@ export const printEmptySay = "There's nothing on the print list.";
 export const printAllMadeSay = "Everything on the print list has been made.";
 export const printLongSay = "That's too long for the print list. Give me the short version.";
 export const printFullSay = "The print list is full. Take something off it first.";
-export const printHubOffNote = "the print list is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
+export const printHubOffNote = "the print list is the hub's, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh";
 
 const which = `(?:the|my|our) (?:${printListNames.join("|")}) list`;
 const adding = new RegExp(`^(?:add|put|stick|pop) (.+?) (?:to|on|onto) ${which}$`);

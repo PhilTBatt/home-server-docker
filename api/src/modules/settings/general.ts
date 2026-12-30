@@ -116,12 +116,12 @@ export function jarvisSoon(startedAt: number | undefined, at: number): boolean {
   return startedAt !== undefined && at >= startedAt && at - startedAt <= jarvisFirstWaitMs;
 }
 
-export const jarvisTellsWhen = "He does when he's running, while his switch for reading the hub (JARVIS_HUB_TOOLS) is on.";
+export const jarvisTellsWhen = "He does when he's running, as long as he has his login for the hub (JARVIS_API_TOKEN).";
 export const volumesOld = "Not known: Jarvis last sent them over 15 minutes ago";
 export const volumesNever = "Not known: Jarvis hasn't sent his volumes yet";
 export const volumesSoon = `Waiting for Jarvis to send them: he does ${jarvisTellsEvery}`;
 export const switchesSoon = "Waiting for Jarvis to send them";
-export const switchesSoonWhere = `The hub has only just started. He sends them ${jarvisTellsEvery} while his switch for reading the hub (JARVIS_HUB_TOOLS) is on.`;
+export const switchesSoonWhere = `The hub has only just started. He sends them ${jarvisTellsEvery} while he's running with his login for the hub (JARVIS_API_TOKEN).`;
 
 export function generalPage(facts: GeneralFacts): GeneralPage {
   const row = (id: string, name: string, value: string, set: boolean, where: string, link: string | null = null): GeneralRow => ({ id, name, value, set, where, link });

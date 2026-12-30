@@ -41,7 +41,7 @@ export function wakeSaid(fields: Record<string, unknown>): string | null {
 }
 
 export async function wakeLightAsk(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: failed(wakeProblem, hubToolsOffWhy), note: "the wake-up light is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(wakeProblem, hubToolsOffWhy), note: "the wake-up light is the hub's, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh" };
   try {
     const { status, fields } = await hubAsk("/wake-light", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
     if (status === 404) return { say: failed(wakeProblem, offInHubWhy), note: "the room's lights are off in the hub, so set LIGHTS=on in api/.env and restart the hub" };

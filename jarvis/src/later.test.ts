@@ -15,7 +15,7 @@ import { dueOf, type DueReminder, type ReminderEvent } from "./reminders.js";
 import type { WakeEvent } from "./wake.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const hubOn = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
+const hubOn = { ...base, JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
 
 test("set_later always needs Phil's yes, whatever the reminder and music settings, and is never one of the tools that need none", () => {
   assert.deepEqual(hubLaterTools, ["set_later"]);

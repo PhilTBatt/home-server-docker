@@ -75,7 +75,7 @@ test("phrases: typing narrows the list as it goes, the dropdown narrows it by wh
   assert.deepEqual([page.text("phrases-works"), rows()], ["Works: typed", ['"what\'s the weather"']]);
   await page.pass(5);
   await page.click(page.byId("phrases-list").querySelector("button"));
-  assert.deepEqual([page.byId("phrase-sheet").open, page.text("phrase-title"), page.text("phrase-more"), page.text("phrase-needs")], [true, '"what\'s the weather"', '"will it rain"', "It works while this switch of his is on: reading the hub."]);
+  assert.deepEqual([page.byId("phrase-sheet").open, page.text("phrase-title"), page.text("phrase-more"), page.text("phrase-needs")], [true, '"what\'s the weather"', '"will it rain"', ""], "reading the hub is built in, so no switch is named");
   box.value = "zebra";
   box.dispatchEvent(pageEvent("input"));
   assert.match(page.text("phrases-status"), /^None of his phrases match that/);

@@ -9,7 +9,7 @@ import { noVolumes, tellVolumes, type Volumes } from "./volumes.js";
 import { tellHubVolumes, toldOf, volumesNotTakenWhy, volumesOwnTokenWhy, volumesToHub, watchedVolumes, type ToldVolumes } from "./volumes-told.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const withWall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token-secret" };
+const withWall = { ...base, API_TOKEN: "hub-token-secret" };
 
 async function until(done: () => boolean, most = 2_000): Promise<void> {
   for (let waited = 0; !done() && waited < most; waited += 5) await new Promise((resolve) => setTimeout(resolve, 5));

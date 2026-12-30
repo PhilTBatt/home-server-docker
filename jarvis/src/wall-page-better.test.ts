@@ -15,7 +15,7 @@ import { betterInRules, pageToolInRules, readWallRules, rulesFor } from "./wall-
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const planToken = "fake-plan-token-0123456789abcdef";
-const pages = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken };
+const pages = { ...base, API_TOKEN: "t0k", JARVIS_PAGES: "on", JARVIS_WEB_TOKEN: planToken };
 const html = "<!doctype html><html><body><h1>A capacitor</h1></body></html>".padEnd(200, " ");
 const envelope = { version: 1, kind: "page", id: "capacitor", title: "A capacitor filling", from: "claude-code", showOn: ["wall"], seconds: 300, private: false, body: { type: "toy", summary: "Drag the resistor and watch it fill.", messages: ["done"], html } };
 const brief = "A capacitor charging and emptying through a resistor, with a slider for the resistance.";

@@ -137,7 +137,7 @@ export async function realJarvis(options: { hub?: (asked: Asked) => Answered | u
     async start(env = {}) {
       const child = spawn(process.execPath, [inside("dist", "jarvis.js")], {
         cwd: folder,
-        env: { PATH: `${inside("bin")}:/usr/local/bin:/usr/bin:/bin`, HOME: folder, ANTHROPIC_API_KEY: secrets.claude, API_TOKEN: secrets.hub, JARVIS_ENGINE: "api", JARVIS_HUB_TOOLS: "on", JARVIS_LOG: "on", ...env },
+        env: { PATH: `${inside("bin")}:/usr/local/bin:/usr/bin:/bin`, HOME: folder, ANTHROPIC_API_KEY: secrets.claude, API_TOKEN: secrets.hub, JARVIS_ENGINE: "api", JARVIS_LOG: "on", ...env },
         stdio: ["pipe", "pipe", "pipe"],
       });
       running.add(child);

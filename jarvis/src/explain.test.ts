@@ -32,9 +32,9 @@ const noWait = async () => {};
 
 test("JARVIS_EXPLAIN is left out unless on, must be on or off, needs the hub's tools, and is one of his switches", () => {
   assert.ok(!("explain" in readConfig(base)));
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EXPLAIN: " on " }).explain, true);
+  assert.equal(readConfig({ ...base, API_TOKEN: "t", JARVIS_EXPLAIN: " on " }).explain, true);
   assert.throws(() => readConfig({ ...base, JARVIS_EXPLAIN: "yes" }), { message: 'JARVIS_EXPLAIN must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_EXPLAIN: "on" }), /needs JARVIS_HUB_TOOLS=on too/);
+  assert.throws(() => readConfig({ ...base, JARVIS_EXPLAIN: "on" }), /needs his login for the hub, and there's no API_TOKEN\./);
   assert.equal(switchesOf(readConfig(base)).JARVIS_EXPLAIN, "off");
 });
 

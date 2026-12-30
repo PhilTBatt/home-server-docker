@@ -85,7 +85,7 @@ test("an unknown TV, the switches being off, a refusal and no hub each say so, w
     else assert.match(reply.note ?? "", note);
     await hub.close();
   }
-  assert.match((await tvAction(null, { kind: "power", id: "den", name: "den", on: true }, signal)).note ?? "", /JARVIS_HUB_TOOLS=on/);
+  assert.match((await tvAction(null, { kind: "power", id: "den", name: "den", on: true }, signal)).note ?? "", /put JARVIS_API_TOKEN in api\/\.env and start Jarvis again/);
   assert.match((await tvAction("t", { kind: "power", id: "den", name: "den", on: true }, signal, "http://127.0.0.1:9")).note ?? "", /couldn't reach the hub/);
 });
 
@@ -102,13 +102,13 @@ test("when the hub gives a refusal as a sentence to say, as it does for an LG TV
 });
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const on = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_TVS: "on" };
+const on = { ...base, API_TOKEN: "t0k", JARVIS_TVS: "on" };
 
 test("JARVIS_TVS is off unless on, needs the hub's tools, refuses anything else, and is shown with his switches", () => {
   assert.ok(!("tvs" in readConfig(base)));
   assert.ok(!("tvs" in readConfig({ ...base, JARVIS_TVS: "off" })));
   assert.equal(readConfig(on).tvs, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_TVS: "on" }), /JARVIS_TVS is on, but the TVs are switched through the hub, so it needs JARVIS_HUB_TOOLS=on too/);
+  assert.throws(() => readConfig({ ...base, JARVIS_TVS: "on" }), /JARVIS_TVS is on, but the TVs are switched through the hub, so it needs his login for the hub, and there's no API_TOKEN\./);
   assert.throws(() => readConfig({ ...on, JARVIS_TVS: "yes" }), /JARVIS_TVS must be on or off, not "yes"/);
   assert.equal(switchesOf(readConfig(base)).JARVIS_TVS, "off");
   assert.equal(switchesOf(readConfig(on)).JARVIS_TVS, "on");
@@ -120,5 +120,5 @@ test("his live facts say his code handles the TV words only while it's on, not i
   assert.match(said(false, true), /open the hub on the bedroom TV/);
   assert.doesNotMatch(said(true, true), /open the hub on the bedroom TV/);
   assert.doesNotMatch(said(false, false), /open the hub on the bedroom TV/);
-  assert.doesNotMatch(liveFacts(factsWiring({ ...readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" }), ears: "wake" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /bedroom TV/);
+  assert.doesNotMatch(liveFacts(factsWiring({ ...readConfig({ ...base, API_TOKEN: "t0k" }), ears: "wake" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /bedroom TV/);
 });

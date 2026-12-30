@@ -10,7 +10,7 @@ import { builtWords, dotsOf, folderName, howLook, memoryOf, secondsOf, soonBuilt
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
 const features = new Proxy({}, { get: () => true }) as Features;
-const his = { JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "on", JARVIS_VOICE: "kokoro", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_WEB: "ask", JARVIS_PERSONA: "on", JARVIS_ENGINE: "sdk" };
+const his = { JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "on", JARVIS_VOICE: "kokoro", JARVIS_HUB_ACTIONS: "on", JARVIS_WEB: "ask", JARVIS_PERSONA: "on", JARVIS_ENGINE: "sdk" };
 const timings = (more: Partial<TimingsSummary> = {}): TimingsSummary => ({
   averages: { answers: 20, stages: [["wake", 90], ["recording", 2000], ["whisper", 612], ["claude", 1180], ["sentence", 40], ["kokoro", 430], ["playback", 10]].map(([id, ms]) => ({ id, ms, count: 20 })) as TimingsSummary["averages"]["stages"], wait: { ms: 2272, count: 20 } },
   ageMs: 1000,

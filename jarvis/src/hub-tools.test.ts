@@ -199,7 +199,7 @@ test("nothing he starts is given the online voice's key: not the Agent SDK, the 
 test("an unbuilt MCP server stops Jarvis with how to build it; a built one passes", () => {
   assert.throws(() => checkHubServer("/mcp/dist/server.js", () => false), { message: hubNotBuilt("/mcp/dist/server.js") });
   assert.doesNotThrow(() => checkHubServer("/mcp/dist/server.js", (path) => path === "/mcp/dist/server.js"));
-  assert.equal(hubNotBuilt("/mcp/dist/server.js"), "JARVIS_HUB_TOOLS is on, but the MCP server isn't built: there's no /mcp/dist/server.js. Build it with npm ci and npm test in mcp/, as the README says");
+  assert.equal(hubNotBuilt("/mcp/dist/server.js"), "He has a login for the hub, but the MCP server isn't built: there's no /mcp/dist/server.js. Build it with npm ci and npm test in mcp/, as the README says");
 });
 
 const fullOne = "0123456789abcdef0123456789abcdef01234567";

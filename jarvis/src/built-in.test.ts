@@ -49,7 +49,7 @@ test("what's built in but needs the hub, the phone or the wake word follows that
 
 const key = "sk-ant-test-key";
 const least = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on" };
-const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "5", JARVIS_INTERRUPT: "on", JARVIS_VOICE: "kokoro", JARVIS_ENGINE: "sdk", JARVIS_FRESH_CHAT: "180", JARVIS_PERSONA: "butler", JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "ask", JARVIS_RESEARCH: "on", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_MORNING_LISTEN: "15" };
+const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "5", JARVIS_INTERRUPT: "on", JARVIS_VOICE: "kokoro", JARVIS_ENGINE: "sdk", JARVIS_FRESH_CHAT: "180", JARVIS_PERSONA: "butler", JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "ask", JARVIS_RESEARCH: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_MORNING_LISTEN: "15" };
 const asHeHadThem = { sessionNotes: true, brainQuestions: true, guest: true, modes: true, reminders: true, bins: true, wall: true, wallPages: "on", pageSets: "on", wallBrain: true, dayOff: true, routines: true, pageReview: true, webLog: true, canvas: true, daySummary: true, officeDays: true, reminderYes: true, volumesShown: true } as const;
 const wentByOne = ["routine", "brain-questions", "guest-on", "guest-off", "away", "away-until", "bedtime-at", "mode-for", "mode-until", "bedtime", "gaming", "coding", "normal", "reminder-snooze", "reminder-done", "reminder-cancel", "reminder-stop", "day-off", "work-off", "work-home", "alarm-off", "alarm-yes", "alarm-no", "not-going", "day-off-undo", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "page", "page-for", "keep-page", "forget-page", "back", "open-that", "review-start", "review-next", "review-finished", "review-needs-work", "review-bin", "review-unbin", "office-in", "office-home", "that-wall", "hows-my-day"];
 
@@ -69,7 +69,7 @@ test("with his settings, what Jarvis is told and every tool he has are the same 
   assert.deepEqual(now, { ...now, ...asHeHadThem });
   const lines = ["SESSION_NOTES", "BRAIN_QUESTIONS", "GUEST", "MODES", "REMINDERS", "BINS", "WALL", "WALL_PAGES", "PAGE_SETS", "WALL_BRAIN", "DAY_OFF", "ROUTINES", "PAGE_REVIEW", "WEB_LOG"].map((name) => `JARVIS_${name}`);
   assert.deepEqual(builtInSettings.slice(-lines.length), lines);
-  lines.push("JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES", "JARVIS_VOLUMES_SHOWN");
+  lines.push("JARVIS_HUB_TOOLS", "JARVIS_CANVAS", "JARVIS_DAY_SUMMARY", "JARVIS_OFFICE_DAYS", "JARVIS_REMINDER_YES", "JARVIS_VOLUMES_SHOWN");
   for (const guest of [false, true]) {
     const before = toldWith({ ...now, ...asHeHadThem }, guest);
     for (const value of ["on", "", "off", "words", "nonsense"]) assert.deepEqual(toldWith(readConfig({ ...his, ...Object.fromEntries(lines.map((name) => [name, value])) }), guest), before, `${guest ? "a guest chat" : "his chat"} with every line ${JSON.stringify(value)}`);
@@ -98,9 +98,9 @@ test("without the hub's tools, what goes through the hub is plainly not there, a
   for (const wired of ["brainQuestions && config.hubToken !== null", "reminders && config.hubToken !== null", "modes && config.hubToken !== null", "wall && config.hubToken !== null", "bins === true && config.hubToken !== null", "dayOff === true && config.hubToken !== null", "routines === true && config.hubToken !== null"]) assert.ok(jarvis.includes(`config.${wired}`), wired);
 });
 
-test("a switch that needed one of them needs the hub's tools now, and says so", () => {
-  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake"], ["JARVIS_PLACES", "JARVIS_HUB_TOOLS=on"]] as const) {
-    assert.throws(() => readConfig({ ...least, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), [name]: "on" }), new RegExp(`${name} is on, .* so it needs ${needs} too`), name);
+test("a switch that needs the hub stops him with no login for it, and names the missing token, never the old switch", () => {
+  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_EARS=wake and his login for the hub, API_TOKEN,"], ["JARVIS_PLACES", "his login for the hub, and there's no API_TOKEN"]] as const) {
+    assert.throws(() => readConfig({ ...least, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), [name]: "on" }), new RegExp(`${name} is on, .* so it needs ${needs}`), name);
     assert.doesNotThrow(() => readConfig({ ...his, [name]: "on" }), name);
   }
 });

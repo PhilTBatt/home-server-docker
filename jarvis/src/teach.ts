@@ -73,7 +73,7 @@ export function readPatch(value: unknown): Patch | null {
   return { number: value.number, at: value.at, commits: commits as PatchCommit[], record };
 }
 
-export const teachOffNote = "teaching is off, so set JARVIS_TEACH=on in jarvis/.env, with JARVIS_HUB_TOOLS=on, and start Jarvis again with bash host/jarvis.sh";
+export const teachOffNote = "teaching is off, so set JARVIS_TEACH=on in jarvis/.env, with JARVIS_API_TOKEN in api/.env, and start Jarvis again with bash host/jarvis.sh";
 export const noPatchSay = "I couldn't find the last patch.";
 
 export async function latestPatch(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<Patch | CodeWordReply> {

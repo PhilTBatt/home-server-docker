@@ -10,7 +10,6 @@ const told = (switches: Record<string, string>, ageMs = 60_000) => ({ switches: 
 const byId = (parts: Part[]) => Object.fromEntries(parts.map((part) => [part.id, part]));
 
 const everything = {
-  JARVIS_HUB_TOOLS: "on",
   JARVIS_HUB_ACTIONS: "off",
   JARVIS_VOICE: "kokoro",
   JARVIS_EARS: "wake",
@@ -110,19 +109,20 @@ test("a part Jarvis has on but whose hub switch is off is blocked, naming the hu
   );
 });
 
-test("without the hub's tools, what has its own switch is blocked by JARVIS_HUB_TOOLS, and what's built in or follows the hub is off", () => {
-  const page = howPage(allOn, told({ ...everything, JARVIS_HUB_TOOLS: "off" }));
-  const reach = byId(page.reach);
-  assert.equal(reach.tools.state, "off");
-  for (const id of ["phone", "trains", "morning", "sessions", "wall", "modes", "reminders", "opens"]) assert.equal(reach[id].state, "off", id);
-  assert.equal(reach.notes.state, "on");
-  const words = byId(page.words);
-  for (const id of ["notes", "phone", "trains", "server", "pages", "modes"]) assert.equal(words[id].state, "off", id);
-  assert.deepEqual([words.lookup.state, words.guest.state, words.projector.blockedBy], ["on", "on", ["JARVIS_HUB_TOOLS"]]);
+test("what goes through the hub is on whenever he's told the hub his switches, and an older Jarvis's old switch changes nothing, whatever it says", () => {
+  const now = howPage(allOn, told(everything));
+  for (const left of ["on", "off", "words"]) assert.deepEqual(howPage(allOn, told({ JARVIS_HUB_TOOLS: left, ...everything })), now, left);
+  const reach = byId(now.reach);
+  for (const id of ["tools", "phone", "trains", "morning", "sessions", "wall", "modes", "reminders", "opens", "notes"]) assert.equal(reach[id].state, "on", id);
+  const words = byId(now.words);
+  for (const id of ["notes", "phone", "trains", "server", "pages", "modes", "projector"]) assert.equal(words[id].state, "on", id);
+  const never = howPage(allOn, null);
+  for (const part of [...never.reach, ...never.words].filter((one) => !["brain", "notes"].includes(one.id))) assert.equal(part.state, "untold", part.id);
+  assert.ok(!JSON.stringify([now, never]).includes("JARVIS_HUB_TOOLS"));
 });
 
 test("a switch Jarvis didn't send counts as off, as does what follows a hub switch that's off, and a needed one he didn't send blocks", () => {
-  const page = howPage({ ...allOn, morning: false }, told({ JARVIS_HUB_TOOLS: "on" }));
+  const page = howPage({ ...allOn, morning: false }, told({ JARVIS_HUB_ACTIONS: "words" }));
   const reach = byId(page.reach);
   assert.deepEqual([reach.phone.state, reach.phone.blockedBy], ["blocked", ["JARVIS_EARS"]]);
   assert.deepEqual([reach.morning.state, reach.lookups.state, reach.tools.state, reach.tools.value], ["off", "off", "on", null]);

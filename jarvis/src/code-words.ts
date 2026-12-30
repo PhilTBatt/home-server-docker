@@ -280,7 +280,7 @@ export function olderHubNote(what: string): string {
 export const uploadsOffNote = olderHubNote("note uploads");
 export const wallOffNote = "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
 const ringOffNote = "finding your phone is off in the hub until it has NTFY_TOPIC in api/.env, so set that and restart the hub";
-export const hubOffNote = "notes, finding your phone, train times and the server check go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh";
+export const hubOffNote = "notes, finding your phone, train times and the server check go through the hub, so put JARVIS_API_TOKEN in api/.env and start Jarvis again with bash host/jarvis.sh";
 export const noteTitle = "voice note";
 export const codeWordMs = 12_000;
 

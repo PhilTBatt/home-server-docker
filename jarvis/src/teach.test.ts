@@ -131,14 +131,14 @@ test("the lesson's note names the patch, the commit, the record, the idea and wh
   assert.equal(lessonQuestionNote(taught.lesson, 1, 3), "question 2 of 3 about patch 79: A switch that's off changes nothing. Answer it, or type or say skip or never mind");
 });
 
-test("JARVIS_TEACH is off unless on, needs JARVIS_HUB_TOOLS=on, shows in his switches and adds one live fact outside guest chats", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", API_TOKEN: "t0k", JARVIS_HUB_TOOLS: "on" };
+test("JARVIS_TEACH is off unless on, needs his login for the hub, shows in his switches and adds one live fact outside guest chats", () => {
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", API_TOKEN: "t0k" };
   assert.equal(readConfig(base).teach, undefined);
   assert.equal(readConfig({ ...base, JARVIS_TEACH: "off" }).teach, undefined);
   const on = readConfig({ ...base, JARVIS_TEACH: "on" });
   assert.equal(on.teach, true);
   assert.throws(() => readConfig({ ...base, JARVIS_TEACH: "yes" }), { message: 'JARVIS_TEACH must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "off", JARVIS_TEACH: "on" }), { message: /JARVIS_TEACH is on, but .* needs JARVIS_HUB_TOOLS=on too/ });
+  assert.throws(() => readConfig({ ...base, API_TOKEN: "", JARVIS_TEACH: "on" }), { message: /JARVIS_TEACH is on, but .* needs his login for the hub, and there's no API_TOKEN\./ });
   assert.equal(switchesOf(on).JARVIS_TEACH, "on");
   assert.equal(switchesOf(readConfig(base)).JARVIS_TEACH, "off");
   assert.equal(factsWiring(on, { voice: "off", guest: false, hubOn: true, atHub: null }).input.teach, true);
