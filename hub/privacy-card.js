@@ -90,6 +90,13 @@ export function sizeWords(bytes) {
 }
 
 /**
+ * @param {number} count
+ * @param {string} unit
+ * @returns {string}
+ */
+const countWords = (count, unit) => `${count} ${count === 1 ? unit.replace(/^([a-z-]+)ies\b/, "$1y").replace(/^([a-z-]+)s\b/, "$1") : unit}`;
+
+/**
  * @param {StoreRow} row
  * @param {(at: string) => string} dayOf
  * @returns {string}
@@ -97,10 +104,19 @@ export function sizeWords(bytes) {
 export function howMuch(row, dayOf) {
   if (row.read === "failed") return "Couldn't count it just now.";
   if (row.items === null) return row.place === "jarvis" ? "Jarvis hasn't said how big it is yet." : "Not counted here.";
-  const parts = [`${row.items} ${row.items === 1 ? row.unit.replace(/^([a-z-]+)ies\b/, "$1y").replace(/^([a-z-]+)s\b/, "$1") : row.unit}`];
+  const parts = [countWords(row.items, row.unit)];
   if (row.bytes !== null) parts.push(sizeWords(row.bytes));
   if (row.oldest !== null) parts.push(`since ${dayOf(row.oldest)}`);
   return `${parts.join(", ")}.`;
+}
+
+/**
+ * @param {StoreRow} row
+ * @returns {string}
+ */
+export function howMany(row) {
+  if (row.read === "failed") return "Couldn't count it";
+  return row.items === null ? "Not counted" : countWords(row.items, row.unit);
 }
 
 /**
@@ -146,7 +162,41 @@ function saidLine(text) {
   return line;
 }
 
+/** @type {WeakMap<HTMLElement, Set<string>>} */
+const opened = new WeakMap();
+
 /**
+ * @param {HTMLElement} section
+ * @param {string} id
+ * @param {string} name
+ * @param {string} much
+ * @param {HTMLElement[]} words
+ * @returns {HTMLLIElement}
+ */
+function storeRow(section, id, name, much, words) {
+  const open = opened.get(section) ?? new Set();
+  opened.set(section, open);
+  const item = document.createElement("li");
+  item.className = "privacy-row";
+  const fold = document.createElement("details");
+  fold.className = "fold";
+  fold.open = open.has(id);
+  fold.addEventListener("toggle", () => void (fold.open ? open.add(id) : open.delete(id)));
+  const summary = document.createElement("summary");
+  const title = document.createElement("strong");
+  title.className = "fold-words";
+  title.textContent = name;
+  const count = document.createElement("span");
+  count.className = "privacy-much";
+  count.textContent = much;
+  summary.append(title, count);
+  fold.append(summary, ...words);
+  item.append(fold);
+  return item;
+}
+
+/**
+ * @param {HTMLElement} section
  * @param {{ held: () => Promise<{ routes: string[], oldest: string | null }>, forget: () => Promise<void> }} phone
  * @param {(at: string) => string} dayOf
  * @param {(text: string) => boolean} confirmIt
@@ -154,12 +204,8 @@ function saidLine(text) {
  * @param {(text: string) => Promise<unknown>} again
  * @returns {Promise<HTMLLIElement>}
  */
-async function phoneRow(phone, dayOf, confirmIt, said, again) {
+async function phoneRow(section, phone, dayOf, confirmIt, said, again) {
   const held = await phone.held().catch(() => ({ routes: [], oldest: null }));
-  const item = document.createElement("li");
-  item.className = "privacy-row";
-  const title = document.createElement("strong");
-  title.textContent = keptTitle;
   const holds = document.createElement("p");
   holds.className = "small";
   holds.textContent = keptHolds;
@@ -167,7 +213,7 @@ async function phoneRow(phone, dayOf, confirmIt, said, again) {
   facts.className = "small";
   const count = held.routes.length;
   facts.textContent = `${count === 0 ? "Nothing kept just now." : `${count} ${count === 1 ? "item" : "items"}${held.oldest === null ? "" : `, since ${dayOf(held.oldest)}`}.`} On this phone. Kept: ${keptKeeps}.`;
-  item.append(title, holds, facts);
+  const words = [holds, facts];
   if (count > 0) {
     const button = document.createElement("button");
     button.type = "button";
@@ -180,10 +226,10 @@ async function phoneRow(phone, dayOf, confirmIt, said, again) {
       const left = await phone.held().catch(() => ({ routes: [phoneId] }));
       await again(left.routes.length === 0 ? "Forgotten." : "Couldn't forget it: the phone's browser wouldn't clear it. Try again.");
     });
-    item.append(button);
+    words.push(button);
   }
-  if (said !== null) item.append(saidLine(said));
-  return item;
+  if (said !== null) words.push(saidLine(said));
+  return storeRow(section, phoneId, keptTitle, count === 0 ? "Nothing kept" : countWords(count, "items"), words);
 }
 
 /**
@@ -203,7 +249,7 @@ export async function showPrivacy(section, on, given = {}, said = null) {
   if (said === null && last !== undefined && Date.now() - last.at < saidStaysMs) said = last;
   const ask = given.fetch ?? ((input, init) => fetch(input, init));
   const confirmIt = given.confirm ?? ((text) => window.confirm(text));
-  const dayOf = given.dayOf ?? ((at) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  const dayOf = given.dayOf ?? ((at) => new Date(at).toLocaleDateString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" }));
   const summary = section.querySelector(".privacy-summary");
   const list = section.querySelector(".privacy-list");
   const status = section.querySelector(".privacy-status");
@@ -236,25 +282,21 @@ export async function showPrivacy(section, on, given = {}, said = null) {
   }
   summary.textContent = privacySummary(shown);
   if (said !== null && (said.id === phoneId || shown.stores.some((row) => row.id === said.id))) status.textContent = "";
-  const phone = given.phone === undefined ? [] : [await phoneRow(given.phone, dayOf, confirmIt, said?.id === phoneId ? said.text : null, (text) => showPrivacy(section, true, given, { id: phoneId, text }))];
+  const phone = given.phone === undefined ? [] : [await phoneRow(section, given.phone, dayOf, confirmIt, said?.id === phoneId ? said.text : null, (text) => showPrivacy(section, true, given, { id: phoneId, text }))];
   list.replaceChildren(
     ...shown.stores.map((row) => {
-      const item = document.createElement("li");
-      item.className = "privacy-row";
-      const title = document.createElement("strong");
-      title.textContent = row.title;
       const holds = document.createElement("p");
       holds.className = "small";
       holds.textContent = row.holds;
       const facts = document.createElement("p");
       facts.className = "small";
       facts.textContent = `${howMuch(row, dayOf)} ${places[row.place]}. Kept: ${row.kept}.`;
-      item.append(title, holds, facts);
+      const words = [holds, facts];
       if (row.why !== null && row.forget !== "yes") {
         const why = document.createElement("p");
         why.className = "small privacy-why";
         why.textContent = row.why;
-        item.append(why);
+        words.push(why);
       }
       if (row.forget === "yes") {
         const button = document.createElement("button");
@@ -272,10 +314,10 @@ export async function showPrivacy(section, on, given = {}, said = null) {
           } catch {}
           await showPrivacy(section, true, given, { id: row.id, text });
         });
-        item.append(button);
+        words.push(button);
       }
-      if (said?.id === row.id) item.append(saidLine(said.text));
-      return item;
+      if (said?.id === row.id) words.push(saidLine(said.text));
+      return storeRow(section, row.id, row.title, howMany(row), words);
     }),
     ...phone,
   );
