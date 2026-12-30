@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { boardError, codesFrom, favouritesFrom, isStationBoard, movedUp, namesFrom, phoneBoard, starPressed, stationAsked, tabsNote } from "./board-card.js";
+import { boardError, codesFrom, favouritesFrom, isStationBoard, movedUp, namesFrom, phoneBoard, shortReason, starPressed, stationAsked, tabsNote } from "./board-card.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
@@ -29,6 +29,17 @@ test("the phone's board is the station, when it was made, a line per train with 
   assert.equal(board.empty, null);
   assert.equal(phoneBoard({ ...fixture, departures: [], buses: 1, messages: [] }).empty, "No trains in the next two hours.");
   assert.deepEqual(phoneBoard({ ...fixture, departures: [], buses: 1, messages: [] }).notes, ["1 replacement bus on the board."]);
+});
+
+test("a reason several trains share is said once with how many, one train's own stays on its row, and no train loses its lateness", () => {
+  if (!isStationBoard(fixture)) throw new Error("fixture");
+  const [, late] = fixture.departures;
+  const fault = "This train has been delayed by a fault with the signals";
+  const board = phoneBoard({ ...fixture, departures: [{ ...late, reason: fault }, { ...late, due: "08:40", expected: "08:52", reason: fault }, { ...late, due: "08:50", reason: "This train has been cancelled because of a shortage of staff", cancelled: true }] });
+  assert.deepEqual(board.why, ["2 trains: A fault with the signals"]);
+  assert.deepEqual(board.lines.map((line) => [line.status, line.reason]), [["Exp 08:31", ""], ["Exp 08:52", ""], ["Cancelled", "A shortage of staff"]]);
+  assert.equal(shortReason(null), "");
+  assert.equal(shortReason("trespassers on the line"), "trespassers on the line", "words it doesn't know are left as they came");
 });
 
 test("what's typed is a code or a plain name, checked as the hub checks it, and a refusal lists his names", () => {

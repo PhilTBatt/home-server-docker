@@ -525,6 +525,7 @@ async function find() {
     if (input("jny-change").value.trim() === "") input("jny-change").placeholder = String(reply.changeMinutes);
     say("");
     drawJourneys(reply);
+    part("jny-found").scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) say("The hub didn't answer.");
   }

@@ -71,7 +71,7 @@ test("the ask needs a place and a time; the chosen days each get their own way b
 
 test("the card is on the Home tab, hidden until the hub says it's on, with its classes all lpl-", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(html, /<section id="lpl-card" class="card" aria-labelledby="lpl-heading" hidden>/);
+  assert.match(html, /<section id="lpl-card" class="stack" aria-labelledby="lpl-heading" hidden>/);
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   const ours = css.slice(css.indexOf(".lpl-form"));
   assert.ok([...ours.matchAll(/^\.([a-z0-9-]+)/gm)].every((match) => match[1].startsWith("lpl-")));

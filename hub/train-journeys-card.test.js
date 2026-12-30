@@ -135,7 +135,7 @@ test("the ask: two different stations, leave or arrive with a time, tomorrow nee
 test("the card is in the page, hidden until the hub offers it, its classes are its own, and app.js shows it from the features", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["jny-card", "jny-form", "jny-from", "jny-to", "jny-mode", "jny-time", "jny-tomorrow", "jny-change", "jny-wall", "jny-status", "jny-found", "jny-head", "jny-empty", "jny-options", "jny-searched", "jny-misses", "jny-credit", "jny-chain", "jny-chain-list", "jny-run", "jny-chain-clear", "jny-soon", "jny-soon-title", "jny-soon-note", "jny-soon-list", "jny-soon-close"]) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /<section id="jny-card" class="card" aria-labelledby="jny-heading" hidden>/);
+  assert.match(html, /<section id="jny-card" class="stack" aria-labelledby="jny-heading" hidden>/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes("showTrainJourneys(features.trainJourneys === true);"));
   for (const file of ["wall.css", "wall-trainrun.css"]) assert.ok(!readFileSync(new URL(`./${file}`, import.meta.url), "utf8").includes(".jny-"), file);

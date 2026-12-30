@@ -9,6 +9,31 @@
   justify-content: center;
 }
 
+.board-heading {
+  flex: 1;
+  margin: 0;
+}
+
+.board-why {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--warm);
+}
+
+.board-why[hidden] {
+  display: none;
+}
+
+.board-why li {
+  margin: 0;
+}
+
+#board-lines > li {
+  min-height: 48px;
+  padding-block: 6px;
+}
+
 .board-input {
   text-transform: uppercase;
 }

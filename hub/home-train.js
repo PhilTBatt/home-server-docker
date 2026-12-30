@@ -57,7 +57,7 @@ export function createHomeTrain({ box, say, list, note }) {
     const next = JSON.stringify([ride?.on ?? null, rows.map(({ train, words }) => [train.leaves, words])]);
     if (next === drawn) return;
     drawn = next;
-    say.textContent = ride?.on == null ? "Tap the one you\u2019re on and it goes on your phone\u2019s lock screen." : `You\u2019re on the ${ride.on}. It\u2019s on your phone\u2019s lock screen till you get there.`;
+    say.textContent = ride?.on == null ? "Tap yours to put it on your lock screen." : `You\u2019re on the ${ride.on}. It\u2019s on your lock screen till you get there.`;
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.dataset.leaves : undefined;
     list.replaceChildren(...rows.map(rowOf));
     if (focused !== undefined) back(focused);

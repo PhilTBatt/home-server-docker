@@ -67,7 +67,7 @@ test("what's asked is checked on the phone too, and the hub's refusals read plai
 
 test("the card is on the Home tab, hidden until the hub says the train explorer is on, and the app shows it from the features", () => {
   const page = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(page, /<section id="txc-card" class="card" aria-labelledby="txc-heading" hidden>/);
+  assert.match(page, /<section id="txc-card" class="stack" aria-labelledby="txc-heading" hidden>/);
   for (const id of ["txc-form", "txc-from", "txc-at", "txc-tomorrow", "txc-to", "txc-wall", "txc-status", "txc-run", "txc-title", "txc-sub", "txc-where", "txc-stops", "txc-weather", "txc-reasons", "txc-credit"]) assert.match(page, new RegExp(`id="${id}"`), id);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /showTrainExplorer\(features\.trainExplorer === true\);/);
