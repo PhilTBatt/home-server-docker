@@ -18,6 +18,19 @@ export const FitIcon = () => (
   </Icon>
 );
 
+export const EditIcon = () => (
+  <Icon prefix={prefix}>
+    <path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z" />
+    <path d="M14 6.5l3.5 3.5" />
+  </Icon>
+);
+
+export const PlayIcon = () => (
+  <Icon prefix={prefix}>
+    <path d="M7 4.5l12 7.5-12 7.5z" />
+  </Icon>
+);
+
 export const PlusIcon = () => (
   <Icon prefix={prefix}>
     <path d="M12 5v14M5 12h14" />
@@ -40,12 +53,6 @@ export const LessonsIcon = () => (
   <Icon prefix={prefix}>
     <path d="M4 6.5c2.6-1 5.4-1 8 .5v12c-2.6-1.5-5.4-1.5-8-.5z" />
     <path d="M20 6.5c-2.6-1-5.4-1-8 .5v12c2.6-1.5 5.4-1.5 8-.5z" />
-  </Icon>
-);
-
-export const MoveIcon = () => (
-  <Icon prefix={prefix}>
-    <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
   </Icon>
 );
 

@@ -9,12 +9,12 @@ import { advanced, doneKey, doneWith, fromLessonKept, isFinished, lessonAfter, l
 import { Sheet } from "./sheet.js";
 
 export const lessonKey = "pc-lesson";
-export const learningClass = "pc-learning";
 export const lessonsWords = { again: "Start this one again", leave: "Back to my build", intro: "Each opens a build on the bench to fix or finish; your own builds are kept as they are.", unread: "Couldn't read which ones you've finished. Still trying." };
 
 export type Learning = { id: string; reached: number };
 type Points = readonly LessonPoint[];
-type Sheets = "lessons" | "sources" | "guide" | null;
+type Sheets = "lessons" | "sources" | "guide" | { guide: BuildGuide } | null;
+export const guides: readonly BuildGuide[] = lessons.flatMap((lesson) => (lesson.guide === undefined ? [] : [lesson.guide]));
 
 export function keptLesson(id: string | null): LessonKept | null {
   try {
@@ -85,9 +85,12 @@ export type PcLessons = {
   learning: Learning | null;
   lesson: Lesson | null;
   status: string | null;
+  done: number;
   open: () => void;
+  guide: (guide: BuildGuide) => void;
   leave: () => void;
   strip: ComponentChildren;
+  above: ComponentChildren;
   sheets: ComponentChildren;
 };
 
@@ -208,7 +211,7 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
     options.leave();
   };
 
-  if (options.readOnly === true) return { learning: null, lesson: null, status: null, open: () => undefined, leave: () => undefined, strip: null, sheets: null };
+  if (options.readOnly === true) return { learning: null, lesson: null, status: null, done: 0, open: () => undefined, guide: () => undefined, leave: () => undefined, strip: null, above: null, sheets: null };
 
   const next = lesson === null ? null : lessonAfter(lesson.id);
   const noteDoor =
@@ -243,13 +246,15 @@ export function usePcLessons(options: LessonsOptions): PcLessons {
   const close = () => setSheet(null);
   const sheets =
     sheet === "lessons" ? (
-      <StudioLessonsSheet prefix="pc" focusBack=".pc-name" lessons={lessons} words={lessonsWords} done={done} current={lesson?.id ?? null} note={note ?? (unread ? lessonsWords.unread : null)} noteDoor={noteDoor} onClose={close} onOpen={(one) => enter(one, false)} onAgain={() => (lesson === null ? undefined : enter(lesson, true))} onLeave={leave} />
+      <StudioLessonsSheet prefix="pc" focusBack=".stu-title-button, .stu-door-top > h1" lessons={lessons} words={lessonsWords} done={done} current={lesson?.id ?? null} note={note ?? (unread ? lessonsWords.unread : null)} noteDoor={noteDoor} onClose={close} onOpen={(one) => enter(one, false)} onAgain={() => (lesson === null ? undefined : enter(lesson, true))} onLeave={leave} />
     ) : sheet === "sources" && lesson !== null ? (
-      <StudioSourcesSheet prefix="pc" focusBack=".pc-name" number={lesson.number} sources={lesson.sources} onClose={close} />
+      <StudioSourcesSheet prefix="pc" focusBack=".stu-title-button, .stu-door-top > h1" number={lesson.number} sources={lesson.sources} onClose={close} />
     ) : sheet === "guide" && lesson?.guide !== undefined ? (
       <GuideSheet guide={lesson.guide} onClose={close} />
+    ) : typeof sheet === "object" && sheet !== null ? (
+      <GuideSheet guide={sheet.guide} onClose={close} />
     ) : null;
-  return { learning, lesson, status: lesson === null ? null : `Lesson ${lesson.number}: ${lesson.title}`, open: () => setSheet("lessons"), leave: () => (learning === null ? undefined : leave()), strip, sheets };
+  return { learning, lesson, status: lesson === null ? null : `Lesson ${lesson.number}: ${lesson.title}`, done: lessons.filter((one) => done.includes(one.id)).length, open: () => setSheet("lessons"), guide: (guide) => setSheet({ guide }), leave: () => (learning === null ? undefined : leave()), strip, above: strip === null ? null : <div class="pc-lesson-above">{strip}</div>, sheets };
 }
 
 function Listed({ title, items, numbered = false, jump }: { title: string; items: readonly string[]; numbered?: boolean; jump?: string }) {

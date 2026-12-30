@@ -385,7 +385,7 @@ test("the boot view's classes all have styles, targets are 44 px, no text under 
   for (const name of styled) assert.ok(used.has(name) || name === "pc-boot-glow", `${name} isn't used`);
   for (const match of css.matchAll(/font-size:\s*([0-9.]+)rem/g)) assert.ok(Number(match[1]) * 16 >= 12, `font-size ${match[1]}rem`);
   const block = (/** @type {string} */ name) => css.slice(css.indexOf(`.${name} {`), css.indexOf("}", css.indexOf(`.${name} {`)));
-  assert.match(block("pc-boot-button"), /width: (8[8-9]|9[0-9])px/);
+  assert.match(block("pc-boot-button"), /width: 100%;\s+min-height: 5\dpx;/, "the one big thing to press");
   assert.match(block("pc-boot-show"), /min-height: 44px/);
   assert.match(block("pc-boot-stage"), /min-height: 44px/);
   const animation = css.indexOf("animation:");

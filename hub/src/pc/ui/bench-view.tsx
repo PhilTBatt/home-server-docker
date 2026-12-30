@@ -1,19 +1,22 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { kindNames, placeWords, socketWords, type Build, type Part, type PlugKind } from "../model.js";
-import { aimView, between, clampView, clashAt, fitView, gap, layoutOf, middleOf, nearest, noCover, partBox, pinched, plugPath, reachPx, sameView, screenBox, toWorld, within, zoomAbout, type Box, type Cover, type Layout, type PlaceSpot, type Point, type Size, type SocketSpot, type View } from "../layout.js";
+import { aimView, between, clampView, clashAt, fitView, gap, layoutOf, middleOf, nearest, partBox, grown, centredOn, pinched, plugPath, reachPx, sameView, screenBox, toWorld, within, zoomAbout, type Box, type Layout, type PlaceSpot, type Point, type Size, type SocketSpot, type View } from "../layout.js";
 import { benchId, litPlaces, sourcesFor, socketsFor, whyNotSocket, type Lit, type StudioState } from "../store.js";
 import { FitIcon } from "./icons.js";
 
 export type Tap = { what: "case" } | { what: "place"; id: string } | { what: "source"; id: string } | { what: "socket"; id: string } | { what: "part"; id: string } | { what: "plug"; id: string } | { what: "tray" } | { what: "nothing" } | { what: "say"; words: string };
 export type Edit = { state: StudioState; tap: (tap: Tap) => void };
 export type OverlayContext = { build: Build; layout: Layout; k: number };
-export type BenchViewProps = { build: Build; readOnly?: boolean; edit?: Edit; cover?: Cover; fitKey?: number; show?: { ids: readonly string[]; key: number } | null; flash?: { ids: readonly string[]; key: number } | null; overlay?: (context: OverlayContext) => ComponentChildren; label?: string };
+export type BenchViewProps = { build: Build; readOnly?: boolean; edit?: Edit; fitKey?: number; show?: { ids: readonly string[]; key: number } | null; flash?: { ids: readonly string[]; key: number } | null; overlay?: (context: OverlayContext) => ComponentChildren; label?: string };
 
 type Gesture = { kind: "idle" } | { kind: "press"; id: number; start: Point; touch: boolean } | { kind: "pan"; id: number; last: Point } | { kind: "pinch"; first: { middle: Point; spread: number }; from: View };
 type Spot = { id: string; box: Box; name: string; tap: Tap };
 
 const ghostMs = 450;
+const restMs = 120;
+const wordless = 0.01;
+const underShelf = 14;
 const partOrder: readonly string[] = ["cooler", "cpu", "memory", "storage", "gpu", "fan", "psu", "board"];
 
 function reduced(): boolean {
@@ -263,7 +266,63 @@ function shroudLine(layout: Layout): number {
   return layout.case?.shroud.y ?? 360;
 }
 
-export function BenchView({ build, readOnly = false, edit, cover = noCover, fitKey = 0, show = null, flash = null, overlay, label: name = "PC case" }: BenchViewProps) {
+function Drawing({ build, layout, k, part: picked = null, plug: plugged = null }: { build: Build; layout: Layout; k: number; part?: string | null; plug?: string | null }) {
+  return (
+    <>
+      {layout.board !== null ? (
+        <g data-part={layout.board.id}>
+          <BoardShape layout={layout} k={k} />
+        </g>
+      ) : null}
+      {layout.parts
+        .filter((one) => one.kind !== "board")
+        .sort((a, b) => partRank(build, b.id) - partRank(build, a.id))
+        .map((one) => {
+          const part = build.parts.find((item) => item.id === one.id);
+          return part === undefined ? null : (
+            <g key={one.id} class={`pc-part${picked === one.id ? " pc-picked" : ""}${part.guess ? " pc-guess" : ""}`} data-part={one.id}>
+              <PartShape part={part} boxes={one.boxes} k={k} onBench={!one.fitted} />
+            </g>
+          );
+        })}
+      {layout.sockets.filter((socket) => socket.part !== layout.board?.id).map((socket) => (
+        <g key={socket.id} data-socket={socket.id}>
+          <Rect box={socket.box} cls={`pc-socket pc-plug-${plugHue[socket.wants]}`} rx={1} />
+        </g>
+      ))}
+      <g class="pc-plugs">
+        {build.plugs.map((plug) => {
+          const path = plugPath(layout, plug);
+          return path === null ? null : <path class={`pc-cable pc-cable-${plugHue[plug.kind]}${plugged === plug.id ? " pc-picked" : ""}`} d={path} stroke-width={r(k === wordless ? 4 : Math.min(8, Math.max(2.5, 3 / k)))} />;
+        })}
+      </g>
+    </>
+  );
+}
+
+export function BuildPicture({ build }: { build: Build }) {
+  const layout = useMemo(() => layoutOf(build), [build]);
+  const seen = grown(layout.case?.frame ?? layout.ghost ?? layout.world, 34);
+  return (
+    <svg class="pc-svg pc-picture" viewBox={`${seen.x} ${seen.y} ${seen.width} ${seen.height}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <CaseShape layout={layout} build={build} k={wordless} />
+      <Drawing build={build} layout={layout} k={wordless} />
+    </svg>
+  );
+}
+
+export function homeOn(layout: Layout, all: Size, tall: boolean): View {
+  const size = { width: all.width, height: Math.max(1, all.height - underShelf) };
+  const whole = fitView(layout.world, size);
+  const shape = layout.case?.frame ?? layout.ghost;
+  if (shape === null || layout.bench !== null) return whole;
+  const box = grown(shape, 33);
+  const k = Math.min(size.width / box.width, (size.height / box.height) * (tall ? 1.6 : 1));
+  const middle = centredOn(box, k, size);
+  return k <= whole.k ? whole : box.height * k <= size.height ? middle : { ...middle, y: -box.y * k };
+}
+
+export function BenchView({ build, readOnly = false, edit, fitKey = 0, show = null, flash = null, overlay, label: name = "PC case" }: BenchViewProps) {
   const editing = !readOnly && edit !== undefined;
   const state = editing ? edit.state : null;
   const frame = useRef<HTMLDivElement>(null);
@@ -279,15 +338,19 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
   const [cue, setCue] = useState<{ words: string; key: number } | null>(null);
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const [said, setSaid] = useState("");
-  const [tall, setTall] = useState(() => typeof window !== "undefined" && window.innerHeight > window.innerWidth);
+  const upright = () => typeof window !== "undefined" && window.innerHeight > window.innerWidth;
+  const [tall, setTall] = useState(upright);
+  const kept = useRef<"home" | "whole" | "aimed" | "his">("home");
+  const aimed = useRef<{ boxes: Box[]; focus: Box | null }>({ boxes: [], focus: null });
+  const resting = useRef<number | null>(null);
   const benchWanted = state !== null && state.hand !== null;
   const layout = useMemo(() => layoutOf(build, { bench: benchWanted, tall }), [build, benchWanted, tall]);
   const lit = useMemo<Lit[]>(() => (state === null || state.hand === null ? [] : litPlaces(build, state.hand, layout.places.map((place) => place.id))), [build, state?.hand, layout]);
   const spots = useMemo(() => spotsOf(build, layout, state, lit), [build, layout, state?.hand, state?.cable, lit]);
-  const live = useRef({ build, layout, state, lit, cover, edit, spots });
-  live.current = { build, layout, state, lit, cover, edit, spots };
+  const live = useRef({ build, layout, state, lit, edit, spots, tall });
+  live.current = { build, layout, state, lit, edit, spots, tall };
 
-  const clamped = (next: View): View => clampView(next, live.current.layout.world, size.current, live.current.cover);
+  const clamped = (next: View): View => clampView(next, live.current.layout.world, size.current);
 
   const showView = (next: View) => {
     view.current = next;
@@ -332,19 +395,32 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
     moving.current = requestAnimationFrame(step);
   };
 
-  const fit = (smooth: boolean) => {
+  const standing = (): View => {
+    const { layout: drawn, tall: up } = live.current;
+    return kept.current === "home" ? homeOn(drawn, size.current, up) : kept.current === "whole" ? fitView(drawn.world, { ...size.current, height: Math.max(1, size.current.height - underShelf) }) : clamped(view.current);
+  };
+
+  const fit = (to: "home" | "whole", smooth: boolean) => {
+    kept.current = to;
     if (size.current.width === 0) return;
-    const target = fitView(live.current.layout.world, size.current, live.current.cover);
-    if (smooth) glide(target);
+    if (smooth) glide(standing());
     else {
       stop();
-      settle(target);
+      settle(standing());
     }
   };
 
   const aim = (boxes: Box[], focus: Box | null) => {
+    kept.current = "aimed";
+    aimed.current = { boxes, focus };
     if (size.current.width === 0 || boxes.length === 0) return;
-    glide(clamped(aimView(boxes, focus, live.current.layout.world, size.current, live.current.cover)));
+    glide(clamped(aimView(boxes, focus, live.current.layout.world, size.current)));
+  };
+
+  const rest = () => {
+    resting.current = null;
+    if (kept.current === "aimed") aim(aimed.current.boxes, aimed.current.focus);
+    else settle(standing());
   };
 
   useLayoutEffect(() => {
@@ -352,30 +428,56 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
     if (element === null) return;
     const measure = () => {
       const rect = element.getBoundingClientRect();
-      const was = size.current;
+      const first = size.current.width === 0;
       size.current = { width: rect.width, height: rect.height };
-      setTall(rect.height > rect.width);
-      if (was.width === 0 || Math.abs(was.width - rect.width) > 40 || Math.abs(was.height - rect.height) > 40) fit(false);
-      else settle(clamped(view.current));
+      setTall(upright());
+      if (first) return settle(standing());
+      if (kept.current !== "aimed") {
+        stop();
+        showView(standing());
+      }
+      if (resting.current !== null) clearTimeout(resting.current);
+      resting.current = window.setTimeout(rest, restMs);
     };
     measure();
     const watcher = new ResizeObserver(measure);
     watcher.observe(element);
-    return () => watcher.disconnect();
+    return () => {
+      watcher.disconnect();
+      stop();
+      if (resting.current !== null) clearTimeout(resting.current);
+    };
   }, []);
 
-  useEffect(() => fit(true), [fitKey, tall]);
-  useEffect(() => settle(clamped(view.current)), [layout.world.x, layout.world.y, layout.world.width, layout.world.height]);
+  useEffect(() => fit("home", true), [fitKey, tall]);
+  useEffect(() => settle(standing()), [layout.world.x, layout.world.y, layout.world.width, layout.world.height]);
 
   const handKey = state?.hand === null || state?.hand === undefined ? "" : state.hand.what === "new" ? `new ${state.hand.draft.kind} ${state.hand.draft.ref ?? state.hand.draft.name}` : `move ${state.hand.id}`;
   const cableKey = state?.cable === null || state?.cable === undefined ? "" : `${state.cable.kind} ${state.cable.from ?? ""}`;
+  const aiming = useRef(false);
   useEffect(() => {
-    if (handKey === "" && cableKey === "") return;
+    if (handKey === "" && cableKey === "") {
+      if (aiming.current) fit("home", true);
+      aiming.current = false;
+      return;
+    }
+    aiming.current = true;
     const targets = live.current.spots.filter((one) => one.id !== benchId);
     const best = live.current.lit.find((one) => one.ok && one.best);
     const focus = best === undefined ? null : (targets.find((one) => one.id === best.id)?.box ?? null);
     if (targets.length > 0) aim(targets.map((one) => one.box), focus);
   }, [handKey, cableKey]);
+
+  const pickedKey = state?.selected?.what === "part" ? state.selected.id : null;
+  useEffect(() => {
+    const box = pickedKey === null ? null : partBox(live.current.layout, pickedKey);
+    if (box === null || size.current.width === 0) return;
+    const on = screenBox(view.current, box);
+    const middle = { x: on.x + on.width / 2, y: on.y + on.height / 2 };
+    if (middle.x > 0 && middle.y > 0 && middle.x < size.current.width && middle.y < size.current.height - underShelf) return;
+    kept.current = "his";
+    glide(clamped(centredOn(box, view.current.k, size.current)));
+  }, [pickedKey]);
 
   const spotKey = spots.map((one) => one.id).join(" ");
   useEffect(() => setFocusAt(null), [handKey, cableKey, spotKey]);
@@ -444,6 +546,11 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
       pointers.current.set(event.pointerId, point);
     }
     stop();
+    if (resting.current !== null) {
+      clearTimeout(resting.current);
+      resting.current = null;
+      settle(view.current);
+    }
     if (pointers.current.size === 2) {
       gesture.current = { kind: "pinch", first: measured(), from: view.current };
       return;
@@ -459,6 +566,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
     const now = gesture.current;
     if (now.kind === "pinch") {
       if (pointers.current.size < 2) return;
+      kept.current = "his";
       showView(clamped(pinched(now.from, now.first, measured(), live.current.layout.world, size.current)));
       return;
     }
@@ -468,6 +576,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
     }
     const moved = gesture.current;
     if (moved.kind === "pan" && moved.id === event.pointerId) {
+      kept.current = "his";
       showView(clamped({ k: view.current.k, x: view.current.x + point.x - moved.last.x, y: view.current.y + point.y - moved.last.y }));
       moved.last = point;
     }
@@ -500,24 +609,30 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
   useEffect(() => {
     const element = frame.current;
     if (element === null) return;
-    let rest: number | null = null;
+    let still: number | null = null;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
+      kept.current = "his";
       stop();
       const factor = Math.exp(-Math.max(-120, Math.min(120, event.deltaY)) * 0.0022);
       showView(clamped(zoomAbout(view.current, local(event), factor, live.current.layout.world, size.current)));
-      if (rest !== null) clearTimeout(rest);
-      rest = window.setTimeout(() => {
-        rest = null;
+      if (still !== null) clearTimeout(still);
+      still = window.setTimeout(() => {
+        still = null;
         settle(view.current);
       }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => {
       element.removeEventListener("wheel", wheel);
-      if (rest !== null) clearTimeout(rest);
+      if (still !== null) clearTimeout(still);
     };
   }, []);
+
+  const move = (next: View) => {
+    kept.current = "his";
+    settle(clamped(next));
+  };
 
   const keyed = (event: KeyboardEvent) => {
     const list = live.current.spots;
@@ -527,7 +642,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
         const step = 40;
         const dx = event.key === "ArrowLeft" ? step : event.key === "ArrowRight" ? -step : 0;
         const dy = event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0;
-        return settle(clamped({ ...view.current, x: view.current.x + dx, y: view.current.y + dy }));
+        return move({ ...view.current, x: view.current.x + dx, y: view.current.y + dy });
       }
       if (list.length === 0) return;
       event.preventDefault();
@@ -543,9 +658,9 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
       if (event.target !== event.currentTarget || focusAt === null || list[focusAt] === undefined) return;
       event.preventDefault();
       live.current.edit?.tap((list[focusAt] as Spot).tap);
-    } else if (event.key === "+" || event.key === "=") settle(clamped(zoomAbout(view.current, { x: size.current.width / 2, y: size.current.height / 2 }, 1.25, live.current.layout.world, size.current)));
-    else if (event.key === "-") settle(clamped(zoomAbout(view.current, { x: size.current.width / 2, y: size.current.height / 2 }, 0.8, live.current.layout.world, size.current)));
-    else if (event.key === "0") fit(true);
+    } else if (event.key === "+" || event.key === "=") move(zoomAbout(view.current, { x: size.current.width / 2, y: size.current.height / 2 }, 1.25, live.current.layout.world, size.current));
+    else if (event.key === "-") move(zoomAbout(view.current, { x: size.current.width / 2, y: size.current.height / 2 }, 0.8, live.current.layout.world, size.current));
+    else if (event.key === "0") fit("whole", true);
   };
 
   const k = settled.k;
@@ -557,6 +672,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
   const focused = focusAt === null ? null : (spots[focusAt] ?? null);
   const cableLit = state?.cable != null ? spots : [];
   const summary = `${name}: ${build.parts.length === 0 ? "nothing in it yet" : build.parts.map((part) => `${kindNames[part.kind]} ${part.name}${part.at === null ? (part.kind === "case" ? "" : ", on the bench") : `, in ${placeWords(part.at)}`}`).join("; ")}. ${build.plugs.length} cable${build.plugs.length === 1 ? "" : "s"} plugged in.`;
+  const ringed = state?.selected?.what === "part" ? partBox(layout, state.selected.id) : null;
   const flashBoxes = flash === null ? [] : flash.ids.map((id) => partBox(layout, id)).filter((one): one is Box => one !== null);
   return (
     <div
@@ -587,33 +703,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
               {label("Monitor", layout.monitor, k)}
             </g>
           )}
-          {layout.board !== null ? (
-            <g data-part={layout.board.id}>
-              <BoardShape layout={layout} k={k} />
-            </g>
-          ) : null}
-          {layout.parts
-            .filter((one) => one.kind !== "board")
-            .sort((a, b) => partRank(build, b.id) - partRank(build, a.id))
-            .map((one) => {
-              const part = build.parts.find((item) => item.id === one.id);
-              return part === undefined ? null : (
-                <g key={one.id} class={`pc-part${pickedPart === one.id ? " pc-picked" : ""}${part.guess ? " pc-guess" : ""}`} data-part={one.id}>
-                  <PartShape part={part} boxes={one.boxes} k={k} onBench={!one.fitted} />
-                </g>
-              );
-            })}
-          {layout.sockets.filter((socket) => socket.part !== layout.board?.id).map((socket) => (
-            <g key={socket.id} data-socket={socket.id}>
-              <Rect box={socket.box} cls={`pc-socket pc-plug-${plugHue[socket.wants]}`} rx={1} />
-            </g>
-          ))}
-          <g class="pc-plugs">
-            {build.plugs.map((plug) => {
-              const path = plugPath(layout, plug);
-              return path === null ? null : <path class={`pc-cable pc-cable-${plugHue[plug.kind]}${pickedPlug === plug.id ? " pc-picked" : ""}`} d={path} stroke-width={r(Math.max(2.5, 3 / k))} />;
-            })}
-          </g>
+          <Drawing build={build} layout={layout} k={k} part={pickedPart} plug={pickedPlug} />
           {layout.places
             .filter((place) => litOk.has(place.id) && place.id !== benchId)
             .map((place) => (
@@ -627,6 +717,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
             </g>
           ))}
           {focused === null ? null : <rect class="pc-key-ring" x={r(focused.box.x - 3)} y={r(focused.box.y - 3)} width={r(focused.box.width + 6)} height={r(focused.box.height + 6)} rx="3" stroke-width={r(3 / k)} />}
+          {ringed === null ? null : <rect class="pc-ring" x={r(ringed.x - 5)} y={r(ringed.y - 5)} width={r(ringed.width + 10)} height={r(ringed.height + 10)} rx="6" stroke-width={r(2.2 / k)} />}
           {flashBoxes.map((one, index) => (
             <rect key={`${flash?.key ?? 0}-${index}`} class="pc-pulse" x={r(one.x - 4)} y={r(one.y - 4)} width={r(one.width + 8)} height={r(one.height + 8)} rx="4" stroke-width={r(3 / k)} />
           ))}
@@ -641,7 +732,7 @@ export function BenchView({ build, readOnly = false, edit, cover = noCover, fitK
       <p class="pc-sr" aria-live="polite">
         {said}
       </p>
-      <button type="button" class="pc-round pc-fit" aria-label="Fit the whole case on screen" onPointerDown={(event) => event.stopPropagation()} onClick={() => fit(true)}>
+      <button type="button" class="pc-round pc-fit" aria-label="Fit the whole case on screen" onPointerDown={(event) => event.stopPropagation()} onClick={() => fit("whole", true)}>
         <FitIcon />
       </button>
     </div>

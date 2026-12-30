@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { p } from "../../studio/shape.js";
 import { Icon } from "../../studio/icons.js";
-import { bootRun, partName, safety, stageIds, stageNames, type Source, type Stage, type StageState } from "../boot.js";
+import { bootRun, type BootRun, partName, safety, stageIds, stageNames, type Source, type Stage, type StageState } from "../boot.js";
 import { rules } from "../check.js";
 import type { Build } from "../model.js";
-import { powerOf, restId, spare, type Power, type PowerPart } from "../power.js";
-
-export type BootProps = { build: Build; prefix: string; onShow: (ids: string[]) => void };
+import type { summaryOf } from "../store.js";
+import { restId, spare, type Power, type PowerPart } from "../power.js";
 
 export const stepMs = 300;
+const blank: BootRun = { stages: [], through: false, stopped: null, summary: "" };
 
 const stateWords: Readonly<Record<StageState, string>> = { ok: "OK", stops: "Stops here", warns: "Look at this", unknown: "Can't tell" };
 const stateMarks: Readonly<Record<StageState, string>> = { ok: "✓", stops: "✕", warns: "!", unknown: "?" };
@@ -24,8 +25,8 @@ export function siteOf(url: string): string {
   }
 }
 
-const PowerIcon = ({ prefix }: { prefix: string }) => (
-  <Icon prefix={prefix} size={40}>
+const PowerIcon = () => (
+  <Icon prefix="pc" size={20}>
     <path d="M12 3v9" />
     <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
   </Icon>
@@ -138,7 +139,7 @@ export function spareWords(power: Power, supplied = true): string {
   return power.enough === "fits" ? `${share}% spare: at least the ${want}% power supply makers suggest.` : `${share}% spare: under the ${want}% power supply makers suggest.`;
 }
 
-function WattsTable({ build, power }: { build: Build; power: Power }) {
+export function WattsTable({ build, power }: { build: Build; power: Power }) {
   if (power.parts.length === 0 && power.psu === null) return <p class="pc-boot-note">Add parts to see what each one draws.</p>;
   const supplied = build.parts.some((part) => part.kind === "psu");
   const rest = (part: PowerPart) => (part.id === restId ? "Board, memory, fans and SSDs" : partName(build, part.id));
@@ -191,7 +192,7 @@ function WattsTable({ build, power }: { build: Build; power: Power }) {
   );
 }
 
-function Safety() {
+export function Safety() {
   return (
     <footer class="pc-boot-safety" aria-label="Safety">
       <h3>Before you open it up</h3>
@@ -207,9 +208,10 @@ function Safety() {
   );
 }
 
-export function BootView({ build, prefix, onShow }: BootProps) {
-  const run = useMemo(() => bootRun(build), [build]);
-  const power = useMemo(() => powerOf(build), [build]);
+export type Boot = { run: BootRun; lit: number; done: boolean; running: boolean; press: () => void };
+
+export function useBoot(build: Build, on: boolean): Boot {
+  const run = useMemo(() => (on ? bootRun(build) : null), [build, on]);
   const [lit, setLit] = useState(-1);
   const timer = useRef<number | null>(null);
   const stop = () => {
@@ -219,9 +221,10 @@ export function BootView({ build, prefix, onShow }: BootProps) {
   useEffect(() => {
     stop();
     setLit(-1);
-  }, [build]);
+  }, [build, on]);
   useEffect(() => stop, []);
-  const total = run.stages.length;
+  const known = run ?? blank;
+  const total = known.stages.length;
   const press = () => {
     stop();
     if (reduced()) {
@@ -236,32 +239,63 @@ export function BootView({ build, prefix, onShow }: BootProps) {
     };
     timer.current = window.setTimeout(() => next(1), stepMs);
   };
-  const done = lit >= total;
-  const running = lit >= 0 && !done;
-  const others = done ? run.stages.filter((stage) => stage.state === "warns" || stage.state === "unknown").length : 0;
-  const news = lit < 0 ? "" : done ? run.summary : `${stageNames[stageIds[Math.max(0, lit - 1)] ?? "mains"]}…`;
+  const done = run !== null && lit >= total;
+  return { run: known, lit, done, running: lit >= 0 && !done, press };
+}
+
+export function bootTitle({ run, lit, done }: Boot): string {
+  if (lit < 0) return "What happens";
+  if (!done) return "Starting…";
+  if (run.stopped !== null) return `Stops at: ${run.stopped.name}`;
+  const others = run.stages.some((stage) => stage.state === "warns" || stage.state === "unknown");
+  return run.through ? (others ? "It starts, with something to look at" : "It starts") : "It stops before the end";
+}
+
+export function readings(build: Build, power: Power, checks: ReturnType<typeof summaryOf>): readonly (readonly [string, string])[] {
+  const supplied = build.parts.some((part) => part.kind === "psu");
+  const spareNow = !supplied ? "No supply" : power.psu === null || (power.headroom === null && power.known <= power.psu) ? "Can't tell" : power.known > power.psu ? "Too little" : `${Math.round((power.headroom ?? 0) * 100)}%`;
+  const fits = checks.problems > 0 ? `${checks.problems} clash${checks.problems === 1 ? "" : "es"}` : checks.unknown > 0 ? `${checks.unknown} to look up` : checks.fits > 0 ? "All fit" : "None yet";
+  return [
+    ["Uses", power.total === null ? `${Math.round(power.known)} W or more` : `${Math.round(power.total)} W`],
+    ["Power spare", spareNow],
+    ["Parts", fits],
+  ];
+}
+
+export function BootLead({ boot, shown }: { boot: Boot; shown: readonly (readonly [string, string])[] }) {
+  const { run, lit, done, running, press } = boot;
   return (
-    <section class="pc-boot" aria-label="Turn it on">
-      <div class="pc-boot-top">
-        <button type="button" class={`pc-boot-button${running ? " pc-boot-going" : ""}${done ? (run.through ? " pc-boot-good" : " pc-boot-bad") : ""}`} aria-label={lit < 0 ? "Press the power button" : "Press the power button again"} onClick={press}>
-          <PowerIcon prefix={prefix} />
-        </button>
-        <div class="pc-boot-intro">
-          <h2>Turn it on</h2>
-          <p>{lit < 0 ? "Press the button to start it the way the real one would, step by step, and see where it stops if something's wrong." : running ? "Starting…" : run.through ? (others > 0 ? "It goes all the way, with something to look at." : "It goes all the way.") : run.stopped !== null ? `It stops at this step: ${stageNames[run.stopped.id]}. What's wrong and how to fix it is just below.` : "It stops before the end."}</p>
-        </div>
-      </div>
+    <div class="pc-boot-top">
+      <dl class="pc-boot-readings">
+        {shown.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button type="button" class={`${p}-button ${p}-main pc-boot-button${running ? " pc-boot-going" : ""}`} onClick={press}>
+        <PowerIcon />
+        <span>{lit < 0 ? "Turn on" : "Turn on again"}</span>
+      </button>
       <p class="pc-boot-hidden" role="status" aria-live="polite">
-        {news}
+        {lit < 0 ? "" : done ? run.summary : `${stageNames[stageIds[Math.max(0, lit - 1)] ?? "mains"]}…`}
       </p>
+    </div>
+  );
+}
+
+export function BootView({ boot, onShow }: { boot: Boot; onShow: (ids: string[]) => void }) {
+  const { run, lit, done } = boot;
+  if (lit < 0) return null;
+  return (
+    <section class="pc-boot" aria-label="Turning it on">
       {done && run.stopped !== null ? <StopCard stage={run.stopped} onShow={onShow} /> : null}
       <ol class="pc-boot-stages">
         {stageIds.map((id, index) => (
-          <StageRow key={id} id={id} stage={run.stages[index]} lit={lit < 0 || index >= lit ? (done && index >= total ? "never" : "waiting") : "lit"} onShow={onShow} />
+          <StageRow key={id} id={id} stage={run.stages[index]} lit={index >= lit ? (done && index >= run.stages.length ? "never" : "waiting") : "lit"} onShow={onShow} />
         ))}
       </ol>
-      <WattsTable build={build} power={power} />
-      <Safety />
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { budgetOps, costLines, dealWordsOf, haveOps, totalsOf, watchRequest, typ
 import { createDealsClient, readPrices, startPriceLoop, type DealsClient, type Reading } from "../deals-client.js";
 import { kindNames, type Build, type Have, type Op, type Part } from "../model.js";
 import type { Guests } from "../../studio/guests.js";
+import { TickIcon } from "./icons.js";
 import { useTyped, type Typed } from "./typed.js";
 
 export type CostsProps = { build: Build; apply: (ops: Op[]) => unknown; prefix: string; client?: DealsClient; guests?: Guests; typed?: Typed };
@@ -14,7 +15,7 @@ const haveWords: Readonly<Record<Have, string>> = { need: "Still need", owned: "
 const haves: readonly Have[] = ["need", "owned", "bought"];
 export const guestMoneyWords = "Your budget, the prices and what you've paid are hidden while guests are here.";
 export const withoutMoney = (words: string): string => words.replace(/ (?:\(paid £[\d,.]+\)|to £[\d,.]+)/g, "");
-const waitingWords = "Reading the deal watcher's prices…";
+export const waitingWords = "Reading the deal watcher's prices…";
 
 function penceText(pence: number | null): string {
   if (pence === null) return "";
@@ -40,18 +41,26 @@ function PartRow({ part, line, reading, apply, prefix, watching, onWatch, typed 
     if ("problem" in read) return setProblem(read.problem);
     setProblem(refusal(apply(read.ops)));
   };
+  const [open, setOpen] = useState(false);
   const choose = (have: Have) => run(choiceOps(part, have));
+  const tick = () => {
+    if (part.have === "need") choose("owned");
+    else if (part.paid === null) choose("need");
+    else setOpen(true);
+  };
   const savePaid = () => run(haveOps(part, part.have, paid));
 
   return (
     <li class={`pc-cost-line pc-cost-${line.state}`}>
-      <div class="pc-cost-head">
-        <span class="pc-cost-name">
-          <strong>{part.name}</strong>
-          <span class="pc-cost-kind">{kindNames[part.kind]}</span>
-        </span>
-        <span class="pc-cost-words">{reading === null && part.have === "need" ? waitingWords : line.words}</span>
-      </div>
+      <details class="pc-cost-more" open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
+        <summary class="pc-cost-head">
+          <span class="pc-cost-name">
+            <strong>{part.name}</strong>
+            <span class="pc-cost-kind">{kindNames[part.kind]}</span>
+          </span>
+          <span class="pc-cost-words">{reading === null && part.have === "need" ? waitingWords : line.words}</span>
+        </summary>
+        <div class="pc-cost-body">
       <div class="pc-cost-haves" role="group" aria-label={`Have ${part.name}?`}>
         {haves.map((have) => (
           <button key={have} type="button" class={`pc-cost-btn pc-cost-have${part.have === have ? " pc-cost-on" : ""}`} aria-pressed={part.have === have} onClick={() => part.have !== have && choose(have)}>
@@ -96,6 +105,11 @@ function PartRow({ part, line, reading, apply, prefix, watching, onWatch, typed 
           Watch for deals
         </button>
       ) : null}
+        </div>
+      </details>
+      <button type="button" class="pc-cost-tick" role="checkbox" aria-checked={part.have === "need" ? "false" : "true"} aria-label={`Got ${part.name}`} onClick={tick}>
+        <TickIcon size={18} />
+      </button>
     </li>
   );
 }
@@ -179,33 +193,11 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
           {guests === "here" ? guestMoneyWords : "Asking the hub…"}
         </p>
       )}
-      <form
-        class="pc-cost-budget"
-        onSubmit={(event) => {
-          event.preventDefault();
-          saveBudget();
-        }}
-      >
-        <label class="pc-cost-label">
-          Budget £
-          <input class="pc-cost-field" inputMode="decimal" autoComplete="off" placeholder="none" value={budget} onInput={(event) => setBudget((event.currentTarget as HTMLInputElement).value)} />
-        </label>
-        <button type="submit" class={`pc-cost-btn ${prefix}-pill`}>
-          Set
-        </button>
-      </form>
-      {budgetProblem !== null ? (
-        <p class="pc-cost-problem" role="alert">
-          {budgetProblem}
-        </p>
-      ) : null}
       <ul class="pc-cost-totals">
         {totals.words.map((words) => (
           <li key={words}>{words}</li>
         ))}
       </ul>
-      {"off" in prices ? null : <p class="pc-cost-note">Prices are the cheapest each watched search has now, postage included, read from the deal watcher every minute while this shows. They're never saved, with the build or anywhere else.</p>}
-      {reading !== null && reading.drawerFailed !== null ? <p class="pc-cost-note">{reading.drawerFailed}</p> : null}
       {news !== null ? (
         <p class="pc-cost-news" role="status">
           {news}
@@ -226,17 +218,35 @@ export function CostsPanel({ build, apply, prefix, reading, client, watching, on
           ];
         })}
       </ul>
+      <form
+        class="pc-cost-budget"
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveBudget();
+        }}
+      >
+        <label class="pc-cost-label">
+          Budget £
+          <input class="pc-cost-field" inputMode="decimal" autoComplete="off" placeholder="none" value={budget} onInput={(event) => setBudget((event.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <button type="submit" class={`pc-cost-btn ${prefix}-pill`}>
+          Set
+        </button>
+      </form>
+      {budgetProblem !== null ? (
+        <p class="pc-cost-problem" role="alert">
+          {budgetProblem}
+        </p>
+      ) : null}
+      {"off" in prices ? null : <p class="pc-cost-note">Prices are the cheapest each watched search has now, postage included, read from the deal watcher every minute while this shows. They're never saved, with the build or anywhere else.</p>}
+      {reading !== null && reading.drawerFailed !== null ? <p class="pc-cost-note">{reading.drawerFailed}</p> : null}
     </section>
   );
 }
 
-export function CostsView({ build, apply, prefix, client: given, guests = "none", typed }: CostsProps) {
-  const client = useMemo(() => given ?? createDealsClient(), [given]);
+export function useReading(client: DealsClient): { reading: Reading | null; read: () => void } {
   const [reading, setReading] = useState<Reading | null>(null);
-  const [watching, setWatching] = useState<Watching | null>(null);
-  const [news, setNews] = useState<string | null>(null);
   const turn = useRef(0);
-
   const read = () => {
     const mine = ++turn.current;
     void readPrices(client).then((next) => {
@@ -244,7 +254,14 @@ export function CostsView({ build, apply, prefix, client: given, guests = "none"
     });
   };
   useEffect(() => startPriceLoop(read, document, { every: (run, ms) => window.setInterval(run, ms), stop: (handle) => window.clearInterval(handle as number) }), [client]);
+  return { reading, read };
+}
 
+export function CostsView({ build, apply, prefix, client: given, guests = "none", typed }: CostsProps) {
+  const client = useMemo(() => given ?? createDealsClient(), [given]);
+  const { reading, read } = useReading(client);
+  const [watching, setWatching] = useState<Watching | null>(null);
+  const [news, setNews] = useState<string | null>(null);
   const watched = (words: string, id: string) => {
     setWatching((open) => (open !== null && open.busy && open.id === id ? null : open));
     setNews(words);

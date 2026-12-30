@@ -1,13 +1,11 @@
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { canDraw3d } from "../../circuits/can-3d.js";
 import type { Build } from "../model.js";
-import type { PcView } from "./studio.js";
 
 type Panel = ComponentType<{ build: Build }>;
 
 export const wait3dWords = "Getting the 3D view…";
-export const failed3dWords = "The 3D view didn't load. Check the hub is reachable and open this tab again.";
+export const failed3dWords = "The 3D view didn't load. Check the hub is reachable and open it again.";
 
 export function leftWords(build: Build): string | null {
   if (build.parts.length === 0) return "Nothing in this build to draw yet.";
@@ -38,16 +36,9 @@ export function Pc3dLazy({ build }: { build: Build }) {
   const Made = panel.made;
   const left = leftWords(build);
   return (
-    <div class="pc-3d-tab">
+    <div class="pc-3d-over">
       <Made build={build} />
       {left === null ? null : <p class="pc-3d-left">{left}</p>}
     </div>
   );
 }
-
-export const pc3dView: PcView = {
-  id: "3d",
-  name: "In 3D",
-  shown: () => canDraw3d(),
-  render: (props) => <Pc3dLazy build={props.build} />,
-};

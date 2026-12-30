@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Check } from "../check.js";
 import { haveOps } from "../costs.js";
-import { factNames, factSpecs, kindNames, placeWords, plugNames, pounds, socketWords, type Build, type Have, type Op, type Part } from "../model.js";
+import { factNames, factSpecs, kindNames, onlyOne, placeWords, plugNames, pounds, socketWords, type Build, type Have, type Kind, type Op, type Part, type Plug } from "../model.js";
 import { matchPart, matchWords, type DrawerPart } from "../owned.js";
-import type { Selection } from "../store.js";
 import type { Guests } from "../../studio/guests.js";
-import { BinIcon, CloseIcon, MoveIcon } from "./icons.js";
+import { PartPrice } from "./part-price.js";
+import { BackIcon, KindIcon } from "./icons.js";
 import { useTyped, type Typed } from "./typed.js";
 
-export type InspectorActions = { ops: (ops: Op[]) => void; move: (id: string) => void; remove: (id: string) => void; unplug: (id: string) => void; close: () => void };
+export type PartActions = { ops: (ops: Op[]) => void; move: (id: string) => void; remove: (id: string) => void; unplug: (id: string) => void; close: () => void; pick: (kind: Kind) => void };
 
 const haveWords: Readonly<Record<Have, string>> = { need: "Still need", owned: "Own it", bought: "Bought" };
 
@@ -31,7 +32,26 @@ export function factWords(kind: Part["kind"], fact: string, value: unknown): str
   return "set";
 }
 
-function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Typed; part: Part; build: Build; drawer: readonly DrawerPart[] | null; guests: Guests; actions: InspectorActions }) {
+function PanelTop({ kind, title, where, onBack }: { kind: Kind | "cables"; title: string; where: string; onBack: () => void }) {
+  const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === null || document.activeElement === document.body) back.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div class="pc-panel-top">
+      <button ref={back} type="button" class="stu-back" aria-label="Back to the parts" onClick={onBack}>
+        <BackIcon />
+      </button>
+      <KindIcon kind={kind} size={30} />
+      <h2>
+        <span class="pc-part-name">{title}</span>
+        <span class="pc-where">{where}</span>
+      </h2>
+    </div>
+  );
+}
+
+export function PartPanel({ part, build, checks, drawer, guests = "none", actions, typed }: { typed?: Typed; part: Part; build: Build; checks: readonly Check[]; drawer: readonly DrawerPart[] | null; guests?: Guests; actions: PartActions }) {
   const [paid, setPaid] = useTyped(typed, `paid ${part.id}`, part.paid === null ? "" : (part.paid / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -42,9 +62,10 @@ function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Ty
   useEffect(() => setProblem(null), [part.id, part.paid]);
   const facts = Object.entries(part.facts as Record<string, unknown>);
   const known = facts.filter(([, value]) => value !== null);
-  const shown = all ? facts : known.slice(0, 6);
-  const match = drawer === null ? null : matchWords(matchPart(part, drawer));
+  const shown = all ? facts : known.slice(0, 5);
+  const match = drawer === null || guests !== "none" ? null : matchWords(matchPart(part, drawer));
   const where = part.kind === "case" ? "The frame everything sits in" : part.at === null ? "On the bench, not fitted" : `In ${placeWords(part.at)}`;
+  const wrong = checks.filter((check) => check.result !== "fits" && check.ids.includes(part.id));
   const setHave = (have: Have, text: string) => {
     const made = haveOps(part, have, text);
     if ("problem" in made) return setProblem(made.problem);
@@ -52,23 +73,36 @@ function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Ty
     actions.ops(made.ops);
   };
   return (
-    <>
-      <div class="pc-inspector-top">
-        <h2>
-          <span class="pc-kind-name">{kindNames[part.kind]}</span>
-          <span class="pc-part-name">{part.name}</span>
-        </h2>
-        <button type="button" class="pc-round" aria-label="Close" onClick={actions.close}>
-          <CloseIcon />
+    <section class="pc-panel" aria-label="Selected">
+      <PanelTop kind={part.kind} title={part.name} where={`${kindNames[part.kind].replace(/^./, (first) => first.toUpperCase())}. ${where}`} onBack={actions.close} />
+      {part.guess ? <p class="pc-guess-note">A guess from your parts drawer.</p> : null}
+      {part.ref === null ? <p class="pc-guess-note">Added by hand.</p> : null}
+      {match === null ? null : <p class="pc-drawer-line">{match}</p>}
+      {wrong.length === 0 ? null : (
+        <ul class="pc-wrong">
+          {wrong.map((check) => (
+            <li key={`${check.rule} ${check.say}`} class={`pc-wrong-${check.result}`}>
+              {check.say}
+              {check.lookUp === null ? "" : ` Look up ${check.lookUp}.`}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div class="pc-actions">
+        <button type="button" class="pc-action" onClick={() => actions.pick(part.kind)}>
+          {onlyOne.includes(part.kind) ? "Swap" : "Add another"}
+        </button>
+        {part.kind === "case" ? null : (
+          <button type="button" class="pc-action" onClick={() => actions.move(part.id)}>
+            Move
+          </button>
+        )}
+        <button type="button" class="pc-action" onClick={() => actions.remove(part.id)}>
+          Remove
         </button>
       </div>
-      <p class="pc-where">
-        {where}
-        {part.guess ? <span class="pc-guess-note"> · a guess from your parts drawer</span> : null}
-        {part.ref === null ? <span class="pc-guess-note"> · added by hand</span> : null}
-      </p>
-      {match === null ? null : <p class={`pc-drawer-line${match.startsWith("Might") ? " pc-drawer-guess" : ""}`}>{match}</p>}
       <dl class="pc-facts">
+        {guests === "none" && part.have === "need" ? <PartPrice part={part} /> : null}
         {shown.map(([fact, value]) => (
           <div class="pc-fact" key={fact}>
             <dt>{factNames[fact] ?? fact}</dt>
@@ -77,7 +111,7 @@ function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Ty
         ))}
       </dl>
       {facts.length > shown.length || all ? (
-        <button type="button" class="pc-pill pc-more-facts" onClick={() => setAll(!all)}>
+        <button type="button" class="pc-link" onClick={() => setAll(!all)}>
           {all ? "Fewer facts" : `All ${facts.length} facts`}
         </button>
       ) : null}
@@ -105,50 +139,20 @@ function PartPanel({ part, build, drawer, guests, actions, typed }: { typed?: Ty
           {problem}
         </p>
       )}
-      <div class="pc-actions">
-        {part.kind === "case" ? null : (
-          <button type="button" class="pc-action" onClick={() => actions.move(part.id)}>
-            <MoveIcon />
-            <span>Move</span>
-          </button>
-        )}
-        <button type="button" class="pc-action pc-danger" onClick={() => actions.remove(part.id)}>
-          <BinIcon />
-          <span>Remove</span>
-        </button>
-      </div>
-    </>
+    </section>
   );
 }
 
-export function Inspector({ build, selected, drawer, guests = "none", actions, onSize, typed }: { typed?: Typed; build: Build; selected: Selection; drawer: readonly DrawerPart[] | null; guests?: Guests; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
-  const part = selected.what === "part" ? build.parts.find((one) => one.id === selected.id) : undefined;
-  const plug = selected.what === "plug" ? build.plugs.find((one) => one.id === selected.id) : undefined;
+export function PlugPanel({ plug, build, actions }: { plug: Plug; build: Build; actions: PartActions }) {
+  const from = plug.from === "monitor" ? "the monitor" : (build.parts.find((one) => one.id === plug.from)?.name ?? plug.from);
   return (
-    <section ref={onSize} class="pc-inspector" aria-label="Selected">
-      {part !== undefined ? <PartPanel part={part} build={build} drawer={drawer} guests={guests} actions={actions} typed={typed} /> : null}
-      {plug !== undefined ? (
-        <>
-          <div class="pc-inspector-top">
-            <h2>
-              <span class="pc-kind-name">Cable</span>
-              <span class="pc-part-name">{plugNames[plug.kind].replace(/^(a|an|the) /, "").replace(/^./, (first) => first.toUpperCase())}</span>
-            </h2>
-            <button type="button" class="pc-round" aria-label="Close" onClick={actions.close}>
-              <CloseIcon />
-            </button>
-          </div>
-          <p class="pc-where">
-            From {plug.from === "monitor" ? "the monitor" : (build.parts.find((one) => one.id === plug.from)?.name ?? plug.from)} into {socketWords(build, plug.to)}
-          </p>
-          <div class="pc-actions">
-            <button type="button" class="pc-action pc-danger" onClick={() => actions.unplug(plug.id)}>
-              <BinIcon />
-              <span>Unplug</span>
-            </button>
-          </div>
-        </>
-      ) : null}
+    <section class="pc-panel" aria-label="Selected">
+      <PanelTop kind="cables" title={plugNames[plug.kind].replace(/^(a|an|the) /, "").replace(/^./, (first) => first.toUpperCase())} where={`From ${from} into ${socketWords(build, plug.to)}`} onBack={actions.close} />
+      <div class="pc-actions">
+        <button type="button" class="pc-action" onClick={() => actions.unplug(plug.id)}>
+          Unplug
+        </button>
+      </div>
     </section>
   );
 }
