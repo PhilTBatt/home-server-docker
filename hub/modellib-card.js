@@ -450,10 +450,12 @@ function showLibrary(reply) {
       }
       const words = made("span", "models-words");
       const line = made("span", "models-line");
-      if (licenceWords(model) !== "") line.append(made("span", "models-licence", licenceWords(model)));
+      const credit = made("span", "ws-credit");
+      credit.append(made("span", "models-by", creditWords(model)));
+      if (licenceWords(model) !== "") credit.append(made("span", "models-licence", licenceWords(model)));
       if (model.sliced) line.append(made("span", "models-source", "Sliced"));
       if (model.origin === "designed") line.append(made("span", "models-source", typeof model.remixOf === "string" ? "Remix" : "Designed"));
-      words.append(made("span", "models-title", model.title), made("span", "models-by", creditWords(model)), ...(line.children.length === 0 ? [] : [line]), made("span", "models-facts", fileWords(model)));
+      words.append(made("span", "models-title", model.title), credit, ...(line.children.length === 0 ? [] : [line]), made("span", "models-facts", fileWords(model)));
       open.append(words);
       open.addEventListener("click", () => openLibraryModel(model, open));
       row.append(open);

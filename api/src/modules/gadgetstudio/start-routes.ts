@@ -7,7 +7,7 @@ export const startCallers = { error: "Only Jarvis and the hub's tools start a ga
 export const startShape = { error: "Send { name, parts }, and first (vcc or gnd) only if he read it off his screen" };
 export const noParts = { error: "A gadget needs at least one part" };
 export const sameName = { error: "There's already a gadget with that name" };
-export const startedWhere = "It's on the phone: Workshop, then Gadget studio.";
+export const startedWhere = "It's on the phone: Workshop, Studios, then Gadgets.";
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const listed = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);

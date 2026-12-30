@@ -1,6 +1,6 @@
 # The circuit studio
 
-A page on the phone (`hub/circuits.html`, straight from the Circuit studio tile in the Workshop) to build circuits on a breadboard, run them with real numbers, program a simulated Raspberry Pi Pico in MicroPython and work through 21 lessons, with a short check for each part in his kit. Jarvis and Claude Code can read and change the open circuit, the wall can show it, and a photo of the real board can be checked against it. The studio has no switch; the photo check has one (`CIRCUITS_PHOTO_CHECK`).
+A page on the phone (`hub/circuits.html`, from Workshop, Studios, then Circuits) to build circuits on a breadboard, run them with real numbers, program a simulated Raspberry Pi Pico in MicroPython and work through 21 lessons, with a short check for each part in his kit. Jarvis and Claude Code can read and change the open circuit, the wall can show it, and a photo of the real board can be checked against it. The studio has no switch; the photo check has one (`CIRCUITS_PHOTO_CHECK`).
 
 Where things are:
 - `hub/src/circuits/`: the pure parts (model, solver, runner, Pico engine, lessons, layouts), no DOM. `hub/src/circuits/ui/` is the Preact page, `hub/src/circuits.tsx` its entry, `hub/circuits*.css` its styles, `hub/circuits-*.test.js` its tests.

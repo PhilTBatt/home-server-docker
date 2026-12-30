@@ -149,6 +149,24 @@ test("models are picture tiles three across, and the shared classes are left as 
   for (const name of ["card", "fold", "rows", "segments", "sheet", "primary"]) assert.doesNotMatch(css, new RegExp(`(?:^|\\n)\\.${name}\\b`), name);
 });
 
+test("a model's tile says who made it under its name and its licence on its picture, and nothing hides either", async () => {
+  const library = pageReplies()["/api/model-library"];
+  const page = await opened({ replies: { "/api/model-library": { ...library, models: [{ ...library.models[0], author: "maker_one", licence: "CC BY-NC" }] } } });
+  await page.open("workshop/models");
+  const credit = page.byId("modellib-rows").querySelector(".ws-credit");
+  assert.deepEqual(credit.children.map((/** @type {any} */ one) => [one.className, one.textContent]), [["models-by", "By maker_one"], ["models-licence", "CC BY-NC"]]);
+  const css = read("./workshop-page.css");
+  for (const [, names] of css.matchAll(/([^{}]+)\{[^{}]*display: none;[^{}]*\}/g)) assert.doesNotMatch(names, /models-by|models-licence|ws-credit/);
+  assert.match(css, /\n\.ws-credit > \.models-by \{[^}]*white-space: nowrap;/);
+  assert.match(css, /\n\.ws-credit > \.models-licence \{\n  position: absolute;\n  top: 5px;/, "over the picture, so the two aren't squeezed onto one line");
+});
+
+test("the ways to a studio that the pages give are by its tile: Workshop, Studios, then its short name", () => {
+  assert.match(read("./src/circuits/ui/practice.tsx"), new RegExp(`then Workshop, Studios, ${shortNames.circuits}\\.`));
+  const card = read("./making-card.js");
+  for (const id of ["forge", "robots", "circuits", "pc"]) assert.ok(card.includes(`Make one in Workshop, Studios, then ${shortNames[id]}."`), id);
+});
+
 test("the thing to carry on with is on the Studios page only, and never while guests are here", async () => {
   const last = { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-3_600_000) };
   const page = await opened({ replies: { "/api/projects/last": { guest: false, last } } });

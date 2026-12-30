@@ -24,6 +24,9 @@ test("the start of a word is enough, every word has to be there, and everyday wo
   assert.ok(names("backup").includes("Health"));
   assert.ok(names("scenes").includes("House"));
   for (const word of ["pico", "electronics", "wiring"]) assert.deepEqual(names(word), ["Circuit studio"], word);
+  assert.deepEqual(pagesFound("carry on", all).map((one) => one.route), [{ page: "studios", view: null }]);
+  assert.ok(!names("studio").includes("Make") && names("studio").includes("Studios"), "the studios are behind their own page");
+  assert.deepEqual(pagesFound("nunchuk", all).map((one) => `${one.route.page}/${one.route.view}`).sort(), ["wall/trackpad", "workshop/make"]);
   assert.deepEqual(names("boards zebra"), []);
   assert.deepEqual(names("   "), []);
   assert.ok(names("e").length <= 6);
