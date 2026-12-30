@@ -46,7 +46,7 @@ Words: short and plain, "you" and "your", about a dozen words a sentence. Say wh
 | `faces` | sides of parts that show a picture, like a screen |
 | `runs` | the machine's moves by name |
 | `moments` | the film |
-| `notes`, `sources` | what's simplified or made up, a sentence each, and where the facts are from, as `{ "title", "url" }`. Shown under More |
+| `notes`, `sources` | what's simplified or made up, a sentence each, and where the facts are from, as `{ "title", "url" }`. Shown on Watch, under the film |
 
 Everything is in millimetres, z up, in the design's own coordinates, as `--parts` gives them.
 

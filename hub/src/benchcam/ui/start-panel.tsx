@@ -27,7 +27,7 @@ function PickBuild({ builds, aside, written, onAgain }: { builds: Kept[]; aside:
       ))}
       <a class="bc-door" href="circuits.html">
         <strong>Your circuits and the starters</strong>
-        <span>In the circuit studio: open one, then Build it for real in its menu</span>
+        <span>In the circuit studio: open one, then For real, Build it step by step</span>
       </a>
       <a class="bc-door" href={modelsDoor}>
         <strong>A printed model with more than one piece</strong>

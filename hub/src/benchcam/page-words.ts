@@ -5,7 +5,7 @@ export const pieceReadyWords = "Prop your phone so the pieces on your desk are i
 export const askStepsWords = "Ask Claude for the steps";
 export const askingStepsWords = "Claude's writing the steps...";
 export const sendsStepsWords = "This sends Claude drawings of the pieces, with their names and sizes. It takes a minute or so.";
-export const partsFirstWords = "Get the parts out first, and a multimeter for the check before the power. The list is under What you'd need, in the circuit studio's menu.";
+export const partsFirstWords = "Get the parts out first, and a multimeter for the check before the power. The list is What you'd need, on For real in the circuit studio.";
 export function claudeSees(piece: boolean): string {
   const what = piece ? "It's everything the camera sees." : "It's the board and a little round it, or everything the camera sees when you ask what a part is or where it goes.";
   return `Closer looks are on, so Claude is sent a picture when you ask for one, and by itself when I can't be sure, at most once each time you get to a step. ${what}`;

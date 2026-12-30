@@ -30,11 +30,12 @@ test("logged out it says to log in with a way there, and a hub that never answer
 });
 
 test("both studios have it in their menus, last, and only for a circuit or build that's saved and isn't a lesson's", () => {
-  for (const [studio, prefix, saved] of [["circuits", "cs", "state.doc.id !== null && lesson === null"], ["pc", "pc", "state.doc.id !== null && lessons.learning === null"]]) {
-    const bar = readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8");
-    const items = [...bar.matchAll(new RegExp(`class="${prefix}-menu-item"[^>]*onClick=\\{([^}]*)\\}`, "g"))].map((found) => found[1]);
-    assert.equal(items.at(-1), "props.onWall", studio);
-    const whole = readFileSync(new URL(`./src/${studio}/ui/studio.tsx`, import.meta.url), "utf8");
-    assert.ok(whole.includes(`onWall={\n          ${saved}`), studio);
-  }
+  const read = (/** @type {string} */ path) => readFileSync(new URL(`./src/${path}`, import.meta.url), "utf8");
+  const items = [...read("circuits/ui/top-bar.tsx").matchAll(/class="cs-menu-item"[^>]*onClick=\{([^}]*)\}/g)].map((found) => found[1]);
+  assert.equal(items.at(-1), "props.onWall");
+  assert.match(read("circuits/ui/studio.tsx"), /onWall=\{state\.doc\.id !== null && lesson === null \?/);
+  const pc = read("pc/ui/studio.tsx");
+  const rows = (/const items: readonly MenuItem\[\] = \[\n([^]*?)\n  \];/.exec(pc)?.[1] ?? "").split("\n");
+  assert.match(rows.at(-1) ?? "", /state\.doc\.id !== null && !learning \? \[\{ id: "wall", name: "On the wall"/);
+  assert.match(pc, /const learning = lessons\.learning !== null;/);
 });

@@ -7,15 +7,15 @@ A small sci-fi rover on three omni wheels, about 20 cm across. It goes any way w
 A step at a time, on the wall or your phone: "walk me through the rover". No printer yet? Go to **For now, without a printer** below.
 
 ## Where it is
-On your phone: Workshop, Studios, then **Design**. Tap the three dots, then **Take things apart**.
+On your phone: Workshop, Studios, then **Design**. Tap **Take apart**.
 - **Printed rover** is the whole thing put together, to look at, run and pull apart.
 - **Omni wheel** is one wheel on its motor. Run it and you can see how it slides sideways.
 - Under them are the nine files to print. Each one's name says how many times to print it.
 
-Open one and it's yours to change. To print it: the three dots, **Print it or show it**, **Save as 3MF**. The file goes in your models under that same name.
+Open one and it's yours to change. To print it: **For real**, then **Save 3MF**. The file goes in your models under that same name.
 
 ## Which motor
-One number picks it. In the studio, tap the three dots, then **Sizes**, and set `motor`. Use the same number in **Rover motor plates** and **Rover wheel hub**: they're the only two files it changes.
+One number picks it. In the studio, on **Build**, tap **Named sizes** and set `motor`. Use the same number in **Rover motor plates** and **Rover wheel hub**: they're the only two files it changes.
 
 | `motor` | Motor | Flat out | What it has to push with | Stalls at | So it works at | Three cost about | Needs a driver board |
 |---|---|---|---|---|---|---|---|
@@ -63,11 +63,11 @@ About 17 hours and 460 g altogether. The times are OrcaSlicer's own guess for an
 
 **What you can leave off.** The two side panels and the roof only cover wires. The hood holds nothing up either. It drives without any of them.
 
-**What the studio's Checks will say.** They count anything flatter than 45 degrees as needing supports.
+**What the studio's checks will say,** on Try it. They count anything flatter than 45 degrees as needing supports.
 - **Rover top** has a cross for it. The tops of the three arches are a flat bit 24 mm wide between two slopes, which the printer bridges.
 - **Rover trim** has one too. It's the sensor's head: the opening behind the sensor has a flat top 29 mm wide and only 3.6 mm deep, which it bridges the same way.
 - **Rover motor plates** has one if `motor` is 3. It's the ledges in the N20's three holders, short bridges again.
-- **Printed rover** has a long list, because Checks takes it for one print with everything in mid air. It's only for looking at. Check the nine files instead.
+- **Printed rover** has a long list, because the checks take it for one print with everything in mid air. It's only for looking at. Check the nine files instead.
 
 ### The numbers to change
 In **Sizes**, or the gap in the same place.

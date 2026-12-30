@@ -30,14 +30,12 @@ test("Build it for real saves his circuit first, then opens it on the bench came
   assert.equal(await press({ id: null, ask: async () => ({ status: 409, json: { error: "There's nothing on that board to build" } }) }), "Couldn't open it to build: There's nothing on that board to build.");
 });
 
-test("it's one line in the studio's menu, after What you'd need, there only with something on the board, and it opens a sheet like On the wall does", () => {
+test("it's one button in For real, over What you'd need, there only with something on the board, and it opens a sheet like On the wall does", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(`./src/circuits/ui/${name}.tsx`, import.meta.url), "utf8");
-  const bar = read("top-bar");
-  assert.equal(bar.split("Build it for real").length, 2);
-  assert.ok(bar.indexOf("What you'd need") < bar.indexOf("Build it for real") && bar.indexOf("Build it for real") < bar.indexOf("<span>Lessons</span>"));
-  assert.match(bar, /\{props\.onBuild !== undefined \? \(\s*<button type="button" class="cs-menu-item" role="menuitem"/);
   const studio = read("studio");
-  assert.match(studio, /onBuild=\{\s*state\.circuit\.parts\.length > 0\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("build"\);/);
+  assert.equal(["top-bar", "real-shelf", "studio"].map(read).join("").split(">\n          Build it step by step\n").length, 2);
+  assert.match(studio, /place\.tab === "real" \? \(\s*circuit\.parts\.length === 0 \? null : \(\s*<div class="cs-lead">\s*<button type="button" class="stu-button stu-main cs-build-go" onClick=\{\(\) => setSheet\("build"\)\}>/);
+  assert.match(studio, /lead=\{lead\}/, "in the shelf's top, so it's there with the shelf folded");
   assert.match(studio, /\{sheet === "build" \? <BuildSheet circuit=\{state\.circuit\} name=\{lesson\?\.title \?\? state\.doc\.name\} id=\{lesson === null \? state\.doc\.id : null\} save=\{settled\}/, "a lesson's board is never saved over one of his");
 });
 

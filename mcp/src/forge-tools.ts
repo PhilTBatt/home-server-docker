@@ -7,7 +7,7 @@ import { unseenCharacters } from "./unseen.js";
 
 export const forgeReadTools = ["get_studio_design"];
 export const forgeActionTools = ["change_studio_design", "show_studio_design"];
-export const notSavedAsModel = "The open design hasn't been saved as a model yet, and only the phone can make the file. Ask Phil to open the Design studio, tap the three dots, Print it or show it, then Show it on the wall.";
+export const notSavedAsModel = "The open design hasn't been saved as a model yet, and only the phone can make the file. Ask Phil to open the Design studio, tap For real, then On the wall.";
 export const noDesignOpen = "No design is open in the Design studio, so there's nothing to show.";
 export const olderShown = "This is the model as it was last saved: the design has changed since. Show it on the wall from the phone to see it as it is now.";
 export const noOpenDesign = "No design is open, so nothing changed. Ask Phil to open one in the Design studio on his phone.";

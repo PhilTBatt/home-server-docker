@@ -89,7 +89,7 @@ test("a page that opens on its own goes back to the page of the app its door is 
 
 test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the page its tile is on", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
-  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "gadget.html": "./src/gadget/ui/top-bar.tsx", "explainer.html": "./src/explainer/ui/top-bar.tsx", "drive.html": "./drive.html", "benchcam.html": "./src/benchcam/ui/top-bar.tsx", "bench-light.html": "./src/benchlight/ui/top-bar.tsx" };
+  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "gadget.html": "./src/gadget/ui/studio.tsx", "explainer.html": "./src/explainer/ui/top-bar.tsx", "drive.html": "./drive.html", "benchcam.html": "./src/benchcam/ui/top-bar.tsx", "bench-light.html": "./src/benchlight/ui/top-bar.tsx" };
   const away = pages.filter((one) => one.file !== undefined);
   assert.deepEqual(away.map((one) => one.file), Object.keys(backs), "a new one goes in this list, with the file that holds its link back");
   for (const one of away) {

@@ -5,7 +5,7 @@ import test from "node:test";
 import { build } from "esbuild";
 
 const built = await build({ entryPoints: [new URL("./src/studio/back.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: new URL(".", import.meta.url).pathname });
-const { arrive, backLink, createBack, goBack, stepsToApp } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+const { arrive, backLink, createBack, goBack, pastOver, stayedMs, stepsToApp } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 
 /**
  * @param {unknown[]} [states]
@@ -18,6 +18,9 @@ function page(states = [null]) {
   const waiting = [];
   /** @type {(() => void)[]} */
   const heard = [];
+  /** @type {(() => void)[]} */
+  const slow = [];
+  let pushes = 0;
   const go = (/** @type {number} */ by) => waiting.push(() => {
     if (at + by < 0) left = true;
     else if (at + by < entries.length) {
@@ -25,19 +28,22 @@ function page(states = [null]) {
       for (const work of heard) work();
     }
   });
-  const open = createBack({
-    history: {
-      get state() {
-        return entries[at];
-      },
-      pushState: (/** @type {unknown} */ state) => {
-        entries.splice(at + 1, entries.length, state);
-        at += 1;
-      },
-      back: () => go(-1),
+  const history = {
+    get state() {
+      return entries[at];
     },
+    pushState: (/** @type {unknown} */ state) => {
+      entries.splice(at + 1, entries.length, state);
+      at += 1;
+      pushes += 1;
+    },
+    back: () => go(-1),
+    go,
+  };
+  const open = createBack({
+    history,
     addEventListener: (/** @type {string} */ _type, /** @type {() => void} */ work) => heard.push(work),
-    setTimeout: (/** @type {() => void} */ work) => waiting.push(work),
+    setTimeout: (/** @type {() => void} */ work, /** @type {number} */ ms) => (ms === 0 ? waiting : slow).push(work),
   });
   const settle = () => {
     for (let turn = 0; turn < 50 && waiting.length > 0; turn++) waiting.shift()?.();
@@ -56,7 +62,10 @@ function page(states = [null]) {
       gone();
     };
   };
-  return { layer, settle, up, back: () => (go(-1), settle()), steps: () => [at, entries.length], state: () => entries[at], left: () => left };
+  return { layer, settle, up, back: (times = 1) => {
+    for (let time = 0; time < times; time++) go(-1);
+    settle();
+  }, history, wait: () => (waiting.push(...slow.splice(0)), settle()), pushes: () => pushes, steps: () => [at, entries.length], state: () => entries[at], left: () => left };
 }
 
 test("any studio's Back closes the top sheet first and leaves only when nothing's open", () => {
@@ -64,13 +73,68 @@ test("any studio's Back closes the top sheet first and leaves only when nothing'
   one.layer("Saved builds");
   one.layer("Sources");
   one.settle();
-  assert.deepEqual(one.steps(), [1, 2], "two sheets share one step");
+  assert.deepEqual([one.steps(), one.state()], [[2, 3], { over: true, deep: 2 }], "each sheet has a step of its own");
   one.back();
   assert.deepEqual([one.up, one.steps()[0]], [["Saved builds"], 1]);
   one.back();
   assert.deepEqual([one.up, one.steps()[0], one.left()], [[], 0, false]);
   one.back();
   assert.equal(one.left(), true);
+});
+
+test("a Back never has to put a step in again, because Chrome's own Back button jumps over a page that did that untouched and leaves the studio", () => {
+  const one = page([{ app: true }]);
+  one.layer("inside");
+  one.layer("a part");
+  one.layer("menu");
+  one.settle();
+  assert.deepEqual([one.pushes(), stepsToApp(one.state())], [3, -4], "and the arrow still knows its way over all of them");
+  one.back();
+  one.back();
+  assert.deepEqual([one.up, one.steps()[0], one.pushes()], [["inside"], 1, 3]);
+});
+
+test("two Backs with no gap close two things, and don't leave", () => {
+  const one = page();
+  one.layer("inside");
+  one.layer("a part");
+  one.settle();
+  one.back(2);
+  assert.deepEqual([one.up, one.steps()[0], one.left()], [[], 0, false]);
+  one.back();
+  assert.equal(one.left(), true);
+});
+
+test("several closed at once take all their steps back, and so does a reload with several open", () => {
+  const one = page();
+  const inside = one.layer("inside");
+  const part = one.layer("a part");
+  one.settle();
+  part();
+  inside();
+  one.settle();
+  assert.deepEqual([one.steps()[0], one.left()], [0, false]);
+  const again = page([null, { over: true }, { over: true, deep: 2 }]);
+  again.layer("inside");
+  again.settle();
+  assert.deepEqual([again.up, again.steps()[0]], [["inside"], 1]);
+});
+
+test("going to another studio takes every step back first, and if he's asked and stays, what's open has its steps again", () => {
+  const one = page();
+  one.layer("inside");
+  one.layer("menu");
+  one.settle();
+  /** @type {number[]} */
+  const at = [];
+  pastOver({ history: one.history }, () => at.push(/** @type {number} */ (one.steps()[0])));
+  one.settle();
+  assert.deepEqual([at, one.up, one.steps()[0]], [[0], ["inside", "menu"], 0], "nothing's put back while the page is going");
+  one.wait();
+  assert.ok(stayedMs >= 1000);
+  assert.equal(one.steps()[0], 2);
+  one.back();
+  assert.deepEqual([one.up, one.left()], [["inside"], false]);
 });
 
 test("closing a sheet by hand takes its step back with it", () => {
@@ -123,7 +187,8 @@ test("a double tap on the back arrow goes back once, in every studio, and the ar
   assert.deepEqual([tap(5000), tap(5200), tap(5900)], [[], ["held", "stopped"], ["held", "stopped"]]);
   assert.deepEqual([tap(5950, false), tap(9000)], [[], []], "nothing else on the page waits");
   const label = /^a\[(.+)\]$/.exec(backLink)?.[1] ?? "none";
-  for (const studio of ["circuits", "pc", "forge", "robots", "explainer", "gadget"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
+  const holds = { circuits: "top-bar", pc: "top-bar", forge: "top-bar", robots: "top-bar", explainer: "top-bar", gadget: "studio" };
+  for (const [studio, file] of Object.entries(holds)) assert.ok(readFileSync(new URL(`./src/${studio}/ui/${file}.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
 });
 
 test("a studio opened on one thing from the app drops the copy it kept of another and the lesson it was in, but never changes that aren't saved", async () => {

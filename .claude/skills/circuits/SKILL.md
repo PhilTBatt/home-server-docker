@@ -74,7 +74,7 @@ Worked example, the red LED of lesson 7, on a half board with the Pico at `c1`. 
 That gives "GP15, 330 ohm, LED, minus rail, GND". With GP15 high it's (3.3 - 2.0) / 330, about 4 mA (the simulator gives 3.9 mA), inside a pin's 12 mA.
 
 ## 4. Pico programs
-The tools can't put code on the Pico, so give Phil a whole program to paste into the Code tab on the phone, then press Play.
+The tools can't put code on the Pico, so give Phil a whole program to paste into the code on the phone (Build, then Code), then press Play.
 - **Target:** MicroPython v1.29.0 on the plain Pico (rp2, `RPI_PICO`), exactly what the studio runs.
 - **Pins:** use the GP numbers his wiring actually reaches, from `get_circuit`'s `pins`. Say which pin each part is on.
 - **Style:** follow the lessons' code (`hub/src/circuits/lessons.ts`; lessons 7 and 8 teach it):
@@ -141,7 +141,7 @@ The studio is kinder than a bench, and the lessons say where:
 - the motion sensor runs on 3V3 in the studio, but a real GY-521 goes on VBUS;
 - VSYS is treated as unconnected.
 
-For anything real, send him to the lesson's build guide on the phone (⋯, Lessons, then Build guide beside it: it opens whether or not the lesson is done) rather than writing your own: lesson 11 for the button pad, 12 for the room lights, 13 for the motion glove (the text is `padGuide`, `lightsGuide` and `gloveGuide` in `hub/src/circuits/lessons.ts`). Quote its safety list, and cite sources as `docs/circuits.md` lists them ("Limits and where they come from", "Lesson sources"). If a figure isn't there, say it isn't confirmed rather than supplying one.
+For anything real, send him to the lesson's build guide on the phone (the circuit's name, Lessons, then Build guide beside it: it opens whether or not the lesson is done) rather than writing your own: lesson 11 for the button pad, 12 for the room lights, 13 for the motion glove (the text is `padGuide`, `lightsGuide` and `gloveGuide` in `hub/src/circuits/lessons.ts`). Quote its safety list, and cite sources as `docs/circuits.md` lists them ("Limits and where they come from", "Lesson sources"). If a figure isn't there, say it isn't confirmed rather than supplying one.
 
 - **Power: USB 5 V and AA cells only.** Never mains: never open a supply, and never wire anything on its mains side. No loose lithium cells, which lack the protection against over-charge, over-discharge and short circuit that they need (lesson 13's guide).
 - **Cells on VSYS:** three AA through a Schottky diode, never four (over 6 V fresh; VSYS stops at 5.5 V). Never the bare holder and the USB lead together (lesson 13).
