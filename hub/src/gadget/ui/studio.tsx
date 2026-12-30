@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createHub as circuitHub } from "../../circuits/api.js";
 import { marked, type DrawerPart } from "../../circuits/owned.js";
 import { openBuild } from "../../circuits/ui/build-door.js";
@@ -8,25 +8,37 @@ import { createHub as designHub } from "../../forge/api.js";
 import { summaryOf } from "../../forge/checks.js";
 import { readDesign } from "../../forge/model.js";
 import { createForge } from "../../forge/worker-client.js";
-import type { SaveStatus } from "../../studio/autosave.js";
-import { useBack } from "../../studio/back.js";
+import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
+import { goBack, useBack } from "../../studio/back.js";
+import { FrontDoor, type DoorPiece, type DoorWay } from "../../studio/front.js";
+import type { Guests } from "../../studio/guests.js";
 import { merges, redone, remembered, undone, undoWords, you } from "../../studio/history.js";
+import { useKeysRoom } from "../../studio/keys.js";
 import { useLeaving } from "../../studio/leaving.js";
+import { placeAt, usePlace, type Place, type Tabs } from "../../studio/place.js";
+import { savedOrder } from "../../studio/saved.js";
+import { Shelf, useShelf } from "../../studio/shelf.js";
+import { StudioStrip, type StripStudio } from "../../studio/strip.js";
+import { StudioTabs, type StudioTab } from "../../studio/tabs.js";
+import { Thumb, useThumbs } from "../../studio/thumb.js";
+import { TitleMenu } from "../../studio/title.js";
+import { studios as allStudios } from "../../studios/drawn.js";
 import { newSaveKey } from "../../../save-key.js";
-import { createHub, type Hub, type Summary } from "../api.js";
+import { createHub, type Hub, type Summary, type Why } from "../api.js";
 import { placed } from "../copies.js";
 import { readGadget, type CopyKind, type Gadget, type PartId } from "../format.js";
 import { createKeeper, docOf, type Doc, type Keeper } from "../keeper.js";
+import { createLid } from "../lid.js";
 import { leadsOf, made as makeOf } from "../made.js";
-import { isRobot, leadNeeds } from "../words.js";
-import { edited, labelOf, mergeOf, shortcutPad, started, type Edit } from "../ready.js";
+import { createPainter, sceneOfGadget, sceneOfPart, shownOf, type Painter, type Scene } from "../pictures.js";
+import { edited, freshNamed, labelOf, mergeOf, robot, shortcutPad, sizeWords, started, type Edit } from "../ready.js";
 import type { Shown, Tapped } from "../view.js";
-import { RedoIcon, UndoIcon } from "./icons.js";
-import { BuildPanel, FilmPanel, PartsPanel, PrintPanel, type Checked } from "./panels.js";
-import { BinSheet, BoardSheet, CaseSheet, NameSheet, NewSheet, PartSheet } from "./sheets.js";
-import { Shelf } from "./shelf.js";
+import { isRobot, leadNeeds, tileNames } from "../words.js";
+import { BackIcon, BuildIcon, DoorPicture, EmptyPicture, PlayIcon, RedoIcon, TickIcon, UndoIcon } from "./icons.js";
+import { AddPanel, LidControl, partCount, PartsPanel, pictureOf, RealPanel, realSteps, toGet, TryPanel, type Checked, type RealStep } from "./panels.js";
+import { BoardDetail, CaseDetail, isPart, PartDetail } from "./part.js";
+import { AllSheet, BinSheet, NameSheet, NewSheet } from "./sheets.js";
 import { Stage, type MakeView } from "./stage.js";
-import { TopBar, type Item } from "./top-bar.js";
 
 export type StudioProps = {
   open: string | null;
@@ -36,21 +48,33 @@ export type StudioProps = {
   designs?: Pick<ReturnType<typeof designHub>, "get" | "add" | "save">;
   films?: Pick<ReturnType<typeof filmHub>, "add">;
   makeView?: MakeView;
+  painter?: Painter;
+  start?: Place<Tab>;
+  studios?: readonly StripStudio[];
   go?: (address: string) => void;
   build?: typeof openBuild;
   give?: (name: string, bytes: Uint8Array) => void;
 };
-type Tab = "parts" | "build" | "print" | "film";
-type SheetName = "new" | "name" | "bin" | { tapped: Tapped } | null;
+export type Tab = "build" | "try" | "real";
+type SheetName = "new" | "name" | "bin" | "all" | null;
 type Step = { by: string; label?: string; gadget: Gadget };
 
 export const guestLookMs = 10_000;
-const tabs: readonly { id: Tab; name: string }[] = [
-  { id: "parts", name: "Parts" },
-  { id: "build", name: "Build" },
-  { id: "print", name: "Print" },
-  { id: "film", name: "Film" },
+const tabIds: Tabs<Tab> = ["build", "try", "real"];
+const tabs: readonly StudioTab<Tab>[] = [
+  { id: "build", name: "Build", icon: <BuildIcon /> },
+  { id: "try", name: "Try it", icon: <PlayIcon /> },
+  { id: "real", name: "For real", icon: <TickIcon /> },
 ];
+const here = "gadgetstudio";
+const readyMade: Readonly<Record<string, Gadget>> = { "ready:pad": shortcutPad, "ready:robot": robot };
+const waitingFor: DoorPiece = { id: "", name: "", picture: null };
+
+export const studioStart = (search: string, hash: string): { open: string | null; start: Place<Tab> } => {
+  const wanted = new URLSearchParams(search).get("open");
+  const open = wanted !== null && /^[0-9a-f]{8}$/.test(wanted) ? wanted : null;
+  return { open, start: { ...placeAt(tabIds, { search, hash }), inside: open !== null } };
+};
 
 function giveFile(name: string, bytes: Uint8Array): void {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: name.endsWith(".stl") ? "model/stl" : "model/3mf" }));
@@ -73,15 +97,21 @@ export function Studio(props: StudioProps) {
   const films = useMemo(() => props.films ?? filmHub(), []);
   const go = props.go ?? ((address: string) => location.assign(address));
   const [mine, setMine] = useState<Summary[] | null>(null);
-  const [guest, setGuest] = useState(false);
-  const [trouble, setTrouble] = useState<string | null>(null);
+  const [guests, setGuests] = useState<Guests>("unknown");
+  const [trouble, setTrouble] = useState<{ why: Why; words: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<string | null>(props.open);
   const [gadget, setGadget] = useState<Gadget | null>(null);
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState<SaveStatus | null>(null);
   const [steps, setSteps] = useState<{ past: Step[]; future: Step[]; merge: string | null }>({ past: [], future: [], merge: null });
-  const [tab, setTab] = useState<Tab>("parts");
+  const place = usePlace(props.start ?? studioStart(props.open === null ? "" : `?open=${props.open}`, "").start);
+  const { tab } = place;
+  const shelf = useShelf();
+  const lid = useMemo(createLid, []);
+  const [picked, setPicked] = useState<Tapped | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [step, setStep] = useState<RealStep | null>(null);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [menu, setMenu] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -89,6 +119,7 @@ export function Studio(props: StudioProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
+  const [version, setVersion] = useState(0);
   const [drawProblem, setDrawProblem] = useState<string | null>(null);
   const [checked, setChecked] = useState<Checked>(null);
   const [news, setNews] = useState("");
@@ -98,6 +129,33 @@ export function Studio(props: StudioProps) {
   const turn = useRef(0);
   const now = useRef<Gadget | null>(null);
   now.current = gadget;
+  const wanted = useRef(false);
+  const openedIt = useRef(false);
+  const from = useRef<Tapped | "add" | null>(null);
+  wanted.current = opening !== null;
+  const drawn = useRef<Shown | null>(null);
+  drawn.current = shown;
+  const work = useRef<HTMLDivElement>(null);
+  const listAt = useRef(0);
+  useKeysRoom(work);
+  const painter = useMemo(() => props.painter ?? createPainter(), []);
+  const thumbs = useThumbs<Scene | "door">(
+    async (id, signal) => {
+      const [kind, what] = id.split(":");
+      if (kind === "part") return what === "door" ? "door" : sceneOfPart(what as PartId);
+      if (kind === "now") return drawn.current === null ? null : { shown: drawn.current, only: what as Tapped };
+      const ready = readyMade[`ready:${what}`];
+      if (ready !== undefined) {
+        const scene = await sceneOfGadget(ready, forge.draw);
+        return scene === null ? null : { ...scene, far: kind === "far" };
+      }
+      const reply = await hub.get(id);
+      if (!reply.ok || signal.aborted) return null;
+      const read = readGadget(reply.value.gadget);
+      return "problem" in read ? null : sceneOfGadget(read.gadget, forge.draw);
+    },
+    (scene, room) => (scene === "door" ? <DoorPicture /> : painter.paint(scene, room)),
+  );
 
   const key = gadget === null ? "" : bodyKey(gadget);
   const works = useMemo(() => (gadget === null ? null : makeOf(gadget)), [key]);
@@ -119,7 +177,7 @@ export function Studio(props: StudioProps) {
     }
   };
 
-  const close = () => {
+  const putAway = () => {
     turn.current += 1;
     if (keeper.current !== null) {
       behind.current.push(keeper.current);
@@ -128,10 +186,12 @@ export function Studio(props: StudioProps) {
     keeper.current = null;
     now.current = null;
     setGadget(null);
-    setOpening(false);
+    setOpening(null);
     setStatus(null);
     setSteps({ past: [], future: [], merge: null });
-    setTab("parts");
+    setPicked(null);
+    setAdding(false);
+    setStep(null);
     setSheet(null);
     setMenu(false);
     setProblem(null);
@@ -140,13 +200,21 @@ export function Studio(props: StudioProps) {
     setShown(null);
     setDrawProblem(null);
     setChecked(null);
+    lid.set(0);
+    listAt.current = 0;
+    openedIt.current = false;
+  };
+  const close = () => {
+    putAway();
+    place.toDoor();
   };
 
   const look = async (): Promise<void> => {
     const reply = await hub.list();
     if (!reply.ok) {
       setMine((was) => was ?? []);
-      setTrouble(reply.words);
+      setGuests((was) => (was === "unknown" ? "none" : was));
+      setTrouble({ why: reply.why, words: reply.words });
       if (reply.why === "locked" && now.current !== null) {
         close();
         setNews("The hub's locked down, so your gadget was put away.");
@@ -155,7 +223,7 @@ export function Studio(props: StudioProps) {
     }
     guestHere.current = reply.value.guest;
     setTrouble(null);
-    setGuest(reply.value.guest);
+    setGuests(reply.value.guest ? "here" : "none");
     setMine(reply.value.gadgets);
     if (!reply.value.guest) {
       const why = keeper.current?.why() ?? null;
@@ -164,7 +232,7 @@ export function Studio(props: StudioProps) {
     }
     setDrawer(null);
     setFailed(null);
-    if (now.current !== null || opening) {
+    if (now.current !== null || wanted.current) {
       close();
       setNews("Guest mode came on, so your gadget was put away.");
     }
@@ -172,7 +240,7 @@ export function Studio(props: StudioProps) {
   };
 
   const show = (doc: Doc) => {
-    turn.current += 1;
+    putAway();
     const next = createKeeper(hub, doc, (all, state) => {
       if (keeper.current !== next) return;
       setStatus(state);
@@ -181,26 +249,26 @@ export function Studio(props: StudioProps) {
     keeper.current = next;
     setSaved(doc.id !== null);
     setStatus(next.status());
-    setSteps({ past: [], future: [], merge: null });
     setFailed(null);
-    setOpening(false);
-    setTab("parts");
-    setShown(null);
     setGadget(doc.gadget);
     void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
   };
 
   const openMine = async (id: string) => {
-    const mineNow = (turn.current += 1);
-    setOpening(true);
+    putAway();
+    const mineNow = turn.current;
+    setOpening(id);
     setFailed(null);
     await catchUp();
     const reply = await hub.get(id);
     if (mineNow !== turn.current) return;
-    setOpening(false);
-    if (!reply.ok) return setFailed(reply.words);
+    const missed = (words: string) => {
+      setFailed(words);
+      close();
+    };
+    if (!reply.ok) return missed(reply.words);
     const read = readGadget(reply.value.gadget);
-    if ("problem" in read) return setFailed(`${reply.value.name}: ${read.problem}`);
+    if ("problem" in read) return missed(`${reply.value.name}: ${read.problem}`);
     show(docOf(reply.value, read.gadget));
   };
 
@@ -215,7 +283,7 @@ export function Studio(props: StudioProps) {
     const read = readGadget(reply.value.gadget);
     if ("problem" in read) return `The other one couldn't be opened, so yours is still here. ${read.problem}`;
     mineKeeper.stop();
-    setBusy(null);
+    keeper.current = null;
     show(docOf(reply.value, read.gadget));
     return null;
   };
@@ -226,31 +294,35 @@ export function Studio(props: StudioProps) {
     const timer = window.setInterval(() => (document.visibilityState === "visible" ? void look() : undefined), guestLookMs);
     return () => {
       window.clearInterval(timer);
+      lid.still();
+      painter.stop();
       forge.stop();
     };
   }, []);
   useLeaving({ save: () => void keeper.current?.settle(), unsure: () => [keeper.current, ...behind.current].some((one) => one !== null && !["saved", "new"].includes(one.status().kind)) });
-  useBack(gadget !== null || opening, close);
+  useLayoutEffect(() => {
+    if (!place.inside && (now.current !== null || wanted.current)) putAway();
+  }, [place.inside]);
+  useBack(place.inside && tab === "build" && (picked !== null || adding), () => backToParts());
 
   useEffect(() => {
     if (made === null) return;
     let off = false;
-    const { look: whole } = made.shell;
     setDrawProblem(null);
-    void forge.draw({ ...whole, parts: whole.parts.filter((one) => ["base", "lid", "skid", "holder"].includes(one.id)) }).then((answer) => {
+    void shownOf(made, forge.draw).then((answer) => {
       if (off) return;
-      const base = answer.kind === "drawn" ? answer.parts.find((one) => one.id === "base") : undefined;
-      const lid = answer.kind === "drawn" ? answer.parts.find((one) => one.id === "lid") : undefined;
-      if (base === undefined || lid === undefined) return setDrawProblem(answer.kind === "failed" ? answer.words : "The case's shape couldn't be made.");
-      setShown({ made, base, lid, others: answer.kind === "drawn" ? answer.parts.filter((one) => one.id === "skid" || one.id === "holder") : [] });
+      if ("problem" in answer) return setDrawProblem(answer.problem);
+      setShown(answer.shown);
+      setVersion((was) => was + 1);
     });
     return () => {
       off = true;
     };
   }, [made]);
+  const checking = tab !== "build";
   useEffect(() => {
     setChecked(null);
-    if (tab !== "print" || made === null) return;
+    if (!checking || made === null) return;
     let off = false;
     void (async () => {
       const all = [];
@@ -265,7 +337,7 @@ export function Studio(props: StudioProps) {
     return () => {
       off = true;
     };
-  }, [tab, made]);
+  }, [checking, made]);
 
   const put = (next: Gadget) => {
     now.current = next;
@@ -296,10 +368,11 @@ export function Studio(props: StudioProps) {
     setSteps({ past: moved.past, future: moved.future, merge: null });
     setProblem(null);
     put({ ...moved.step.gadget, copies: was.copies });
+    if (picked !== null && isPart(picked) && !moved.step.gadget.parts.includes(picked)) pick(null);
     setNews(undoWords(moved.step, way === "redo") ?? "");
   };
 
-  const work = async (words: string, job: () => Promise<string | null>) => {
+  const run = async (words: string, job: () => Promise<string | null>) => {
     const mineNow = turn.current;
     setSaid(null);
     setBusy(words);
@@ -372,8 +445,8 @@ export function Studio(props: StudioProps) {
     const done = started(name, parts);
     if ("problem" in done) return setProblem(done.problem);
     setProblem(null);
-    setSheet(null);
     show({ id: null, rev: 0, gadget: done.gadget });
+    place.enter("build");
     void keeper.current?.kept();
   };
   const binNow = async () => {
@@ -391,136 +464,279 @@ export function Studio(props: StudioProps) {
     void look();
     setNews("Binned.");
   };
-  const tapped = (what: Tapped) => {
+  const looking = tab !== "build" ? null : adding ? "add" : picked === null ? "list" : picked === "pico" ? "board" : picked;
+  const wasLooking = useRef(looking);
+  const listed = (): HTMLElement | null => work.current?.querySelector<HTMLElement>(".stu-rest") ?? null;
+  const markList = () => {
+    if (looking === "list") listAt.current = listed()?.scrollTop ?? 0;
+  };
+  useLayoutEffect(() => {
+    const was = wasLooking.current;
+    wasLooking.current = looking;
+    const rest = listed();
+    if (rest !== null && looking !== null && was !== null && was !== looking) rest.scrollTop = looking === "list" ? listAt.current : 0;
+  }, [looking]);
+  const pick = (what: Tapped | null) => {
+    markList();
+    const board = what === "board" || what === "pico";
+    const wasBoard = picked === "board" || picked === "pico";
+    if (board && lid.open() < 0.5) {
+      lid.slide(1);
+      openedIt.current = true;
+    } else if (!board && wasBoard && openedIt.current) {
+      lid.slide(0);
+      openedIt.current = false;
+    }
     setProblem(null);
-    setSheet({ tapped: what });
+    setSaid(null);
+    setAdding(false);
+    from.current = what ?? (adding ? "add" : picked === "pico" ? "board" : picked);
+    setPicked(what);
+  };
+  const backToParts = () => pick(null);
+  const tapped = (what: Tapped) => {
+    pick(what === picked ? null : what);
+    if (what !== picked && tab === "build") shelf.raise();
+  };
+  const turnTo = (next: Tab) => {
+    setSaid(null);
+    pick(null);
+    from.current = null;
+    place.enter(next);
   };
   const shut = () => {
     setSheet(null);
     setProblem(null);
   };
-  const add = (id: PartId) => {
-    if (edit({ do: "add", id })) tapped(id);
-  };
-
-  const items: Item[] = gadget === null ? [] : [{ id: "name", name: "Its name" }, ...(saved ? [{ id: "bin", name: "Bin it" }] : [])];
-  const pick = (id: string) => {
+  const ask = (which: SheetName) => {
     setMenu(false);
     setProblem(null);
-    setSheet(id === "name" ? "name" : "bin");
+    setSheet(which);
   };
-  const why = status?.kind === "failing" ? keeper.current?.why() ?? null : null;
-  const on = typeof sheet === "object" && sheet !== null ? sheet.tapped : null;
+  const startNew = () => {
+    ask("new");
+    if (drawer === null) void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
+  };
+  const why = status?.kind === "failing" ? (keeper.current?.why() ?? null) : null;
+  const parted = why === "stale" || why === "gone";
+  useEffect(() => {
+    if (parted) shelf.raise();
+  }, [parted]);
   const needs = useMemo(() => (made === null ? [] : marked(made.laid.circuit, drawer ?? [])), [made, drawer]);
-
   const leads = useMemo(() => (made === null ? [] : leadNeeds(leadsOf(made))), [made]);
 
-  return (
-    <div class="gt-studio">
-      <TopBar title={gadget?.name ?? "Gadget studio"} under={gadget === null ? "" : (status?.words ?? "")} tone={status?.kind === "failing" ? "bad" : status?.kind === "saved" ? "good" : "plain"} items={items} open={menu} onOpen={setMenu} onItem={pick} onHome={gadget === null && !opening ? null : close} />
-      <p class="gt-news" role="status">
-        {news}
-      </p>
-      {gadget === null ? (
-        <div class="gt-scroll">
-          {failed === null ? null : (
-            <p class="gt-problem" role="status">
-              {failed}
-            </p>
-          )}
-          {opening ? (
-            <p class="gt-note" role="status">
-              Fetching it…
-            </p>
-          ) : (
-            <Shelf mine={mine} guest={guest} trouble={trouble} onReady={(ready) => show({ id: null, rev: 0, gadget: ready })} onMine={(id) => void openMine(id)} onNew={() => {
-              setProblem(null);
-              setSheet("new");
-              if (drawer === null) void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
-            }} />
-          )}
-        </div>
-      ) : (
-        <div class="gt-work">
-          <Stage key={isRobot(gadget) ? "robot" : "gadget"} robot={isRobot(gadget)} name={gadget.name} shown={shown} chosen={on} waiting={wrong ?? drawProblem ?? (shown === null ? "Making the case…" : null)} onTap={tapped} makeView={props.makeView} />
-          <div class="gt-side">
-            <div class="gt-side-top">
-              <nav class="gt-tabs" aria-label="This gadget">
-                {tabs.map((one) => (
-                  <button key={one.id} type="button" class="gt-tab" aria-current={tab === one.id ? "page" : undefined} onClick={() => setTab(one.id)}>
-                    {one.name}
-                  </button>
-                ))}
-              </nav>
-              <button type="button" class="gt-round" aria-label="Undo" disabled={steps.past.length === 0} onClick={() => back("undo")}>
-                <UndoIcon />
-              </button>
-              <button type="button" class="gt-round" aria-label="Redo" disabled={steps.future.length === 0} onClick={() => back("redo")}>
-                <RedoIcon />
-              </button>
-            </div>
-            <div class="gt-panel">
-              {why === "stale" || why === "gone" ? (
-                <div class="gt-problem">
-                  <p>{why === "gone" ? "This gadget was binned on another screen." : "This gadget was changed on another screen, so yours isn't saved."}</p>
-                  <div class="gt-row">
-                    <button type="button" class="gt-pill" onClick={() => void keeper.current?.copyInstead()}>
-                      Save mine as a new one
-                    </button>
-                    {why === "stale" ? (
-                      <button type="button" class="gt-pill" disabled={busy !== null} onClick={() => void work("Fetching the other one.", openOther)}>
-                        Open the other one
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-              {busy === null ? null : (
-                <p class="gt-busy" role="status">
-                  {busy}
-                </p>
-              )}
-              {said === null ? null : (
-                <p class="gt-busy" role="status">
-                  {said}
-                </p>
-              )}
-              {wrong === null ? null : <p class="gt-problem">{wrong}</p>}
-              {tab === "parts" ? <PartsPanel gadget={gadget} made={made} drawer={drawer} onPart={tapped} onAdd={add} onBoard={() => tapped("board")} /> : null}
-              {tab === "parts" || made !== null ? null : <p class="gt-note">Put that right in Parts, and this comes back.</p>}
-              {tab === "build" && made !== null ? <BuildPanel gadget={gadget} leads={leads} needs={needs} haveDrawer={drawer !== null} busy={busy} onPrint={() => setTab("print")} onWire={() => void work("Opening it to build.", wire)} onCircuit={() => void work("Putting it in the Circuit studio.", () => placeCopy("circuit"))} /> : null}
-              {tab === "print" && made !== null ? <PrintPanel gadget={gadget} made={made} checked={checked} busy={busy} onFile={(plate, as) => void work("Making the file.", () => file(plate, as))} onDesign={() => void work("Putting it in the Design studio.", () => placeCopy("design"))} /> : null}
-              {tab === "film" && made !== null ? <FilmPanel busy={busy} onFilm={() => void work("Making the film.", film)} /> : null}
-            </div>
-          </div>
-        </div>
-      )}
+  const kept = trouble !== null && trouble.why !== "offline" ? [] : savedOrder(mine ?? []);
+  const yours: readonly DoorPiece[] = kept.map((one) => ({ id: one.id, name: one.name, picture: <Thumb thumbs={thumbs} id={one.id} rev={one.rev} /> }));
+  const [latest] = kept;
+  const openHere = (id: string, to?: Tab) => {
+    void openMine(id);
+    place.enter(to);
+  };
+  const strip = (onHere?: () => void) => <StudioStrip studios={props.studios ?? allStudios} on={here} onHere={onHere} />;
+  const sheets = (
+    <>
       {sheet === "new" ? <NewSheet drawer={drawer} problem={problem} onMake={start} onClose={shut} /> : null}
+      {sheet === "all" && guests === "none" ? <AllSheet pieces={yours} onPick={(id) => openHere(id, "build")} onClose={shut} /> : null}
       {sheet === "name" && gadget !== null ? <NameSheet name={gadget.name} onName={(name) => (edit({ do: "name", name }) ? shut() : undefined)} onClose={shut} /> : null}
       {sheet === "bin" && gadget !== null ? <BinSheet name={gadget.name} busy={busy !== null} problem={problem} onBin={() => void binNow()} onClose={shut} /> : null}
-      {gadget !== null && (on === "board" || on === "pico") ? <BoardSheet gadget={gadget} problem={wrong} onEdit={edit} onClose={shut} /> : null}
-      {gadget !== null && on === "case" ? (
-        <CaseSheet
-          size={made?.shell.outside ?? null}
-          robot={made?.shell.robot != null}
-          onPrint={() => {
-            shut();
-            setTab("print");
-          }}
-          onClose={shut}
+    </>
+  );
+  const heard = (
+    <p class="gt-news" role="status">
+      {news}
+    </p>
+  );
+
+  if (!place.inside) {
+    const openReady = (id: string) => {
+      const ready = readyMade[id];
+      if (ready === undefined) return;
+      show({ id: null, rev: 0, gadget: freshNamed(ready, kept.map((one) => one.name)) });
+      place.enter("build");
+    };
+    const way = (id: string, name: string, line: string): DoorWay => ({ id, name, line, picture: latest === undefined ? <Thumb thumbs={thumbs} id={id.replace("ready", "far")} rev={0} big /> : <Thumb thumbs={thumbs} id={id} rev={0} />, onOpen: () => openReady(id) });
+    const ways: readonly DoorWay[] = guests === "here" ? [] : [way("ready:pad", "Ready-made", "Shortcut pad"), way("ready:robot", "Robot", "A body to print"), { id: "empty", name: "Empty", line: "Pick the parts", picture: <EmptyPicture />, onOpen: startNew }];
+    const note = trouble?.words ?? (guests === "here" ? "Guest mode is on, so your gadgets stay hidden until it's off." : guests === "none" && kept.length === 0 ? "Nothing of yours yet. Open a ready one, or pick the parts for a new one." : null);
+    return (
+      <>
+        {heard}
+        <FrontDoor
+          title="Gadget studio"
+          back={
+            <a class="stu-back" href="/#studios" aria-label="Back to the hub" onClick={goBack}>
+              <BackIcon />
+            </a>
+          }
+          strip={strip()}
+          guests={guests}
+          last={latest === undefined ? (guests === "unknown" ? waitingFor : null) : { id: latest.id, name: latest.name, picture: <Thumb thumbs={thumbs} id={latest.id} rev={latest.rev} big /> }}
+          tabs={tabs}
+          onCarry={(to) => (latest === undefined ? undefined : openHere(latest.id, to))}
+          ways={ways}
+          yours={yours}
+          onYours={(id) => openHere(id, "build")}
+          onAll={() => ask("all")}
+          note={note}
+          focused={place.moved}
+          wrong={failed}
         />
-      ) : null}
-      {gadget !== null && on !== null && on !== "board" && on !== "pico" && on !== "case" && gadget.parts.includes(on) ? (
-        <PartSheet
+        {sheets}
+      </>
+    );
+  }
+
+  const name = gadget?.name ?? kept.find((one) => one.id === opening)?.name ?? "Opening it";
+  const wheeled = gadget !== null && isRobot(gadget);
+  const drawing = gadget === null ? "Fetching it…" : (wrong ?? drawProblem ?? (shown === null ? "Making the case…" : null));
+  const about = tab !== "real" || gadget === null || picked === null ? null : isPart(picked) ? `${tileNames[picked]}. ${sizeWords(gadget, picked)}` : picked === "case" ? (wheeled ? "The body" : "The case") : "Pico and breadboard";
+  const pictures = { thumbs, rev: version };
+  const get = wheeled || drawer === null ? 0 : toGet(needs);
+  const titles: Readonly<Record<Tab, string>> = gadget === null ? { build: "Parts", try: "Look inside", real: "Steps" } : { build: `${partCount(gadget)} parts${get === 0 ? "" : `, ${get} to get`}`, try: "Look inside", real: `${realSteps(gadget)} steps${get === 0 ? "" : `, ${get} ${get === 1 ? "thing" : "things"} to get`}` };
+  const unsaved = status?.kind !== "failing" ? null : parted ? (
+          <div class="gt-problem">
+            <p>{why === "gone" ? "This gadget was binned on another screen." : "This gadget was changed on another screen, so yours isn't saved."}</p>
+            <div class="gt-row">
+              <button type="button" class="gt-pill" onClick={() => void keeper.current?.copyInstead()}>
+                Save mine as a new one
+              </button>
+              {why === "stale" ? (
+                <button type="button" class="gt-pill" disabled={busy !== null} onClick={() => void run("Fetching the other one.", openOther)}>
+                  Open the other one
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <p class="gt-problem">{status.words}</p>
+        );
+  const goodbye = guests === "here" ? null : (
+    <div class="gt-menu">
+      {status === null || status.kind === "failing" ? null : <p class="gt-note">{status.words}</p>}
+      <div class="gt-row">
+        <button type="button" class="gt-pill" disabled={gadget === null} onClick={() => ask("name")}>
+          Rename
+        </button>
+        <button type="button" class="gt-pill" onClick={startNew}>
+          New gadget
+        </button>
+        {saved ? (
+          <button type="button" class="gt-pill gt-danger" disabled={gadget === null} onClick={() => ask("bin")}>
+            Bin it
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+  const inside = () => {
+    if (gadget === null) return null;
+    if (tab === "build") {
+      if (adding) return <AddPanel gadget={gadget} drawer={drawer} thumbs={thumbs} onAdd={(id) => (edit({ do: "add", id }) ? pick(id) : undefined)} onBack={backToParts} />;
+      if (picked === "board" || picked === "pico") return <BoardDetail gadget={gadget} made={made} picture={pictureOf(picked, pictures)} onEdit={edit} onBack={backToParts} />;
+      if (picked === "case") {
+        return (
+          <CaseDetail
+            gadget={gadget}
+            made={made}
+            picture={pictureOf(picked, pictures)}
+            onPrint={() => {
+              turnTo("real");
+              setStep("print");
+            }}
+            onBack={backToParts}
+          />
+        );
+      }
+      if (picked !== null && gadget.parts.includes(picked)) return <PartDetail key={picked} gadget={gadget} id={picked} drawer={drawer} picture={pictureOf(picked, pictures)} onEdit={edit} onRemove={() => (edit({ do: "remove", id: picked }) ? pick(null) : undefined)} onBack={backToParts} />;
+      return (
+        <PartsPanel
           gadget={gadget}
-          id={on}
-          onEdit={edit}
-          onRemove={() => {
-            if (edit({ do: "remove", id: on })) shut();
+          made={made}
+          pictures={pictures}
+          from={from.current}
+          onPart={pick}
+          onAdd={() => {
+            markList();
+            setProblem(null);
+            setAdding(true);
           }}
-          onClose={shut}
         />
-      ) : null}
+      );
+    }
+    if (made === null) return <p class="gt-note">Put that right on the Build tab, and this comes back.</p>;
+    if (tab === "try") return <TryPanel gadget={gadget} made={made} checked={checked} pictures={pictures} chosen={picked} busy={busy} onPart={tapped} onCircuit={() => void run("Putting it in the Circuit studio.", () => placeCopy("circuit"))} onFilm={() => void run("Making the film.", film)} />;
+    return (
+      <RealPanel
+        gadget={gadget}
+        made={made}
+        leads={leads}
+        needs={needs}
+        haveDrawer={drawer !== null}
+        checked={checked}
+        busy={busy}
+        step={step}
+        onStep={setStep}
+        onWire={() => void run("Opening it to build.", wire)}
+        onFile={(plate, as) => void run("Making the file.", () => file(plate, as))}
+        onDesign={() => void run("Putting it in the Design studio.", () => placeCopy("design"))}
+      />
+    );
+  };
+
+  return (
+    <div ref={work} class="stu-work">
+      {heard}
+      <TitleMenu
+        name={name}
+        back={
+          <button type="button" class="stu-back" aria-label="Back to all your gadgets" onClick={place.toDoor}>
+            <BackIcon />
+          </button>
+        }
+        status={status?.kind === "failing" ? shortStatus(status) : undefined}
+        tools={
+          tab === "build" ? (
+            <>
+              <button type="button" class="stu-tool" aria-label="Undo" disabled={steps.past.length === 0} onClick={() => back("undo")}>
+                <UndoIcon />
+              </button>
+              <button type="button" class="stu-tool" aria-label="Redo" disabled={steps.future.length === 0} onClick={() => back("redo")}>
+                <RedoIcon />
+              </button>
+            </>
+          ) : null
+        }
+        open={menu}
+        onOpen={setMenu}
+        guests={guests}
+        yours={yours}
+        on={opening ?? keeper.current?.doc().id ?? null}
+        onPick={(id) => openHere(id)}
+        strip={strip(place.toDoor)}
+        focused={place.moved}
+      >
+        {goodbye}
+      </TitleMenu>
+      <StudioTabs label="This gadget" tabs={tabs} on={tab} onTab={turnTo} />
+      <Shelf
+        shelf={shelf}
+        tab={tab}
+        title={titles[tab]}
+        stage={<Stage name={name} robot={wheeled} turnedTo={turn.current} lid={lid} shown={shown} chosen={picked} says={busy ?? said ?? drawing ?? about} onTap={tapped} makeView={props.makeView} />}
+        lead={
+          tab === "try" && shown !== null ? (
+            <>
+              {unsaved}
+              <LidControl lid={lid} />
+            </>
+          ) : (
+            unsaved
+          )
+        }
+      >
+        {problem === null || sheet !== null ? null : <p class="gt-problem">{problem}</p>}
+        {inside()}
+      </Shelf>
+      {sheets}
     </div>
   );
 }

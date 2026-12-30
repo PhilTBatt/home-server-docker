@@ -6,6 +6,12 @@ export const robot: Gadget = { v: 1, name: "Two-wheeled robot", board: "auto", f
 
 export { started } from "./format.js";
 
+export function freshNamed(gadget: Gadget, taken: readonly string[]): Gadget {
+  let name = gadget.name;
+  for (let next = 2; taken.includes(name); next += 1) name = `${gadget.name} ${next}`;
+  return { ...gadget, name };
+}
+
 export type Edit =
   | { do: "add"; id: PartId }
   | { do: "remove"; id: PartId }

@@ -3,11 +3,16 @@ declare module "three" {
     set(x: number, y: number, z: number, order?: "XYZ" | "ZYX"): this;
   }
 
+  export interface Object3D {
+    updateMatrixWorld(force?: boolean): void;
+  }
+
   export class Box3 {
     min: Vector3;
     max: Vector3;
     isEmpty(): boolean;
     setFromObject(object: Object3D): this;
+    union(box: Box3): this;
   }
 
   export class Shape {

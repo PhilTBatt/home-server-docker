@@ -2,19 +2,22 @@ import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Colo
 import { boardDepth, boardTop, boardWidth, sceneOf, tubeMesh, type Solid, type Vec } from "../circuits/board3d.js";
 import { atlasSizes, decalMesh, paintBoard, paintRegion } from "../circuits/board3d-view.js";
 import type { Circuit } from "../circuits/model.js";
-import { eye, fov, type Cam, type Screen } from "../forge/camera.js";
+import { eye, fov, project, type Cam, type Screen } from "../forge/camera.js";
 import type { Drawn } from "../forge/engine.js";
 import type { V3 } from "../forge/pose.js";
 import { caseRules, type OnFace } from "./case.js";
 import type { PartId } from "./format.js";
 import type { Num } from "../forge/model.js";
 import { robotRules, type RobotBody } from "./robot.js";
-import { centred, cornersOf, framed, type Looking } from "./frame.js";
+import { centred, cornersOf, framed, homeLook, robotLooks, type Looking } from "./frame.js";
 import { boardAt, curve, flattened, headerTall, holderMore, leadsOf, plugLong, pulled, ribbonAt, robotPaths, usbLead, wheelsOut, wiresTall, type Made } from "./made.js";
 import { boardThick } from "./shapes.js";
 
 export type Tapped = PartId | "board" | "pico" | "case";
 export type Shown = { made: Made; base: Drawn; lid: Drawn; others?: readonly Drawn[] };
+const unringed: readonly Tapped[] = ["case", "wheels"];
+const ringRoom = 4;
+const together: Readonly<Partial<Record<Tapped, readonly Tapped[]>>> = { board: ["board", "pico"] };
 export type RendererLike = Pick<WebGLRenderer, "setPixelRatio" | "setClearColor" | "setSize" | "render" | "dispose" | "forceContextLoss">;
 export type GadgetView = ReturnType<typeof createGadgetView>;
 
@@ -158,17 +161,51 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
   let open = 0;
   let looking: Looking | null = null;
   let waiting: number | null = null;
+  let ring: HTMLElement | null = null;
+  let ringed: Box3 | null = null;
+  let seenFrom: Cam | null = null;
   let gone = false;
 
+  const boxAround = (seen: (one: Mesh) => boolean): Box3 | null => {
+    const all = new Box3();
+    whole?.updateMatrixWorld(true);
+    whole?.traverse((one) => {
+      if (one instanceof Mesh && seen(one)) all.union(new Box3().setFromObject(one));
+    });
+    return all.isEmpty() ? null : all;
+  };
+  const measure = (): void => {
+    const wanted: readonly unknown[] = chosen === null || unringed.includes(chosen) ? [] : (together[chosen] ?? [chosen]);
+    ringed = wanted.length === 0 ? null : boxAround((one) => wanted.includes(one.userData.part) && one !== leads?.mesh);
+  };
+  const circle = (): void => {
+    if (ring === null) return;
+    ring.hidden = ringed === null || seenFrom === null;
+    if (ringed === null || seenFrom === null) return;
+    const cam = seenFrom;
+    const spots = cornersOf([ringed.min.x, ringed.min.y, ringed.min.z], [ringed.max.x, ringed.max.y, ringed.max.z]).map((one) => project(cam, one, screen));
+    const [xs, ys] = [spots.map((one) => one.x), spots.map((one) => one.y)];
+    const [left, top] = [Math.min(...xs) - ringRoom, Math.min(...ys) - ringRoom];
+    ring.style.left = `${left}px`;
+    ring.style.top = `${top}px`;
+    ring.style.width = `${Math.max(...xs) + ringRoom - left}px`;
+    ring.style.height = `${Math.max(...ys) + ringRoom - top}px`;
+  };
   const soon = (): void => {
     if (waiting !== null || gone) return;
     waiting = window.requestAnimationFrame(() => {
       waiting = null;
-      if (!gone) renderer.render(scene, camera);
+      if (!gone) drawNow();
     });
   };
+  const drawNow = (): void => {
+    if (waiting !== null) window.cancelAnimationFrame(waiting);
+    waiting = null;
+    renderer.render(scene, camera);
+    circle();
+  };
   const glow = (): void => {
-    for (const [id, materials] of glowing) for (const one of materials) (one as MeshPhongMaterial).emissive.set(id === chosen ? "#1d5f7c" : "#000000");
+    for (const [id, materials] of glowing) for (const one of materials) (one as MeshPhongMaterial).emissive.set(id === chosen ? "#8a4312" : "#000000");
   };
   const matt = (id: Tapped, colour: string, shine = 24, specular = "#242424"): MeshPhongMaterial => {
     const material = own(new MeshPhongMaterial({ color: colour, shininess: shine, specular }));
@@ -474,6 +511,7 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
     }
     if (header !== null) header.position.z = shell.inside.top - long - headerTall / 2;
     if (leads !== null) redraw(leads, pathsNow(shown));
+    measure();
     aim();
   };
 
@@ -497,12 +535,16 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
     const low = cornersOf([-wide / 2, -deep / 2, 0], [wide / 2, deep / 2, shell.inside.top]);
     return [...low, ...cornersOf([-wide / 2, -deep / 2, tall + lift - 2], [wide / 2, deep / 2, tall + lift + 2])];
   };
-  const aim = (): void => {
-    if (looking === null) return;
-    const cam: Cam = (boxes === null ? framed : centred)(bounds(), looking, screen);
+  const stand = (cam: Cam): void => {
     const from = eye(cam);
     camera.position.set(from[0], from[1], from[2]);
     camera.lookAt(new Vector3(cam.target[0], cam.target[1], cam.target[2]));
+    seenFrom = cam;
+  };
+  const aim = (): void => {
+    if (looking === null) return;
+    const cam: Cam = (boxes === null ? framed : centred)(bounds(), looking, screen);
+    stand(cam);
     soon();
   };
   const clear = (): void => {
@@ -603,7 +645,12 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
     choose(id: Tapped | null): void {
       chosen = id;
       glow();
+      measure();
       soon();
+    },
+    ring(on: HTMLElement): void {
+      ring = on;
+      circle();
     },
     tapped(x: number, y: number): Tapped | null {
       if (whole === null) return null;
@@ -618,6 +665,26 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
       camera.aspect = screen.width / screen.height;
       camera.updateProjectionMatrix();
       aim();
+      if (whole !== null) drawNow();
+    },
+    snap(next: Shown, only: Tapped | null, width: number, height: number, closer = only === null ? 0.86 : 1): boolean {
+      this.show(next);
+      this.resize(width, height, 1);
+      const robot = next.made.shell.robot !== null;
+      const from = { ...(robot ? robotLooks.shut : homeLook), closer };
+      if (only === null) this.look(from);
+      else {
+        const wanted: readonly unknown[] = together[only] ?? [only];
+        const keep = (one: Mesh): boolean => wanted.includes(one.userData.part) && one !== leads?.mesh;
+        whole?.traverse((one) => {
+          if (one instanceof Mesh) one.visible = keep(one);
+        });
+        const all = boxAround(keep);
+        if (all === null) return false;
+        stand(centred(cornersOf([all.min.x, all.min.y, all.min.z], [all.max.x, all.max.y, all.max.z]), from, screen));
+      }
+      drawNow();
+      return true;
     },
     stop(): void {
       gone = true;
