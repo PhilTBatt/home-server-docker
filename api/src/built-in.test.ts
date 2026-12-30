@@ -28,12 +28,13 @@ const kuma = { KUMA_STATUS_PAGE: "home" };
 const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall, ...steam, ...library, ...spotify, ...adguard, ...tailscale, ...beszel, ...kuma, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", HEALTHCHECK_URL: "https://hc.example/ping/test", DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" };
 
 const trainsAll = { ...fewest, ...rail, ...alerts, ...wall, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay", LEAVE_PLACES: "Work=Far End" };
+const realTrains = { TRAIN_EXPLORER: "on", RTT_TOKEN: "made-up-rtt-token-0123456789", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30" };
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("104 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 104);
-  assert.equal(new Set(builtInHub).size, 104);
+test("106 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 106);
+  assert.equal(new Set(builtInHub).size, 106);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -47,7 +48,7 @@ test("the fewest lines the hub starts with: its three keys, whether logins are g
 });
 
 test("a line left for any of them, whatever it says, never stops a start and never changes anything, with the hub all there or with none of what they need", () => {
-  for (const [what, base] of Object.entries({ fewest, whole, "only the alerts": { ...fewest, ...rail, ...alerts }, "only the wall": { ...fewest, ...wall }, "the train explorer": trainsAll })) {
+  for (const [what, base] of Object.entries({ fewest, whole, "only the alerts": { ...fewest, ...rail, ...alerts }, "only the wall": { ...fewest, ...wall }, "the train explorer": trainsAll, "the real train explorer": { ...fewest, ...realTrains }, "only the box": { ...fewest, RAIL_RADAR_BOX: realTrains.RAIL_RADAR_BOX } })) {
     const config = readConfig(base);
     for (const name of builtInHub) for (const left of leftovers) assert.deepEqual(readConfig({ ...base, [name]: left }), config, `${what}: ${name}=${left}`);
     for (const left of leftovers) assert.deepEqual(readConfig({ ...base, ...Object.fromEntries(builtInHub.map((name) => [name, left])) }), config, `${what}: every one of them ${left}`);
@@ -154,6 +155,8 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the deckbuilder", (config) => config.deckbuilder?.on === true, { DECKBUILDER_TOKEN: "test-game-token-0123456789abcdef0123" }],
     ["journeys from A to B", (config) => config.trainExplorer?.journeys === true, { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }],
     ["the train diagram", (config) => config.trainLines?.diagram === true, { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }],
+    ["the station places", (config) => config.railStations !== undefined, realTrains],
+    ["the train on the map", (config) => config.trainLines?.map === true, realTrains],
     ["the leave planner", (config) => config.leavePlan !== undefined, trainsAll],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
     ["what Jarvis is doing in the glow", (config) => config.wall.glowStates === true, { ...wall, WALL_GLOW: "dim" }],

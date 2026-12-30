@@ -35,21 +35,22 @@ function standInClient(now: () => number, budget = createBudget(now)): RttClient
 }
 
 test("REACH_MAP is off unless set, needs the train explorer and the journey search, needs where home is and the stations' places unless the stand-in is on, and checks its time, start and work place", () => {
-  assert.deepEqual(readReach({}, null), { settings: null, missing: [], notAllowed: [] });
-  const env = { REACH_MAP: "on", TRAIN_EXPLORER: "on", LOCATION: "on", RAIL_STATIONS: "on" };
-  assert.deepEqual(readReach(env, realRtt).settings, { time: "08:00", from: "home", work: null, standIn: false });
-  assert.deepEqual(readReach({ REACH_MAP: "on", TRAIN_EXPLORER: "on" }, standInRtt).settings, { time: "08:00", from: "home", work: null, standIn: true }, "the stand-in needs neither");
-  assert.deepEqual(readReach({ ...env, TRAIN_EXPLORER: "off" }, null).notAllowed, ["REACH_MAP (on needs TRAIN_EXPLORER=on too, since it uses the journey search)"]);
-  assert.deepEqual(readReach({ ...env, LOCATION: "off" }, realRtt).notAllowed, ["REACH_MAP (on needs LOCATION=on too, for where home and work are, unless TRAIN_EXPLORER_STANDIN=on)"]);
-  assert.deepEqual(readReach({ ...env, RAIL_STATIONS: "off" }, realRtt).notAllowed, ["REACH_MAP (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
-  assert.equal(readReach({ ...env, REACH_TIME: "07:45" }, realRtt).settings?.time, "07:45");
-  for (const time of ["7:45", "24:00", "08:60", "eight"]) assert.match(readReach({ ...env, REACH_TIME: time }, realRtt).notAllowed.join(), /REACH_TIME/, time);
-  assert.match(readReach({ ...env, REACH_FROM: "office" }, realRtt).notAllowed.join(), /REACH_FROM/);
-  assert.deepEqual(readReach({ ...env, REACH_FROM: "work" }, realRtt).missing, ["REACH_WORK_PLACE (REACH_FROM=work needs the id of your work place in api/data/location/places.json)"]);
-  assert.deepEqual(readReach({ ...env, REACH_FROM: "work", REACH_WORK_PLACE: "made-up-work" }, realRtt).settings, { time: "08:00", from: "work", work: "made-up-work", standIn: false });
-  for (const id of ["Made Up", "home", "-x", "a".repeat(41)]) assert.match(readReach({ ...env, REACH_WORK_PLACE: id }, realRtt).notAllowed.join(), /REACH_WORK_PLACE/, id);
-  assert.equal(readReach({ ...env, REACH_MAP: "yes" }, realRtt).notAllowed[0], "REACH_MAP (off or on)");
-  assert.equal(readReach({ ...env, REACH_MAP: "off" }, realRtt).settings, null);
+  assert.deepEqual(readReach({}, null, null), { settings: null, missing: [], notAllowed: [] });
+  const stations = { box: { west: -3, south: 52, east: -2.5, north: 52.3 } };
+  const env = { REACH_MAP: "on", TRAIN_EXPLORER: "on", LOCATION: "on" };
+  assert.deepEqual(readReach(env, realRtt, stations).settings, { time: "08:00", from: "home", work: null, standIn: false });
+  assert.deepEqual(readReach({ REACH_MAP: "on", TRAIN_EXPLORER: "on" }, standInRtt, null).settings, { time: "08:00", from: "home", work: null, standIn: true }, "the stand-in needs neither");
+  assert.deepEqual(readReach({ ...env, TRAIN_EXPLORER: "off" }, null, null).notAllowed, ["REACH_MAP (on needs TRAIN_EXPLORER=on too, since it uses the journey search)"]);
+  assert.deepEqual(readReach({ ...env, LOCATION: "off" }, realRtt, stations).notAllowed, ["REACH_MAP (on needs LOCATION=on too, for where home and work are, unless TRAIN_EXPLORER_STANDIN=on)"]);
+  assert.deepEqual(readReach(env, realRtt, null).notAllowed, ["REACH_MAP (on needs RAIL_RADAR_BOX set too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
+  assert.equal(readReach({ ...env, REACH_TIME: "07:45" }, realRtt, stations).settings?.time, "07:45");
+  for (const time of ["7:45", "24:00", "08:60", "eight"]) assert.match(readReach({ ...env, REACH_TIME: time }, realRtt, stations).notAllowed.join(), /REACH_TIME/, time);
+  assert.match(readReach({ ...env, REACH_FROM: "office" }, realRtt, stations).notAllowed.join(), /REACH_FROM/);
+  assert.deepEqual(readReach({ ...env, REACH_FROM: "work" }, realRtt, stations).missing, ["REACH_WORK_PLACE (REACH_FROM=work needs the id of your work place in api/data/location/places.json)"]);
+  assert.deepEqual(readReach({ ...env, REACH_FROM: "work", REACH_WORK_PLACE: "made-up-work" }, realRtt, stations).settings, { time: "08:00", from: "work", work: "made-up-work", standIn: false });
+  for (const id of ["Made Up", "home", "-x", "a".repeat(41)]) assert.match(readReach({ ...env, REACH_WORK_PLACE: id }, realRtt, stations).notAllowed.join(), /REACH_WORK_PLACE/, id);
+  assert.equal(readReach({ ...env, REACH_MAP: "yes" }, realRtt, stations).notAllowed[0], "REACH_MAP (off or on)");
+  assert.equal(readReach({ ...env, REACH_MAP: "off" }, realRtt, stations).settings, null);
 });
 
 test("the map is for the next weekday at the set time: today if that's still ahead on a weekday, otherwise the next Monday to Friday", () => {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { RttSettings } from "../rtt/settings.js";
 import { mkdtemp, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,11 +29,15 @@ async function* chunked(text: string, size: number): AsyncGenerator<string> {
   for (let i = 0; i < text.length; i += size) yield text.slice(i, i + size);
 }
 
-test("RAIL_STATIONS is off unless set, needs RAIL_RADAR_BOX, and the box is four plain decimals inside Great Britain, not too big or too small", () => {
-  assert.deepEqual(readRailStations({}), { settings: null, box: null, missing: [], notAllowed: [] });
-  assert.deepEqual(readRailStations({ RAIL_STATIONS: "on" }).missing, ["RAIL_RADAR_BOX (the area whose stations the hub keeps)"]);
-  assert.deepEqual(readRailStations({ RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30" }).settings, { box });
-  assert.deepEqual(readRailStations({ RAIL_STATIONS: "yes" }).notAllowed, ["RAIL_STATIONS (off or on)"]);
+test("the station places are there with the real train explorer and RAIL_RADAR_BOX, plainly off without either, and the box is four plain decimals inside Great Britain, not too big or too small", () => {
+  const real: RttSettings = { standIn: false, token: "made-up-token-0123456789", tokenKind: "access" };
+  const env = { RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30" };
+  assert.deepEqual(readRailStations({}, real), { settings: null, box: null, unread: [] });
+  assert.deepEqual(readRailStations(env, real), { settings: { box }, box, unread: [] });
+  assert.deepEqual(readRailStations(env, null), { settings: null, box, unread: [] }, "a box on its own downloads nothing");
+  assert.deepEqual(readRailStations(env, { ...real, standIn: true, token: "" }).settings, null, "nor does the stand-in, which has made-up places");
+  for (const left of ["on", "off", "yes"]) assert.deepEqual([readRailStations({ RAIL_STATIONS: left }, real), readRailStations({ ...env, RAIL_STATIONS: left }, real)], [readRailStations({}, real), readRailStations(env, real)], `a leftover line does nothing: ${left}`);
+  assert.deepEqual(readRailStations({ RAIL_RADAR_BOX: "planted" }, real), { settings: null, box: null, unread: ["RAIL_RADAR_BOX"] });
   assert.deepEqual(readBox(" -3, 52 ,-2.5,52.3"), box);
   for (const bad of ["-3,52,-2.5", "-3,52,-2.5,52.3,1", "-2.5,52,-3,52.3", "-3,52.3,-2.5,52", "-3,52,-0.9,52.3", "-3,52,-2.5,53.6", "-3,52,-2.99,52.3", "-20,52,-19.5,52.3", "-3,62,-2.5,62.2", "a,52,-2.5,52.3", "-3,52,-2.5,52.3e0", "1e1,52,-2.5,52.3"]) assert.equal(readBox(bad), null, bad);
 });

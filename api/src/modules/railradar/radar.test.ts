@@ -34,12 +34,14 @@ function standInClient(now: () => number): RttClient {
   return createRttClient(standInRtt, { fetcher: createRttStandIn(now), now });
 }
 
-test("RAIL_RADAR is off unless set, needs the train explorer, station places (unless the stand-in is on), the box, 1 to 6 station codes, and keeps to 36 reads an hour", () => {
-  assert.deepEqual(readRail({}, null), { stations: null, radar: null, missing: [], notAllowed: [] });
-  const env = { RAIL_RADAR: "on", RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_RADAR_STATIONS: "TQA,TQB,TQC,TQD" };
+test("RAIL_RADAR is off unless set, needs the train explorer, the box, 1 to 6 station codes, and keeps to 36 reads an hour", () => {
+  assert.deepEqual(readRail({}, null), { stations: null, radar: null, missing: [], notAllowed: [], unread: [] });
+  const env = { RAIL_RADAR: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_RADAR_STATIONS: "TQA,TQB,TQC,TQD" };
   assert.deepEqual(readRail(env, realRtt).radar, settings);
-  assert.deepEqual(readRail({ ...env, RAIL_STATIONS: "off" }, standInRtt).radar, settings, "the stand-in needs no station places");
-  assert.deepEqual(readRail({ ...env, RAIL_STATIONS: "off" }, realRtt).notAllowed, ["RAIL_RADAR (on needs RAIL_STATIONS=on too, for where the stations are, unless TRAIN_EXPLORER_STANDIN=on)"]);
+  assert.deepEqual([readRail(env, standInRtt).radar, readRail(env, standInRtt).stations], [settings, null], "the stand-in needs no station places");
+  assert.deepEqual(readRail(env, realRtt).stations, { box: settings.box }, "the box brings the station places with it");
+  assert.match(readRail({ ...env, RAIL_RADAR_BOX: "planted" }, realRtt).notAllowed.join(), /^RAIL_RADAR_BOX \(the area as west/, "the radar is still a switch, so a bad box is refused while it's on");
+  assert.deepEqual(readRail({ RAIL_RADAR_BOX: "planted" }, realRtt), { stations: null, radar: null, missing: [], notAllowed: [], unread: ["RAIL_RADAR_BOX"] }, "and only named while it's off");
   assert.deepEqual(readRail(env, null).notAllowed, ["RAIL_RADAR (on needs TRAIN_EXPLORER=on too, since it reads Realtime Trains through the train explorer)"]);
   assert.deepEqual(readRail({ RAIL_RADAR: "on" }, standInRtt).missing, ["RAIL_RADAR_BOX (the area the rail radar shows)", "RAIL_RADAR_STATIONS (up to 6 stations' three-letter codes whose trains the radar follows)"]);
   for (const codes of ["tqa", "TQA,TQA", "TQA,TQB,TQC,TQD,TQE,TQF,TQG", "TQAB", ""]) if (codes !== "") assert.equal(readRail({ ...env, RAIL_RADAR_STATIONS: codes }, realRtt).radar, null, codes);
@@ -195,10 +197,10 @@ test("the routes are 404s that say so while off, and give the summary and the st
   assert.equal((await on.inject("/rail-stations")).statusCode, 503);
 });
 
-test("NaPTAN is on the connections list under RAIL_STATIONS, only while it's on", () => {
+test("NaPTAN is on the connections list under what brings it, only while the station places are there", () => {
   const one = connectionList.find((connection) => connection.id === "naptan");
   assert.deepEqual(one?.hosts, ["naptan.api.dft.gov.uk"]);
-  assert.deepEqual(one?.switches, ["RAIL_STATIONS"]);
+  assert.deepEqual(one?.switches, ["TRAIN_EXPLORER", "RAIL_RADAR_BOX"]);
 });
 
 test("the radar also stops at the shared reserve when other readers have raised it, such as watched trains", async () => {

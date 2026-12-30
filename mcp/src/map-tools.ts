@@ -19,7 +19,7 @@ const spot = z
   .describe(`A public place's position you are sure of, lon then lat in degrees, inside the map's area (the UK: lon ${mapArea.west} to ${mapArea.east}, lat ${mapArea.south} to ${mapArea.north})`);
 const own = z.strictObject({ place: text(40).describe("One of Phil's own places by its name from get_places, like home") });
 
-const railStation = z.strictObject({ station: text(60).describe("A railway station by its name or three-letter code, like a town's main station: the hub finds where it is from its own station places (with TRAIN_MAP_LINE on); if it says it doesn't know the station, give lon and lat instead") });
+const railStation = z.strictObject({ station: text(60).describe("A railway station by its name or three-letter code, like a town's main station: the hub finds where it is from its own station places (with TRAIN_EXPLORER on and RAIL_RADAR_BOX set); if it says it doesn't know the station, give lon and lat instead") });
 
 function refOf(places: boolean) {
   return places ? z.union([own, railStation, spot]) : z.union([railStation, spot]);

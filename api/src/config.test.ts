@@ -1601,13 +1601,18 @@ test("any station's board is there with the train times' key and board address, 
   assert.throws(() => readConfig({ ...complete, STATION_BOARD_NAMES: "Alpha:aaa" }), /STATION_BOARD_NAMES \(empty, or up to 30 stations as name:CODE/);
 });
 
-test("RAIL_STATIONS and RAIL_RADAR are left out unless set to on, aren't switch chores, and RAIL_RADAR needs the train explorer", () => {
+test("the station places come with the explorer and its box, and RAIL_RADAR is left out unless set to on, isn't a switch chore, and needs the train explorer", () => {
   assert.ok(!("railStations" in readConfig(complete)) && !("railRadar" in readConfig(complete)), "left out, the config is as it was");
   const radar = { RAIL_RADAR: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_RADAR_STATIONS: "TQA,TQB" };
   assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", ...radar }).railRadar, { box: { west: -3, south: 52, east: -2.5, north: 52.3 }, stations: ["TQA", "TQB"], everyMinutes: 10 });
-  assert.deepEqual(readConfig({ ...complete, RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30" }).railStations, { box: { west: -3, south: 52, east: -2.5, north: 52.3 } });
+  const box = { RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" };
+  const boxed = readConfig({ ...complete, ...box });
+  assert.deepEqual([boxed.railStations, boxed.trainLines, boxed.unread], [undefined, undefined, undefined], "boxes with the explorer off change and download nothing");
+  for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, ...box, RAIL_STATIONS: left, TRAIN_MAP_LINE: left }), boxed, left);
+  const real = readConfig({ ...complete, ...box, TRAIN_EXPLORER: "on", RTT_TOKEN: "made-up-rtt-token-0123456789" });
+  assert.deepEqual([real.railStations, real.trainLines], [{ box: { west: -3, south: 52, east: -2.5, north: 52.3 } }, { diagram: true, map: true, routeBox: { west: -3.5, south: 52.5, east: 0.5, north: 55 } }]);
+  assert.deepEqual(readConfig({ ...complete, RAIL_RADAR_BOX: "planted", RAIL_ROUTE_BOX: "planted" }).unread, ["RAIL_RADAR_BOX", "RAIL_ROUTE_BOX"], "boxes that can't be read are named, not a failed start");
   assert.throws(() => readConfig({ ...complete, ...radar }), { message: "Settings in api/.env with a value that isn't allowed: RAIL_RADAR (on needs TRAIN_EXPLORER=on too, since it reads Realtime Trains through the train explorer)" });
-  assert.throws(() => readConfig({ ...complete, RAIL_STATIONS: "on" }), { message: "Missing settings in api/.env: RAIL_RADAR_BOX (the area whose stations the hub keeps)" });
   for (const name of ["RAIL_RADAR", "RAIL_STATIONS"]) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
 
@@ -1653,12 +1658,11 @@ test("train disruptions are there whenever they can be looked up and told, whate
   assert.equal(readConfig({ ...complete, DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
 });
 
-test("the train diagram comes with the train explorer, and TRAIN_MAP_LINE and RAIL_ROUTE_BOX are left out unless set, aren't switch chores, and need it", () => {
+test("the train diagram and the train map come with the train explorer, and aren't switch chores", () => {
   assert.ok(!("trainLines" in readConfig(complete)), "left out, the config is as it was");
-  for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, TRAIN_DIAGRAM: left, TRAIN_JOURNEYS: left }), readConfig(complete), left);
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainLines, { diagram: true, map: false, routeBox: null });
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_MAP_LINE: "on" }).trainLines, { diagram: true, map: true, routeBox: null });
-  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_MAP_LINE: "on", RAIL_STATIONS: "on", RAIL_RADAR_BOX: "-3.00,52.00,-2.50,52.30", RAIL_ROUTE_BOX: "-3.50,52.50,0.50,55.00" }).trainLines?.routeBox, { west: -3.5, south: 52.5, east: 0.5, north: 55 });
-  assert.throws(() => readConfig({ ...complete, TRAIN_MAP_LINE: "on" }), /TRAIN_MAP_LINE \(on needs TRAIN_EXPLORER=on too, since it draws the train explorer's trains\)/);
-  for (const name of ["TRAIN_DIAGRAM", "TRAIN_MAP_LINE"]) assert.ok(!Object.values(switchKeys).includes(name), name);
+  const names = ["TRAIN_JOURNEYS", "TRAIN_DIAGRAM", "TRAIN_MAP_LINE"];
+  for (const left of ["on", "off", "maybe"]) assert.deepEqual(readConfig({ ...complete, ...Object.fromEntries(names.map((name) => [name, left])) }), readConfig(complete), left);
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" }).trainLines, { diagram: true, map: true, routeBox: null });
+  assert.deepEqual(readConfig({ ...complete, TRAIN_EXPLORER: "on", RTT_TOKEN: "made-up-rtt-token-0123456789" }).trainLines, { diagram: true, map: false, routeBox: null }, "no map without its box");
+  for (const name of names) assert.ok(!Object.values(switchKeys).includes(name), name);
 });
