@@ -372,7 +372,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-08: Ears can check each Hey Jarvis for real speech, so a cough or a bang doesn't set me off, and it drops text that's only sounds, like [coughing].
 - 2026-12-08 JARVIS_HUB_TOOLS: Say "I'm off tomorrow" and I turn off the morning alarm, train alerts and office nudges for that day. "Cancel my day off" puts them back.
 - 2026-12-08: You can check how well Whisper hears you: bash host/ears.sh hear-test records some sentences once, then shows what you said beside what it heard, with a score, for each Whisper setting you try.
-- 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if WATCHERS_ACT is on.
+- 2026-12-08: When the hub watches for something for you, it can also have me do something when it happens, like put it on the wall, if doing things later is on.
 - 2026-12-08 JARVIS_HUB_TOOLS: Ask me "what am I looking at?" and I explain the page on the wall.
 - 2026-12-08: Ask me to find something and I can search everything the hub keeps at once, reminders, the phone inbox, deliveries and more, as well as the brain, if SEARCH is on.
 - 2026-12-08 JARVIS_HUB_TOOLS: Ask me to make a routine, like "when I say heading out, end the morning and keep the trains up", then just say its name and I do each step in turn.

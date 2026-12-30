@@ -733,7 +733,7 @@ const watcherInput = z.object({
     .min(3)
     .max(200)
     .optional()
-    .describe("Only if Phil asked for something to be done when it happens, in his words, like \"put it on the wall\": when the watcher fires, the hub sets it as a do-it-later due at once, and Jarvis asks Claude to do it then, with the same yes rules as any request. Needs WATCHERS_ACT=on in the hub; leave it out otherwise."),
+    .describe("Only if Phil asked for something to be done when it happens, in his words, like \"put it on the wall\": when the watcher fires, the hub sets it as a do-it-later due at once, and Jarvis asks Claude to do it then, with the same yes rules as any request. Needs REMINDERS_LATER=on in the hub; leave it out otherwise."),
   hours: z.number().int().min(1).max(168).optional().describe("How long to watch before giving up, from 1 to 168 hours; 24 if left out."),
 });
 
