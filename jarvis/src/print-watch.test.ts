@@ -258,3 +258,41 @@ test("the desk reads its own switch from the hub's features, takes the picture w
   const source = readFileSync(new URL("../src/print-watch.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /\/printer\/(camera|pause|stop|resume|start)/, "he only ever reaches the desk: the hub decides what happens");
 });
+
+test("guest mode or a lockdown that starts while Claude is being asked stops the second try, so the picture isn't sent again", async () => {
+  for (const now of ["guest", "locked"] as const) {
+    let shut: "guest" | "locked" | null = null;
+    const api = await standIn([() => ((shut = now), { status: 529 }), () => assert.fail("sent again")]);
+    const stop = new AbortController();
+    const desk = fakeDesk({ next: [() => ({ status: 200, request })] }, stop);
+    await watchPrintLooks({ desk, shut: () => shut, look: printWatchLook({ apiKey: "example-key", url: api.url }), record: async () => {}, note: () => {}, signal: stop.signal, wait: async () => stop.abort(), shortestLoopMs: 0 });
+    await api.close();
+    assert.equal(api.seen.length, 1);
+    assert.deepEqual(desk.sent.map((one) => one.body), [{ failed: "claude-failed" }]);
+  }
+});
+
+test("a hub that answers with an error is said once, and an off or locked one never is", async () => {
+  for (const [status, expected] of [[500, ["Print watch: the hub answered 500, so trying again shortly"]], [404, []], [423, []]] as const) {
+    const stop = new AbortController();
+    const notes: string[] = [];
+    const desk = fakeDesk({ next: [() => ({ status, request: null }), () => ({ status, request: null })] }, stop);
+    await watchPrintLooks({ desk, look: async () => assert.fail("never asked"), record: async () => {}, note: (line) => void notes.push(line), signal: stop.signal, wait: async () => {}, shortestLoopMs: 0 });
+    assert.deepEqual(notes, expected, String(status));
+  }
+});
+
+test("a hub that can't say whether the watch is on isn't taken for one that has it off", async () => {
+  let reply: [number, string] = [500, "{}"];
+  const server = createServer((_incoming, outgoing) => void outgoing.writeHead(reply[0], { "content-type": "application/json" }).end(reply[1]));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const desk = printWatchDesk("example-token", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  const signal = new AbortController().signal;
+  try {
+    for (reply of [[500, "{}"], [401, "{}"], [200, "not json"]] as [number, string][]) await assert.rejects(desk.on(signal), /the hub answered/, reply.join(" "));
+    for (reply of [[404, "{}"], [423, "{}"], [200, "{}"]] as [number, string][]) assert.equal(await desk.on(signal), false, reply.join(" "));
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

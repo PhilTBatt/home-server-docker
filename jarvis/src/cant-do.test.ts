@@ -63,3 +63,8 @@ test("ones he doubted are counted, never listed or sent to Claude, and an entry 
   assert.ok(question.includes("Dim the lights") && !question.includes("doubted") && question.split("\n- ").length === 2, question);
   assert.deepEqual(readCantDo(`${JSON.stringify(doubted)}\n`), [doubted], "it's read back from the file");
 });
+
+test("a file that's there but can't be read is a fault, not an empty list", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cant-do-"));
+  await assert.rejects(cantDoStore(dir).all(), /EISDIR/);
+});

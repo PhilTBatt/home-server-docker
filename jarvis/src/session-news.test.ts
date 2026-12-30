@@ -58,3 +58,29 @@ test("switched off at the hub, the hub starting again says nothing either; once 
   for await (const event of news.events) seen.push(event.kind === "sessions note" ? event.line : event.kind);
   assert.deepEqual(seen, [sessionsUnreachableNote("fetch failed")]);
 });
+
+test("a session that's gone back to work before its news was taken isn't said to be waiting, in one answer or across two", async () => {
+  const stop = new AbortController();
+  const first = { status: 200, fields: { seq: 1, changes: [] } };
+  const replies: ChangesReply[] = [
+    first,
+    { status: 200, fields: { seq: 3, changes: [change("docker", "waiting"), change("brain", "waiting")] } },
+    { status: 200, fields: { seq: 5, changes: [change("docker", "working", "waiting"), change("lab", "waiting"), change("lab", "working", "waiting")] } },
+  ];
+  const news = watchSessions({
+    ask: async () => {
+      const next = replies.shift();
+      if (next === undefined) {
+        stop.abort();
+        throw new Error("done");
+      }
+      return next;
+    },
+    signal: stop.signal,
+    pollMs: 2,
+    nudgeMs: 2,
+    wait: async () => {},
+  });
+  for await (const _ of news.events);
+  assert.deepEqual(news.take().map((one) => `${one.name} ${one.state}`), ["brain waiting"]);
+});

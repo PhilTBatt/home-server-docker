@@ -182,7 +182,7 @@ test("with nothing gathered every tool says so", async () => {
   assert.match(await tool("get_repo"), /hasn't been gathered/);
   assert.match(await tool("get_health"), /hasn't been gathered/);
   assert.match(await tool("get_switches"), /haven't been gathered/);
-  assert.match(await tool("get_errors"), /No error lines are kept from/);
+  assert.match(await tool("get_errors"), /error lines haven't been gathered yet/);
   assert.match(await tool("get_last_run", { back: 1 }), /No run that far back/);
 });
 
@@ -231,6 +231,7 @@ test("an earlier run is read by how far back it is, and no further than five", a
 test("error lines come from one container at a time, by a name that can't reach any other file", async () => {
   await writeFile(join(shown, "errors-sonarr.txt"), "error: no room\n");
   await writeFile(join(shown, "errors-api.txt"), "error: no reply\n");
+  await writeFile(join(shown, "health.txt"), "disk 40%\n");
   const listed = await tool("get_errors");
   assert.match(listed, /in the hour before 20\d\d-[^ ]+Z: api, sonarr\. Ask/);
   assert.doesNotMatch(listed, /no room/);
@@ -245,6 +246,28 @@ test("error lines come from one container at a time, by a name that can't reach 
   const past = new Date(Date.now() - 40 * 60_000);
   await utimes(join(shown, "errors-sonarr.txt"), past, past);
   assert.match(await tool("get_errors", { service: "sonarr" }), /That's 40 minutes ago/);
+});
+
+test("the list of containers with error lines, empty or not, says when it was made and warns once that's old", async () => {
+  const names = ["errors-sonarr.txt", "errors-api.txt"];
+  const file = join(shown, "health.txt");
+  const past = new Date(Date.now() - 40 * 60_000);
+  await writeFile(file, "disk 40%\n");
+  assert.doesNotMatch(await tool("get_errors"), /minutes ago/);
+  await utimes(file, past, past);
+  assert.match(await tool("get_errors"), /: api, sonarr\. That's 40 minutes ago/);
+  for (const name of names) await rm(join(shown, name));
+  assert.match(await tool("get_errors"), /^No error lines are kept from [^]* in the hour before 20\d\d-[^ ]+Z\. That's 40 minutes ago/);
+  await writeFile(file, "disk 40%\n");
+  assert.doesNotMatch(await tool("get_errors"), /minutes ago/);
+});
+
+test("a full list of failed tests says there may be more, since only so many are kept", async () => {
+  assert.doesNotMatch(await tool("get_failed_tests"), /may be more/);
+  const names = Array.from({ length: lookCaps.failures }, (_, at) => `failed-many-${at}.txt`);
+  for (const name of names) await writeFile(join(shown, name), "not ok\n");
+  assert.match(await tool("get_failed_tests"), /Only the first 20 are kept, so there may be more\. Ask/);
+  for (const name of names) await rm(join(shown, name));
 });
 
 test("the switches are read as they were written", async () => {

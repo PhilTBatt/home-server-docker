@@ -21,6 +21,7 @@ export const lockGuestNote = "guest mode came on before a yes to the lockdown, s
 export const lockTypedNote = "something was typed instead of a yes to the lockdown, so it wasn't locked";
 export const lockedSay = "Locked down. Only your phone can undo it.";
 export const alreadyLockedSay = "The hub's already locked down. Only your phone can undo it.";
+export const lockedUnsavedSay = "Locked down, but the hub couldn't save it, so a restart would undo it.";
 export const lockFailedSay = "I couldn't lock the hub down. Use the button on your phone.";
 export const undoSay = "I can't undo a lockdown. Only your phone can, with a yes.";
 export const lockdownOffNote = "lockdown is off in the hub, so set LOCKDOWN=on in api/.env and restart the hub";
@@ -116,7 +117,8 @@ export async function lockDown(ask: LockdownAsk | null, signal: AbortSignal, wat
     if (status === 404) return { say: lockFailedSay, note: lockdownOffNote };
     if (status !== 200 || fields.locked !== true) return { say: lockFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
     watch?.saw(true);
-    return { say: fields.changed === false ? alreadyLockedSay : lockedSay, ...(fields.saved === false ? { note: "the hub couldn't save it, so a restart of the API would undo it" } : {}) };
+    if (fields.saved === false) return { say: lockedUnsavedSay, note: "the hub couldn't save it, so a restart of the API would undo it" };
+    return { say: fields.changed === false ? alreadyLockedSay : lockedSay };
   } catch (error) {
     return { say: lockFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
   }

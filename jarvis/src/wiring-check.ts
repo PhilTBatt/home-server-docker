@@ -42,7 +42,7 @@ export type WiringFinding = { kind: string; part?: string; wire?: string; hole?:
 export type WiringAnswer = { sure: string; board: string; findings: WiringFinding[] };
 export type WiringNumbers = { tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 export type WiringLooked = { answer: WiringAnswer; failed: null; numbers: WiringNumbers } | { answer: null; failed: WiringFailure; numbers: WiringNumbers };
-export type WiringLook = (request: WiringRequest, signal: AbortSignal) => Promise<WiringLooked>;
+export type WiringLook = (request: WiringRequest, signal: AbortSignal, shut?: () => WiringShut | null) => Promise<WiringLooked>;
 export type WiringLine = { v: number; kind: "wiring-check"; at: string; check: string; ended: "answered" | WiringFailure; ms: number; photoBytes: number; parts: number; wires: number; findings: number; model: string; tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -192,7 +192,7 @@ export type WiringLookSettings = { apiKey: string; model?: string; prices?: Pric
 
 export function wiringLook(settings: WiringLookSettings): WiringLook {
   const model = settings.model ?? wiringModel;
-  return async (request, signal) => {
+  return async (request, signal, shut) => {
     const totals = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
     let tries = 0;
     let billed = false;
@@ -202,6 +202,7 @@ export function wiringLook(settings: WiringLookSettings): WiringLook {
     };
     const body = wiringBody(model, request);
     for (let round = 0; round < 2; round++) {
+      if (round > 0 && (shut?.() ?? null) !== null) return ended(null, "claude-failed");
       tries = round + 1;
       const limit = AbortSignal.timeout(settings.ms ?? wiringLookMs);
       let parsed: unknown;
@@ -331,7 +332,7 @@ export function watchWiring(deps: WiringWatchDeps): Promise<void> {
             continue;
           }
           const began = now();
-          const looked = await deps.look(request, deps.signal);
+          const looked = await deps.look(request, deps.signal, deps.shut);
           if (deps.signal.aborted) return;
           const line = wiringLine(clock(), request, looked, now() - began, model);
           const sent = await deps.desk.send(request.check, looked.failed === null ? { answer: looked.answer } : { failed: looked.failed }, deps.signal).catch(() => 0);

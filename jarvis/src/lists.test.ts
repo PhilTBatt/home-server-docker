@@ -18,7 +18,7 @@ const guest = { error: "The hub's in guest mode, so the lists aren't changed unt
 
 type Held = { name: string; items: { id: string; text: string; at: string }[] };
 
-async function standIn(start: Held[] = [], options: { most?: number; fail?: { status: number; body: unknown } } = {}) {
+async function standIn(start: Held[] = [], options: { most?: number; fail?: { status: number; body: unknown }; adds?: number; cut?: boolean } = {}) {
   let lists = start.map((one) => ({ name: one.name, items: [...one.items] }));
   let n = 0;
   const seen: { path: string; auth: string; body: Record<string, unknown> }[] = [];
@@ -36,6 +36,7 @@ async function standIn(start: Held[] = [], options: { most?: number; fail?: { st
       const parts = decodeURIComponent(request.url ?? "").split("/");
       const list = lists.find((one) => one.name === parts[2]);
       if (path === "GET /lists") return send(200, { most: { lists: 5, items: 50, text: 80 }, lists });
+      if (request.method === "POST" && options.adds !== undefined && seen.filter((one) => one.path.startsWith("POST")).length > options.adds) return options.cut === true ? request.socket.destroy() : send(500, { error: "broke" });
       if (request.method === "POST") {
         const text = String(JSON.parse(body).text);
         const same = list?.items.find((one) => one.text.toLowerCase() === text.toLowerCase());
@@ -294,4 +295,21 @@ test("the names that mean the shopping list by voice are the ones the hub turns 
   const routes = readFileSync(new URL("../../api/src/modules/lists/routes.ts", import.meta.url), "utf8");
   const names = JSON.parse(/export const shoppingNames = (\[[^\]]+\]);/.exec(routes)?.[1] ?? "[]") as string[];
   assert.deepEqual(["shopping", ...names].sort(), [...sameAsDefault].sort());
+});
+
+test("an add that fails part-way says what did go on, and undo takes that off", async () => {
+  const undo = { what: "added milk to the shopping list", undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Took milk off the shopping list again." } };
+  for (const [cut, why, note] of [[false, "The hub gave an error.", /^the hub said: /], [true, "The hub didn't answer.", /^couldn't reach the hub: /]] as const) {
+    const hub = await standIn([], { adds: 1, cut });
+    const reply = await listsWords({ token: "t", url: hub.url }).act({ kind: "add", list: "shopping", items: ["milk", "eggs", "bread"] }, signal);
+    assert.equal(reply.say, `Added milk, but I couldn't add the rest. ${why}`);
+    assert.deepEqual(reply.did, undo);
+    assert.match(reply.note ?? "", note);
+    assert.deepEqual(hub.held()[0]?.items.map((one) => one.text), ["milk"]);
+    await hub.close();
+    const none = await standIn([], { adds: 0, cut });
+    const nothing = await listsWords({ token: "t", url: none.url }).act({ kind: "add", list: "shopping", items: ["milk", "eggs"] }, signal);
+    assert.deepEqual([nothing.say, nothing.did], [`I couldn't add to the list. ${why}`, undefined]);
+    await none.close();
+  }
 });

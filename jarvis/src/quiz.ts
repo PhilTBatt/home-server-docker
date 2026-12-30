@@ -191,7 +191,7 @@ export function quizScoreSay(marks: readonly QuizMark[]): string {
   if (marked.length === 0) return marks.length === 0 ? "Quiz stopped before any answers." : "That's the quiz. Nothing was marked, so there's no score.";
   const right = marked.filter((mark) => mark === "right").length;
   const partly = marked.filter((mark) => mark === "partly").length;
-  return `That's the quiz: ${counted(right)} of ${counted(marked.length)} right${partly === 0 ? "" : `, ${counted(partly)} partly`}, sir.`;
+  return `That's the quiz: ${right === 0 ? "none" : counted(right)} of ${counted(marked.length)} right${partly === 0 ? "" : `, ${counted(partly)} partly`}, sir.`;
 }
 
 export function createQuiz(settings: QuizSettings): Quiz {

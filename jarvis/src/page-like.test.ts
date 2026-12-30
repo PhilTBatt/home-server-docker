@@ -123,6 +123,10 @@ test("a new page never takes the earlier page's id, so the draft it looks like i
   await ended(made);
   assert.equal(sent[0].id, otherId("led"));
   assert.equal(otherId("led"), "led-new");
+  for (const long of [`${"a".repeat(35)}-new`, `${"a".repeat(34)}-new`, `${"a".repeat(33)}-newer`]) {
+    assert.notEqual(otherId(long), long);
+    assert.match(otherId(long), /^[a-z0-9-]{1,40}$/);
+  }
   assert.match(otherId("a".repeat(40)), /^[a-z0-9-]{1,40}$/);
   assert.notEqual(otherId("a".repeat(40)), "a".repeat(40));
 });

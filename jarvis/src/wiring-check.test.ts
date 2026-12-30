@@ -298,3 +298,16 @@ test("the desk reads the switch from the hub's features, takes the envelope with
   await new Promise((resolve) => server.close(resolve));
   assert.deepEqual(seen, ["GET /system/features Bearer example-token ", "GET /circuits/photo-check/next Bearer example-token ", 'POST /circuits/photo-check/0123456789abcdef/answer Bearer example-token {"failed":"too-slow"}', "GET /circuits/photo-check/next Bearer example-token "]);
 });
+
+test("guest mode or a lockdown that starts while Claude is being asked stops the second try, so the photo isn't sent again", async () => {
+  for (const now of ["guest", "locked"] as const) {
+    let shut: "guest" | "locked" | null = null;
+    const api = await standIn([() => ((shut = now), { status: 529 }), () => assert.fail("sent again")]);
+    const stop = new AbortController();
+    const desk = fakeDesk({ next: [() => ({ status: 200, request })] }, stop);
+    await watchWiring({ desk, shut: () => shut, look: wiringLook({ apiKey: "example-key", url: api.url }), record: async () => {}, note: () => {}, signal: stop.signal, wait: async () => stop.abort(), shortestLoopMs: 0 });
+    await api.close();
+    assert.equal(api.seen.length, 1);
+    assert.deepEqual(desk.sent.map((one) => one.body), [{ failed: "claude-failed" }]);
+  }
+});

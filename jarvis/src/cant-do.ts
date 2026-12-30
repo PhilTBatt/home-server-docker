@@ -130,7 +130,12 @@ export function cantDoStore(path = cantDoFile): CantDoStore {
       await appendFile(path, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
     },
     async all() {
-      return readCantDo(await readFile(path, "utf8").catch(() => ""));
+      return readCantDo(
+        await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        }),
+      );
     },
     async clear() {
       await writeFile(path, "", { mode: 0o600 });

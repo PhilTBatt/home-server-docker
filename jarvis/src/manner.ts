@@ -20,7 +20,7 @@ export function hasSir(line: string): boolean {
 export function withoutSir(line: string): string {
   return line
     .replace(/^(\s*)sir[,.]\s*(\S)/i, (_, space: string, next: string) => `${space}${next.toUpperCase()}`)
-    .replace(/,\s*sir(?=[.?]?\s*$)/i, "")
+    .replace(/,\s*sir(?=[.?!]|\s*$)/gi, "")
     .replace(/,\s*sir,/gi, ",");
 }
 
@@ -36,7 +36,7 @@ export function heardSir(chat: object, line: string, ms: number): void {
 const sirStart = /([.?!]\s+|\n\s*)sir[,.]\s*(\S)/gi;
 const sirEnd = /,\s*sir(?=[.?!,;:)]|\s*\n)/gi;
 const sirEndLast = /,\s*sir(?=[.?!,;:)]|\s*(?:\n|$))/gi;
-const sirMaybe = /(?:,\s*(?:s(?:ir?)?)?|(?<=[.?!]\s+|\n\s*)s(?:i(?:r(?:[,.]\s*)?)?)?)$/i;
+const sirMaybe = /(?:,\s*(?:s(?:i(?:r\s*)?)?)?|(?<=[.?!]\s+|\n\s*)s(?:i(?:r(?:[,.]\s*)?)?)?)$/i;
 
 function stripped(text: string, last: boolean): string {
   return text.replace(sirStart, (_, before: string, next: string) => `${before}${next.toUpperCase()}`).replace(last ? sirEndLast : sirEnd, "");

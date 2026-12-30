@@ -326,6 +326,7 @@ export function watchPhone(deps: PhoneWatchDeps): PhoneNews {
       try {
         const reply = await deps.desk.next(deps.signal);
         if (reply.status === 200 && reply.request !== null) {
+          off = false;
           if (failing !== null) yield { kind: "phone note", line: phoneBackNote };
           failing = null;
           waiting = reply.request;
@@ -333,6 +334,7 @@ export function watchPhone(deps: PhoneWatchDeps): PhoneNews {
           continue;
         }
         if (reply.status === 204) {
+          off = false;
           if (failing !== null) yield { kind: "phone note", line: phoneBackNote };
           failing = null;
           const left = (deps.shortestLoopMs ?? shortestLoopMs) - (now() - started);

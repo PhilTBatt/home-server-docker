@@ -104,9 +104,12 @@ export function reallySaid(said: string, dictation: string): boolean {
 const deciding = /\b(?:decided|chosen|chose|picked|settled|agreed|definitely|going to|going for|going with|gonna|go with|go for|let's|i'll|i will|we'll|we will|sticking with|stick with|that's (?:it|that|settled|sorted|final)|for sure|i'm (?:getting|doing|having|buying|using|dropping|keeping|not|done)|we're (?:getting|doing|having|buying|using|dropping|keeping|not|done))\b/;
 const doubting = /\b(?:not decided|haven't|have not|never|(?:was|were) (?:going to|gonna)|hasn't been decided|not settled|undecided|can't decide|don't know|not sure|unsure|might|may|maybe|perhaps|possibly|probably|could|should|would|wonder|wondering|think(?:ing)? (?:about|of)|if i|if we|whether)\b/;
 
+const monthOfMay = /\b(?:in|by|until|till|before|after|since|from|to|on|for|with|during|of|this|next|last|early|mid|late|\d{1,2}(?:st|nd|rd|th)?) May\b|\bMay (?=(?:the )?\d)/g;
+
 export function saysDecided(said: string): boolean {
-  const words = said.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-  return deciding.test(words) && !doubting.test(words) && !/\?\s*$/.test(words);
+  const plain = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  const words = plain(said);
+  return deciding.test(words) && !doubting.test(plain(said.replace(monthOfMay, " "))) && !/\?\s*$/.test(words);
 }
 
 function items(value: unknown, dictation: string): ThinkItem[] | null {

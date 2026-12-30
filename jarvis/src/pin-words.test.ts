@@ -91,7 +91,7 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
   const hub = await standIn(() => replies.shift() ?? { status: 500, body: {} });
   try {
     assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "Keeping it up till you say back." });
-    assert.deepEqual(await pinAction("t", { kind: "for", page: "sky", minutes: 90 }, signal, hub.url), { say: "Keeping it up for 1 hours and 30 minutes." });
+    assert.deepEqual(await pinAction("t", { kind: "for", page: "sky", minutes: 90 }, signal, hub.url), { say: "Keeping it up for an hour and 30 minutes." });
     assert.deepEqual(await pinAction("t", { kind: "leave" }, signal, hub.url), { say: "I'll keep the trains up till you leave." });
     assert.match((await pinAction("t", { kind: "leave" }, signal, hub.url)).say, /no leave nudge to follow today, so I'll keep the trains up for half an hour/);
     assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: nothingOpenSay });
@@ -171,4 +171,27 @@ test("the fact about keeping pages up is there only with the hub's WALL_PINS on 
 test("next and previous page only reach the hub while its WALL_TRACKPAD is on", () => {
   const wiring = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(wiring, /\.\.\.\(his\.pageMoves === true \? \{ move: \(move: PageMove, signal: AbortSignal\) => movePage\(config\.hubToken, move, signal\) \} : \{\}\)/, "the move is only wired in with the switch on: off, the chat has nothing to call");
+});
+
+test("how long a page is kept is said with one hour and one minute as one", async () => {
+  const hub = await standIn(() => ({ status: 200, body: { pin: {} } }));
+  try {
+    for (const [minutes, words] of [[1, "a minute"], [45, "45 minutes"], [60, "an hour"], [61, "an hour and a minute"], [90, "an hour and 30 minutes"], [121, "2 hours and a minute"], [180, "3 hours"]] as const) assert.deepEqual(await pinAction("t", { kind: "for", page: null, minutes }, signal, hub.url), { say: `Keeping it up for ${words}.` });
+  } finally {
+    await hub.close();
+  }
+});
+
+test("faster and slower say it's the hub's error when it answers with one, not that no slideshow's running", async () => {
+  const hub = await standIn(() => ({ status: 500, body: { error: "it broke" } }));
+  try {
+    for (const change of ["faster", "slower"] as const) {
+      const done = await pinAction("t", { kind: "speed", change }, signal, hub.url);
+      assert.notEqual(done.say, noShowSay);
+      assert.match(done.say, /^I couldn't change the slideshow/);
+      assert.equal(done.note, "the hub said: it broke");
+    }
+  } finally {
+    await hub.close();
+  }
 });

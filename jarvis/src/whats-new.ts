@@ -70,7 +70,7 @@ export async function loadWhatsNew(options: { switches: Record<string, string>; 
   const text = await readFile(options.file ?? whatsNewFile, "utf8").catch(() => "");
   const things = readNewThings(text, options.switches);
   const seenFile = options.seenFile ?? whatsNewSeenFile;
-  const seen = new Set(readSeen(await readFile(seenFile, "utf8").then((saved) => JSON.parse(saved) as unknown, () => null)));
+  const seen = new Set(readSeen(await readFile(seenFile, "utf8").then((saved) => JSON.parse(saved) as unknown).catch(() => null)));
   const unseen = () => things.filter((thing) => !seen.has(keyOf(thing)));
   return {
     things,

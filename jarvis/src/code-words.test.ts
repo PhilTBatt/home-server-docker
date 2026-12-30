@@ -950,3 +950,27 @@ test("no guest mode means there isn't one, and no, guest mode is somebody changi
   assert.equal(requestIn("No, guest mode."), "guest mode");
   assert.equal(requestIn("No turn the lights off."), "turn the lights off");
 });
+
+test("a page list asked for while another is on its way: the newer one stays whichever lands last, and only one timer is left going", async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const newer = pages.slice(1);
+  for (const [first, second, kept] of [
+    [pages, newer, newer],
+    [pages, null, pages],
+  ] as const) {
+    for (const order of [[0, 1], [1, 0]]) {
+      const answers: Array<(pages: WallPageWords[] | null) => void> = [];
+      const set: number[] = [];
+      const timers = { set: ((_run: () => void, ms: number) => (set.push(ms), { unref() {} })) as unknown as typeof setTimeout, clear: (() => {}) as unknown as typeof clearTimeout };
+      const held = keepPageWords(() => new Promise((resolve) => answers.push(resolve)), () => {}, timers);
+      held.refresh();
+      for (const one of order) {
+        answers[one]?.(one === 0 ? [...first] : second === null ? null : [...second]);
+        await flush();
+      }
+      assert.deepEqual(held.current(), kept, `${second === null ? "a newer one that failed" : "a newer one"}, landing ${order.join(" then ")}`);
+      assert.equal(set.length, 1, "one timer");
+      held.stop();
+    }
+  }
+});

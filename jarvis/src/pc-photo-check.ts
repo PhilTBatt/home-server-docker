@@ -50,7 +50,7 @@ export type PcFinding = { kind: string; part?: string; place?: string; plug?: st
 export type PcPhotoAnswer = { sure: string; kind: PcPhotoKind; findings: PcFinding[] };
 export type PcPhotoNumbers = { tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 export type PcPhotoLooked = { answer: PcPhotoAnswer; failed: null; numbers: PcPhotoNumbers } | { answer: null; failed: PcPhotoFailure; numbers: PcPhotoNumbers };
-export type PcPhotoLook = (request: PcPhotoRequest, signal: AbortSignal) => Promise<PcPhotoLooked>;
+export type PcPhotoLook = (request: PcPhotoRequest, signal: AbortSignal, shut?: () => PcPhotoShut | null) => Promise<PcPhotoLooked>;
 export type PcPhotoLine = { v: number; kind: "pc-photo-check"; at: string; check: string; photoKind: PcPhotoKind; ended: "answered" | PcPhotoFailure; ms: number; photoBytes: number; parts: number; plugs: number; findings: number; model: string; tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -199,7 +199,7 @@ export type PcPhotoLookSettings = { apiKey: string; model?: string; prices?: Pri
 
 export function pcPhotoLook(settings: PcPhotoLookSettings): PcPhotoLook {
   const model = settings.model ?? pcPhotoModel;
-  return async (request, signal) => {
+  return async (request, signal, shut) => {
     const totals = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
     let tries = 0;
     let billed = false;
@@ -209,6 +209,7 @@ export function pcPhotoLook(settings: PcPhotoLookSettings): PcPhotoLook {
     };
     const body = pcPhotoBody(model, request);
     for (let round = 0; round < 2; round++) {
+      if (round > 0 && (shut?.() ?? null) !== null) return ended(null, "claude-failed");
       tries = round + 1;
       const limit = AbortSignal.timeout(settings.ms ?? wiringLookMs);
       let parsed: unknown;
@@ -338,7 +339,7 @@ export function watchPcPhotos(deps: PcPhotoWatchDeps): Promise<void> {
             continue;
           }
           const began = now();
-          const looked = await deps.look(request, deps.signal);
+          const looked = await deps.look(request, deps.signal, deps.shut);
           if (deps.signal.aborted) return;
           const line = pcPhotoLine(clock(), request, looked, now() - began, model);
           const sent = await deps.desk.send(request.check, looked.failed === null ? { answer: looked.answer } : { failed: looked.failed }, deps.signal).catch(() => 0);

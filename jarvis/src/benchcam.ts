@@ -466,7 +466,7 @@ export function createBench(deps: BenchDeps): Bench {
 
   async function asking(ask: BenchAsk, said: string | null, waits: boolean, signal: AbortSignal): Promise<BenchSaid | null> {
     if (looking && ask !== "point") return { say: benchStillSay };
-    looking = ask !== "point";
+    if (ask !== "point") looking = true;
     const was = whose;
     const answer = deps.hub.ask(ask, said, signal).then(
       (reply): BenchSaid | null => {
@@ -480,7 +480,9 @@ export function createBench(deps: BenchDeps): Bench {
       },
       (error: unknown): BenchSaid => (error instanceof Error && error.name === "TimeoutError" ? { say: benchLateSay } : { say: failed(benchFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` }),
     );
-    void answer.finally(() => (looking = false));
+    void answer.finally(() => {
+      if (ask !== "point") looking = false;
+    });
     if (waits || ask === "point") return answer;
     const gone = new AbortController();
     const quick = await Promise.race([answer.then((reply) => ({ reply })), wait(deps.lookingAfterMs ?? benchLookingAfterMs, AbortSignal.any([signal, gone.signal])).then(() => null)]);

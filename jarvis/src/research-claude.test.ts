@@ -69,6 +69,13 @@ test("the reader keeps the last plain so-far line, and counts as opened only pag
   assert.equal(noteIn(`${notePrefix} ${"x".repeat(401)}`), null);
 });
 
+test("a page the guard refused once and then let through is one he opened, and is counted once", () => {
+  const reader = researchReader(() => "2026-12-16");
+  const url = "https://panelbench.example/q50";
+  for (const line of [init(), fetching("f1", url), fetched("f1", true), fetching("f2", url), fetched("f2"), fetching("f3", url), fetched("f3"), fetching("g1", "https://lumora.example/q50"), fetched("g1"), fetching("g2", "https://lumora.example/q50"), fetched("g2"), result("{}", { permission_denials: [{ tool_use_id: "f1" }, { tool_use_id: "g1" }] })]) reader.line(JSON.stringify(line));
+  assert.deepEqual(reader.finish(0).opened, [{ url, read: "2026-12-16" }, { url: "https://lumora.example/q50", read: "2026-12-16" }]);
+});
+
 test("a fetch that only reports a redirect to somewhere else isn't an opened page, as text or as parts", () => {
   const reader = researchReader(() => "2026-12-16");
   const said = (id: string, content: unknown) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } });

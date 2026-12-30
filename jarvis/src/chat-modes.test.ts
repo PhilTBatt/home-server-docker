@@ -21,7 +21,7 @@ import { closedMessage, type AgentSession, type AnswerListener } from "./agent.j
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { BuildWord } from "./build-list.js";
 import type { FavouriteWord } from "./favourite-words.js";
-import { earsUntoldSay, nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
+import { cantDoReadFailedSay, cantDoUnreadNote, earsUntoldSay, nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { createSnoozes } from "./snooze.js";
 import { createSaidWords } from "./said-words.js";
@@ -3414,5 +3414,29 @@ test("the printer's questions and its light are his own code's, pause and stop g
   await chat.say("Turn the printer light on.");
   assert.equal(chat.phone.filter((one) => /^printer /.test(one)).length, 5);
   assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
+});
+
+test("an undo of a mode the hub won't change back says that once, never that there was nothing to undo, and the change can still be undone", { timeout: 5_000 }, async () => {
+  const fail: Partial<Record<Mode, string>> = { normal: "the hub said: no" };
+  const chat = modeChat({ modes: true, fail, extra: { journal: true } });
+  await chat.say("Coding mode.");
+  const before = chat.spoken.length;
+  await chat.say("Undo that.");
+  assert.deepEqual(chat.spoken.slice(before), [modeFailedSay]);
+  delete fail.normal;
+  await chat.say("Undo that.");
+  assert.equal(chat.spoken.at(-1), "Back to normal mode.");
+  await chat.end();
+});
+
+test("a can't-do list that can't be read is said to be that, never empty, and asking how he could improve goes to Claude as it was asked", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, extra: { cantDo: { add: async () => {}, all: async () => Promise.reject(new Error("no access")), clear: async () => {} } } });
+  await chat.say("What couldn't you do this week?");
+  assert.equal(chat.spoken.at(-1), cantDoReadFailedSay);
+  assert.ok(chat.output().includes(`  (${cantDoUnreadNote("no access")})\n`), chat.output());
+  await chat.say("How could you improve?");
+  assert.deepEqual(chat.asked, ["normal: How could you improve?"]);
+  assert.equal(chat.output().split(cantDoUnreadNote("no access")).length, 3);
   await chat.end();
 });

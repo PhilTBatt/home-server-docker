@@ -22,7 +22,7 @@ export type PrintWatchRequest = { look: string; photo: string; layer: number; la
 export type PrintWatchAnswer = { verdict: PrintVerdict; kind?: PrintFailKind; sure: number };
 export type PrintWatchNumbers = { tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 export type PrintWatchLooked = { answer: PrintWatchAnswer; failed: null; numbers: PrintWatchNumbers } | { answer: null; failed: PrintWatchFailure; numbers: PrintWatchNumbers };
-export type PrintWatchLook = (request: PrintWatchRequest, signal: AbortSignal) => Promise<PrintWatchLooked>;
+export type PrintWatchLook = (request: PrintWatchRequest, signal: AbortSignal, shut?: () => PrintWatchShut | null) => Promise<PrintWatchLooked>;
 export type PrintWatchLine = { v: number; kind: "print-watch"; at: string; look: string; ended: "answered" | PrintWatchFailure; verdict: PrintVerdict | null; sure: number | null; ms: number; photoBytes: number; model: string; tries: number; inputTokens: number | null; outputTokens: number | null; costEstimateUsd: number | null };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -85,7 +85,7 @@ export type PrintWatchLookSettings = { apiKey: string; model?: string; prices?: 
 
 export function printWatchLook(settings: PrintWatchLookSettings): PrintWatchLook {
   const model = settings.model ?? printWatchModel;
-  return async (request, signal) => {
+  return async (request, signal, shut) => {
     const totals = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
     let tries = 0;
     let billed = false;
@@ -95,6 +95,7 @@ export function printWatchLook(settings: PrintWatchLookSettings): PrintWatchLook
     };
     const body = printWatchBody(model, request);
     for (let round = 0; round < 2; round++) {
+      if (round > 0 && (shut?.() ?? null) !== null) return ended(null, "claude-failed");
       tries = round + 1;
       const limit = AbortSignal.timeout(settings.ms ?? wiringLookMs);
       let parsed: unknown;
@@ -137,7 +138,9 @@ export function printWatchDesk(token: string, url = hubApiUrl): PrintWatchDesk {
     async on(signal) {
       const response = await fetch(`${url}/system/features`, { headers: auth, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(wiringSendMs)]) });
       const parsed: unknown = await response.json().catch(() => null);
-      return response.status === 200 && isObject(parsed) && parsed.printWatch === true;
+      if (response.status === 404 || response.status === 423) return false;
+      if (response.status !== 200 || !isObject(parsed)) throw new Error(`the hub answered ${response.status}`);
+      return parsed.printWatch === true;
     },
     async next(signal) {
       const response = await fetch(`${url}/printer/watch/next`, { headers: auth, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(wiringNextMs)]) });
@@ -206,6 +209,7 @@ export function watchPrintLooks(deps: PrintWatchDeps): Promise<void> {
           continue;
         }
         if (reply.status !== 200 && reply.status !== 204) {
+          if (reply.status !== 404 && reply.status !== 423) once(`Print watch: the hub answered ${reply.status}, so trying again shortly`);
           on = false;
           await rest(deps.retryMs ?? wiringRetryMs);
           continue;
@@ -224,7 +228,7 @@ export function watchPrintLooks(deps: PrintWatchDeps): Promise<void> {
             continue;
           }
           const began = now();
-          const looked = await deps.look(request, deps.signal);
+          const looked = await deps.look(request, deps.signal, deps.shut);
           if (deps.signal.aborted) return;
           const line = printWatchLine(clock(), request, looked, now() - began, model);
           const sent = await deps.desk.send(request.look, looked.failed === null ? looked.answer : { failed: looked.failed }, deps.signal).catch(() => 0);
