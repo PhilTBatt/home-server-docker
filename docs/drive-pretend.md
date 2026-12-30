@@ -16,6 +16,7 @@ Only one runs at a time. Starting a second takes over, and the first says so and
 - **It wanders.** Its wheels aren't quite even and they slip a little, so where it thinks it is drifts away from where it really is. Once round the room, about 7 metres, puts it 10 to 25 cm out. The map on the drive screen is drawn from what it thinks, so the map drifts too, as the real one will.
 - **Its sensor is a cone, not a line.** It hears a chair leg that's off to one side as if it were ahead. The blanket and the cushion give nothing back, so it will drive into those. A wall at a slant can sound further away than it is, or not be heard at all.
 - **It slows from 40 cm and stops 15 cm short** of anything it hears ahead, going forwards only. You can always back out or turn.
+- **Its battery dips** from 5.6 volts for a moment as each wheel starts, and it says what each motor's being sent, so the wiring picture and the wire check can be tried on it. How far it dips is made up.
 - **Nudge** and **Turn it round** in the drive menu (`trim` and `flip` in the contract) change how its wheels turn. A real motor with too much trim creeps when it should be still, and this one never does. The two robots share those settings, so a wheel turned round to suit the real robot makes this one drive oddly.
 
 ## Make something go wrong

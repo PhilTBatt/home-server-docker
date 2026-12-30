@@ -16,7 +16,7 @@ export function lookOf(more = {}) {
     setup: { wheels: "two", top: 60, trim: [0, 0, 0], flip: [false, false, false] },
     menu: false, view: "robot",
     cameras: [{ id: "robot", name: "Robot", kind: "phone", live: true, ageMs: 70 }, { id: "room", name: "Room", kind: "phone", live: true, ageMs: 70 }],
-    wheels: [0, 0], at: { x: 0, y: 0, turn: 0 }, battery: null, echoes: [],
+    wheels: [0, 0], at: { x: 0, y: 0, turn: 0 }, battery: null, echoes: [], live: null, wiring: false,
     ...more,
   };
 }

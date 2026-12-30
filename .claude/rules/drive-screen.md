@@ -6,6 +6,7 @@ paths:
   - "hub/drive-view*.js"
   - "hub/drive-map*.js"
   - "hub/drive-menu*.js"
+  - "hub/drive-check*.js"
   - "hub/drive-race*.js"
   - "hub/drive-rig.js"
   - "hub/drive.test.js"
@@ -14,6 +15,8 @@ paths:
   - "hub/wall-look-fixtures/drive.js"
   - "api/src/modules/look/pages/drive*.ts"
   - "docs/drive-screen.md"
+  - "hub/drive-wiring*.js"
+  - "hub/src/drive-wiring*"
 ---
 
 # The drive screen
@@ -40,3 +43,16 @@ paths:
 - The wall can't pick from the menu: its token may only look. It says where the menu is instead. Giving it more needs a decision record.
 - Sizes come from `--drv-u` (one pixel of a 1280 by 720 screen), set on the view from its own box, so the page and the wall's scaled stage match. Nothing sits within 5% of an edge, and on the wall nothing to read is under 28 px at 1920 wide.
 - **The race** on a screen is `drive-race.js` (pure) drawn by `drive-map.js` and `createView`, so the wall has it too. The page counts the lap itself between answers, but a finished time is always the hub's. The line and ring sizes are the hub's own (`race.ts`), and `hub/drive-race.test.js` holds the two together. `drv-ghost` is the ghost's own colour: in the robot's white it couldn't be told apart.
+- **Check the wires** (`checkWires`) and **Hold to spin it** (`spin`) both turn wheels through `whileHeld` and nothing else: it shuts the menu, lets go first, and has every guard. A new held thing goes through it too. The order to the robot is the same as ever.
+- `hub/drive-check.js` is pure: which looks count and what they mean. A look counts for a wheel only when the robot's own report says that wheel alone was turning (`turnsAlone`), never by the clock, and one report seen in two looks counts once (`isNewReport`). Between wheels it waits for a report with everything still, since `battery` is the lowest since the report before.
+- Its numbers are all in `thresholds`, guesses never tried on a real robot. Words from it say "looks like" and show the volts. Too few reports, a gap in them, no battery wire or a pretend robot give no opinion.
+- `whileHeld` starts nothing while Jarvis has the robot (shutting the menu would end his go), and no wheel until the hub has answered one message, since only an answer says how near things are. While it's sending `go: false` with the menu shut anybody could drive: an answer of `stopped: null` means somebody is, and `notice` keeps what any look said about another driver, Jarvis or the menu being opened, so a short one between two answers still ends it. A look from before the menu shut doesn't count.
+- Letting go is kept too: `held` compares `lets` (a finger or Enter) or `ownLets` (this page's own controller, read every frame) with what it was at the press, so a second press during a slow answer can't carry a run on.
+- No dip never blames a wire by itself. It counts only when a still report came straight before the first turning one (`justBeforeMs`), so each wheel's list starts with the last still report, and it says more only when another wheel clearly dipped. Nothing sees a wheel turn: say "told to turn". No steady signal, or no still report first, means no word on power. `atRest` leaves out the first still report after anything else, which may hold the end of a turn.
+- The check's words are drawn in `.drv-told`, apart from the rows, so the button under his finger isn't drawn again while he holds it. **Show the wiring** picked by a gadget counts from before the press (`restWiring`), like `restSetup`.
+- **The wiring** (`look.wiring`, `look.live`) is three files: `hub/drive-wiring-now.js` (pure: what each wire, motor and the pack may claim, and every word), `hub/src/drive-wiring-circuit.ts` (the circuit as the studio's own data, and the way each wire is drawn) and `hub/src/drive-wiring.tsx` (the drawing, built to `hub/dist/drive-wiring.js`, which exports `drawWiring` and `forgetWiring`). The circuit isn't a starter or a guide. `BoardLayer` and `PartShape` are the studio's.
+- Solid is measured, dotted is only what the Pico says, grey isn't known. Only a signal wire whose pin was felt moves; never a power wire, and never a word about amps. The studio's servo prints an angle and its battery a voltage, so the CSS hides their words: nothing here measured them.
+- `felt` is the Pico's own pin, so an orange wire is two lines: `srv1.sig` (the Pico's end, solid when felt) and `srv1.sig.rest` (dotted at most). One reading of the pack is only the pack's leads and the sense wire: a motor's red and brown are `beyond`, dim and never solid. With `battery` null the resistors, the sense wire and its ground (`senseOnly`) aren't drawn, since they aren't fitted.
+- `createView` loads the built file with `import()` when `look.wiring` is first true, draws only when `wiringOf`'s answer changes, and forgets it wherever the pictures are dropped. A file that's missing or throws says `notBuiltWords`, and is tried again the next time the wiring's turned on. A lost hub is drawn as a robot that can't be heard, so old wires never stay lit.
+- Under the page's menu (`drv-menu-up`) it isn't drawn again until the menu shuts. With Jarvis's card up `wiresPlace` puts it under the picture (`drv-wired-under`) on a big screen with no sticks, and takes it away on a phone. Upright, the card he leaves behind is over the picture, so the wiring's back at once.
+- While it's up (`drv-wired`), `areaOf` gives the picture 60% of a wide screen, or its whole 4 by 3 at the top of an upright one, and the panel has the rest: it's never over the picture, takes no touches, is first in `drv-over` so every button is above it, and stops short of the sticks' rings (`--drv-ring`, `drawThumbs`' own size). `--drv-facts` is how tall the buttons' row is, measured in `laid`. Change the sticks' size and `--drv-ring` goes with it.

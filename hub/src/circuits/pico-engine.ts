@@ -28,7 +28,7 @@ export type Pico = {
   pause(paused: boolean): void;
   send(text: string): boolean;
   setInput(gpio: number, level: 0 | 1 | null): void;
-  setAdc(channel: number, volts: number): void;
+  setAdc(channel: number, volts: number, ohms?: number): void;
   setImu(imu: ImuSetting | readonly ImuSetting[] | null): void;
   setMotion(motion: Motion, id?: string): void;
   setStrips(gpios: readonly number[]): void;
@@ -72,6 +72,8 @@ const fifoWrite = 0x54;
 const fifoRead = 0x58;
 const powerBase = 0x40010;
 const transmitEmpty = 1 << 4;
+const firstAdcGpio = 26;
+const pullOhms = 60000;
 const roomTemperatureCounts = Math.round(((0.706 - (25 - 27) * 0.001721) / adcFullVolts) * 4095);
 const forceOff = 0x04;
 const secondCoreBit = 1 << 16;
@@ -463,6 +465,7 @@ export function createPico(options: PicoOptions): Pico {
   const sent: string[] = new Array<string>(gpioCount).fill("");
   let windowStart = 0;
   const adcVolts = new Float64Array(adcChannels);
+  const adcOhms = new Float64Array(adcChannels);
   const kitPins: Readonly<Record<number, KitPin>> = { [GPIOPinState.High]: "high", [GPIOPinState.Low]: "low", [GPIOPinState.InputPullUp]: "up", [GPIOPinState.InputPullDown]: "down" };
   const kit = createKit({
     nanos: () => nanos(),
@@ -897,6 +900,7 @@ export function createPico(options: PicoOptions): Pico {
     if (pin === undefined) return;
     pin.addListener((value) => {
       refresh(gpio);
+      if (gpio >= firstAdcGpio && gpio < firstAdcGpio + adcChannels) applyAdc();
       kit.edge(gpio);
       for (const bus of buses) {
         if (gpio === bus.sda) bus.wire.sda(value !== GPIOPinState.Low);
@@ -986,7 +990,12 @@ export function createPico(options: PicoOptions): Pico {
   function applyAdc(): void {
     if (mcu === null) return;
     for (let channel = 0; channel < adcChannels; channel += 1) {
-      const share = Math.max(0, Math.min(1, (adcVolts[channel] ?? 0) / adcFullVolts));
+      const pin = mcu.gpio[firstAdcGpio + channel];
+      const ohms = adcOhms[channel] ?? 0;
+      const pull = pin?.value === GPIOPinState.InputPullUp ? adcFullVolts : pin?.value === GPIOPinState.InputPullDown ? 0 : null;
+      const volts = adcVolts[channel] ?? 0;
+      const seen = pull === null || ohms === 0 ? volts : ohms === Infinity ? pull : volts + ((pull - volts) * ohms) / (ohms + pullOhms);
+      const share = Math.max(0, Math.min(1, seen / adcFullVolts));
       mcu.adc.channelValues[channel] = Math.round(share * 4095);
     }
     mcu.adc.channelValues[4] = roomTemperatureCounts;
@@ -1303,9 +1312,10 @@ export function createPico(options: PicoOptions): Pico {
       external[gpio] = value;
       refresh(gpio);
     },
-    setAdc(channel, volts) {
-      if (!Number.isInteger(channel) || channel < 0 || channel >= adcChannels || !Number.isFinite(volts)) return;
+    setAdc(channel, volts, ohms = 0) {
+      if (!Number.isInteger(channel) || channel < 0 || channel >= adcChannels || !Number.isFinite(volts) || !(ohms >= 0)) return;
       adcVolts[channel] = volts;
+      adcOhms[channel] = ohms;
       applyAdc();
     },
     setImu(next) {

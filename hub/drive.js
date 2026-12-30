@@ -1,6 +1,7 @@
 // @ts-check
+import { atRest, findingsOf, isNewReport, isStill, thresholds, turnsAlone } from "./drive-check.js";
 import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMostMs } from "./drive-menu.js";
-import { bootWord, sticksOf, times } from "./drive-shared.js";
+import { bootWord, sticksOf, times, wheelNames } from "./drive-shared.js";
 import { drawGuide, handPath, heardLately, isHandNow, setNames, usedLately } from "./nunchuk-guide.js";
 import { againWords, createView, delayWords, nextEye, saysFor, slowFromMs, troubleOf, troubleWords } from "./drive-view.js";
 import { createWander, pickHeld } from "./drive-wander.js";
@@ -11,6 +12,10 @@ import { createWander, pickHeld } from "./drive-wander.js";
 /** @typedef {import("./drive-sticks.js").HandSticks} HandSticks */
 /** @typedef {import("./nunchuk-guide.js").HandNow} HandNow */
 /** @typedef {import("./drive-view.js").Trouble} Trouble */
+/** @typedef {import("./drive-check.js").Findings} Findings */
+/** @typedef {import("./drive-check.js").Seen} Seen */
+/** @typedef {{ drive: number, slide: number, spin: number }} Push */
+/** @typedef {{ yours?: boolean, near?: number | null, stopped?: import("./drive-shared.js").Stopped | null }} Answer */
 /** @typedef {typeof import("./drive-sticks.js")} SticksFile */
 /** @typedef {ReturnType<SticksFile["createSticks"]>} Controllers */
 /** @typedef {typeof import("./drive-pretend.js")} PretendFile */
@@ -35,6 +40,11 @@ const aheadDegrees = 20;
 const aheadOldMs = 1000;
 const tapEndMs = 350;
 const himStopMs = 1000;
+const nothingTold = Object.freeze({ head: "", parts: [] });
+const jarvisId = "jarvis";
+const firstTries = 3;
+const otherSays = "Somebody else is driving";
+const jarvisSays = "Jarvis is driving. Stop him first";
 const closeSays = "Something's close in front, so it can't be tried here. Give it half a metre of room";
 
 /** @param {string} id @returns {any} */
@@ -95,12 +105,21 @@ let place = "main";
 let menuUp = false;
 let spinning = false;
 let pressing = false;
+let lets = 0;
+let ownLets = 0;
+/** @type {{ shut: boolean, menu: boolean, other: boolean } | null} */
+let run = null;
 let busy = false;
 let aloneSince = Infinity;
 /** @type {Setup | null} */
 let wantedSetup = null;
 /** @type {Setup | null} */
 let restSetup = null;
+let restWiring = false;
+/** @type {Findings} */
+let told = nothingTold;
+/** @type {((seen: Seen) => void) | null} */
+let watching = null;
 /** @type {Set<string>} */
 const mine = new Set();
 /** @type {any} */
@@ -319,14 +338,30 @@ function settle() {
   driving = false;
   menuUp = false;
   place = "main";
+  told = nothingTold;
   menu.hide();
   endPretend();
   aloneSince = Infinity;
 }
 
 /** @param {Look} look */
+const otherDriver = ({ driver }) => (driver === null || mine.has(driver.id) ? null : driver);
+
+/** @param {{ shut: boolean, menu: boolean, other: boolean }} now @param {Look} look */
+function notice(now, look) {
+  if (look.menu) now.menu ||= now.shut;
+  else {
+    const other = otherDriver(look);
+    now.shut = true;
+    now.other ||= other?.id === jarvisId || (other?.go === true && look.stopped === null);
+  }
+}
+
+/** @param {Look} look */
 function onLook(look) {
   wander.look(look);
+  if (run !== null) notice(run, look);
+  watching?.({ at: performance.now(), look });
   if (look.on) guests = false;
   else {
     settle();
@@ -340,10 +375,14 @@ function onLook(look) {
   if (look.want !== "pretend") endPretend();
   const alone = look.want === "pretend" && look.stopped === "no-robot" && pretend === null && !pretendComing;
   aloneSince = alone ? Math.min(aloneSince, performance.now()) : Infinity;
-  if (look.driver?.go !== true) restSetup = look.setup;
+  if (look.driver?.go !== true) {
+    restSetup = look.setup;
+    restWiring = wiringOn(look);
+  }
   if (look.menu !== menuUp && !spinning) {
     menuUp = look.menu;
     place = "main";
+    told = nothingTold;
     pusher.reset();
     if (menuUp) requestAnimationFrame(steer);
     void askHand();
@@ -371,7 +410,7 @@ function show() {
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
-  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting(), view.race(), nunchukHere()));
+  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting(), view.race(), nunchukHere(), told));
 }
 
 /** @param {Look} look */
@@ -389,6 +428,8 @@ function showHand(look) {
   drawGuide(part("drv-hand-does"), handNow?.does ?? []);
 }
 
+/** @param {Look} look @returns {boolean} */
+const wiringOn = (look) => /** @type {Look & { wiring?: boolean }} */ (look).wiring === true;
 const nunchukHere = () => (plugged() || handNow?.heardMs !== null ? handNow : null);
 
 /** @param {Look} look @returns {string} */
@@ -490,45 +531,133 @@ async function goTo(file, shut) {
   window.location.assign(file);
 }
 
-/** @param {number} wheel @param {() => boolean} held */
-async function spin(wheel, held) {
+/**
+ * @param {() => boolean} held
+ * @param {Push} first
+ * @param {(send: (push: Push | null, next?: Push) => Promise<boolean>) => Promise<void>} work
+ */
+async function whileHeld(held, first, work) {
   const look = view.look();
   if (look === null || spinning) return;
   if (look.robot?.there !== true) return say("Can't hear the robot");
+  if (view.himself.on() || look.driver?.id === jarvisId) return say(jarvisSays);
   spinning = true;
+  const now = { shut: false, menu: false, other: false };
+  run = now;
   const boot = bootWord();
-  const push = spinOf(look.setup.wheels, wheel, look.setup.top);
   let n = 0;
-  const one = (/** @type {boolean} */ go) => send(sticksOf({ boot, n: n++, kind: "touch", go, ...(go ? push : { drive: 0 }) }));
-  const still = () => held() && !document.hidden && isOn() && trouble === null;
-  const close = (/** @type {{ near?: number | null } | null} */ answer) => {
+  const one = (/** @type {Push | null} */ push) => send(sticksOf({ boot, n: n++, kind: "touch", go: push !== null, ...(push ?? { drive: 0 }) }));
+  const still = () => held() && !now.menu && !document.hidden && isOn() && trouble === null && view.look()?.robot?.there === true;
+  const close = (/** @type {Answer | null} */ answer, /** @type {Push} */ push) => {
     const is = push.drive > 0 && typeof answer?.near === "number" && answer.near < clearMm;
     if (is) say(closeSays);
     return is;
   };
+  const others = (/** @type {Answer | null} */ answer, /** @type {Push | null} */ push, /** @type {number} */ forMs) => {
+    const going = answer?.stopped === null && (push === null || answer.yours === false);
+    const kept = forMs > takeOverMs && (push === null ? otherDriver(/** @type {Look} */ (view.look()))?.go === true : answer?.yours === false);
+    const is = now.other || view.himself.on() || going || kept;
+    if (is) say(otherSays);
+    return is;
+  };
+  const firstAnswer = async () => {
+    for (let turn = 0; turn < firstTries && still(); turn++) {
+      const answer = /** @type {Answer | null} */ (await one(null));
+      if (answer !== null) return answer;
+      await nap(times.sticksEveryMs);
+    }
+    if (still()) say(troubleWords.lost[0]);
+    return null;
+  };
   try {
     if (!(await tell("/menu", { open: false })) || !still()) return;
-    if (close(await one(false))) return;
+    const heard = await firstAnswer();
+    if (heard === null || !still() || others(heard, null, 0) || close(heard, first)) return;
     const began = performance.now();
-    while (still() && performance.now() - began < testMostMs) {
+    await work(async (push, next = first) => {
+      if (!still() || others(null, push, 0)) return false;
       const sentAt = performance.now();
-      const answer = /** @type {{ yours?: boolean, near?: number | null } | null} */ (await one(true));
-      if (close(answer)) break;
-      if (answer?.yours === false && performance.now() - began > takeOverMs) {
-        say("Somebody else is driving");
-        break;
-      }
+      const answer = /** @type {Answer | null} */ (await one(push));
+      if (!still() || others(answer, push, performance.now() - began) || close(answer, push ?? next)) return false;
       await nap(Math.max(0, times.sticksEveryMs - (performance.now() - sentAt)));
-    }
-    await one(false);
+      return still();
+    });
+    await one(null);
   } finally {
+    run = null;
     if (isOn()) await tell("/menu", { open: true });
     spinning = false;
     pusher.reset();
-    const now = view.look();
-    if (now?.on === true) onLook(now);
+    const after = view.look();
+    if (after?.on === true) onLook(after);
     else show();
   }
+}
+
+/** @param {number} wheel @param {() => boolean} held */
+async function spin(wheel, held) {
+  const look = view.look();
+  if (look === null) return;
+  const push = spinOf(look.setup.wheels, wheel, look.setup.top);
+  await whileHeld(held, push, async (send) => {
+    const began = performance.now();
+    while (performance.now() - began < testMostMs && (await send(push)));
+  });
+}
+
+/** @param {() => boolean} held */
+async function checkWires(held) {
+  const look = view.look();
+  if (look === null) return;
+  const kind = look.setup.wheels;
+  const names = wheelNames[kind];
+  /** @type {{ names: readonly string[], rest: Seen[], wheels: Seen[][], done: boolean, pretend: boolean }} */
+  const check = { names, rest: [], wheels: [], done: false, pretend: look.want === "pretend" };
+  const pushOf = (/** @type {number} */ wheel) => spinOf(kind, wheel, view.look()?.setup.top ?? 100);
+  let began = false;
+  const telling = (/** @type {string} */ words) => {
+    began = true;
+    told = { head: words, parts: [] };
+    show();
+  };
+  await whileHeld(held, pushOf(0), async (send) => {
+    /** @type {Seen | null} */
+    let last = null;
+    /** @param {Seen[]} into @param {() => Push | null} push @param {Push} next @param {(ms: number) => boolean} enough @param {number} mostMs */
+    const watch = async (into, push, next, enough, mostMs) => {
+      watching = (seen) => {
+        if (isNewReport(last, seen)) into.push(seen);
+        last = seen;
+      };
+      const from = performance.now();
+      try {
+        while (view.look()?.setup.wheels === kind && (await send(push(), next))) {
+          const ms = performance.now() - from;
+          if (enough(ms) || ms >= mostMs) return true;
+        }
+        return false;
+      } finally {
+        watching = null;
+      }
+    };
+    telling("Keep holding. Watching it with everything still");
+    const { reportsLeast, restMs, turnMs, longestMs, settleMs } = thresholds;
+    if (!(await watch(check.rest, () => null, pushOf(0), (ms) => ms >= restMs && atRest(check.rest).length >= reportsLeast, longestMs))) return;
+    for (let wheel = 0; wheel < names.length; wheel++) {
+      /** @type {Seen[]} */
+      const settled = [];
+      if (wheel > 0 && !(await watch(settled, () => null, pushOf(wheel), () => settled.some((one) => isStill(one.look)), settleMs))) return;
+      telling(`Keep holding. Turning the ${names[wheel]} wheel`);
+      /** @type {Seen[]} */
+      const seen = (wheel === 0 ? check.rest : settled).slice(-1);
+      check.wheels.push(seen);
+      if (!(await watch(seen, () => pushOf(wheel), pushOf(wheel), (ms) => ms >= turnMs && seen.filter((one) => turnsAlone(one.look, wheel)).length >= reportsLeast, longestMs))) return;
+    }
+    check.done = true;
+  });
+  if (!began || !isOn() || !menuUp) return;
+  told = findingsOf(check);
+  show();
 }
 
 /** @param {string} key @param {"here" | "own" | "far"} [by] */
@@ -537,13 +666,18 @@ async function pick(key, by = "here") {
   if (look === null || !look.on || spinning) return;
   const [what, which] = key.split(":");
   const waits = what === "wander" && by !== "here" ? pickHeld(() => ({ own: sticks?.now() ?? null, driver: mine.has(view.look()?.driver?.id ?? "") ? null : (view.look()?.driver ?? null) })) : undefined;
-  if (what === "main" || what === "wheels" || what === "wheel" || key === "race" || key === "nunchuk") {
-    const from = place;
+  const [from, fromOwn] = [lets, ownLets];
+  if (what === "check" && by !== "far") {
+    told = nothingTold;
+    show();
+  }
+  if (what === "main" || what === "wheels" || what === "wheel" || key === "wires" || key === "race" || key === "nunchuk") {
+    const was = place;
     place = key;
-    menu.show(menuOf(look, place, tilting(), view.race(), nunchukHere()), key === "race" ? firstRace() : key === "nunchuk" ? `steer:${handNow?.steer ?? "tilt"}` : what === "main" ? (from === "race" || from === "nunchuk" ? from : "wheels") : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
+    menu.show(menuOf(look, place, tilting(), view.race(), nunchukHere(), told), key === "race" ? firstRace() : key === "wires" ? "check" : key === "nunchuk" ? `steer:${handNow?.steer ?? "tilt"}` : what === "main" ? (was === "race" || was === "nunchuk" || was === "wires" ? was : "wheels") : what === "wheel" ? `spin:${which}` : was.startsWith("wheel:") ? was : look.setup.wheels);
     return;
   }
-  if (by === "own" && ["drive", "spin", "pretend", "real", "camera", "race", "wander"].includes(what)) {
+  if (by === "own" && ["drive", "spin", "check", "pretend", "real", "camera", "race", "wander"].includes(what)) {
     if (!(await hubKnows())) return say(troubleWords.lost[0]);
     if (!isOn() || spinning) return;
   }
@@ -570,9 +704,11 @@ async function pick(key, by = "here") {
     if (by === "far") return say("Tap that one on the screen itself");
     return steerByTilt();
   }
-  if (what === "spin") {
+  if (what === "wiring") return void (await tell("/wiring", { on: !(by === "far" ? restWiring : wiringOn(look)) }));
+  if (what === "spin" || what === "check") {
     if (by === "far") return say("Hold that one on a phone or laptop");
-    return spin(Number(which), by === "own" ? () => sticks?.now()?.go === true : () => pressing);
+    const held = by === "own" ? () => ownLets === fromOwn && sticks?.now()?.go === true : () => lets === from && pressing;
+    return what === "check" ? checkWires(held) : spin(Number(which), held);
   }
   if (what === "pretend" || what === "real") {
     await start(what);
@@ -611,6 +747,7 @@ function press(key) {
 
 function letGo() {
   pressing = false;
+  lets += 1;
 }
 
 const menu = createMenu({ box: menuBox, pick: (key) => void pick(key), hold: press });
@@ -626,6 +763,7 @@ function menuPush() {
 function steer() {
   if (!menuUp) return;
   requestAnimationFrame(steer);
+  if (sticks?.now()?.go !== true) ownLets += 1;
   if (spinning || document.hidden) return;
   const { pushed, far } = menuPush();
   const { move, pick: picked } = pusher.read(pushed, performance.now());
@@ -686,7 +824,10 @@ document.addEventListener("keydown", onKey);
 document.addEventListener("keyup", onKey);
 for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, letGo);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return letGo();
+  if (document.hidden) {
+    ownLets += 1;
+    return letGo();
+  }
   view.wake();
   void stayAwake();
   void askMode();

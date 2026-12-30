@@ -16,9 +16,9 @@ const row = (menu, key) => menu.groups.flatMap((group) => group.rows).find((one)
 
 test("the menu holds what the page says it does and nothing else, with going back to driving first", () => {
   const menu = menuOf(lookOf(), "main");
-  assert.deepEqual(keys(menu), ["drive", "view:robot", "view:room", "slower", "faster", "wheels", "pretend", "wander", "race", "camera", "try", "leave"]);
+  assert.deepEqual(keys(menu), ["drive", "view:robot", "view:room", "slower", "faster", "wheels", "pretend", "wander", "race", "wiring", "wires", "camera", "try", "leave"]);
   assert.deepEqual([row(menu, "view:robot")?.on, row(menu, "view:room")?.on, menu.groups[2].label], [true, false, "Top speed, now 60%"]);
-  assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "wander", "race", "camera", "try", "leave"]);
+  assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "wander", "race", "wiring", "wires", "camera", "try", "leave"]);
   assert.deepEqual(keys(menuOf(lookOf(), "race")), ["main", "race:start"]);
   const hand = /** @type {import("./nunchuk-guide.js").HandNow} */ ({ pin: "auto", steer: "tilt", set: "robot", driving: true, heardMs: 20, usedMs: 20, does: [], music: true, pointer: false, said: null, sightMs: null });
   assert.equal(row(menuOf(lookOf(), "main", null, null, hand), "nunchuk")?.words, "Steers by tilting");
@@ -154,4 +154,24 @@ test("the highlight goes round, stays where it was when the menu's drawn again, 
   assert.deepEqual(lit(), ["flip:0"], "getting to one with Tab lights it, so Enter picks the one he's on");
   menu.hide();
   assert.deepEqual([box.hidden, box.children.length, menu.open()], [true, 0, false]);
+});
+
+test("the wiring's row shows whether it's on, and the wire check says to lift it, has one row to hold, and shows its results without drawing that row again", () => {
+  assert.deepEqual([row(menuOf(lookOf(), "main"), "wiring")?.on, row(menuOf(/** @type {any} */ ({ ...lookOf(), wiring: true }), "main"), "wiring")?.on], [false, true]);
+  const told = (/** @type {string} */ says) => ({ head: "Finished", parts: [{ title: "Left wheel", is: /** @type {const} */ ("odd"), says: [says, "Second"] }] });
+  const check = menuOf(lookOf(), "wires");
+  assert.deepEqual([keys(check), row(check, "check")], [["main", "check"], { key: "check", words: "Hold to check", hold: true }]);
+  assert.match(check.groups[1].label, /^Lift the wheels off the ground first/);
+  const page = new PageDocument("<!doctype html><html><body><section id=\"menu\" hidden></section></body></html>", /** @type {any} */ (new PageTarget()));
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true, writable: true });
+  const box = /** @type {any} */ (page.getElementById("menu"));
+  const menu = createMenu({ box, pick: () => undefined, hold: () => undefined });
+  menu.show(check);
+  const held = box.querySelector("[data-key=\"check\"]");
+  assert.equal(box.querySelector(".drv-told").children.length, 0);
+  menu.show(menuOf(lookOf(), "wires", null, null, null, told("One <b>")));
+  assert.equal(box.querySelector("[data-key=\"check\"]"), held, "the finger's still on it");
+  assert.deepEqual([box.querySelector(".drv-told").getAttribute("role"), box.querySelector(".drv-told-head").textContent, box.querySelectorAll(".drv-told-odd .drv-told-says").map((/** @type {any} */ one) => one.textContent)], ["status", "Finished", ["One <b>", "Second"]]);
+  menu.show(menuOf(lookOf(), "main"));
+  assert.equal(box.querySelector(".drv-told"), null);
 });

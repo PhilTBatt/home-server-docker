@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isJpeg, readAfter, readHand, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { forHandheld, isJpeg, readAfter, readHand, readMenu, readReady, readReport, readSetup, readStart, readSticks, readView, readWiring } from "./messages.js";
 import { buttonsMost, usualSetup } from "./shared.js";
 
 const sticks = { v: 1, boot: "9f3a1c2e", n: 812, kind: "nunchuk", go: true, drive: 0.62, slide: -0.2, spin: 0, buttons: 0 };
@@ -33,6 +33,19 @@ test("a robot's report is read exactly", () => {
   for (const more of [{ at: null }, { stopped: "near" }, { battery: 4.8 }, { wheels: [0, 0, 0] }, { sweep: [] }]) assert.deepEqual(readReport({ ...report, ...more }), { ...report, ...more });
 });
 
+test("what the motors are told and what their pins do is one entry for each wheel, and a robot that says nothing of it is still read", () => {
+  assert.equal("live" in (readReport(report) ?? {}), false);
+  for (const live of [null, { told: [0, 3000], felt: [null, null] }, { told: [1727, 1273], felt: [true, false] }]) assert.deepEqual(readReport({ ...report, live }), { ...report, live });
+  const three = { wheels: [0, 0, 0], live: { told: [1500, 1500, 1500], felt: [true, true, null] } };
+  assert.deepEqual(readReport({ ...report, ...three }), { ...report, ...three });
+  for (const live of [{}, [], "on", 1, false, { told: [0, 0] }, { felt: [null, null] }, { told: [0, 0], felt: [null, null], more: 1 }, { told: [0], felt: [null] }, { told: [0, 0, 0], felt: [null, null, null] }, { told: [0, 0], felt: [true] }, { told: [-1, 0], felt: [true, true] }, { told: [3001, 0], felt: [true, true] }, { told: [1500.5, 0], felt: [true, true] }, { told: ["1500", 0], felt: [true, true] }, { told: [null, 0], felt: [true, true] }, { told: [0, 0], felt: [1, true] }, { told: [0, 0], felt: ["true", true] }]) assert.equal(readReport({ ...report, live }), null, JSON.stringify(live));
+});
+
+test("a 3DS is sent the look without the two parts it doesn't know, and everything else as it is", () => {
+  assert.deepEqual(forHandheld({ n: 4, echoes: [], live: null, wiring: true }), { n: 4, echoes: [] });
+  for (const said of [null, "word", { error: "no" }, { on: false }]) assert.equal(forHandheld(said), said);
+});
+
 test("a camera's name is trimmed, cleaned of characters that can't be seen, and never empty or long", () => {
   refuses(readReady, ready, { v: [2], boot: [""], name: ["", "  ", "\u200b", "x".repeat(25), 7], kind: ["camera", 1], after: [-2, 0.5, "0"] });
   assert.equal(readReady({ ...ready, name: "  Ro\u202ebot\u200b " })?.name, "Robot");
@@ -46,6 +59,7 @@ test("the small ones are read exactly", () => {
   assert.deepEqual([readStart({ robot: "real" }), readStart({ robot: "pretend" }), readStart({ robot: "both" }), readStart({ robot: "real", now: 1 }), readStart(null)], ["real", "pretend", null, null, null]);
   assert.deepEqual([readView({ to: "next" }), readView({ to: "pretend-robot" }), readView({ to: "Shed!" }), readView({ to: "x".repeat(17) }), readView({}), readView("next")], ["next", "pretend-robot", null, null, null, null]);
   assert.deepEqual([readMenu({ open: true }), readMenu({ open: false }), readMenu({ open: 1 }), readMenu({})], [true, false, null, null]);
+  assert.deepEqual([readWiring({ on: true }), readWiring({ on: false }), readWiring({ on: 1 }), readWiring({ on: true, more: 1 }), readWiring(null)], [true, false, null, null, null]);
   assert.deepEqual([readAfter(undefined), readAfter("-1"), readAfter("812"), readAfter("-2"), readAfter("1.5"), readAfter(""), readAfter(["1", "2"]), readAfter("99999999999")], [-1, -1, 812, null, null, null, null, null]);
   assert.deepEqual([isJpeg(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), isJpeg(Buffer.from([0xff, 0xd8])), isJpeg(Buffer.from("PNG!")), isJpeg({}), isJpeg("\u00ff\u00d8..")], [true, false, false, false, false]);
 });

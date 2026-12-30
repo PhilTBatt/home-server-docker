@@ -6,7 +6,7 @@ import { readPut, type Choice, type ExtraDo } from "../nunchuk/sets.js";
 import type { Hand } from "../nunchuk/hand.js";
 import type { Himself } from "./himself.js";
 import { himselfGuestsRefused, himselfRoutes } from "./himself-routes.js";
-import { bootPattern, eyeIdPattern, isJpeg, mostName, readAfter, readFilm, readHand, readMenu, readRace, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView } from "./messages.js";
+import { bootPattern, eyeIdPattern, forHandheld, isJpeg, mostName, readAfter, readFilm, readHand, readMenu, readRace, readReady, readReport, readSeen, readSetup, readStart, readSticks, readView, readWiring } from "./messages.js";
 import type { FilmStore } from "./film.js";
 import type { LogStore } from "./log-store.js";
 import type { Race, RaceNo } from "./race.js";
@@ -56,7 +56,7 @@ export const pretendName = "Pretend robot";
 
 export const choiceNotKept = { error: "That couldn't be saved, so the Nunchuk's as it was" };
 
-const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/hand", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film", ...himselfGuestsRefused, ...wanderGuestsRefused];
+const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/hand", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/wiring", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame", "GET /drive/logs", "GET /drive/logs/:id", "DELETE /drive/logs/:id", "GET /drive/race", "POST /drive/race", "POST /drive/film", "GET /drive/logs/:id/film", "GET /drive/logs/:id/film/:n", "DELETE /drive/logs/:id/film", ...himselfGuestsRefused, ...wanderGuestsRefused];
 
 const handled: readonly DriveRoute[] = ["POST /drive/view", "POST /drive/menu", "POST /drive/start"];
 
@@ -69,7 +69,7 @@ export function notItself(asker: Asker, params: unknown): boolean {
 }
 
 export function forGuests(look: Look): Look {
-  return { ...look, robot: null, driver: null, cameras: [], view: null, wheels: [], at: null, battery: null, echoes: [] };
+  return { ...look, robot: null, driver: null, cameras: [], view: null, wheels: [], at: null, battery: null, echoes: [], live: null, wiring: false };
 }
 
 export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app, options) => {
@@ -135,6 +135,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     if (lookedThrough((request.params as Partial<Named["Params"]> | undefined)?.id)) reply.header("x-jarvis", "1");
     if (session.isOn()) reply.header("x-race", String(options.race.count()));
   });
+  app.addHook("preSerialization", async (request, _reply, said) => (askers.get(request)?.who === "handheld" ? forHandheld(said) : said));
   app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: limits.pictureBytes }, (_request, body, done) => done(null, body));
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const code = error.statusCode ?? 500;
@@ -258,6 +259,12 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
     const open = readMenu(request.body);
     if (open === null) return reply.code(400).send(wrongShape);
     return session.isOn() ? session.menu(open) : reply.code(409).send(notDriving);
+  });
+
+  app.post("/wiring", { ...gate("POST /drive/wiring"), bodyLimit: smallBody }, async (request, reply) => {
+    const on = readWiring(request.body);
+    if (on === null) return reply.code(400).send(wrongShape);
+    return session.isOn() ? session.wiring(on) : reply.code(409).send(notDriving);
   });
 
   app.post("/sticks", { ...gate("POST /drive/sticks"), bodyLimit: smallBody }, async (request, reply) => {

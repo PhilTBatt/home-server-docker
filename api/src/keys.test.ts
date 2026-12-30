@@ -331,7 +331,7 @@ const whoMayUse = {
     GET /drive/hand
     PUT /drive/hand
     DELETE /drive/logs/:id /drive/logs/:id/film
-    POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/film /drive/hand /drive/menu /drive/race /drive/robot /drive/sticks /drive/view
+    POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/film /drive/hand /drive/menu /drive/race /drive/robot /drive/sticks /drive/view /drive/wiring
     PUT /drive/setup
     GET /email /email/draft/:id /email/lately /email/message/:key /email/picture/:id /email/reminded/:id /email/senders /email/told /email/undo
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
@@ -503,7 +503,7 @@ const alsoOpenTo = {
     GET /gadgets/sticks
     POST /gadgets/sticks
     GET /drive /drive/live
-    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view /drive/wander/stop
+    POST /drive/menu /drive/start /drive/sticks /drive/stop /drive/view /drive/wander/stop /drive/wiring
   `,
   "a handheld": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file

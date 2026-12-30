@@ -31,6 +31,7 @@ export type Session = {
   set(next: Setup): Look;
   show(to: string): Look | null;
   menu(open: boolean): Look;
+  wiring(show: boolean): Look;
   sticks(who: string, name: string, sticks: Sticks): SticksReply;
   drop(who: string): void;
   robot(id: string, name: string, report: Report): Order;
@@ -64,6 +65,7 @@ export function createSession(options: SessionOptions = {}): Session {
   let toldText = "";
   let drawn = "";
   let menu = false;
+  let wiring = false;
   let filming = false;
   let filmAt = 0;
   let starts = 0;
@@ -140,6 +142,7 @@ export function createSession(options: SessionOptions = {}): Session {
     if (!on) return;
     on = false;
     want = "real";
+    wiring = false;
     forgetAll();
     bump();
     options.turned?.(false, why, { ms: now() - onAt, ...counts });
@@ -182,8 +185,10 @@ export function createSession(options: SessionOptions = {}): Session {
       cameras: listed().map((eye) => ({ id: eye.id, name: eye.name, kind: eye.kind, live: eye.picture !== null && now() - eye.picture.at <= times.pictureOldMs, ageMs: eye.picture === null ? null : now() - eye.picture.at })),
       wheels: report?.wheels ?? [],
       at: report?.at ?? null,
-      battery: report?.battery ?? null,
+      battery: on ? (report?.battery ?? null) : null,
       echoes: echoes.filter((one) => now() - one.when <= times.echoKeptMs).map(({ i, a, mm, at, when }) => ({ i, a, mm, at, ageMs: now() - when })),
+      live: on ? (report?.live ?? null) : null,
+      wiring,
     };
   };
   const show = (to: string): Look | null => {
@@ -239,6 +244,13 @@ export function createSession(options: SessionOptions = {}): Session {
     show,
     menu(open) {
       openMenu(open, driving);
+      return look();
+    },
+    wiring(show) {
+      if (wiring !== (on && show)) {
+        wiring = show;
+        bump();
+      }
       return look();
     },
     sticks(who, name, sticks) {

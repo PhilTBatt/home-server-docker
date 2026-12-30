@@ -184,6 +184,55 @@ Tap **Faster** a step at a time, and only when it stops where you expect.
 
 **Know what it can't see.** Curtains, bedding, cushions and thin chair legs often give no echo. It has no idea about stairs. It only looks ahead, never behind.
 
+## Extra: let it read its own battery
+**You can skip this.** The robot drives just the same without it, and the hub says it doesn't know the battery, never a made-up number. With two resistors it can tell the hub the motor box's voltage, and catch it dipping as a wheel starts.
+
+You need a **10 kilohm** resistor, a **5.1 kilohm** resistor, one jumper wire with a pin at both ends, and a **meter**. No meter, no resistors: step 6 is the one that keeps the Pico safe.
+
+**Why two resistors?** Four cells give up to 6.6 volts and a Pico's pin takes 3.3. The two resistors share the voltage out, and the pin gets the part across the smaller one: 5.1 out of 15.1, about a third.
+
+| Motor box | Sum | What GP28 gets |
+|---|---|---|
+| Four rechargeable cells | 4.8 x 5.1 / 15.1 | 1.6 volts |
+| Four fresh alkaline cells | 6.6 x 5.1 / 15.1 | 2.2 volts |
+| The worst case: fresh alkaline, and both resistors 5% out the wrong way | 6.6 x 5.355 / 14.855 | 2.4 volts |
+| **The two resistors swapped over** | 6.6 x 10 / 15.1 | **4.4 volts, which can hurt the Pico** |
+
+**1. Power off.** Cells out of the motor box, and the lead out of the Pico.
+**You should see:** no light on the Pico.
+
+**2. Tell the resistors apart.** Set the meter to ohms and touch one probe to each end. By their stripes, 10 kilohm is brown, black, orange, or on a five-stripe one brown, black, black, red. 5.1 kilohm is green, brown, red, or green, brown, black, brown.
+**You should see:** 9.5 to 10.5 kilohms on one, and 4.8 to 5.4 on the other.
+
+**3. Pick a row.** Find an empty short row past the end of the Pico, on the same side as the rails you're using. Row 26 will do if nothing's in it. This page calls it **the Battery row**.
+**You should see:** five empty holes in it.
+
+**4. The 10 kilohm resistor.** One leg in any hole of the **plus rail**, the other in the Battery row.
+**You should see:** it bridges the red rail and the Battery row, and its bare legs touch nothing else.
+
+**5. The 5.1 kilohm resistor.** One leg in another hole of the Battery row, the other in any hole of the **minus rail**.
+**You should see:** both resistors meet in the Battery row. Nothing goes from it to the Pico yet.
+
+**6. Check it with the meter, before the Pico is joined.** Leave the Pico's lead out. Fit **full** cells in the motor box and switch it on. Set the meter to DC volts, black probe on the minus rail, red probe on a resistor leg in the Battery row.
+**You should see:** 1.6 to 2.4 volts, about a third of what you read from the plus rail to the minus rail. **It must never be over 3.3.** If it's over 2.5, take the cells out and don't go on: over 4 is the two resistors swapped, and the same as the plus rail is the 5.1 kilohm not touching. 0 volts means the box is off, or the 10 kilohm isn't touching.
+
+**7. Power off again.** Cells out of the motor box.
+**You should see:** the meter falls to nought.
+
+**8. Join the Pico.** One jumper wire from the Battery row to Pico **pin 34** (GP28). On the right-hand side with the USB socket at the top, that's the seventh pin down.
+**You should see:** one end in the Battery row and the other in pin 34's row, not 33 or 35.
+
+**9. Power on, the Pico first.** Put the lead in the Pico, then the cells in the motor box. Measure again: black on the minus rail, red in a spare hole of pin 34's row.
+**You should see:** the same reading as in step 6, give or take 0.1. If it's over 3.3, take the cells out straight away.
+
+**10. Look at the number.** Give it half a minute to find the hub, drive for ten seconds with the wheels off the ground, then open that drive's log.
+**You should see:** **Lowest battery**, in volts. It should be a little under what the meter says from the plus rail to the minus rail, because it's the lowest it saw. No such line means the robot found no resistors: power off, and check both ends of all three.
+
+**11. Do step 4's check again, "Check that it stops".** The resistors make a small new path. If the Pico's lead comes out while the motor box is on, a little current reaches the unpowered Pico through the 10 kilohm resistor: about half a milliamp, since (6.6 - 0.6) volts / 10 kilohms is 0.6 and some of that goes down the other resistor. That's far less than a Pico needs to run, so it shouldn't change anything, but nobody has tried it on this robot.
+**You should see:** a stopped wheel both times, as before. **If not, take out the wire to pin 34** and tell Claude.
+
+From now on: the Pico's lead in first and out last, and the motor box off when you've finished.
+
 ## Three wheels
 Same Pico, same program. Once it's wired, tap **Menu**, **Two wheels**, then **Three wheels**: it stops first, then changes over.
 
@@ -220,6 +269,17 @@ It drifts, more on carpet, and starts again from nothing each time the robot's s
 - `part_sweep.py` turns the sensor through seven stops over 90 degrees, one every 80 ms, on that same timer, so it never holds the loop up. The nearest thing in the middle three slows it from 40 cm and stops it at 15, for going forwards only, without waiting for the hub. Until it has looked it won't go forwards, which is about a quarter of a second. One lost echo doesn't clear the way: three in a row do. With no servo or no sensor the robot still drives, and reports no echoes.
 - If the Pico locks up completely, its watchdog restarts it in just over a second, and a Pico that's restarting or has no program says nothing to the wheels.
 
+### What it says about its wires
+- **The battery** is read 50 times a second by the timer that moves the wheels, and each report carries the lowest since the one before, so a short dip isn't missed. One decimal, worked out for 10 and 5.1 kilohm resistors.
+- **Are the resistors there?** About once a second it lets the Pico's own weak pull lift the pin and then lower it. A loose pin follows, a pin with the resistors on it barely moves. Loose, or anything in between, is told as not known. So is a reading at the very top of what the pin can measure. A motor box that's switched off is a real nought. A wire that comes off can take about a second to be noticed.
+- **What each motor is told** is the pulse's width in microseconds, 0 for none.
+- **Whether the pin really pulses** is read off the pin itself, from marks the chip keeps each time a pin goes up or down. Those marks can be wiped by the sensor or the Wi-Fi, so no marks isn't a no. When they're missing it reads the pin itself, where a pulse must be high and where it must be low, three times each. Only a pin at the wrong level is a no, and if it can't catch the moment it says it doesn't know. That can hold a report up by about a twentieth of a second, never the wheels. It shows the Pico's own pin, not the far end of the wire: a wire that has come out of the servo still says yes.
+- **An older hub** doesn't know the words about the motors and pins and refuses the report. The robot stops that once, leaves them out until it's next switched on, and drives on about two seconds later. It still tells the battery.
+- The battery is only read on a gadget set up as a robot. On a test board, GP28 is left for your own program.
+- On a chip other than the Pico's RP2040 it doesn't look at the pins, and says it doesn't know.
+- None of this can hold up a stop. If any of it goes wrong it says it doesn't know, and the wheels carry on as before.
+- The trolley sends neither: it has no motor box and other pins.
+
 ### Measured
 On the simulated Pico, reading the pulses off its pins, flat out:
 - **The longest a wheel kept turning after the last good answer was 530 ms.** Dozens of drops at different moments took 506 to 530 ms: the 400 ms wait, the tenth of a second it takes to slow down, and up to two 20 ms steps.
@@ -231,7 +291,10 @@ With the same files on the desktop build of MicroPython, over real https to the 
 ### Not tried
 Nobody has run this on a real Pico, a real FS90R or a real HC-SR04 yet. That an FS90R stops when its pulses stop is how an ordinary analogue servo behaves, but its sheet doesn't say so. Step 4 is where you find out.
 
+Nor has anyone fitted the two battery resistors. Everything it says about its wires has only been seen on the simulated Pico, and how far a loose pin moves on a real one is from the sheet.
+
 ## Where the facts come from
+- The Pico's marks for a pin that went up or down stay until they're cleared, and are cleared by writing a 1 to them: [the maker's own list of its registers](https://github.com/raspberrypi/pico-sdk/blob/2.1.0/src/rp2040/hardware_regs/include/hardware/regs/io_bank0.h). MicroPython clears every pin's marks each time any pin it's listening to changes, and the Wi-Fi chip shares that interrupt, so the distance sensor's Echo and Wi-Fi packets both do it: [`gpio_irq` in its source](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/machine_pin.c).
 - FS90R: analogue, 4.8 to 6 V, 110 turns a minute at 4.8 V and 130 at 6, 650 mA stalled at 6 V, stops at 1500 microseconds give or take 45, 700 to 2300 in all, and more than 1500 is anticlockwise: [the maker's sheet](https://www.mouser.com/datasheet/2/737/FS90R_V2_0_specs-1915423.pdf). That it works from 3.3 V signals, and the adjuster: [Pololu](https://www.pololu.com/product/2820).
 - Pico W: 1.8 to 5.5 V on VSYS, so three AA cells are fine there and four are not: [its product brief](https://datasheets.raspberrypi.com/picow/pico-w-product-brief.pdf). This build uses the USB socket, so VSYS stays empty. Never feed both at once.
 - HC-SR04: 5 V, a 10 microsecond trigger, 58 microseconds a centimetre: [its sheet](https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf).

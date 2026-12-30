@@ -52,7 +52,7 @@ test("what the hub's session shows is what a page can read, off, driving with an
   session.start("real");
   const robot = { id: "robot-1", name: "Robot" };
   const pad = { id: "nunchuk-1", name: "Nunchuk" };
-  const report = { v: 1, boot: "51d00c7a", n: 1, got: 0, pretend: false, wheels: [0.4, 0.4], stopped: null, sweep: [{ a: -30, mm: 412 }], at: { x: 120, y: -40, turn: 85 }, battery: null };
+  const report = { v: 1, boot: "51d00c7a", n: 1, got: 0, pretend: false, wheels: [0.4, 0.4], stopped: null, sweep: [{ a: -30, mm: 412 }], at: { x: 120, y: -40, turn: 85 }, battery: 5.3, live: { told: [1727, 1273], felt: [true, null] } };
   const sticks = { v: 1, boot: "9f3a1c2e", n: 1, kind: "nunchuk", go: false, drive: 0, slide: 0, spin: 0, buttons: 0 };
   session.robot(robot.id, robot.name, report);
   session.ready("robot", { v: 1, boot: "0a0a0a0a", name: "Robot", kind: "phone", after: -1 });
@@ -61,6 +61,8 @@ test("what the hub's session shows is what a page can read, off, driving with an
   session.sticks(pad.id, pad.name, { ...sticks, n: 2, go: true, drive: 0.62 });
   const driving = pages.readLook(JSON.parse(JSON.stringify(session.look())));
   assert.deepEqual([driving?.on, driving?.driver?.drive, driving?.stopped, driving?.echoes.length, driving?.cameras.length], [true, 0.62, null, 1, 1]);
+  assert.deepEqual([driving?.battery, driving?.live, driving?.wiring], [report.battery, report.live, false]);
+  assert.equal(pages.readLook(JSON.parse(JSON.stringify(session.wiring(true))))?.wiring, true);
   at += 50;
   session.sticks(pad.id, pad.name, { ...sticks, n: 3, buttons: pages.buttons.menu });
   const menu = pages.readLook(JSON.parse(JSON.stringify(session.look())));

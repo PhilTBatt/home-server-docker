@@ -1,7 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { extraMost } from "../nunchuk/sets.js";
 import { raceDoes, type RaceDo } from "./race.js";
-import { buttonsMost, eyeKinds, limits, robotStops, sticksKinds, wheelKinds, type Echo, type Ready, type Report, type Setup, type Sticks, type Wanted } from "./shared.js";
+import { buttonsMost, eyeKinds, limits, robotStops, sticksKinds, wheelKinds, type Echo, type Live, type Look, type Ready, type Report, type Setup, type Sticks, type Wanted } from "./shared.js";
 
 export const eyeIdPattern = /^[a-z0-9-]{1,16}$/;
 export const bootPattern = /^[0-9a-f]{8}$/;
@@ -42,7 +42,17 @@ function readEcho(value: unknown): Echo | null {
   return value.mm === null || between(value.mm, 0, 5000) ? { a: value.a, mm: value.mm } : null;
 }
 
-export function readReport(value: unknown): Report | null {
+function readLive(value: unknown, wheels: number): Live | null {
+  if (!only(value, "told", "felt")) return null;
+  const { told, felt } = value;
+  if (!Array.isArray(told) || told.length !== wheels || !told.every((one) => whole(one, 0, limits.pulseMostUs))) return null;
+  if (!Array.isArray(felt) || felt.length !== wheels || !felt.every((one) => one === null || typeof one === "boolean")) return null;
+  return { told: [...told], felt: [...felt] };
+}
+
+export function readReport(said: unknown): Report | null {
+  if (typeof said !== "object" || said === null || Array.isArray(said)) return null;
+  const { live: saidLive, ...value } = said as Record<string, unknown>;
   if (!only(value, "v", "boot", "n", "got", "pretend", "wheels", "stopped", "sweep", "at", "battery") || value.v !== 1) return null;
   const { boot, n, got, pretend, wheels, stopped, sweep, at, battery } = value;
   if (!bootWord(boot) || !whole(n, 0, mostN) || !whole(got, 0, mostN) || typeof pretend !== "boolean") return null;
@@ -52,7 +62,9 @@ export function readReport(value: unknown): Report | null {
   const echoes = sweep.map(readEcho);
   if (echoes.includes(null)) return null;
   if (battery !== null && !between(battery, 0, 20)) return null;
-  const rest = { v: 1 as const, boot, n, got, pretend, wheels: [...wheels], stopped, sweep: echoes as Echo[], battery };
+  const live = saidLive === undefined || saidLive === null ? null : readLive(saidLive, wheels.length);
+  if (live === null && saidLive !== undefined && saidLive !== null) return null;
+  const rest = { v: 1 as const, boot, n, got, pretend, wheels: [...wheels], stopped, sweep: echoes as Echo[], battery, ...(saidLive === undefined ? {} : { live }) };
   if (at === null) return { ...rest, at };
   if (!only(at, "x", "y", "turn") || !between(at.x, -farthestMm, farthestMm) || !between(at.y, -farthestMm, farthestMm) || !between(at.turn, 0, 360)) return null;
   return { ...rest, at: { x: at.x, y: at.y, turn: at.turn } };
@@ -87,6 +99,10 @@ export function readMenu(value: unknown): boolean | null {
   return only(value, "open") && typeof value.open === "boolean" ? value.open : null;
 }
 
+export function readWiring(value: unknown): boolean | null {
+  return only(value, "on") && typeof value.on === "boolean" ? value.on : null;
+}
+
 export function readFilm(value: unknown): boolean | null {
   return only(value, "on") && typeof value.on === "boolean" ? value.on : null;
 }
@@ -108,4 +124,10 @@ export function readSeen(screen: unknown, ageMs: unknown): { screen: string; age
 
 export function isJpeg(value: unknown): value is Buffer {
   return Buffer.isBuffer(value) && value.length >= 4 && value[0] === 0xff && value[1] === 0xd8;
+}
+
+export function forHandheld(said: unknown): unknown {
+  if (typeof said !== "object" || said === null || !("echoes" in said)) return said;
+  const { live: _live, wiring: _wiring, ...known } = said as Look;
+  return known;
 }

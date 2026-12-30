@@ -6,7 +6,8 @@
  * @typedef {{ v: 1, boot: string, n: number, kind: SticksKind, go: boolean, drive: number, slide: number, spin: number, buttons: number }} Sticks
  * @typedef {{ x: number, y: number, turn: number }} Place
  * @typedef {{ a: number, mm: number | null }} Echo
- * @typedef {{ v: 1, boot: string, n: number, got: number, pretend: boolean, wheels: number[], stopped: "quiet" | "near" | "tipped" | "low" | null, sweep: Echo[], at: Place | null, battery: number | null }} Report
+ * @typedef {{ told: number[], felt: (boolean | null)[] }} Live
+ * @typedef {{ v: 1, boot: string, n: number, got: number, pretend: boolean, wheels: number[], stopped: "quiet" | "near" | "tipped" | "low" | null, sweep: Echo[], at: Place | null, battery: number | null, live?: Live | null }} Report
  * @typedef {{ v: 1, n: number, on: boolean, go: boolean, drive: number, slide: number, spin: number, top: number, wheels: Wheels, trim: number[], flip: boolean[] }} Order
  * @typedef {{ wheels: Wheels, top: number, trim: number[], flip: boolean[] }} Setup
  * @typedef {{ id: string, name: string, kind: "phone" | "board" | "pretend", live: boolean, ageMs: number | null }} Eye
@@ -14,7 +15,7 @@
  * @typedef {{ id: string, name: string, pretend: boolean, there: boolean, ageMs: number, backMs: number | null }} RobotSeen
  * @typedef {{ id: string, name: string, kind: SticksKind, go: boolean, drive: number, slide: number, spin: number }} Driver
  * @typedef {"off" | "no-robot" | "quiet" | "near" | "tipped" | "low" | "menu" | "let-go"} Stopped
- * @typedef {{ v: 1, n: number, on: boolean, want: "real" | "pretend", robot: RobotSeen | null, driver: Driver | null, stopped: Stopped | null, setup: Setup, menu: boolean, view: string | null, cameras: Eye[], wheels: number[], at: Place | null, battery: number | null, echoes: Heard[] }} Look
+ * @typedef {{ v: 1, n: number, on: boolean, want: "real" | "pretend", robot: RobotSeen | null, driver: Driver | null, stopped: Stopped | null, setup: Setup, menu: boolean, view: string | null, cameras: Eye[], wheels: number[], at: Place | null, battery: number | null, echoes: Heard[], live: Live | null, wiring: boolean }} Look
  */
 
 export const times = Object.freeze({
@@ -52,6 +53,7 @@ export const limits = Object.freeze({
   topStep: 20,
   topUsual: 60,
   trimMost: 100,
+  pulseMostUs: 3000,
 });
 
 export const buttons = Object.freeze({ swap: 1, menu: 2, slower: 4, faster: 8, leave: 16 });
@@ -177,9 +179,11 @@ export function spotOf(echo) {
 export function readLook(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const look = /** @type {Record<string, unknown>} */ (value);
-  const names = "at,battery,cameras,driver,echoes,menu,n,on,robot,setup,stopped,v,view,want,wheels";
-  if (Object.keys(look).sort().join(",") !== names || look.v !== 1 || !Number.isInteger(look.n) || typeof look.on !== "boolean" || typeof look.menu !== "boolean") return null;
+  const names = "at,battery,cameras,driver,echoes,live,menu,n,on,robot,setup,stopped,v,view,want,wheels,wiring";
+  if (Object.keys(look).sort().join(",") !== names || look.v !== 1 || !Number.isInteger(look.n) || typeof look.on !== "boolean" || typeof look.menu !== "boolean" || typeof look.wiring !== "boolean") return null;
   if (!Array.isArray(look.cameras) || !Array.isArray(look.echoes) || !Array.isArray(look.wheels) || typeof look.setup !== "object" || look.setup === null) return null;
   if (look.stopped !== null && !(String(look.stopped) in stopWords)) return null;
+  const live = /** @type {Partial<Live> | null} */ (look.live);
+  if (live !== null && !(Array.isArray(live?.told) && Array.isArray(live.felt) && live.told.length === live.felt.length)) return null;
   return /** @type {Look} */ (value);
 }

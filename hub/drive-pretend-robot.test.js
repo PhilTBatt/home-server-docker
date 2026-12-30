@@ -5,10 +5,10 @@ import test from "node:test";
 import { limits, times } from "./drive-shared.js";
 import { size } from "./drive-pretend-body.js";
 import { clearance } from "./drive-pretend-room.js";
-import { createRobot, pingMs, stopAt } from "./drive-pretend-robot.js";
+import { createRobot, pingMs, pulse, stopAt, volts } from "./drive-pretend-robot.js";
 
 const examples = JSON.parse(readFileSync(new URL("./drive-examples.json", import.meta.url), "utf8"));
-const good = examples.report[0].body;
+const good = examples.report.find((/** @type {any} */ one) => one.name.startsWith("its battery")).body;
 /** @typedef {import("./drive-shared.js").Order} Order */
 /** @typedef {import("./drive-pretend-room.js").Place} Place */
 
@@ -37,6 +37,7 @@ test("what it says has exactly the contract's keys, and only what the contract a
     const said = robot.report();
     assert.equal(said.n, i + 2);
     assert.equal(said.got, n);
+    assert.ok(said.live?.told.length === said.wheels.length && said.live.felt.length === said.wheels.length && said.live.told.every((one) => Number.isInteger(one) && one >= 0 && one <= limits.pulseMostUs));
     assert.ok([2, 3].includes(said.wheels.length) && said.wheels.every((one) => one >= -1 && one <= 1 && !Object.is(one, -0)));
     assert.ok(said.sweep.length <= limits.sweepMost && said.sweep.every((one) => Object.keys(one).sort().join() === "a,mm" && Math.abs(one.a) <= 90 && (one.mm === null || (one.mm >= 0 && one.mm <= 5000))));
     assert.ok(said.at !== null && said.at.turn >= 0 && said.at.turn <= 360 && Number.isInteger(said.at.x) && Number.isInteger(said.at.y));
@@ -124,6 +125,55 @@ test("a flat battery and being on its side each stop it and say why, tipped firs
   drive(robot, { drive: 0.5 }, 500);
   assert.equal(robot.report().stopped, null);
   assert.equal(robot.body.moving(), true);
+});
+
+test("it says the pulse each motor's sent, as the real one works it out: nothing until it's on, still at rest, then the two sides opposite ways, and nothing a second after", () => {
+  const robot = made({ place: { x: 0, y: -400, turn: 0 } });
+  assert.deepEqual(robot.report().live, { told: [0, 0], felt: [null, null] }, "it hasn't had time to look");
+  robot.run(500);
+  assert.deepEqual(robot.report().live, { told: [0, 0], felt: [false, false] });
+  drive(robot, { go: false }, 200);
+  assert.deepEqual(robot.report().live, { told: [1500, 1500], felt: [true, true] });
+  drive(robot, { drive: 1, top: 40 }, 500);
+  assert.deepEqual(robot.report().live, { told: [1727, 1273], felt: [true, true] });
+  drive(robot, { drive: 1, top: 40, flip: [false, true, false], trim: [5, 0, 0] }, 500);
+  assert.deepEqual(robot.report().live?.told, [1732, 1727]);
+  drive(robot, { on: false, go: false }, pulse.restMs);
+  assert.deepEqual(robot.report().live?.told, [1500, 1500]);
+  drive(robot, { on: false, go: false }, 200);
+  robot.report();
+  drive(robot, { on: false, go: false }, 100);
+  assert.deepEqual(robot.report().live, { told: [0, 0], felt: [false, false] });
+});
+
+test("its battery dips as a wheel starts, less while it turns, is back at rest, and the lowest since the last message is the one it says", () => {
+  const robot = made({ place: { x: 0, y: -400, turn: 0 } });
+  drive(robot, { go: false }, 300);
+  assert.equal(robot.report().battery, volts.good);
+  drive(robot, { drive: 0.5 }, 1000);
+  assert.equal(robot.report().battery, Math.round((volts.good - 2 * volts.starting) * 10) / 10, "both wheels starting, though that was a while ago");
+  drive(robot, { drive: 0.5 }, 200);
+  assert.equal(robot.report().battery, Math.round((volts.good - 2 * volts.turning) * 10) / 10);
+  drive(robot, { go: false }, 500);
+  robot.report();
+  drive(robot, { go: false }, 100);
+  assert.equal(robot.report().battery, volts.good);
+});
+
+test("one wheel's signal can go missing: it's still told, its pin does nothing, that wheel stays still and pulls nothing from the battery, until it's put right", () => {
+  const robot = made({ place: { x: 0, y: -400, turn: 0 } });
+  robot.break({ signal: 1 });
+  drive(robot, { drive: 0.5 }, 500);
+  const said = robot.report();
+  assert.deepEqual([said.live?.felt, said.live?.told.every((one) => one !== pulse.still && one > 0)], [[true, false], true]);
+  assert.equal(said.battery, Math.round((volts.good - volts.starting) * 10) / 10);
+  assert.ok(robot.body.at().turn > 5 && robot.body.at().turn < 180, `with only its left wheel it turns right, ${robot.body.at().turn}`);
+  robot.break({ low: false });
+  drive(robot, { drive: 0.5 }, 100);
+  assert.deepEqual(robot.report().live?.felt, [true, false], "another fault leaves it as it is");
+  robot.break({ signal: null });
+  drive(robot, { drive: 0.5 }, 100);
+  assert.deepEqual(robot.report().live?.felt, [true, true]);
 });
 
 test("pushing at something for ages never makes a report the hub would refuse", () => {

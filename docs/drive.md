@@ -42,6 +42,7 @@ Everything goes through the hub over plain https, held open where something has 
 - **With the menu open nothing moves.** Opened with a controller's own button, it's that one's to work. Opened by a tap, it's worked by the first controller to push or pick after that, so one that was already leaning, put down on a desk say, doesn't get it. When it shuts, the controller has to be let go before anything can.
 - **A camera only sends while drive mode is on and somebody has asked for its picture in the last 3 seconds, or Record is on.** A camera board shows the name you gave it on the Gadgets page.
 - **One robot at a time.** Changing between the real and the pretend one drops the controls, the menu and what the sensor heard. If one robot drops off and another answers, whoever's holding has to let go before it moves. Stopping drive mode always goes back to the real one.
+- **The battery and the motors' signals are only shown while they're fresh.** They go when the hub hasn't heard the robot for 2.5 seconds, when it starts again without them, and when drive mode ends.
 
 ## The Xbox pad on the server
 The pad that's already joined to the server drives the real robot while drive mode's on: right trigger held to drive, left stick to go and lean, right stick to turn, Y for the next view, bumpers slower and faster, Menu for the menu, B to leave. Until it's off, those buttons do nothing else on the wall. While the wall's own menu is up, or Jarvis is asking something, the pad is the wall's and the robot stops. It also stops while another of the pad's buttons waits on the hub for longer than a blink, and when the pad has said nothing at all for three seconds, in case its battery has gone: move a stick and it goes again.
@@ -75,6 +76,7 @@ A drive starts when you first set off, and its clock stops while the robot stand
 | How old the picture was, time it was late | what the screen you're watching says; over 250 ms counts as late. A page's own controls slow down then, a controller joined to the hub by itself doesn't |
 | Order to wheels starting, and stopping | from pushing the stick, or letting go, to the robot saying its wheels are doing it, in steps of 50 ms. It isn't when the robot really moves |
 | Nearest thing in front, times something was in the way, pings that came back | its distance sensor, within 20 degrees of straight ahead for the nearest |
+| Lowest battery | the lowest the motors' pack read, once its two resistors are fitted. Under 2 volts is left out: the pack is off or a wire has come loose, and that isn't a low battery |
 
 **Worked out** is distance, speed and turning. They're counted from what the wheels were told to do, because nothing on the wheels says what they did. A wheel that slips, a low battery or carpet makes them wrong, and the robot can't tell.
 
@@ -82,7 +84,16 @@ A drive starts when you first set off, and its clock stops while the robot stand
 
 **Jarvis's drives** are saved the same way and say "Jarvis drove", or "Jarvis drove some of it" if you shared it, with how long he was driving. His standing still to think shows as "Stood still for 6 s". A drive ends when drive mode does, so two goes in a row are one drive. He's slower than you by design, so compare his with his. If you ever went back to a version from before this, it would leave his drives off the list until you updated again; it wouldn't delete them.
 
-It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how its battery is doing: the robot has nothing that says.
+It can't tell you whether it drifts to one side, or how strong its Wi-Fi is: the robot has nothing that says. How the motors' battery is doing it can only say once its two resistors are fitted (`docs/drive-robot.md`).
+
+## The battery and the motors' signals
+The robot's report may have one more part, `live`: the pulse each motor is being sent (`told`, in millionths of a second, 0 for none) and whether that pin was really seen going up and down (`felt`: yes, no, or null for couldn't look), an entry for each wheel. A robot with an older program leaves it out and is read as before. `battery` is null when the wire isn't fitted.
+
+The look every page reads has `live`, null when there's nothing to show, and `wiring`, whether the robot's wiring is drawn on the screens. `POST /drive/wiring` with `{ "on": true }` or `false` changes that and answers the look. It's off each time drive mode starts.
+
+They don't make the hub answer more often. Each report already wakes whoever's waiting, whatever is in it, and a page asks ten times a second at most. Measured on 29 December 2026 with the pretend robot, with and without them: 10 answers a second to a page, moving or still.
+
+The 3DS app refuses a look with a word it doesn't know, so the hub leaves these two out of every look it sends to a 3DS.
 
 ## What's kept, and what isn't
 - **Kept:** the robot's set-up in `/data/drive.json`: two wheels or three, the most speed, and each wheel's trim and which way round it is. A damaged file is moved to `drive.json.bad` and the set-up starts afresh.
@@ -101,6 +112,7 @@ It can't tell you whether it drifts to one side, how strong its Wi-Fi is, or how
 | `POST /drive/stop` | the same, and the robot and the Nunchuk |
 | `PUT /drive/setup` | you |
 | `POST /drive/view`, `POST /drive/menu` | you, your controller, the 3DS |
+| `POST /drive/wiring` | you, your controller |
 | `POST /drive/sticks` | you, the Nunchuk, your controller, the 3DS |
 | `POST /drive/hand` | you, the Nunchuk |
 | `GET /drive/hand`, `PUT /drive/hand` | you |

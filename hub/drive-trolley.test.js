@@ -128,6 +128,7 @@ function trolley(orders, { change = ["", ""], home = false, far = false } = {}) 
 test("holding forwards winds one way and back winds the other, a step at a time, and where it says it is comes from the steps it made", () => {
   const bot = trolley([still, forwards, back, order(4, { drive: 1, slide: 1, spin: -1, top: 50, wheels: "three" })]);
   assert.equal(bot.coils(), "0000", "nothing held: the motor's off");
+  assert.ok(bot.reports().every((/** @type {any} */ one) => one.battery === null && !("live" in one)), "it has no motor pack to measure and no wheels' pins to look at");
   assert.equal(bot.turned.length, 0);
   let from = bot.clock();
   bot.say(1);

@@ -12,7 +12,8 @@ export type Place = { x: number; y: number; turn: number };
 export type Echo = { a: number; mm: number | null };
 export type Sticks = { v: 1; boot: string; n: number; kind: SticksKind; go: boolean; drive: number; slide: number; spin: number; buttons: number };
 export type SticksReply = { v: 1; on: boolean; yours: boolean; top: number; wheels: Wheels; menu: boolean; view: string | null; stopped: Stopped | null; near: number | null };
-export type Report = { v: 1; boot: string; n: number; got: number; pretend: boolean; wheels: number[]; stopped: RobotStop | null; sweep: Echo[]; at: Place | null; battery: number | null };
+export type Live = { told: number[]; felt: (boolean | null)[] };
+export type Report = { v: 1; boot: string; n: number; got: number; pretend: boolean; wheels: number[]; stopped: RobotStop | null; sweep: Echo[]; at: Place | null; battery: number | null; live?: Live | null };
 export type Order = { v: 1; n: number; on: boolean; go: boolean; drive: number; slide: number; spin: number; top: number; wheels: Wheels; trim: number[]; flip: boolean[] };
 export type Setup = { wheels: Wheels; top: number; trim: number[]; flip: boolean[] };
 export type Ready = { v: 1; boot: string; name: string; kind: EyeKind; after: number };
@@ -21,7 +22,7 @@ export type EyeSeen = { id: string; name: string; kind: EyeKind; live: boolean; 
 export type Heard = { i: number; a: number; mm: number | null; at: Place | null; ageMs: number };
 export type RobotSeen = { id: string; name: string; pretend: boolean; there: boolean; ageMs: number; backMs: number | null };
 export type Driver = { id: string; name: string; kind: SticksKind; go: boolean; drive: number; slide: number; spin: number };
-export type Look = { v: 1; n: number; on: boolean; want: Wanted; robot: RobotSeen | null; driver: Driver | null; stopped: Stopped | null; setup: Setup; menu: boolean; view: string | null; cameras: EyeSeen[]; wheels: number[]; at: Place | null; battery: number | null; echoes: Heard[] };
+export type Look = { v: 1; n: number; on: boolean; want: Wanted; robot: RobotSeen | null; driver: Driver | null; stopped: Stopped | null; setup: Setup; menu: boolean; view: string | null; cameras: EyeSeen[]; wheels: number[]; at: Place | null; battery: number | null; echoes: Heard[]; live: Live | null; wiring: boolean };
 
 export const times = {
   sticksEveryMs: 50,
@@ -58,6 +59,7 @@ export const limits = {
   topStep: 20,
   topUsual: 60,
   trimMost: 100,
+  pulseMostUs: 3000,
 } as const;
 
 export const buttons = { swap: 1, menu: 2, slower: 4, faster: 8, leave: 16 } as const;

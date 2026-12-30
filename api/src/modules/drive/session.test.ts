@@ -638,3 +638,63 @@ test("what's told as it goes off is how long and how many, and never what was in
   session.stop("locked");
   assert.deepEqual(turns.at(-1), [false, "locked", { ms: 2000, sticks: 1, reports: 1, pictures: 1 }]);
 });
+
+test("the battery and what the motors are told are shown while it's driven, and go when the robot's lost, starts again without them, or drive mode ends", () => {
+  const { session, robot, wait } = rig();
+  const live = { told: [1727, 1273], felt: [true, null] };
+  const shown = () => [session.look().battery, session.look().live];
+  const report = robot();
+  session.start("real");
+  report({ battery: 5.4, live });
+  assert.deepEqual(shown(), [5.4, live]);
+  report();
+  assert.deepEqual(shown(), [null, null], "a report without it is not the last one's again");
+  report({ battery: 5.4, live });
+  robot("robot-1", false, "51d00c7b")();
+  assert.deepEqual(shown(), [null, null], "it has started again");
+  const again = robot("robot-1", false, "51d00c7c");
+  again({ battery: 5.4, live });
+  wait(times.robotGoneMs);
+  assert.deepEqual(shown(), [5.4, live]);
+  wait(50);
+  assert.deepEqual([session.look().robot?.there, ...shown()], [false, null, null]);
+  again({ battery: 5.4, live });
+  session.stop();
+  again({ battery: 5.4, live });
+  assert.deepEqual([session.look().robot?.there, ...shown()], [true, null, null], "and none of it while drive mode's off");
+});
+
+test("the wiring is shown only while drive mode's on, stays through a change of robot, and is off again next time", () => {
+  const { session } = rig();
+  assert.equal(session.wiring(true).wiring, false);
+  session.start("real");
+  const before = session.count();
+  assert.deepEqual([session.wiring(true).wiring, session.count()], [true, before + 1]);
+  assert.deepEqual([session.wiring(true).wiring, session.count()], [true, before + 1], "the same again wakes nobody");
+  assert.equal(session.start("pretend").wiring, true);
+  assert.equal(session.wiring(false).wiring, false);
+  session.wiring(true);
+  session.stop();
+  assert.equal(session.look().wiring, false);
+  assert.equal(session.start("real").wiring, false);
+});
+
+test("a battery that jitters and pulses that change wake a waiting screen no more than the same reports without them, moving or still", () => {
+  const counted = (extra: boolean, go: boolean) => {
+    const { session, robot, hand, wait } = rig();
+    session.start("real");
+    const report = robot();
+    const push = hand();
+    push(false);
+    const before = session.count();
+    for (let i = 0; i < 40; i += 1) {
+      if (go) push(true, 0.5);
+      report({ wheels: go ? [0.5, 0.5] : [0, 0], ...(extra ? { battery: 5 + (i % 7) / 10, live: { told: [1500 + i, 1500 - i], felt: [i % 2 === 0, null] } } : {}) });
+      wait(50);
+    }
+    return session.count() - before;
+  };
+  assert.equal(counted(true, true), counted(false, true));
+  assert.equal(counted(true, false), counted(false, false));
+  assert.ok(counted(true, false) <= 41, "one for each report");
+});

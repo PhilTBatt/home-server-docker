@@ -321,6 +321,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 DRIVE_MODE: Say play the marble maze, and tilt your Nunchuk to roll a marble home on the TV. Z starts a new maze and C leaves. Tap Z on your other Nunchuk and two of you can race.
 - 2026-12-29: Once your 3D room is switched on, you can put your gadgets in it. Stand one on the desk, then tap it to see if it's on and what it's reading, or to open its wiring.
 - 2026-12-29: Your phone can line a projector or a screen up with its camera, so the light lands on the right hole of your real board. It needs the bench camera switched on. No real projector has been tried.
+- 2026-12-29 DRIVE_MODE: Lift your robot's wheels and hold Check the wires in drive mode's menu to test its wiring. With its battery wire fitted, that checks the power too. Show the wiring lights it all up live on your phone and the TV.
 
 ## Already told
 
