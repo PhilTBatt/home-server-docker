@@ -271,12 +271,13 @@ function pageHeard(thing: string, { words, sounds }: PageIndex): string {
 const strictKey = (words: string): string => keyOf(words).replace(/\b(?:that|it)\b/g, "this");
 const answersOnly = /^(?:reminder-|email-(?:send|gone)|lockdown-yes|that-phone)/;
 const strictKeys = new Set<string>();
+const himselfKeys = new Set<string>();
 const phraseKeys = new Map<string, { id: string; say: string }[]>();
 const exactly = new Set<string>();
 for (const phrase of phrases as readonly Phrase[]) {
   for (const say of [...phrase.says, ...(phrase.id === "stop" ? stopWords : [])]) {
     exactly.add(requestIn(say));
-    if (!mayLoosen(phrase.id) && !answersOnly.test(phrase.id)) strictKeys.add(strictKey(plain(say)));
+    if (!mayLoosen(phrase.id) && !answersOnly.test(phrase.id)) (phrase.id === "drive-himself" ? himselfKeys : strictKeys).add(strictKey(plain(say)));
     if (!mayLoosen(phrase.id) || ["page", "tab-name", "two-at-once", "routine"].includes(phrase.id)) continue;
     const key = keyOf(plain(say));
     if (key === "") continue;
@@ -319,8 +320,8 @@ function sameThings(clause: Clause, about: string): boolean {
 
 const asked = /\b(?:can|could|would|will|may) (?:you|we|i|u)\b|\bany chance\b|\bmind\b|\bfancy\b|\bshall (?:we|i)\b|\bd'?(?:you|ya|yer) (?:want|wanna)\b|\bdo you (?:want|wanna)\b|\bplease\b|\bpossible\b|\bhow about\b|\bwhy not\b|\bhow'?s about\b/i;
 const questioning = /^(?:what|when|where|which|who|why|how|is|are|do|does|did|has|have|can|any|am|got)\b|\?$/;
-for (const key of ["", ...phraseKeys.keys()]) strictKeys.delete(strictKey(key));
-const strictSaid = (words: string): boolean => / /.test(words) && strictKeys.has(strictKey(plainVerbs(words)));
+for (const key of ["", ...phraseKeys.keys()]) for (const keys of [strictKeys, himselfKeys]) keys.delete(strictKey(key));
+const strictSaid = (words: string, himself: boolean): boolean => / /.test(words) && (strictKeys.has(strictKey(plainVerbs(words))) || (himself && himselfKeys.has(strictKey(plainVerbs(words)))));
 const toldHim = /^(?:dogs-(?:fed|walked)$|office-|not-going|work-|day-off|awake|morning-up|im-back|found-phone|reminder-done)/;
 const gotIt = /^\W*(?:.*\b(?:find|ring|where).*[,.!?]) *(?:(?:oh|ah|no|wait)\b[\s,]*)*(?:(?:i've )?(?:got|found) it|(?:there|here) it is|it's (?:in|on|under) (?:my|the) [a-z]+)\W*$/i;
 const aBit = (said: string): boolean => clausesOf(said).clauses.some((one) => /\b(?:lights?|lamps?|strips?|leds?|up|down|brighter|lighter|dimmer|lower|higher)\b/.test(one.words) && /\b(?:bit|little|touch|notch|slightly|more)\b/i.test(one.raw));
@@ -428,6 +429,7 @@ const bareWords = (said: string): string => flat(said).toLowerCase().replace(/[^
 
 export function createLoosely(given: { pages(): readonly WallPageWords[] | null; ids(said: string): readonly string[] }): Loosely {
   const options = { pages: given.pages, ids: remembered(given.ids) };
+  const himself = given.ids("robot, have a look round").includes("drive-himself");
   const tabbed = (title: string): string[] =>
     (options.pages() ?? []).flatMap((page) => {
       const id = bareTabIn(title, options.pages(), page.id);
@@ -584,7 +586,7 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     const { question } = split;
     const clauses = split.clauses.filter((one) => !anotherPage(one.words));
     const telling = !question || asked.test(flat(said));
-    if (clauses.length === 0 || clauses.length > 8 || (!live("", "page-mode-keep") && (clauses.some((one) => strictSaid(one.words)) || strictSaid(clauses.map((one) => one.words).join(" "))))) return null;
+    if (clauses.length === 0 || clauses.length > 8 || (!live("", "page-mode-keep") && (clauses.some((one) => strictSaid(one.words, himself)) || strictSaid(clauses.map((one) => one.words).join(" "), himself)))) return null;
     const at = clauses.findLastIndex((one) => isCorrection(one.words));
     if (at > 0 && at < clauses.length - 1 && /^(?:(?:can|could|will) you )?(?:take|remove|delete|cross|tick|clear|empty|cancel|bin|wipe|unlock|restart|lock)\b/.test(clauses[0].words)) return null;
     if (at >= 0 && at < clauses.length - 1) {
@@ -714,7 +716,7 @@ export function createLoosely(given: { pages(): readonly WallPageWords[] | null;
     const first = firstOf(said, fits);
     if (first !== null) return { phrase: first.phrase };
     const kept = keptAsIs(said, now.live, now.last);
-    const strict = !now.live("", "page-mode-keep") && clausesOf(said).clauses.some((one) => strictSaid(one.words));
+    const strict = !now.live("", "page-mode-keep") && clausesOf(said).clauses.some((one) => strictSaid(one.words, himself));
     if (strict) return inHisOwn(cleaned(said, options.ids));
     const lastIds = now.last === null ? [] : options.ids(now.last.phrase.split(" then ").at(-1) ?? "");
     if (now.last === null && now.talking && joined.test(said) && said.split(/\s+/).length <= 6 && !verbed.test(said) && !nouns.test(said.toLowerCase())) return null;

@@ -311,6 +311,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29: Tap On my way and your train's on your phone's lock screen till you get there: its platform, how late it is, the next stop and your change.
 - 2026-12-29: On the way home, open Travel and tap I'm on this by your train, and it's on your phone's lock screen till you get there.
 - 2026-12-29: Your ready-made apps, like Seerr and Radarr, move to newer versions one at a time, each with a copy of its data first, and one that is not right goes back by itself.
+- 2026-12-29 JARVIS_DRIVES: Ask me out loud to have a look round with the robot, or to find something, and I'll drive it myself, a short move at a time. What its camera sees goes to Claude, and each look costs a little.
 
 ## Already told
 

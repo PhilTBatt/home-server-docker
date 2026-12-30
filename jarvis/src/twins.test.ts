@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { builtInSettings, readConfig, type Config } from "./config.js";
+import { himselfWords } from "./drive-himself-words.js";
 import { hubFeatureNames, readHubFeatures, type HubFeature, type HubFeatures } from "./hub-features.js";
 import { allowedHubTools, hubServerEnv, hubServerFor, type HubServer } from "./hub-tools.js";
 import { factsWiring } from "./live-facts.js";
+import { idsOf } from "./phrase-ways.js";
 import { phrasesNow } from "./phrases.js";
 import { switchesOf } from "./switches.js";
-import { canFollow, followedLine, followedNames, followedSwitches, hubWith, offeredBy, twins, withHub } from "./twins.js";
+import { canFollow, emailOff, followedLine, followedNames, followedSwitches, hubWith, offeredBy, twins, withHub } from "./twins.js";
 import { readNewThings } from "./whats-new.js";
 
 const source = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
@@ -18,9 +20,9 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 22 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 23 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
-  assert.equal(twins.length, 22);
+  assert.equal(twins.length, 23);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
   assert.deepEqual(onAt(withHub(config, allOff)), []);
   assert.deepEqual(onAt(withHub(config, allOn)), followedNames);
@@ -51,7 +53,7 @@ test("the hub's switch isn't enough where he needs something of his own: the hub
 test("a line left for any of them changes nothing, whatever it says, and he says which can go and which switch it follows", () => {
   const plain = readConfig(his);
   const renamed = twins.flatMap((twin) => (twin.was === undefined ? [] : [twin.was]));
-  assert.deepEqual(twins.filter((twin) => twin.was === undefined).map((twin) => twin.hub), ["EMAIL_READER", "DRIVE_MODE"], "the two he never had a line for");
+  assert.deepEqual(twins.filter((twin) => twin.was === undefined).map((twin) => twin.hub), ["EMAIL_READER", "DRIVE_MODE", "JARVIS_DRIVES"], "the three he never had a line for");
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
   for (const value of ["on", "off", " ", "maybe later"]) assert.deepEqual(readConfig({ ...his, ...Object.fromEntries(renamed.map((name) => [name, value])) }), plain, JSON.stringify(value));
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "  " }), null);
@@ -123,8 +125,15 @@ test("his words follow too: each phrase is listed only while every one of the hu
       assert.ok(listed(only(key)).includes(id), `${id} with only ${key}`);
     }
   }
+  assert.ok(everyOne.includes("drive-himself") && ![none, listed(only("driveMode")), listed(only("jarvisDrives"))].some((ids) => ids.includes("drive-himself")), "driving himself needs both");
   assert.ok(none.includes("pause") || none.some((id) => id.startsWith("music-")), "SPOTIFY isn't one of them, so his music words stay as they were");
   assert.ok(phrasesNow(offeredBy(withHub(readConfig(his), only("talk")))).some((view) => view.phone !== null) && phrasesNow(offeredBy(withHub(readConfig(his), allOff))).every((view) => view.phone === null));
+});
+
+test("the words for driving himself are nobody's but Claude's while its switch is off", () => {
+  assert.ok(source("jarvis.ts").includes("himselfWords: his.driveMode === true && his.jarvisDrives === true,"));
+  for (const hub of [allOff, only("driveMode"), null]) for (const said of himselfWords) assert.deepEqual(idsOf(said, emailOff(withHub(readConfig(his), hub))), [], said);
+  assert.deepEqual(idsOf(himselfWords[0], emailOff(withHub(readConfig(his), allOn))), ["drive-himself"]);
 });
 
 test("what's new waits on the hub's switch by its name, and one for a switch that's off isn't said", () => {

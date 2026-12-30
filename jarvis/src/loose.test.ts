@@ -15,6 +15,11 @@ const live = (_: string, id: string): boolean => !waiting.test(id);
 const now: Moment = { fits: live, live, last: null, chains: () => true };
 const took = (said: string, moment: Partial<Moment> = {}): string | null => loosely(said, { ...now, ...moment })?.phrase ?? null;
 
+test("with driving himself switched off, his words for it don't get in the way of anything else", () => {
+  const off = createLoosely({ pages: () => pages, ids: (said) => idsOf(said, ["JARVIS_DRIVES"]) });
+  for (const [said, phrase] of [["Come back here, turn the lights off.", "turn the lights off"], ["Come back, lights off please.", "turn the lights off"], ["Come back, let's have a look at the trains.", "train times"]] as const) assert.equal(off(said, now)?.phrase, phrase, said);
+});
+
 test("what he says is taken as the set phrase it means, however it's dressed up", () => {
   const ways: Record<string, string> = {
     "Right, um, can you stick the bloody lights on please mate?": "turn the lights on",

@@ -66,6 +66,9 @@ import { stepsDesk, stepsLook, stepsModel, watchPieces } from "./pieces-steps.js
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
 import { onDriveWord } from "./drive-words.js";
+import { createHimself, himselfHub } from "./drive-himself.js";
+import { createManner } from "./drive-himself-manner.js";
+import { driveThinker, driveThinkModel } from "./drive-himself-think.js";
 import { onDesignWord } from "./design-words.js";
 import { lineDesk, watchFilmLines } from "./explainer-voice.js";
 import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
@@ -330,6 +333,7 @@ try {
       scenes: his.lights === true ? (word, signal) => sceneAction(config.hubToken, word, signal) : undefined,
       printer: his.printer === true ? (word, signal) => onPrinterWord(config.hubToken, word, signal) : undefined,
       drive: his.driveMode === true ? (word, signal) => onDriveWord(config.hubToken, word, signal) : undefined,
+      himselfWords: his.driveMode === true && his.jarvisDrives === true,
       wakeLight: his.lights === true && !guest ? (signal) => wakeLightAsk(config.hubToken, signal) : undefined,
       lockdown: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
       lockdownYes: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
@@ -506,6 +510,7 @@ try {
   const pageModeOn = config.pageMode === true && pageMaker !== undefined && config.hubToken !== null && earsCall !== null && config.ears === "wake";
   const follow = config.ears === "wake" ? createFollowAsk() : undefined;
   const benchToken = config.hubToken;
+  const driverToken = config.hubToken;
   const buildWalk = benchToken === null ? undefined : createBuildWalk(benchToken, { opened: async (signal) => bench?.open() !== true && (await askForBench(benchToken, signal)) });
   const bench: Bench | undefined = benchToken === null ? undefined : createBench({ hub: benchHub(benchToken), walk: buildWalk, signal: closing.signal });
   const yesCall = earsCall;
@@ -633,6 +638,7 @@ try {
     pieces: config.hubToken === null ? undefined : (word, signal) => onPieceWord(config.hubToken, word, signal),
     buildWalk,
     bench,
+    himself: driverToken === null ? undefined : (room) => createHimself({ ...room, hub: himselfHub(driverToken), think: driveThinker({ apiKey: config.apiKey, prices: pricesPerMTok[driveThinkModel] }), manner: createManner({ random: Math.random }), turnOn: (signal) => onDriveWord(driverToken, { kind: "on" }, signal), shut: () => room.shut() ?? (lockdownWatch?.locked() === true ? "locked" : null), record: (line) => void recordAside(line), note: noteLine, now: () => Date.now(), signal: closing.signal }),
     design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken, undefined, undefined, undefined, fileHomeDays()) : undefined,

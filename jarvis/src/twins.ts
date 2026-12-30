@@ -29,6 +29,7 @@ export const twins: readonly Twin[] = [
   { hub: "PRINTER", was: "JARVIS_PRINTER", key: "printer", field: "printer" },
   { hub: "EMAIL_READER", key: "emailReader", field: "emailReader" },
   { hub: "DRIVE_MODE", key: "driveMode", field: "driveMode" },
+  { hub: "JARVIS_DRIVES", key: "jarvisDrives", field: "jarvisDrives" },
 ];
 
 type Needed = Pick<Config, "hubToken" | "hubActions" | "ears" | "log">;
@@ -71,6 +72,7 @@ export function withHub(config: Config, hub: HubFeatures | null): Config {
     printer: on("printer"),
     emailReader: on("emailReader"),
     driveMode: on("driveMode"),
+    jarvisDrives: on("jarvisDrives"),
   };
 }
 
@@ -86,8 +88,8 @@ export function offeredBy(his: Config): Record<string, string> {
   return { ...switchesOf(his), ...followedSwitches(his) };
 }
 
-export function emailOff(his: Pick<Config, "emailReader">): readonly string[] {
-  return his.emailReader === true ? [] : ["EMAIL_READER"];
+export function emailOff(his: Pick<Config, "emailReader" | "jarvisDrives">): readonly string[] {
+  return [...(his.emailReader === true ? [] : ["EMAIL_READER"]), ...(his.jarvisDrives === true ? [] : ["JARVIS_DRIVES"])];
 }
 
 export const followedNames: readonly string[] = twins.map((twin) => twin.hub);
