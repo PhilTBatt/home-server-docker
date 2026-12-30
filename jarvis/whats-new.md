@@ -431,3 +431,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29 BENCH_CAMERA: I can find your breadboard with a Pico and wires on it more often, and find it again after it's moved on a messy table. One end of the board has to be in view.
 - 2026-12-29: Films you've added to Explainers open much quicker the second time on the same device, since it remembers how their parts move.
 - 2026-12-29 JARVIS_HUB_TOOLS: I follow you better when you change your mind, trail off or say it all in one go. Say "no, I can't see" and I leave the lights. Say no no no and anything moving stops.
+- 2026-12-29 JARVIS_HUB_ACTIONS: The Gadget studio can draw a two-wheeled robot now, with a holder for a spare phone as its eyes. Say "make me a robot" and I'll start it. No body has been printed yet.

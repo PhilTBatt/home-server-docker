@@ -18,7 +18,7 @@ import { placed } from "../copies.js";
 import { readGadget, type CopyKind, type Gadget, type PartId } from "../format.js";
 import { createKeeper, docOf, type Doc, type Keeper } from "../keeper.js";
 import { leadsOf, made as makeOf } from "../made.js";
-import { leadNeeds } from "../words.js";
+import { isRobot, leadNeeds } from "../words.js";
 import { edited, labelOf, mergeOf, shortcutPad, started, type Edit } from "../ready.js";
 import type { Shown, Tapped } from "../view.js";
 import { RedoIcon, UndoIcon } from "./icons.js";
@@ -61,7 +61,8 @@ function giveFile(name: string, bytes: Uint8Array): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export const fileName = (name: string, plate: number, plates: number, as: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "gadget"}${plates > 1 ? (plate === 0 ? "-bottom" : "-lid") : ""}.${as}`;
+const plainName = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const fileName = (name: string, plate: number, plates: number, as: string, called: readonly string[] = ["bottom", "lid"]): string => `${plainName(name) || "gadget"}${plates > 1 ? `-${plainName(called[plate] ?? "") || plate + 1}` : ""}.${as}`;
 const bodyKey = (gadget: Gadget): string => JSON.stringify([gadget.board, gadget.first, gadget.parts, gadget.sizes]);
 
 export function Studio(props: StudioProps) {
@@ -236,12 +237,12 @@ export function Studio(props: StudioProps) {
     let off = false;
     const { look: whole } = made.shell;
     setDrawProblem(null);
-    void forge.draw({ ...whole, parts: whole.parts.filter((one) => one.id === "base" || one.id === "lid") }).then((answer) => {
+    void forge.draw({ ...whole, parts: whole.parts.filter((one) => ["base", "lid", "skid", "holder"].includes(one.id)) }).then((answer) => {
       if (off) return;
       const base = answer.kind === "drawn" ? answer.parts.find((one) => one.id === "base") : undefined;
       const lid = answer.kind === "drawn" ? answer.parts.find((one) => one.id === "lid") : undefined;
       if (base === undefined || lid === undefined) return setDrawProblem(answer.kind === "failed" ? answer.words : "The case's shape couldn't be made.");
-      setShown({ made, base, lid });
+      setShown({ made, base, lid, others: answer.kind === "drawn" ? answer.parts.filter((one) => one.id === "skid" || one.id === "holder") : [] });
     });
     return () => {
       off = true;
@@ -350,7 +351,7 @@ export function Studio(props: StudioProps) {
     if (gadget === null || made === null || design === undefined) return null;
     const answer = await forge.file(design, as);
     if (answer.kind !== "exported") return answer.kind === "failed" ? answer.words : "The file couldn't be made.";
-    const name = fileName(gadget.name, plate, made.shell.plates.length, as);
+    const name = fileName(gadget.name, plate, made.shell.plates.length, as, made.shell.plateNames);
     (props.give ?? giveFile)(name, answer.bytes);
     return `${name} is in your downloads.`;
   };
@@ -432,7 +433,7 @@ export function Studio(props: StudioProps) {
               Fetching it…
             </p>
           ) : (
-            <Shelf mine={mine} guest={guest} trouble={trouble} onReady={() => show({ id: null, rev: 0, gadget: shortcutPad })} onMine={(id) => void openMine(id)} onNew={() => {
+            <Shelf mine={mine} guest={guest} trouble={trouble} onReady={(ready) => show({ id: null, rev: 0, gadget: ready })} onMine={(id) => void openMine(id)} onNew={() => {
               setProblem(null);
               setSheet("new");
               if (drawer === null) void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
@@ -441,7 +442,7 @@ export function Studio(props: StudioProps) {
         </div>
       ) : (
         <div class="gt-work">
-          <Stage name={gadget.name} shown={shown} chosen={on} waiting={wrong ?? drawProblem ?? (shown === null ? "Making the case…" : null)} onTap={tapped} makeView={props.makeView} />
+          <Stage key={isRobot(gadget) ? "robot" : "gadget"} robot={isRobot(gadget)} name={gadget.name} shown={shown} chosen={on} waiting={wrong ?? drawProblem ?? (shown === null ? "Making the case…" : null)} onTap={tapped} makeView={props.makeView} />
           <div class="gt-side">
             <div class="gt-side-top">
               <nav class="gt-tabs" aria-label="This gadget">
@@ -501,6 +502,7 @@ export function Studio(props: StudioProps) {
       {gadget !== null && on === "case" ? (
         <CaseSheet
           size={made?.shell.outside ?? null}
+          robot={made?.shell.robot != null}
           onPrint={() => {
             shut();
             setTab("print");

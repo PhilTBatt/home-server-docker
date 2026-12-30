@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material } from "three";
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Shape, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material } from "three";
 import { boardDepth, boardTop, boardWidth, sceneOf, tubeMesh, type Solid, type Vec } from "../circuits/board3d.js";
 import { atlasSizes, decalMesh, paintBoard, paintRegion } from "../circuits/board3d-view.js";
 import type { Circuit } from "../circuits/model.js";
@@ -7,19 +7,25 @@ import type { Drawn } from "../forge/engine.js";
 import type { V3 } from "../forge/pose.js";
 import { caseRules, type OnFace } from "./case.js";
 import type { PartId } from "./format.js";
-import { cornersOf, framed, type Looking } from "./frame.js";
-import { curve, flattened, headerTall, leadsOf, pulled, ribbonAt, wiresTall, type Made } from "./made.js";
+import type { Num } from "../forge/model.js";
+import { robotRules, type RobotBody } from "./robot.js";
+import { centred, cornersOf, framed, type Looking } from "./frame.js";
+import { boardAt, curve, flattened, headerTall, holderMore, leadsOf, plugLong, pulled, ribbonAt, robotPaths, usbLead, wheelsOut, wiresTall, type Made } from "./made.js";
 import { boardThick } from "./shapes.js";
 
 export type Tapped = PartId | "board" | "pico" | "case";
-export type Shown = { made: Made; base: Drawn; lid: Drawn };
+export type Shown = { made: Made; base: Drawn; lid: Drawn; others?: readonly Drawn[] };
 export type RendererLike = Pick<WebGLRenderer, "setPixelRatio" | "setClearColor" | "setSize" | "render" | "dispose" | "forceContextLoss">;
 export type GadgetView = ReturnType<typeof createGadgetView>;
 
 export const keypadKeys = "123A456B789C*0#D";
 const caseColour = "#66748a";
 const lidColour = "#e6e9ee";
+const holderColour = "#e8873a";
 const wireRound = 1.3;
+const usbRound = 3.4;
+const degree = Math.PI / 180;
+const fixed = (value: Num | undefined): number => (typeof value === "number" ? value : 0);
 
 function canvasOf(width: number, height: number, paint: (pen: CanvasRenderingContext2D, width: number, height: number) => void): CanvasTexture | null {
   if (typeof document === "undefined") return null;
@@ -79,6 +85,23 @@ function paintGlass(pen: CanvasRenderingContext2D, wide: number, tall: number): 
   pen.fillText("Hello", wide / 2, tall * 0.52);
 }
 
+function paintScreen(pen: CanvasRenderingContext2D, wide: number, tall: number): void {
+  const sky = pen.createLinearGradient(0, 0, wide, tall);
+  sky.addColorStop(0, "#0c1626");
+  sky.addColorStop(1, "#143249");
+  pen.fillStyle = sky;
+  pen.fillRect(0, 0, wide, tall);
+  pen.fillStyle = "#e8f4ff";
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  pen.font = `600 ${Math.round(tall * 0.11)}px system-ui, sans-serif`;
+  pen.fillText("Robot's eyes", wide / 2, tall * 0.46);
+  pen.fillStyle = "#54d18c";
+  pen.beginPath();
+  pen.arc(wide / 2, tall * 0.62, tall * 0.025, 0, Math.PI * 2);
+  pen.fill();
+}
+
 export function shadesOf(positions: ArrayLike<number>, shell: Pick<Made["shell"], "outside" | "inside">): number[] {
   const [wide, deep] = [shell.outside[0] / 2 - caseRules.wall + 0.05, shell.outside[1] / 2 - caseRules.wall + 0.05];
   const shades: number[] = [];
@@ -120,6 +143,11 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
   let whole: Group | null = null;
   let boardGroup = new Group();
   let lidGroup = new Group();
+  let holderGroup = new Group();
+  let wheelGroups: { group: Group; way: number }[] = [];
+  let boxes: { still: Box3; lid: Box3; holder: Box3 } | null = null;
+  let usb: { geometry: BufferGeometry; mesh: Mesh } | null = null;
+  let plug: { mesh: Object3D; rest: number } | null = null;
   let ribbon: Object3D | null = null;
   let header: Object3D | null = null;
   let leads: { geometry: BufferGeometry; mesh: Mesh } | null = null;
@@ -167,17 +195,136 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
     if (!lit) glowing.set(id, [...(glowing.get(id) ?? []), material as MeshPhongMaterial]);
     put(to, id, own(new PlaneGeometry(size[0], size[1])), material, at);
   };
-  const printed = (to: Object3D, drawn: Drawn, colour: string, at: V3, hollow: Made["shell"] | null = null): void => {
+  const printed = (to: Object3D, drawn: Drawn, colour: string, at: V3, hollow: Made["shell"] | null = null, id: Tapped = "case"): void => {
     const geometry = own(new BufferGeometry());
     geometry.setAttribute("position", new BufferAttribute(drawn.positions, 3));
     geometry.setAttribute("normal", new BufferAttribute(drawn.normals, 3));
     geometry.setIndex(new BufferAttribute(drawn.indices, 1));
-    const material = matt("case", colour, 14, "#1a1a1a");
+    const material = matt(id, colour, 14, "#1a1a1a");
     if (hollow !== null) {
       geometry.setAttribute("color", new Float32BufferAttribute(shadesOf(drawn.positions, hollow), 3));
       material.vertexColors = true;
     }
-    put(to, "case", geometry, material, at).frustumCulled = false;
+    put(to, id, geometry, material, at).frustumCulled = false;
+  };
+
+  const standOn = (ears: number, robot: RobotBody, body: Group): void => {
+    const dark = matt("wheels", "#24282f", 40, "#3a3a3a");
+    const mounts = matt("wheels", "#2d323a", 30);
+    const steel = matt("wheels", "#c3cad3", 110, "#a0a0a0");
+    const label = matt("wheels", "#d9dde3", 10);
+    for (const motor of robot.motors) {
+      const way = motor.side === "left" ? 1 : -1;
+      const [deep, long, thick] = motor.size;
+      const face = motor.at[0] + (way * deep) / 2;
+      box(body, "wheels", [deep, long, thick], motor.at, dark);
+      box(body, "wheels", [robotRules.servo.ear, ears, thick - 0.4], [face - way * (robotRules.servo.nose + robotRules.servo.ear / 2), motor.at[1], motor.at[2] + 0.2], mounts);
+      box(body, "wheels", [deep * 0.5, long * 0.62, 0.2], [motor.at[0] - way * deep * 0.12, motor.at[1], motor.at[2] + thick], label);
+      const boss = put(body, "wheels", own(new CylinderGeometry(5.9, 5.9, 4.2, 32)), dark, [face + way * 2.1, motor.wheelAt[1], motor.wheelAt[2]]);
+      boss.rotation.z = Math.PI / 2;
+      const shaft = put(body, "wheels", own(new CylinderGeometry(robotRules.servo.shaftR, robotRules.servo.shaftR, robotRules.servo.gear + robotRules.servo.shaft, 24)), steel, [face + (way * (robotRules.servo.gear + robotRules.servo.shaft)) / 2, motor.wheelAt[1], motor.wheelAt[2]]);
+      shaft.rotation.z = Math.PI / 2;
+      const wheel = new Group();
+      wheel.position.set(motor.wheelAt[0], motor.wheelAt[1], motor.wheelAt[2]);
+      wheel.rotation.z = -Math.PI / 2 * way;
+      turnWheel(wheel, robot.wheel.d / 2, robot.wheel.tread, steel);
+      body.add(wheel);
+      wheelGroups.push({ group: wheel, way });
+    }
+    for (const pack of robot.packs) seatPack(body, pack);
+  };
+
+  const turnWheel = (to: Group, r: number, tread: number, steel: Material): void => {
+    const half = tread / 2;
+    const rim = r - 5.5;
+    const rubber = matt("wheels", "#17191d", 18, "#2a2a2a");
+    const white = matt("wheels", "#eceff3", 50, "#3c3c3c");
+    const lathe = (points: [number, number][], material: Material): void => void put(to, "wheels", own(new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 64)), material, [0, 0, 0]);
+    lathe([[rim, -half], [r - 1.4, -half], [r, -half + 1.4], [r, half - 1.4], [r - 1.4, half], [rim, half], [rim, -half]], rubber);
+    const lugs = own(new InstancedMesh(own(new BoxGeometry(0.7, tread * 0.8, 1.6)), rubber, 48));
+    const dummy = new Object3D();
+    for (let at = 0; at < 48; at += 1) {
+      const angle = (at / 48) * Math.PI * 2;
+      dummy.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+      dummy.rotation.set(0, -angle, 0);
+      dummy.updateMatrix();
+      lugs.setMatrixAt(at, dummy.matrix);
+    }
+    lugs.userData.part = "wheels";
+    lugs.frustumCulled = false;
+    to.add(lugs);
+    lathe([[rim - 3.2, -half + 0.4], [rim, -half + 0.4], [rim, half - 0.4], [rim - 3.2, half - 0.4], [rim - 3.2, -half + 0.4]], white);
+    lathe([[0, -half + 0.6], [7, -half + 0.6], [7, half - 0.6], [2.6, half - 0.6], [2.6, half - 2], [0, half - 2]], white);
+    for (let at = 0; at < 5; at += 1) {
+      const angle = (at / 5) * Math.PI * 2;
+      const middle = (rim - 3 + 6) / 2;
+      const spoke = put(to, "wheels", own(new BoxGeometry(rim - 8, tread * 0.45, 5)), white, [Math.cos(angle) * middle, 0, Math.sin(angle) * middle]);
+      spoke.rotation.y = -angle;
+    }
+    put(to, "wheels", own(new CylinderGeometry(2.2, 2.2, 1.4, 20)), steel, [0, half - 1.4, 0]);
+  };
+
+  const seatPack = (to: Group, pack: RobotBody["packs"][number]): void => {
+    const [wide, deep, tall] = pack.size;
+    const [x, y, z] = pack.at;
+    const black = matt("wheels", pack.id === "motor" ? "#1c1f24" : "#262a31", 30);
+    if (pack.id === "pico") {
+      box(to, "wheels", [wide, deep, tall], pack.at, black);
+      box(to, "wheels", [wide * 0.14, deep * 0.12, 1.2], [x + wide * 0.3, y - deep * 0.28, z + tall], matt("wheels", "#d9dde3", 20));
+      box(to, "wheels", [wide * 0.62, deep * 0.5, 0.2], [x - wide * 0.08, y + deep * 0.08, z + tall], matt("wheels", "#31363f", 12));
+      return;
+    }
+    const along = wide >= deep;
+    const [long, across] = along ? [wide, deep] : [deep, wide];
+    box(to, "wheels", [wide, deep, tall * 0.55], pack.at, black);
+    for (const end of [-1, 1]) box(to, "wheels", along ? [2, deep, tall] : [wide, 2, tall], along ? [x + (end * (wide - 2)) / 2, y, z] : [x, y + (end * (deep - 2)) / 2, z], black);
+    const r = Math.min(7, across / 8 - 0.15, tall / 2 - 0.6);
+    const wrap = matt("wheels", "#3f8f5a", 70, "#5a5a5a");
+    const tip = matt("wheels", "#c9a24a", 90, "#8a8a8a");
+    for (let at = 0; at < 4; at += 1) {
+      const off = ((at - 1.5) * (across - 3)) / 4;
+      const way = at % 2 === 0 ? 1 : -1;
+      const spot = (shift: number): V3 => (along ? [x + shift, y + off, z + tall - r - 0.3] : [x + off, y + shift, z + tall - r - 0.3]);
+      const cell = Math.min(50, long - 8);
+      for (const [size, shift, material] of [[cell * 0.68, -way * cell * 0.16, wrap], [cell * 0.32, way * cell * 0.34, tip]] as const) {
+        const tube = put(to, "wheels", own(new CylinderGeometry(r, r, size, 24)), material, spot(shift));
+        if (along) tube.rotation.z = Math.PI / 2;
+      }
+    }
+  };
+
+  const seatPhone = (to: Group, phone: NonNullable<RobotBody["phone"]>): void => {
+    const [long, thick, wide] = phone.size;
+    const whole = new Group();
+    whole.position.set(phone.at[0], phone.at[1], phone.at[2]);
+    whole.rotation.set(phone.turn[0] * degree, phone.turn[1] * degree, phone.turn[2] * degree, "ZYX");
+    const bevel = 1;
+    const round = 9;
+    const [hx, hz] = [long / 2 - bevel, wide - bevel];
+    const outline = new Shape();
+    outline.moveTo(-hx + round, bevel);
+    outline.lineTo(hx - round, bevel);
+    outline.quadraticCurveTo(hx, bevel, hx, bevel + round);
+    outline.lineTo(hx, hz - round);
+    outline.quadraticCurveTo(hx, hz, hx - round, hz);
+    outline.lineTo(-hx + round, hz);
+    outline.quadraticCurveTo(-hx, hz, -hx, hz - round);
+    outline.lineTo(-hx, bevel + round);
+    outline.quadraticCurveTo(-hx, bevel, -hx + round, bevel);
+    const shell = put(whole, "phone", own(new ExtrudeGeometry(outline, { depth: thick - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 10 })), matt("phone", "#e4e8ee", 60, "#444444"), [0, thick / 2 - bevel, 0]);
+    shell.rotation.x = Math.PI / 2;
+    const glass = matt("phone", "#0a0c10", 130, "#6a6a6a");
+    box(whole, "phone", [long - 8, 0.3, wide - 6], [0, thick / 2 + 0.12, 3], glass);
+    const view = canvasOf(1024, (1024 * (wide - 11)) / (long - 16), paintScreen);
+    const screenOn = own(new MeshBasicMaterial({ color: view === null ? "#0f2236" : "#ffffff" }));
+    screenOn.map = view === null ? null : own(view);
+    const lit = put(whole, "phone", own(new PlaneGeometry(long - 16, wide - 11)), screenOn, [0, thick / 2 + 0.35, wide / 2]);
+    lit.rotation.set(Math.PI / 2, Math.PI, 0);
+    const [lx, lz] = [long / 2 - 16, wide - 16];
+    const bump = put(whole, "phone", own(new BoxGeometry(22, 1.2, 22)), matt("phone", "#cfd5dd", 70, "#4a4a4a"), [lx, -thick / 2 - 0.4, lz]);
+    bump.userData.part = "phone";
+    for (const [dx, dz, r, material] of [[0, 3.5, 5.2, glass], [0, 3.5, 3, matt("phone", "#274b78", 160, "#9ab6d8")], [0, -6, 1.8, matt("phone", "#fff3c4", 60)]] as const) put(whole, "phone", own(new CylinderGeometry(r, r, 0.8, 32)), material, [lx + dx, -thick / 2 - (r === 3 ? 1.5 : 1.1), lz + dz]);
+    to.add(whole);
   };
 
   const seatOn = (one: OnFace, top: number): void => {
@@ -293,37 +440,58 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
   };
 
   const pathsNow = (model: Shown) => {
-    const lift = pulled(model.made.shell, open);
+    const { shell } = model.made;
+    const lift = pulled(shell, open);
+    if (shell.robot !== null) return robotPaths(model.made, open).map((one) => ({ ...one, round: wireRound }));
     return leadsOf(model.made, open).map((lead) => ({ path: curve([lead.from[0], lead.from[1], lead.from[2] + (lead.rides ? lift.lid : 0)], [lead.to[0], lead.to[1], lead.to[2] + lift.board]), colour: lead.colour, round: wireRound }));
   };
+
+  const redraw = (held: { geometry: BufferGeometry }, list: readonly { path: readonly Vec[]; colour: string; round: number }[]): void => {
+    const now = tubeMesh(list.map((one, at): Solid => ({ id: `t${at}`, part: null, role: "wire", kind: "tube", at: [0, 0, 0], size: [one.round, 0, one.round], colour: one.colour, finish: "gloss", path: [...one.path] })), 7);
+    const position = held.geometry.getAttribute("position");
+    const normal = held.geometry.getAttribute("normal");
+    (position.array as Float32Array).set(now.positions);
+    (normal.array as Float32Array).set(now.normals);
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
+  };
+  const usbNow = (model: Shown, robot: RobotBody) => [{ path: usbLead(model.made, robot, pulled(model.made.shell, open).board), colour: "#1b1e23", round: usbRound }];
 
   const settle = (): void => {
     if (shown === null) return;
     const { shell } = shown.made;
     const lift = pulled(shell, open);
-    boardGroup.position.set(shell.inside.board[0], shell.inside.board[1], caseRules.floor + lift.board);
+    boardGroup.position.set(shell.inside.board[0], shell.inside.board[1], boardAt(shell) + lift.board);
     lidGroup.position.set(0, 0, lift.lid);
+    holderGroup.position.set(0, 0, lift.lid + holderMore * open);
+    for (const { group, way } of wheelGroups) group.position.x = (shell.robot?.motors.find((one) => (one.side === "left") === way > 0)?.wheelAt[0] ?? 0) + way * wheelsOut * open;
+    if (usb !== null && shell.robot !== null) redraw(usb, usbNow(shown, shell.robot));
+    if (plug !== null) plug.mesh.position.z = plug.rest + lift.board;
     const long = ribbonAt(open);
     if (ribbon !== null) {
       ribbon.scale.set(1, 1, long + caseRules.lid);
       ribbon.position.z = shell.inside.top + caseRules.lid - (long + caseRules.lid) / 2;
     }
     if (header !== null) header.position.z = shell.inside.top - long - headerTall / 2;
-    if (leads !== null) {
-      const now = tubeMesh(pathsNow(shown).map((one, at): Solid => ({ id: `t${at}`, part: null, role: "wire", kind: "tube", at: [0, 0, 0], size: [one.round, 0, one.round], colour: one.colour, finish: "gloss", path: one.path })), 7);
-      const position = leads.geometry.getAttribute("position");
-      const normal = leads.geometry.getAttribute("normal");
-      (position.array as Float32Array).set(now.positions);
-      (normal.array as Float32Array).set(now.normals);
-      position.needsUpdate = true;
-      normal.needsUpdate = true;
-    }
+    if (leads !== null) redraw(leads, pathsNow(shown));
     aim();
   };
 
   const bounds = (): V3[] => {
     const shell = shown?.made.shell;
     if (shell === undefined) return cornersOf([-50, -50, 0], [50, 50, 40]);
+    if (boxes !== null) {
+      const { still, lid, holder } = boxes;
+      const up = pulled(shell, open).lid;
+      const at = (one: Box3, more: number): V3[] => (one.isEmpty() ? [] : cornersOf([one.min.x, one.min.y, one.min.z + more], [one.max.x, one.max.y, one.max.z + more]));
+      const { robot } = shell;
+      const out = wheelsOut * open + (robot?.wheel.tread ?? 0) / 2;
+      const wheels = (robot?.motors ?? []).flatMap((one): V3[] => [0, 1, 2, 3, 4, 5, 6, 7].map((step) => {
+        const [r, angle] = [(robot?.wheel.d ?? 0) / 2, (step * Math.PI) / 4];
+        return [one.wheelAt[0] + (one.side === "left" ? out : -out), one.wheelAt[1] + r * Math.cos(angle), one.wheelAt[2] + r * Math.sin(angle)];
+      }));
+      return [...at(still, 0), ...(robot === null ? [] : [robot.skid.at]), ...wheels, ...at(lid, up), ...at(holder, up + holderMore * open)];
+    }
     const [wide, deep, tall] = shell.outside;
     const lift = pulled(shell, open).lid;
     const low = cornersOf([-wide / 2, -deep / 2, 0], [wide / 2, deep / 2, shell.inside.top]);
@@ -331,7 +499,7 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
   };
   const aim = (): void => {
     if (looking === null) return;
-    const cam: Cam = framed(bounds(), looking, screen);
+    const cam: Cam = (boxes === null ? framed : centred)(bounds(), looking, screen);
     const from = eye(cam);
     camera.position.set(from[0], from[1], from[2]);
     camera.lookAt(new Vector3(cam.target[0], cam.target[1], cam.target[2]));
@@ -342,6 +510,10 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
     for (const one of bin) one.dispose();
     bin = [];
     whole = null;
+    wheelGroups = [];
+    boxes = null;
+    usb = null;
+    plug = null;
     ribbon = null;
     header = null;
     leads = null;
@@ -355,11 +527,37 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
       whole = new Group();
       boardGroup = new Group();
       lidGroup = new Group();
+      holderGroup = new Group();
       const { shell, laid } = next.made;
       printed(whole, next.base, caseColour, [0, 0, 0], shell);
       printed(lidGroup, next.lid, lidColour, [0, 0, shell.inside.top]);
       for (const one of shell.face) seatOn(one, shell.inside.top);
+      const { robot } = shell;
+      for (const one of next.others ?? []) {
+        const part = shell.look.parts.find((each) => each.id === one.id);
+        if (part === undefined) continue;
+        const turned = new Group();
+        turned.position.set(fixed(part.at[0]), fixed(part.at[1]), fixed(part.at[2]));
+        turned.rotation.set(fixed(part.turn[0]) * degree, fixed(part.turn[1]) * degree, fixed(part.turn[2]) * degree, "ZYX");
+        printed(turned, one, one.id === "holder" ? holderColour : lidColour, [0, 0, 0], null, one.id === "holder" ? "phone" : "case");
+        (one.id === "holder" ? holderGroup : whole).add(turned);
+      }
+      if (robot !== null) {
+        standOn(next.made.ears, robot, whole);
+        if (robot.phone !== null) seatPhone(holderGroup, robot.phone);
+      }
       seatBoard(laid.circuit, wiresTall - 3);
+      if (robot !== null) {
+        const path = usbNow(next, robot);
+        if ((path[0]?.path.length ?? 0) > 0) {
+          const geometry = tubesOf(path);
+          usb = { geometry, mesh: put(whole, "wheels", geometry, own(new MeshPhongMaterial({ color: "#ffffff", vertexColors: true, shininess: 50, specular: "#3a3a3a" })), [0, 0, 0]) };
+          usb.mesh.frustumCulled = false;
+          const end = usbLead(next.made, robot, 0).at(-1) as Vec;
+          const mesh = box(whole, "wheels", [plugLong, 10.5, 7], [end[0] + plugLong / 2, end[1], end[2] - 3.5], matt("wheels", "#1b1e23", 40));
+          plug = { mesh, rest: end[2] };
+        }
+      }
       const paths = pathsNow(next);
       if (paths.length > 0) {
         const geometry = tubesOf(paths);
@@ -378,12 +576,18 @@ export function createGadgetView(canvas: HTMLCanvasElement, make: (canvas: HTMLC
       if (shade !== null) {
         const material = own(new MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false }));
         material.map = own(shade);
-        const floor = new Mesh(own(new PlaneGeometry(shell.outside[0] * 1.5, shell.outside[1] * 1.5)), material);
-        floor.position.set(0, 0, -0.3);
+        const floor = new Mesh(own(new PlaneGeometry((robot === null ? shell.outside[0] : 2 * Math.max(...robot.motors.map((one) => one.wheelAt[0])) + 20) * 1.5, shell.outside[1] * 1.5)), material);
+        floor.position.set(0, 0, -0.3 - (robot?.low ?? 0));
         floor.renderOrder = -1;
         whole.add(floor);
       }
-      whole.add(boardGroup, lidGroup);
+      if (robot !== null) {
+        const still = new Box3();
+        still.min.set(-shell.outside[0] / 2, -shell.outside[1] / 2, 0);
+        still.max.set(shell.outside[0] / 2, shell.outside[1] / 2, shell.inside.top);
+        boxes = { still, lid: new Box3().setFromObject(lidGroup), holder: new Box3().setFromObject(holderGroup) };
+      }
+      whole.add(boardGroup, lidGroup, holderGroup);
       scene.add(whole);
       glow();
       settle();

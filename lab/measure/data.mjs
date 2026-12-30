@@ -282,6 +282,7 @@ export async function makeData({ out, now = Date.parse(defaultNow), months = 6, 
   const studio = await from("gadgetstudio/store.js");
   const { example: exampleGadget } = await from("gadgetstudio/test-kit.js");
   put("data/gadget-studio.json", { v: 1, gadgets: upto(12).map((index) => { const called = title(index); return { id: hex(8), name: called, rev: whole(1, 9), changed: some(), by: "phone", gadget: exampleGadget(called) }; }) }, { read: studio.readGadgetsFile });
+  put("data/gadget-robots.json", { v: 1, gadgets: upto(2).map((index) => { const called = title(index); return { id: hex(8), name: called, rev: whole(1, 9), changed: some(), by: "phone", gadget: exampleGadget(called, ["wheels", "phone"]) }; }) }, { read: studio.readGadgetsFile });
   const explainer = await from("explainer/store.js");
   const { example: exampleFilm } = await from("explainer/test-kit.js");
   put("data/explainer.json", { v: 1, explanations: upto(16).map((index) => { const called = title(index); return { id: hex(8), name: called, rev: whole(1, 9), changed: some(), by: "phone", explanation: { ...exampleFilm(called, upto(8).map(() => say(1))), from: { design: { ...design(24), parts: [{ ...design(1).parts[0], id: "arm" }, ...design(24).parts] } } } }; }) }, { read: explainer.readExplanationsFile });

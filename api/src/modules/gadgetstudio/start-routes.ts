@@ -13,6 +13,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const listed = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);
 
 export function startedSay(gadget: Saved["gadget"]): string {
+  if (gadget.parts.includes("wheels")) return `Started ${gadget.name}: a robot on two wheels${gadget.parts.includes("phone") ? ", with a phone for its eyes" : ""}. ${startedWhere} Try it with its wheels in the air first, and check it stops, before it goes on the floor.`;
   const parts = listed(gadget.parts.map((id) => partNames[id].toLowerCase()));
   const screen = gadget.parts.includes("oled") ? ` It's wired for a screen whose first pin says ${gadget.first.toUpperCase()}, so check that before power goes in.` : "";
   return `Started ${gadget.name}: a Pico with the ${parts}. ${startedWhere}${screen}`;

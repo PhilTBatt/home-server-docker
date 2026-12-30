@@ -5,14 +5,16 @@ import { partIds, partNames, type Gadget, type PartId } from "../format.js";
 import { partKinds } from "../layout.js";
 import type { Made } from "../made.js";
 import { sizeWords, whyNot } from "../ready.js";
-import { fittedFor, guessWords, kindFor, listed, notesFor, wiringNotes, type LeadNeed } from "../words.js";
+import { assemblyWords, finalSteps, fittedFor, guessWords, isRobot, kindFor, listed, notesFor, printWords, programWords, robotNeeds, wiringNotes, type LeadNeed } from "../words.js";
 import { PlusIcon, TickIcon } from "./icons.js";
 
 export type Busy = string | null;
 
 export function drawerWords(id: PartId, drawer: readonly DrawerPart[] | null): string | null {
   if (drawer === null) return null;
-  const mark = trayMark(partKinds[id], drawer);
+  const kind = partKinds[id];
+  if (id === "wheels" || kind === null) return null;
+  const mark = trayMark(kind, drawer);
   return mark === "sure" ? "In your drawer." : mark === "guess" ? "There might be one in your drawer." : "Not in your drawer's list.";
 }
 
@@ -42,6 +44,7 @@ export function PartsPanel({ gadget, made, drawer, onPart, onAdd, onBoard }: { g
           </button>
         </li>
       </ul>
+      {made?.shell.robot?.tippy === true ? <p class="gt-problem">With these sizes it could nose over when it stops.</p> : null}
       {more.length === 0 ? null : (
         <>
           <h2 class="gt-head">Add a part</h2>
@@ -82,11 +85,13 @@ function Step({ number, title, children }: { number: number; title: string; chil
 export function BuildPanel({ gadget, leads, needs, haveDrawer, busy, onPrint, onWire, onCircuit }: { gadget: Gadget; leads: readonly LeadNeed[]; needs: readonly Marked[]; haveDrawer: boolean; busy: Busy; onPrint: () => void; onWire: () => void; onCircuit: () => void }) {
   const fitted = fittedFor(gadget.parts);
   const kind = kindFor(gadget.parts);
+  const ticks = programWords(gadget);
+  const wheeled = isRobot(gadget);
   return (
     <>
       <h2 class="gt-head">What you need</h2>
       <ul class="gt-needs">
-        {needs.map((one) => (
+        {(wheeled ? [] : needs).map((one) => (
           <li key={one.need.key}>
             <b>
               {one.need.count} × {one.need.words}
@@ -99,7 +104,7 @@ export function BuildPanel({ gadget, leads, needs, haveDrawer, busy, onPrint, on
             ) : null}
           </li>
         ))}
-        {leads.map((one) => (
+        {(wheeled ? robotNeeds(gadget) : leads).map((one) => (
           <li key={one.words}>
             <b>
               {one.count} × {one.words}
@@ -129,24 +134,34 @@ export function BuildPanel({ gadget, leads, needs, haveDrawer, busy, onPrint, on
           <p>
             On the Gadgets page, add your own gadget, pick <b>{kind}</b> and tick {listed(fitted)}. It makes the set-up file and talks you through the rest.
           </p>
+          {ticks === null ? null : <p>{ticks}</p>}
           <a class="gt-pill" href="/#gadgets">
             Open the Gadgets page
           </a>
         </Step>
-        <Step number={3} title="Print the case">
+        <Step number={3} title={wheeled ? "Print the body" : "Print the case"}>
           <p>{guessWords(gadget) ?? "Every size is one you've measured."}</p>
           <button type="button" class="gt-pill" onClick={onPrint}>
             See the print
           </button>
         </Step>
         <Step number={4} title="Put it together">
-          <p>The breadboard sits between the stops in the bottom, with the Pico's USB socket at the gap. The lid presses on and clicks. A thumbnail in the notch on the right opens it again.</p>
+          <p>{assemblyWords(gadget)}</p>
           <ul class="gt-notes">
             {notesFor(gadget).map((note) => (
               <li key={note.id}>{note.say}</li>
             ))}
           </ul>
         </Step>
+        {finalSteps(gadget).map((step, at) => (
+          <Step key={step.title} number={5 + at} title={step.title}>
+            <ul class="gt-notes">
+              {step.notes.map((note) => (
+                <li key={note.id}>{note.say}</li>
+              ))}
+            </ul>
+          </Step>
+        ))}
       </ol>
     </>
   );
@@ -159,18 +174,19 @@ export function PrintPanel({ gadget, made, checked, busy, onFile, onDesign }: { 
   const [wide, deep, tall] = shell.outside.map((one) => Math.round(one * 10) / 10);
   const guesses = guessWords(gadget);
   const several = shell.plates.length > 1;
+  const words = printWords(gadget, shell.plateNames);
   return (
     <>
-      <h2 class="gt-head">The case</h2>
+      <h2 class="gt-head">{words.title}</h2>
       <p class="gt-size">
         {wide} × {deep} × {tall} mm
       </p>
-      <p class="gt-note">A bottom and a lid that clicks on, {several ? "each its own print, because they don't fit the bed together" : "side by side in one print"}. No screws and no supports.</p>
+      <p class="gt-note">{words.about}</p>
       {guesses === null ? null : <p class="gt-problem">{guesses}</p>}
       {shell.plates.map((_, at) => (
         <div key={at} class="gt-row">
           <button type="button" class="gt-pill gt-main" disabled={busy !== null} onClick={() => onFile(at, "3mf")}>
-            {several ? `Get the ${at === 0 ? "bottom" : "lid"}` : "Get the print file"}
+            {several ? `Get the ${shell.plateNames[at] ?? `print ${at + 1}`}` : "Get the print file"}
           </button>
           <button type="button" class="gt-pill" disabled={busy !== null} onClick={() => onFile(at, "stl")}>
             As STL
@@ -196,7 +212,7 @@ export function PrintPanel({ gadget, made, checked, busy, onFile, onDesign }: { 
           </ul>
         </>
       )}
-      <p class="gt-note">These are sums. No case from here has been printed yet, so try the lid's click with a first print before you trust it.</p>
+      <p class="gt-note">{words.untried}</p>
       <button type="button" class="gt-pill" disabled={busy !== null} onClick={onDesign}>
         Open it in the Design studio
       </button>

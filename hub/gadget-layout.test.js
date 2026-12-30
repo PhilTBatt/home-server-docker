@@ -44,10 +44,10 @@ test("every mix of parts that's allowed gives a circuit that reads, with each pa
     const parts = format.partIds.filter((/** @type {string} */ _, /** @type {number} */ index) => (mix >> index) & 1);
     if (format.partsProblem(parts) !== null) continue;
     const { circuit, ids } = laid(parts);
-    assert.deepEqual(Object.keys(ids).sort(), [...parts].sort());
+    assert.deepEqual(Object.keys(ids).sort(), parts.filter((/** @type {string} */ id) => id !== "phone").sort());
     const wired = new Set(circuit.wires.flatMap((/** @type {any} */ one) => [one.from, one.to]).filter((/** @type {string} */ hole) => !/^b[pn]/.test(hole)).map((/** @type {string} */ hole) => `${hole.slice(1)}${"abcde".includes(hole.charAt(0)) ? "low" : "high"}`));
     for (const part of circuit.parts) {
-      if (part.kind === "pico") continue;
+      if (part.kind === "pico" || parts.includes("wheels")) continue;
       part.at.forEach((/** @type {string} */ hole, /** @type {number} */ leg) => {
         const loose = part.kind === "bme" ? leg > 3 : part.kind === "veml" && leg === 1;
         assert.equal(wired.has(`${hole.slice(1)}${"abcde".includes(hole.charAt(0)) ? "low" : "high"}`), !loose, `${part.id} ${hole} in ${parts.join(" ")}`);
@@ -89,3 +89,65 @@ for (const parts of [["keypad", "oled"], ["keypad", "oled", "dial", "dialtwo"], 
     assert.equal(b.state.error, null, b.state.text);
   });
 }
+
+const model = await bundled("./src/circuits/model.ts");
+
+/** @param {any} circuit */
+function joined(circuit) {
+  /** @type {Map<string, string>} */
+  const up = new Map();
+  const strip = (/** @type {string} */ hole) => (/^[bt][pn]/.test(hole) ? hole.slice(0, 2) : `${hole.slice(1)}${"abcde".includes(hole.charAt(0)) ? "low" : "high"}`);
+  /** @param {string} one @returns {string} */
+  const top = (one) => (up.has(one) ? top(/** @type {string} */ (up.get(one))) : one);
+  for (const { from, to } of circuit.wires) if (top(strip(from)) !== top(strip(to))) up.set(top(strip(from)), top(strip(to)));
+  return (/** @type {string} */ hole) => top(strip(hole));
+}
+
+for (const board of ["half", "full"]) {
+  for (const parts of [["wheels"], ["wheels", "phone"]]) {
+    test(`a robot's motors run from their own box, and its plus reaches no pin of the Pico: ${parts.join(", ")} on ${board}`, () => {
+      const { circuit } = laid(parts, { board });
+      const net = joined(circuit);
+      const one = (/** @type {string} */ id) => circuit.parts.find((/** @type {any} */ part) => part.id === id);
+      const box = one("bat1");
+      const pico = one("pico1");
+      assert.equal(circuit.board, board);
+      assert.deepEqual([box.kind, box.value], ["battery", 6]);
+      const plus = net(box.at[0]);
+      const pinsOn = (/** @type {string} */ where) => model.picoPins.filter((/** @type {any} */ _, /** @type {number} */ index) => net(pico.at[index]) === where).map((/** @type {any} */ pin) => pin.name);
+      assert.deepEqual(pinsOn(plus), []);
+      assert.ok(pinsOn(net(box.at[1])).length > 0 && pinsOn(net(box.at[1])).every((/** @type {string} */ name) => name.includes("GND")), "only the minus is shared");
+      for (const [side, gpio] of [["left", 0], ["right", 1]]) {
+        const [ground, power, signal] = one(layout.motorIds[side]).at;
+        assert.deepEqual([net(ground), net(power)], [net(box.at[1]), plus], side);
+        assert.deepEqual(pinsOn(net(signal)), [model.picoPins.find((/** @type {any} */ pin) => pin.gpio === gpio).name], side);
+      }
+    });
+  }
+}
+
+const drivingHub = `import machine
+
+
+def hub(method, path, body):
+    if method != "POST" or path != "/api/drive/robot":
+        return None
+    if machine.mem32[0x4005800C] != 20:
+        raise OSError(110)
+    return 200, {"v": 1, "n": 2, "on": True, "go": True, "drive": 1, "slide": 0, "spin": 0, "top": 100, "wheels": "two", "trim": [0, 0, 0], "flip": [False, False, False]}
+`;
+
+test("the robot's own program turns both motors the way it drives through the drawn wires, and stops them when the hub goes quiet", () => {
+  const { circuit } = laid(["wheels", "phone"]);
+  const b = bench(circuit, circuit.code, { "hub_robot.py": drivingHub });
+  b.pico.setHubReply(20);
+  const pulses = () => [layout.motorIds.left, layout.motorIds.right].map((id) => b.state.kit?.servos.find((/** @type {any} */ one) => one.id === id)?.pulse ?? null);
+  assert.equal(b.until(() => (pulses()[0] ?? 0) > 1900 && (pulses()[1] ?? 9999) < 1100, 12), true, `${JSON.stringify(pulses())}\n${b.state.text.slice(-600)}`);
+  assert.match(b.state.text, /I am test-1 with 1 parts?/);
+  b.go(1);
+  assert.ok(Number(pulses()[0]) > 1900 && Number(pulses()[1]) < 1100, "it keeps going while the hub answers");
+  b.pico.setHubReply(21);
+  b.go(0.8);
+  for (const pulse of pulses()) assert.ok(pulse === null || Math.abs(pulse - 1500) <= 2, JSON.stringify(pulses()));
+  assert.equal(b.state.error, null, b.state.text);
+});

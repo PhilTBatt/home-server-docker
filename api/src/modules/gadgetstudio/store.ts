@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { nameOrder } from "../../name-order.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { readGadget, type Gadget, type Problem } from "./format.js";
@@ -11,6 +11,7 @@ export type GadgetsFile = { v: 1; gadgets: Saved[] };
 export type GadgetsNote = (facts: Record<string, string | number>, line: string) => void;
 
 export const gadgetStudioFile = "/data/gadget-studio.json";
+export const gadgetRobotsName = "gadget-robots.json";
 export const mostGadgets = 30;
 export const gadgetsFileMostBytes = 512 * 1024;
 export const gadgetIdPattern = /^[0-9a-f]{8}$/;
@@ -53,6 +54,22 @@ export function readGadgetsFile(text: string): GadgetsFile | null {
   return { v: 1, gadgets };
 }
 
+export function robotsFileOf(file: string): string {
+  return join(dirname(file), gadgetRobotsName);
+}
+
+const robotParts = ["wheels", "phone"] as const;
+
+function namesRobotParts({ gadget }: Saved): boolean {
+  return robotParts.some((id) => gadget.parts.includes(id) || gadget.sizes[id] !== undefined);
+}
+
+function joined(lists: readonly (readonly Saved[])[]): Saved[] {
+  const newest = new Map<string, Saved>();
+  for (const saved of lists.flat()) if (saved.rev > (newest.get(saved.id)?.rev ?? 0)) newest.set(saved.id, saved);
+  return [...newest.values()];
+}
+
 export function summaryOf(saved: Saved): Summary {
   return { id: saved.id, name: saved.name, rev: saved.rev, changed: saved.changed, parts: saved.gadget.parts.length };
 }
@@ -88,6 +105,11 @@ export type GadgetStudioStore = {
 
 export function createGadgetStudioStore(options: { file?: string; note?: GadgetsNote; save?: (file: string, text: string) => Promise<void>; newId?: () => string } = {}): GadgetStudioStore {
   const file = options.file ?? gadgetStudioFile;
+  const files = [
+    { path: file, holds: (saved: Saved) => !namesRobotParts(saved) },
+    { path: robotsFileOf(file), holds: namesRobotParts },
+  ];
+  const onDisk = new Map<string, string | null>();
   const newId = options.newId ?? (() => randomBytes(4).toString("hex"));
   const save =
     options.save ??
@@ -100,21 +122,26 @@ export function createGadgetStudioStore(options: { file?: string; note?: Gadgets
   let queue: Promise<unknown> = Promise.resolve();
   const loaded = async (): Promise<readonly Saved[]> => {
     if (kept !== null) return kept;
-    let text: string | null = null;
-    let unreadable = false;
-    try {
-      text = await readFile(file, "utf8");
-    } catch (error) {
-      unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
-    }
-    const read = text === null ? { gadgets: [] } : readGadgetsFile(text);
-    if (unreadable || read === null) {
-      if (!bad) options.note?.({ event: unreadable ? "unreadable" : "bad file" }, "the Gadget studio's file couldn't be read, so it shows empty and changes nothing until it's fixed");
-      bad = true;
-      return [];
+    const lists: (readonly Saved[])[] = [];
+    for (const { path } of files) {
+      let text: string | null = null;
+      let unreadable = false;
+      try {
+        text = await readFile(path, "utf8");
+      } catch (error) {
+        unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
+      }
+      const read = text === null ? { gadgets: [] } : readGadgetsFile(text);
+      if (unreadable || read === null) {
+        if (!bad) options.note?.({ event: unreadable ? "unreadable" : "bad file", file: basename(path) }, "the Gadget studio's file couldn't be read, so it shows empty and changes nothing until it's fixed");
+        bad = true;
+        return [];
+      }
+      onDisk.set(path, text);
+      lists.push(read.gadgets);
     }
     bad = false;
-    kept = read.gadgets;
+    kept = joined(lists);
     return kept;
   };
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -127,9 +154,18 @@ export function createGadgetStudioStore(options: { file?: string; note?: Gadgets
     if (bad) throw new GadgetsFileBad();
     return now;
   };
-  const keep = async (next: readonly Saved[]): Promise<void> => {
-    const text = `${JSON.stringify({ v: 1, gadgets: next })}\n`;
-    await save(file, text);
+  const keep = async (next: readonly Saved[], newest?: Saved): Promise<void> => {
+    const texts = files.map(({ path, holds }) => {
+      const gadgets = next.filter(holds);
+      return { path, held: gadgets.length, first: newest !== undefined && holds(newest), text: `${JSON.stringify({ v: 1, gadgets })}\n` };
+    });
+    if (newest !== undefined && texts.some(({ held, first }) => first && held > mostGadgets)) throw new GadgetsFull();
+    const changedFiles = texts.filter(({ path, held, text }) => onDisk.get(path) !== text && (held > 0 || onDisk.get(path) !== null));
+    for (const { path, text } of changedFiles.sort((a, b) => Number(b.first) - Number(a.first))) {
+      onDisk.delete(path);
+      await save(path, text);
+      onDisk.set(path, text);
+    }
     kept = next;
   };
   const fresh = (before: readonly Saved[]): string => {
@@ -140,12 +176,12 @@ export function createGadgetStudioStore(options: { file?: string; note?: Gadgets
   const added = async (before: readonly Saved[], id: string, gadget: Gadget, at: Date): Promise<Saved> => {
     if (before.length >= mostGadgets) throw new GadgetsFull();
     const saved: Saved = { id, name: gadget.name, rev: 1, changed: at.toISOString(), by: "phone", gadget };
-    await keep([...before, saved]);
+    await keep([...before, saved], saved);
     return saved;
   };
   const changed = async (before: readonly Saved[], old: Saved, gadget: Gadget, at: Date): Promise<Saved> => {
     const saved: Saved = { id: old.id, name: gadget.name, rev: old.rev + 1, changed: at.toISOString(), by: "phone", gadget };
-    await keep(before.map((one) => (one.id === saved.id ? saved : one)));
+    await keep(before.map((one) => (one.id === saved.id ? saved : one)), saved);
     return saved;
   };
   return {

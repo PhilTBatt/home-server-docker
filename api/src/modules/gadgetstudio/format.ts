@@ -1,6 +1,6 @@
 export const gadgetVersion = 1;
 
-export const partIds = ["keypad", "oled", "dial", "dialtwo", "air", "light", "door"] as const;
+export const partIds = ["keypad", "oled", "dial", "dialtwo", "air", "light", "door", "wheels", "phone"] as const;
 export type PartId = (typeof partIds)[number];
 export type BoardWish = "auto" | "half" | "full";
 export type Measure = { size: string; what: string; guess: number; least: number; most: number };
@@ -47,9 +47,28 @@ export const measures: Readonly<Record<PartId, readonly Measure[]>> = {
     { size: "hole", what: "The hole over the sensor, straight across", guess: 8, least: 4, most: 9 },
   ],
   door: [{ size: "cable", what: "The hole its two wires come out of, straight across", guess: 5, least: 3, most: 10 }],
+  wheels: [
+    { size: "wheel", what: "A wheel, straight across, tyre and all", guess: 60, least: 40, most: 80 },
+    { size: "tread", what: "A wheel's tyre, how wide it is", guess: 8, least: 4, most: 20 },
+    { size: "motor_long", what: "A motor's body along its longer side, without its two ears", guess: 23.2, least: 20, most: 30 },
+    { size: "motor_thick", what: "A motor's body along its shorter side", guess: 12.5, least: 10, most: 20 },
+    { size: "ears", what: "A motor from the end of one ear to the end of the other", guess: 32.6, least: 26, most: 45 },
+    { size: "behind", what: "From the back of a motor to the side of its ears that faces the back", guess: 16.5, least: 10, most: 30 },
+    { size: "pack_long", what: "The motors' battery box, its longer side", guess: 63, least: 50, most: 75 },
+    { size: "pack_wide", what: "The motors' battery box, its shorter side", guess: 58, least: 25, most: 70 },
+    { size: "pack_tall", what: "The motors' battery box, how thick it is", guess: 16, least: 12, most: 32 },
+    { size: "cells_long", what: "The Pico's battery box, its longer side", guess: 68, least: 40, most: 75 },
+    { size: "cells_wide", what: "The Pico's battery box, its shorter side", guess: 47, least: 20, most: 70 },
+    { size: "cells_tall", what: "The Pico's battery box, how thick it is", guess: 17, least: 8, most: 30 },
+  ],
+  phone: [
+    { size: "long", what: "The phone, its longer side", guess: 164.2, least: 110, most: 175 },
+    { size: "wide", what: "The phone, its shorter side", guess: 75, least: 55, most: 85 },
+    { size: "thick", what: "The phone, how thick it is in its case, if it wears one", guess: 8.5, least: 6, most: 16 },
+  ],
 };
 
-export const partNames: Readonly<Record<PartId, string>> = { keypad: "Keypad", oled: "Small screen", dial: "Dial", dialtwo: "Second dial", air: "Air sensor", light: "Light sensor", door: "Door contact" };
+export const partNames: Readonly<Record<PartId, string>> = { keypad: "Keypad", oled: "Small screen", dial: "Dial", dialtwo: "Second dial", air: "Air sensor", light: "Light sensor", door: "Door contact", wheels: "Wheels, motors and battery boxes", phone: "Phone for its eyes" };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isPart = (value: unknown): value is PartId => typeof value === "string" && (partIds as readonly string[]).includes(value);
@@ -58,6 +77,8 @@ const only = (value: Record<string, unknown>, keys: readonly string[]): string |
 export function partsProblem(parts: readonly PartId[]): string | null {
   if (parts.includes("dialtwo") && !parts.includes("dial")) return "A second dial needs a first one.";
   if (parts.includes("door") && (parts.includes("air") || parts.includes("light"))) return "The door contact and the room sensors can't share a Pico yet: its program sends one or the other.";
+  if (parts.includes("phone") && !parts.includes("wheels")) return "The phone rides on a robot, so it needs the wheels first.";
+  if (parts.includes("wheels") && parts.some((id) => id !== "wheels" && id !== "phone")) return "Only a phone can go on a robot.";
   return null;
 }
 
