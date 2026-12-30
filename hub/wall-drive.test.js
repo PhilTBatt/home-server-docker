@@ -7,6 +7,7 @@ import { PageElement } from "./page-dom.js";
 import { driveLayerClass, driveOnClass, driveUp } from "./wall-drive.js";
 import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
 import * as fixtures from "./wall-look-fixtures/drive.js";
+import { places } from "./wall-look-fixtures/places.js";
 import { look, openingWords } from "./wall-look-drive.js";
 import { lookPages } from "./wall-look-pages.js";
 import { facing, isLookPlace } from "./wall-look-places.js";
@@ -125,6 +126,39 @@ test("nothing behind it can be pointed at, and a lockdown takes it away at once"
   await wall.see(() => wall.hub.lock(true));
   await wall.pass(second);
   assert.deepEqual([wall.shown("look"), layers(wall).length], [false, 0]);
+});
+
+const withWorkshop = () => {
+  const workshop = { ...places.places[1], id: "workshop", name: "Workshop", pages: [{ id: "drive", name: "Drive mode" }], tiles: [{ id: "drive", name: "Drive mode", place: "workshop", says: ["See what it sees"], bad: false }], also: [] };
+  return { home, sky, drive: fixtures.usual, places: { ...places, places: [...places.places, workshop] } };
+};
+
+test("a controller on the phone that's casting still turns the page with RB while the drive's up", async () => {
+  const held = (/** @type {number} */ down) => ({ id: "Example pad (STANDARD GAMEPAD Vendor: 0000)", mapping: "standard", connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === down, value: i === down ? 1 : 0 })) });
+  const pads = { now: /** @type {unknown[]} */ ([held(-1)]) };
+  /** @type {any[]} */
+  const sent = [];
+  const pad = (/** @type {any} */ ask) => (ask.method === "GET" ? { buttons: { rb: { press: { move: "next-tab" } } }, by: { kind: "pad", buttons: {}, names: {} } } : (sent.push(ask.body), { ok: true }));
+  const wall = await wallWith({ search: "?cast=1", picture: { look: "new", remote: true, cast: true }, pads, looks: withWorkshop(), replies: { "/api/controls/pad": pad } });
+  Object.defineProperty(wall.page, "fullscreenElement", { value: wall.page.documentElement, configurable: true });
+  await wall.pass(3 * second);
+  await openDrive(wall);
+  assert.equal(wall.byId("look").classList.contains("lk-on-places"), true);
+  pads.now = [held(5)];
+  await wall.pass(50, 16);
+  pads.now = [held(-1)];
+  await wall.pass(second);
+  assert.deepEqual(sent.map((one) => one.run), ["next-page"]);
+});
+
+test("with its own tile in Workshop, the remote still opens the menu while the drive's up", async () => {
+  const wall = await wallWith({ looks: withWorkshop() });
+  const menu = () => wall.byId("controls").classList.contains("ct-open");
+  await openDrive(wall);
+  assert.deepEqual([layers(wall).length, wall.byId("look").classList.contains("lk-on-places"), menu()], [1, true, false]);
+  await wall.key("ArrowLeft");
+  await wall.pass(second);
+  assert.equal(menu(), true);
 });
 
 test("a screen that knows guests are here never puts it up, even if a page of that name were still open", async () => {

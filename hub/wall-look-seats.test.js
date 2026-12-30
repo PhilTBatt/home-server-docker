@@ -42,6 +42,12 @@ test("a tile says the first thing that fits and isn't its own name, in its place
   assert.deepEqual(day?.tiles.map((one) => [one.says, one.out, one.here]), [["Lunch", false, false], ["Orion", false, true], ["", true, false]]);
 });
 
+test("the drive's tile waits to be chosen even in its own place, as it takes the whole screen", () => {
+  const workshop = { ...places.places[1], tiles: places.places[1].tiles.map((one, i) => (i === 0 ? { ...one, id: "drive" } : one)) };
+  const view = placesView({ ...places, places: places.places.map((one, i) => (i === 1 ? workshop : one)) }, { id: "sky", tabs, tab: "sky", steps: false, tone: "" });
+  assert.deepEqual(view?.tiles.map((one) => [one.key, one.out]).slice(0, 2), [["drive", true], ["sky", false]]);
+});
+
 test("names too many for the row get smaller letters or lose their ends, never run off it", () => {
   const many = Array.from({ length: 14 }, (_, i) => ({ id: `t${i}`, name: `A long tab name ${i}` }));
   const { seats, size } = seated(many, 3, { room: 1800, most: 26, least: 9, size: 36 });

@@ -164,7 +164,7 @@ export function placesView(places, up) {
     steps: up.steps,
     tiles: place.tiles.map((one) => {
       const home = places.places.find((other) => other.id === one.place);
-      return { key: one.id, name: one.name, says: sayThatFits(one.says.filter((words) => words !== one.name)), colour: home === undefined ? lookColours.soft : colourOf(home), out: one.place !== place.id, here: one.id === host, bad: one.bad };
+      return { key: one.id, name: one.name, says: sayThatFits(one.says.filter((words) => words !== one.name)), colour: home === undefined ? lookColours.soft : colourOf(home), out: one.place !== place.id || one.id === "drive", here: one.id === host, bad: one.bad };
     }),
     mail: { count: places.mail.count, bad: places.mail.bad, left, wide },
     tint: up.tone === "bad" ? lookColours.bad : colour,

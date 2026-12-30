@@ -332,6 +332,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-29 DOG_LOG: Tell me I've fed the dogs, or we took the dogs out, and I note it. Then ask, has anyone fed the dogs?
 - 2026-12-29: The build list on the wall shows what's planned as well as what's waiting. Ask me what's next on the build list and I read you the next one.
 - 2026-12-29 JARVIS_VOICE: Ask me out loud to change something, and two quick rising notes mean it worked and two lower ones mean it didn't, as well as my words. Ask from your phone and the room stays quiet.
+- 2026-12-30 DRIVE_MODE: Drive mode has its own tile in Workshop on the wall.
+- 2026-12-30 HUB: Open the wall on your phone or tablet with Touch the wall, and its screen stays on.
 
 ## Already told
 

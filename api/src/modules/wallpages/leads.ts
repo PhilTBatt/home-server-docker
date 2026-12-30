@@ -22,12 +22,13 @@ export const placeTiles: Readonly<Record<PlaceId, readonly string[]>> = {
   travel: ["train", "departures", "weather", "calendar"],
   house: ["myroom", "inbox", "dealwatch", "weather"],
   play: ["music", "library", "games", "maze"],
-  workshop: ["printer", "bench", "robots", "dealwatch"],
+  workshop: ["printer", "bench", "robots", "drive"],
   server: ["server", "security", "inbox", "settings"],
   jarvis: ["ask", "how", "calendar", "settings"],
   settings: ["settings", "security", "how", "server"],
 };
 
+export const driveSays = "See what it sees";
 export const mailMost = 3;
 export type Lead = { says: string[]; bad: boolean };
 export type PlaceTile = { id: string; name: string; place: PlaceId; says: string[]; bad: boolean };
@@ -111,13 +112,14 @@ export function createLeads(parts: LeadParts): Leads {
         if (id === "inbox") return { says: [mine.length === 0 ? "All clear" : `${mine.length} thing${mine.length === 1 ? "" : "s"}`], bad: mine.some((note) => note.tone === "bad") };
         if (id === "departures") return { says: stations.slice(0, 1).map((name) => cut(name, sayMost)), bad: false };
         if (id === "bench") return leadOf(bench);
+        if (id === "drive") return { says: [driveSays], bad: false };
         if (homeLeads[id] !== undefined) return homeSays(id);
         const had = kept.get(keyOf(id, guest));
         if (id === "music" && had !== undefined && had.lead.says[0]?.startsWith("Nothing") === true) return { says: ["Nothing on"], bad: false };
         return had === undefined || at - had.at > leadKeptMs ? { says: [], bad: false } : had.lead;
       };
       const named = (id: string) => shortNames[id] ?? parts.title(id) ?? id;
-      const pages = placesOf.flatMap((place) => place.ids.filter((id) => id !== "drive" && shown(id)));
+      const pages = placesOf.flatMap((place) => place.ids.filter(shown));
       wanted = pages.filter((id) => !neverRead.includes(id) && parts.pages[id] !== undefined);
       asked = { at, guest };
       hiding = hides;

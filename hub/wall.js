@@ -2980,7 +2980,7 @@ const controls = createWallControls({
   more: () => (newLook.covers() ? newLook.show.more() : null),
   beside: (way) => newLook.covers() && newLook.show.beside(way),
   places: {
-    now: () => (newLook.covers() ? newLook.show.placed() : null),
+    now: () => newLook.placesUp(),
     go: (id, how) => newLook.show.go(id, how),
     refused: () => newLook.show.unwant(),
     draw: (within) => newLook.show.pictures(within),
@@ -3055,7 +3055,7 @@ const padHand = createPadHand({
   step: (what) => controls.press(what, { press: null, device: "pad", here: true }),
   tab: (way) => {
     if (!newLook.covers()) return false;
-    if (newLook.show.placed() === null) return newLook.show.beside(way);
+    if (newLook.placesUp() === null) return newLook.show.beside(way);
     controls.press(way === 1 ? "rb" : "lb", { press: null, device: "pad", here: true });
     return true;
   },
@@ -6613,6 +6613,10 @@ async function beginCast() {
   showCastShade(state.picture);
 }
 
+async function touchAwake() {
+  if (!document.hidden) await keepAwake(awakeAsk());
+}
+
 async function castAwakeAgain() {
   if (!casting.started || document.hidden || document.fullscreenElement === null) return;
   const before = casting.lock;
@@ -6846,6 +6850,8 @@ byId("fit-cancel").addEventListener("click", () => {
 window.addEventListener("resize", fitStage);
 if (touching) {
   document.body.classList.add("tw-touch");
+  void touchAwake();
+  document.addEventListener("visibilitychange", () => void touchAwake());
   touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor("wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
 }
 watchZoom(stage);

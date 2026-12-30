@@ -1703,6 +1703,29 @@ test("each of the wall's switches on in the new look throws nothing", async () =
   }
 });
 
+test("the wall opened to touch keeps its screen awake, asks again when it's come back to, and the TV's own page never asks", async () => {
+  /** @type {string[]} */
+  const wakes = [];
+  const wall = await openWall({ picture: { ...newLook, wand: true, touch: true }, search: "?touch=1", looks, wakes });
+  await wall.pass(second);
+  assert.deepEqual(wakes, ["screen"]);
+  wall.page.hidden = true;
+  wall.page.dispatchEvent(/** @type {any} */ ({ type: "visibilitychange" }));
+  await wall.pass(second);
+  assert.equal(wakes.length, 1, "not while it's out of sight");
+  wall.page.hidden = false;
+  wall.page.dispatchEvent(/** @type {any} */ ({ type: "visibilitychange" }));
+  await wall.pass(second);
+  assert.equal(wakes.length, 2);
+  fine(wall);
+  /** @type {string[]} */
+  const none = [];
+  const tv = await openWall({ picture: newLook, looks, wakes: none });
+  await tv.pass(second);
+  assert.deepEqual(none, []);
+  fine(tv);
+});
+
 /** @param {number} seq @param {{ x: number, y: number }} spot @param {Record<string, unknown>[]} [gestures] */
 function wandAt(seq, spot, gestures = []) {
   return { seq, at: new Date().toISOString(), x: spot.x / 640 - 1, y: spot.y / 360 - 1, active: true, gestures };
