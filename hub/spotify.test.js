@@ -296,3 +296,8 @@ test("the words for a sign-in, and what counts as one", () => {
   assert.deepEqual(answerIn("?state=a&error=no"), { state: "a", error: "no" });
   assert.equal(answerIn("?code=a"), null);
 });
+
+test("the address the popup sends back to is written out whole, so the fit check sees the page is still used", () => {
+  const sheet = readFileSync(new URL("./spotify-sheet.js", import.meta.url), "utf8");
+  assert.match(sheet, /["'`(/]spotify\.html["'`?#)]/);
+});
