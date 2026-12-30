@@ -407,6 +407,7 @@ function show() {
   surface.hidden = away || up || trouble !== null || !touch || menuUp || sticks === null || view.himself.on();
   opener.hidden = away;
   part("drv-film").hidden = away || up || (menuUp && !filming);
+  part("drv-turn").hidden = away || up || menuUp || look.view === null;
   again.hidden = away || up || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
@@ -853,6 +854,10 @@ for (const id of ["drv-film", "drv-hand-film"]) part(id).addEventListener("click
   part(id).blur();
   void film();
 });
+part("drv-turn").addEventListener("click", () => {
+  part("drv-turn").blur();
+  view.turn();
+});
 hand.addEventListener("contextmenu", (/** @type {Event} */ event) => event.preventDefault());
 part("drv-hand-stop").addEventListener("pointerdown", () => {
   stopping = true;
@@ -895,7 +900,7 @@ setInterval(() => {
   if (!document.hidden && isOn()) void askHand();
 }, askHandEveryMs);
 
-view.facts.append(part("drv-film"), handBack, opener);
+view.facts.append(part("drv-film"), handBack, opener, part("drv-turn"));
 view.start();
 show();
 void stayAwake();

@@ -175,6 +175,12 @@
   color: #fff;
 }
 
+.drv-tall .drv-turn {
+  position: fixed;
+  right: var(--drv-x);
+  top: var(--drv-y);
+}
+
 .drv-map {
   position: absolute;
   left: var(--drv-x);
