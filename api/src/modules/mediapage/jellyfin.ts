@@ -9,6 +9,7 @@ export type JellyfinAsk = Ask & { url: string; key: string };
 
 export const newestMost = 12;
 export const newestAsked = 100;
+export const newestMore = 500;
 export const playingMost = 4;
 export const sessionsActiveSeconds = 960;
 export const nameMost = 80;
@@ -143,7 +144,7 @@ export function playingOf(value: unknown): Playing | null {
   };
 }
 
-export function newestUrl(base: string): string {
+export function newestUrl(base: string, from = 0): string {
   const query = new URLSearchParams({
     SortBy: "DateCreated",
     SortOrder: "Descending",
@@ -155,13 +156,29 @@ export function newestUrl(base: string): string {
     ImageTypeLimit: "1",
     EnableUserData: "false",
     EnableTotalRecordCount: "false",
-    Limit: String(newestAsked),
+    Limit: String(from === 0 ? newestAsked : newestMore),
+    ...(from === 0 ? {} : { StartIndex: String(from) }),
   });
   return `${baseOf(base)}/Items?${query.toString()}`;
 }
 
 export function sessionsUrl(base: string): string {
   return `${baseOf(base)}/Sessions?${new URLSearchParams({ ActiveWithinSeconds: String(sessionsActiveSeconds) }).toString()}`;
+}
+
+function foldedNewest(items: readonly unknown[]): NewItem[] {
+  const read = items.flatMap((value) => {
+    const item = newItemOf(value);
+    return item === null ? [] : [{ item, series: item.kind === "episode" && isObject(value) ? itemIdOf(value.SeriesId) : null }];
+  });
+  read.sort((a, b) => (b.item.addedAt === null ? 0 : Date.parse(b.item.addedAt)) - (a.item.addedAt === null ? 0 : Date.parse(a.item.addedAt)));
+  const seriesSeen = new Set<string>();
+  return read.flatMap(({ item, series }) => {
+    if (series === null) return [item];
+    if (seriesSeen.has(series)) return [];
+    seriesSeen.add(series);
+    return [item];
+  });
 }
 
 export async function readJellyfin(o: JellyfinAsk): Promise<{ newest: NewItem[]; playing: Playing[] }> {
@@ -172,18 +189,11 @@ export async function readJellyfin(o: JellyfinAsk): Promise<{ newest: NewItem[];
   ]);
   if (!isObject(items) || !Array.isArray(items.Items)) throw new SourceFailed("Jellyfin's newest items weren't what the hub expected");
   if (!Array.isArray(sessions)) throw new SourceFailed("Jellyfin's sessions weren't what the hub expected");
-  const read = items.Items.slice(0, newestAsked).flatMap((value) => {
-    const item = newItemOf(value);
-    return item === null ? [] : [{ item, series: item.kind === "episode" && isObject(value) ? itemIdOf(value.SeriesId) : null }];
-  });
-  read.sort((a, b) => (b.item.addedAt === null ? 0 : Date.parse(b.item.addedAt)) - (a.item.addedAt === null ? 0 : Date.parse(a.item.addedAt)));
-  const seriesSeen = new Set<string>();
-  const newest = read.flatMap(({ item, series }) => {
-    if (series === null) return [item];
-    if (seriesSeen.has(series)) return [];
-    seriesSeen.add(series);
-    return [item];
-  });
+  let newest = foldedNewest(items.Items.slice(0, newestAsked));
+  if (newest.length < newestMost && items.Items.length >= newestAsked) {
+    const more = await askJson(newestUrl(o.url, newestAsked), { headers }, "Jellyfin", jellyfinRefused, o).catch(() => null);
+    if (isObject(more) && Array.isArray(more.Items)) newest = foldedNewest([...items.Items.slice(0, newestAsked), ...more.Items.slice(0, newestMore)]);
+  }
   const playing = sessions.slice(0, 200).map(playingOf).filter((one): one is Playing => one !== null);
   playing.sort((a, b) => Number(a.paused) - Number(b.paused));
   return { newest: newest.slice(0, newestMost), playing: playing.slice(0, playingMost) };

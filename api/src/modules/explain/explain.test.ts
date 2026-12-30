@@ -135,6 +135,19 @@ test("one at a time: while a chore waits, asking is refused and its facts are ta
   assert.deepEqual((await readdir(join(dir, "requests"))).sort(), [`${id}.facts`, `${id}.job`]);
 });
 
+test("two asks at the same moment: one is filed under its own id with its facts, and the other is refused", async () => {
+  for (let round = 0; round < 20; round++) {
+    const dir = await folder();
+    const ids = [id, "fedcba9876543210"];
+    const explainer = createExplainer({ dir, facts: async () => ["check disk ok"], makeId: () => ids.shift() ?? "ffffffffffffffff" });
+    const asked = await Promise.all([explainer.ask(now), explainer.ask(now)]);
+    const [taken] = asked.flatMap((one) => ("refused" in one ? [] : [one.id]));
+    assert.deepEqual(asked.filter((one) => "refused" in one), [{ refused: "A chore is already waiting for the runner to pick it up", status: 409 }]);
+    assert.deepEqual((await readdir(join(dir, "requests"))).sort(), [`${taken}.facts`, `${taken}.job`]);
+    assert.equal((await explainer.read(taken))?.state, "waiting");
+  }
+});
+
 test("facts left from a request the runner never ran are removed after 2 minutes", async () => {
   const dir = await folder();
   const old = join(dir, "requests", "aaaaaaaaaaaaaaaa.facts");

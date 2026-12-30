@@ -233,10 +233,10 @@ function minutesBetween(from: string, to: string): number {
   return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
 }
 
-export function tally(plays: readonly Play[], at: Date): GameTally[] {
+export function tally(plays: readonly Play[], at: Date, playing: string | null): GameTally[] {
   const tallies: GameTally[] = [];
   for (const play of plays) {
-    const minutes = minutesBetween(play.from, play.to ?? at.toISOString());
+    const minutes = minutesBetween(play.from, play.to ?? (play.id === playing ? at.toISOString() : play.from));
     const known = tallies.find((one) => sameName(one.name, play.name));
     if (known === undefined) tallies.push({ name: play.name, plays: 1, minutes, last: play.from });
     else {
@@ -249,7 +249,7 @@ export function tally(plays: readonly Play[], at: Date): GameTally[] {
 }
 
 export function partyView(stored: PartyFile, night: Night | null, at: Date): PartyView {
-  const all = tally(stored.played, at);
+  const all = tally(stored.played, at, night?.playing ?? null);
   const games = [...stored.games]
     .sort((a, b) => a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" }) || a.id.localeCompare(b.id))
     .map((game) => {
@@ -262,6 +262,7 @@ export function partyView(stored: PartyFile, night: Night | null, at: Date): Par
   const tonight = tally(
     stored.played.filter((play) => Date.parse(play.from) >= Date.parse(night.startedAt)),
     at,
+    night.playing,
   ).sort((a, b) => Date.parse(b.last) - Date.parse(a.last));
   const current = night.playing === null ? undefined : stored.played.find((play) => play.id === night.playing);
   const food = night.foodAt === null ? null : { at: night.foodAt, minutes: Math.max(0, Math.ceil((Date.parse(night.foodAt) - at.getTime()) / 60_000)) };

@@ -131,7 +131,7 @@ export function createPins(deps: PinDeps): Pins {
       looping = null;
       deps.show.control("stop", inShow, at);
       log({ pin: { loopEnded: mode } }, "a looping slideshow was let go");
-    }
+    } else if (mode !== null) looping.mode = mode;
   };
 
   const tick = (at: number) => {
@@ -147,6 +147,7 @@ export function createPins(deps: PinDeps): Pins {
     one.what = seen.page.what;
     const mode = modeNow();
     if (mode !== one.mode && mode !== null && letGoModes.includes(mode)) return end(mode === "guest" ? "guest" : "bedtime", at, true);
+    if (mode !== null) one.mode = mode;
     if (deps.hidden?.(one) === true) return end("binned", at, true);
     if (one.how === "leave" && one.leave === "nudge") {
       const leave = deps.leave?.(new Date(at));

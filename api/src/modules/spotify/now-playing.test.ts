@@ -131,6 +131,28 @@ test("while his voice has turned the music down, the volume shown is the one fro
   assert.equal((await fresh.music.read()).volume, null, "with nothing from before, it's left out");
 });
 
+test("an answer Spotify gave while the music was turned down never gives its volume as the real one, even once it's back up", async () => {
+  const { music, state } = setUp();
+  await music.read();
+  state.dipped = true;
+  state.playing = () => playing({ device: volume(12) });
+  state.ms += musicKeptMs;
+  await music.playing();
+  state.dipped = false;
+  state.playing = () => playing();
+  state.ms += 5_000;
+  assert.equal((await music.read()).volume, 40);
+  state.dipped = true;
+  state.playing = () => playing({ device: volume(12) });
+  state.ms += musicKeptMs;
+  assert.equal((await music.read()).volume, 40);
+  const fresh = setUp({ playing: () => playing({ device: volume(12) }) });
+  fresh.state.dipped = true;
+  await fresh.music.playing();
+  fresh.state.dipped = false;
+  assert.equal((await fresh.music.read()).volume, null, "with nothing from before, it's left out until Spotify is asked again");
+});
+
 test("up next is six songs with their lengths and how many more; when it can't be read it's null, not empty", async () => {
   const { music } = setUp({ next: () => Array.from({ length: 20 }, (_, n) => song(n + 1)) });
   const read = await music.read();

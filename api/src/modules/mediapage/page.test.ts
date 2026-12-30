@@ -243,6 +243,27 @@ test("a request's outcome is checked, and a failure is said in fixed words witho
   assert.deepEqual(await thrown.request(1, "film"), { ok: false, why: "Seerr didn't answer within 5 seconds" });
 });
 
+test("a request shows on the page at the next read, without waiting for the minute to be up, even when its answer never came", async () => {
+  let made = [request(1)];
+  let answers = true;
+  const { readers } = stand({
+    readSeerrRequests: async () => made,
+    requestSeerr: async (o) => {
+      made = [request(0, { title: `Asked for ${o.mediaId}`, tmdb: o.mediaId }), ...made];
+      if (!answers) throw new SourceFailed("Seerr didn't answer within 5 seconds");
+      return { ok: true, status: "pending" };
+    },
+  });
+  const media = createMedia(allOn, keys, { readers, now: () => now });
+  const titles = async () => (await media.page()).requests.map((one) => one.title);
+  assert.deepEqual(await titles(), ["Paper Moons 1"]);
+  await media.request(7, "film");
+  assert.deepEqual(await titles(), ["Asked for 7", "Paper Moons 1"]);
+  answers = false;
+  await media.request(8, "film");
+  assert.ok((await titles()).includes("Asked for 8"), "it may have gone in, so the page asks again");
+});
+
 test("the window runs from the start of London's today to the start of the eighth London day, across a clock change too", () => {
   const cases: [string, string, string][] = [
     ["2026-11-28T18:00:00Z", "2026-11-28T00:00:00.000Z", "2026-12-05T00:00:00.000Z"],

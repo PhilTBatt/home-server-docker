@@ -61,7 +61,7 @@ export function photoRoutes(app: FastifyInstance, parts: PhotoParts): PhotoDoor 
     if (refused(request, reply)) return reply;
     const body = request.body;
     const text = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).text : undefined;
-    const typed = typeof text === "string" ? tidyText(text, mostTypedChars + 1).replace(/\s+/g, " ") : "";
+    const typed = typeof text === "string" ? tidyText(text, text.length).replace(/\s+/g, " ") : "";
     if (typed === "" || typed.length > mostTypedChars) return reply.code(400).send(typedWanted);
     const photo = await asked(request, reply);
     if (photo === false) return reply;

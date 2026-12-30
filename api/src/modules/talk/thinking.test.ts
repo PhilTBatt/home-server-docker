@@ -451,7 +451,7 @@ test("what doesn't fit is refused whole: a piece over 30 seconds, not sound or w
   assert.deepEqual((await call("POST", `/think/${one.id}/pieces/1`, { payload: second, type: "application/octet-stream" })).json(), thinkKeyWanted);
   assert.equal((await look()).thought.pieces.length, 0);
   assert.equal((await call("POST", `/think/${one.id}/sorted`, { caller: "jarvis", payload: { version: 1, ...sorted(), text: "x".repeat(20_000) } })).json().error, thinkShape.error);
-  for (const bad of [{ version: 0 }, { version: 1.5 }, { question: "" }, { question: "q".repeat(401) }, { question: undefined }, { headlines: "" }, { title: "t".repeat(81) }, { text: 7 }]) assert.equal(readSorted({ version: 1, ...sorted(), ...bad }), null, JSON.stringify(bad));
+  for (const bad of [{ version: 0 }, { version: 1.5 }, { question: "" }, { question: "q".repeat(401) }, { question: undefined }, { headlines: "" }, { title: "t".repeat(81) }, { title: `${"t".repeat(80)}\u{1f996}` }, { text: 7 }]) assert.equal(readSorted({ version: 1, ...sorted(), ...bad }), null, JSON.stringify(bad));
   assert.deepEqual(readSorted({ version: 2, ...sorted(), title: "A\u0007 title", text: "# A\u0000\r\nline" })?.sorted, { question: null, headlines: sorted().headlines, title: "A  title", text: "# A \nline\n" });
 });
 

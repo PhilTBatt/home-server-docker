@@ -107,6 +107,20 @@ test("a title put on the wall is shown for two minutes, then the wall goes back 
   assert.equal((await libraryWallPage(library, false)).look, "shelves");
 });
 
+test("with guests here no shelf and no title on the wall says what's been watched or how far, and he still sees it himself", async (t) => {
+  const { library } = await libraryWith(t);
+  const marks = async (guest: boolean) => (await library.shelves(guest)).shelves.flatMap((shelf) => shelf.items.map((item) => [item.played, item.progress, item.minutesLeft]));
+  assert.ok((await marks(false)).some(([, progress, left]) => progress !== null && left !== null));
+  assert.ok((await marks(true)).length > 0 && (await marks(true)).every(([played, progress, left]) => played === false && progress === null && left === null));
+  library.show(seriesId);
+  const his = await libraryWallPage(library, false);
+  assert.ok(his.look === "title" && his.title.seasons.some((season) => season.episodes.some((one) => one.played)));
+  const theirs = await libraryWallPage(library, true);
+  assert.ok(theirs.look === "title" && his.look === "title");
+  assert.ok(theirs.title.seasons.length === his.title.seasons.length && theirs.title.seasons.every((season) => season.episodes.every((one) => !one.played && one.progress === null)));
+  assert.deepEqual([theirs.title.played, theirs.title.progress, theirs.title.next], [false, null, his.title.next], "what Play would start stays");
+});
+
 test("a title that's held with its page stays past its two minutes, the newest one put up is the one held, and it goes once nothing holds it", async (t) => {
   const { library, clock } = await libraryWith(t);
   assert.equal(library.hold(), null, "nothing up, nothing to hold");

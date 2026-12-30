@@ -60,7 +60,7 @@ export function noteTick(sessions: readonly PlaySession[], playing: readonly Gam
   const next = [...sessions];
   for (const game of playing) {
     const since = game.since === null ? now : Math.min(now, Date.parse(game.since));
-    const at = next.findIndex((one) => one.platform === game.platform && one.id === game.id && Date.parse(one.end) >= now - joinGapMs && Date.parse(one.end) <= now);
+    const at = next.findLastIndex((one) => one.platform === game.platform && one.id === game.id && Date.parse(one.end) >= now - joinGapMs && Date.parse(one.end) <= now);
     if (at >= 0) {
       const one = next[at];
       const sameStart = game.since === null || Math.abs(Date.parse(one.start) - since) < joinGapMs || since <= Date.parse(one.end);

@@ -265,6 +265,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
         running.stepAt = at - (running.gapMs - running.leftMs);
         running.held = null;
       }
+      desk.stir();
       log({ show: { control: what, position: running.position + 1 } }, "a slideshow was told what to do");
       return show === null ? "ended" : view(hidden, at);
     },

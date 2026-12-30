@@ -44,6 +44,16 @@ test("every five minutes what's playing joins its session, from when the reader 
   assert.equal(long[0].start, "2026-12-02T07:00:00.000Z", "a start more than 12 hours back is held to 12 hours");
 });
 
+test("a game started again between two ticks grows its new session, so none of its minutes are counted twice", () => {
+  const ended = { platform: "steam" as const, id: "440", name: "Test Fortress", start: "2026-12-02T18:00:00.000Z", end: "2026-12-02T19:00:00.000Z" };
+  const again = "2026-12-02T19:03:00.000Z";
+  let sessions: PlaySession[] = [ended];
+  for (const minutes of [5, 10, 15, 20]) sessions = noteTick(sessions, [fortress(again)], at("2026-12-02T19:00:00.000Z") + minutes * min);
+  assert.deepEqual(sessions, [ended, { ...ended, start: again, end: "2026-12-02T19:20:00.000Z" }]);
+  const view = playTimeView(sessions, at("2026-12-02T19:20:00.000Z"));
+  assert.deepEqual([view.week.minutes, view.week.games[0].minutes], [77, 77]);
+});
+
 test("the view adds up this week per game with last week beside it, eight weeks of totals, Steam's two weeks as a check and what's playing", () => {
   const now = at("2026-12-02T20:00:00.000Z");
   const sessions: PlaySession[] = [

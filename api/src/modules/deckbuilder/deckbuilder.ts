@@ -41,6 +41,7 @@ export function createDeckbuilder(options: { dir?: string; note?: DeckbuilderNot
   const append = options.append ?? ((file: string, text: string) => appendFile(file, text, { mode: 0o600 }));
   let runs: StoredRun[] | null = null;
   let ids = new Set<string>();
+  let inFile = 0;
   let skipped = 0;
   let unreadable = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -89,6 +90,7 @@ export function createDeckbuilder(options: { dir?: string; note?: DeckbuilderNot
     }
     if (skipped > 0) options.note?.({ event: "skipped", lines: skipped }, "lines of the deckbuilder's runs file weren't runs, so they're left out");
     runs = read.slice(-mostRuns);
+    inFile = read.length;
     ids = new Set(runs.map((run) => run.id));
     return runs;
   };
@@ -117,11 +119,13 @@ export function createDeckbuilder(options: { dir?: string; note?: DeckbuilderNot
         await append(runsFile, `${JSON.stringify(stored)}\n`);
         before.push(stored);
         ids.add(stored.id);
-        if (before.length > mostRuns + trimSlack) {
+        inFile += 1;
+        if (inFile > mostRuns + trimSlack) {
           const kept = before.slice(-mostRuns);
           try {
             await save(runsFile, kept.map((one) => `${JSON.stringify(one)}\n`).join(""));
             runs = kept;
+            inFile = kept.length;
             ids = new Set(kept.map((one) => one.id));
           } catch {
             options.note?.({ event: "trim not saved" }, "the deckbuilder's oldest runs couldn't be trimmed from its file");
@@ -151,6 +155,7 @@ export function createDeckbuilder(options: { dir?: string; note?: DeckbuilderNot
         await mkdir(dir, { recursive: true, mode: 0o700 });
         await save(runsFile, "");
         runs = [];
+        inFile = 0;
         ids = new Set();
         skipped = 0;
         unreadable = false;

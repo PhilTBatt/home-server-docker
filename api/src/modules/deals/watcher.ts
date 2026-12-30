@@ -1027,7 +1027,8 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         fresh = newer;
       }
       const unread = (listing: Listing) => readsOptions(search) && listing.variations && listing.groupId !== undefined && listing.optionsRead !== true;
-      for (const listing of fresh.filter(unread)) hold(listing, "options");
+      const waiting = fresh.filter(unread);
+      for (const listing of waiting) hold(listing, "options");
       fresh = fresh.filter((listing) => !unread(listing));
       remembered.known = true;
       remembered.wide = !found.complete;
@@ -1114,7 +1115,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
 
       const stillHeld = (listing: Listing) => alertNotes.get(search.id)?.get(listing.id)?.held?.at === time;
       const foundAgain = (alert: Alert) => alert.was === null && alert.listing.listedAt !== null && Date.parse(alert.listing.listedAt) > Date.parse(remembered.checked);
-      remembered.held = alerts.filter((alert) => stillHeld(alert.listing) && !foundAgain(alert)).length + ending.filter(stillHeld).length;
+      remembered.held = alerts.filter((alert) => stillHeld(alert.listing) && !foundAgain(alert)).length + ending.filter(stillHeld).length + waiting.filter((listing) => !foundAgain({ listing, was: null })).length;
 
       forgetGone(remembered, found.complete, time);
       const notes = alertNotes.get(search.id);
@@ -1128,7 +1129,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         notesFrom.set(search.id, Math.max(notesFrom.get(search.id) ?? 0, dropped));
         alertNotes.set(search.id, new Map(newest.slice(0, maxSeenPerSearch)));
       }
-      if (sent === alerts.length) remembered.checked = stamp;
+      if (sent === alerts.length && waiting.length === 0) remembered.checked = stamp;
     }
 
     if (started.length > 0) {

@@ -91,6 +91,19 @@ test("at most 30 drafts, the oldest dropped first with its file and key, and at 
   assert.equal(pages.counts().kept, mostKept);
 });
 
+test("a new draft never pushes out the page on the wall just now: the next oldest goes, and keep still finds the one showing", async () => {
+  const dir = await folder();
+  const pages = createClaudePages({ folder: dir });
+  for (let i = 0; i < mostDrafts; i++) await pages.put(page({ id: `page-${i}` }), start + i * 1000);
+  pages.show("draft", "claude-code", "page-0", start + 60_000);
+  const put = await pages.put(page({ id: "one-more", showOn: ["phone"] }), start + 61_000);
+  assert.ok("key" in put);
+  assert.deepEqual([put.dropped, pages.counts().drafts, pages.showing(start + 62_000)?.id], [1, mostDrafts, "page-0"]);
+  assert.equal(pages.find("draft", "claude-code", "page-1", start + 62_000), null);
+  assert.ok("kept" in (await pages.keep(null, start + 63_000)));
+  assert.ok((await readdir(dir)).includes(fileOf("kept", "claude-code", "page-0")));
+});
+
 test("drafts older than 7 days are hidden and refused straight away and removed by the tidy, while kept pages stay", async () => {
   const dir = await folder();
   const pages = createClaudePages({ folder: dir });
@@ -141,6 +154,20 @@ test("a bad, unreadable or tampered file is skipped and counted, never trusted, 
   assert.equal(again.byKey("1".repeat(24), start), null);
   assert.equal(again.byKey("3".repeat(24), start), null);
   assert.equal(again.byKey("4".repeat(24), start), null, "a file named kept holding a draft is neither");
+});
+
+test("a page kept just as the hub stopped, its draft's file still there, comes back kept in its folder, never as a draft that goes", async () => {
+  const dir = await folder();
+  const pages = createClaudePages({ folder: dir, remove: async () => Promise.reject(new Error("stopped")) });
+  const put = await pages.put(page(), start);
+  assert.ok("key" in put);
+  assert.ok("kept" in (await pages.keep({ from: "claude-code", id: "how-it-works" }, start + 1000, "folderserver")));
+  assert.deepEqual((await readdir(dir)).sort(), ["draft.claude-code.how-it-works.json", "kept.claude-code.how-it-works.json"]);
+  const again = createClaudePages({ folder: dir });
+  assert.equal(await again.load(), 1);
+  assert.deepEqual([again.byKey(put.key, start + draftKeptMs)?.state, again.byKey(put.key, start + draftKeptMs)?.folder], ["kept", "folderserver"]);
+  assert.equal(await again.tidy(Date.now() + draftKeptMs + 60_000), 1);
+  assert.deepEqual(await readdir(dir), ["kept.claude-code.how-it-works.json"], "the tidy takes the draft left behind, not the kept page");
 });
 
 test("an unreadable folder refuses every change, says so once, and is read again once it can be", async () => {

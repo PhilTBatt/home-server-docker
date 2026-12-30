@@ -134,7 +134,7 @@ test("what isn't a JPEG the hub can clean is refused, and so is a question with 
   assert.equal((await one.photo({ payload: Buffer.alloc(mostPhotoBytes + 1) })).statusCode, 413);
   assert.equal((await one.photo({ type: "image/png" })).statusCode, 415);
   const key = (await one.photo()).json().key as string;
-  for (const text of ["", "   ", 7, "x".repeat(201)]) assert.deepEqual((await one.type(key, text)).json(), typedWanted);
+  for (const text of ["", "   ", 7, "x".repeat(201), `What is this?\n\n${"Tell me about the part in the corner. ".repeat(8)}`, `${"x".repeat(200)}\u{1f996}`]) assert.deepEqual((await one.type(key, text)).json(), typedWanted);
   assert.deepEqual((await one.type(null)).json(), photoGone);
   assert.deepEqual((await one.type("../etc/passwd")).json(), photoGone);
   assert.equal((await one.type(key)).statusCode, 202, "a question that was refused didn't use it up");

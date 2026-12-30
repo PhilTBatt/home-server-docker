@@ -141,6 +141,7 @@ export async function takePage(context: Context) {
   const toWall = page.showOn.includes("wall");
   if (toWall && pages.hidden()) return refuse(403, claudePagePrivate, "page view private in guest mode");
   if (context.replacing === true && (page.from !== "jarvis" || (pages.store.find("draft", "jarvis", page.id, at)?.page.body.type ?? "report") === "report")) return refuse(404, noDraftToReplace, "no draft to replace");
+  if (context.guest() && pages.store.find("draft", page.from, page.id, at)?.page.private === true) return refuse(403, pagePrivateInGuest, "private draft in guest mode");
   if (!canvas.turn(sender, at)) return refuse(429, tooManyPages, "too many");
   const was = pages.store.showing(at);
   const put = await pages.store.put(page, at, context.replacing === true ? "replace" : undefined);
@@ -242,11 +243,11 @@ export const claudePageRoutes: FastifyPluginAsync<{ pages?: PagesWiring; desk: J
       const open = options.desk.view(at).page;
       const showing = pages.store.showing(at);
       if (open === null || open.id !== claudePageId || showing === null || pages.hidden()) return reply.code(409).send(noPageShowing);
-      if (guest && showing.page.private) return reply.code(403).send(pagePrivateInGuest);
+      if (guest && (showing.page.private || pages.store.find("kept", showing.from, showing.id, at)?.page.private === true)) return reply.code(403).send(pagePrivateInGuest);
     } else {
       const draft = pages.store.find("draft", target.from, target.id, at);
       if (draft === null) return reply.code(404).send(noSuchDraft);
-      if (guest && draft.page.private) return reply.code(403).send(pagePrivateInGuest);
+      if (guest && (draft.page.private || pages.store.find("kept", target.from, target.id, at)?.page.private === true)) return reply.code(403).send(pagePrivateInGuest);
     }
     const kept = await pages.store.keep(target, at, body.folder);
     if ("refused" in kept) {

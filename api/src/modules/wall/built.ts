@@ -213,7 +213,7 @@ export function createBuiltPages(options: { file?: string; log?: BuiltLog; save?
         const next = same === undefined ? [...pages, page] : pages.map((one) => (one.id === same.id ? page : one));
         if (!(await written(next))) return { refused: "not saved" };
         kept = next;
-        showing = { ...now, keptId: page.id };
+        if (showing === now) showing = { ...now, keptId: page.id };
         options.log?.({ event: "kept", cards: page.cards.length, count: next.length }, "a page Jarvis made was kept");
         return { kept: page, count: next.length, replaced: same !== undefined };
       }),

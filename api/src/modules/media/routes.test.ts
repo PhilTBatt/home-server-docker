@@ -15,6 +15,12 @@ afterEach(() => {
   mock.restoreAll();
 });
 
+const oneTorrent = { name: "First", progress: 0.5, dlspeed: 0, eta: 60, state: "downloading", hash };
+
+function qbitThatObeys() {
+  return mock.method(globalThis, "fetch", async (url: string, _init?: RequestInit) => (url.includes("/torrents/info") ? Response.json([oneTorrent]) : new Response(null, { status: 200 })));
+}
+
 test("downloads turns qBittorrent's reply into the tidy shape", async () => {
   mock.method(globalThis, "fetch", async () =>
     Response.json([
@@ -60,16 +66,35 @@ test("an error from qBittorrent on looking up one download is a 502 that says wh
 });
 
 test("stop sends the hash to qBittorrent's stop endpoint", async () => {
-  const fetchMock = mock.method(globalThis, "fetch", async () => new Response(null, { status: 200 }));
+  const fetchMock = qbitThatObeys();
   const response = await buildApp().inject({ method: "POST", url: `/media/downloads/${hash}/stop` });
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.json(), { status: "stopped" });
-  assert.equal(fetchMock.mock.callCount(), 1);
-  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(fetchMock.mock.callCount(), 2);
+  const [url, options] = fetchMock.mock.calls[1].arguments;
   assert.equal(url, "http://qbittorrent:8081/api/v2/torrents/stop");
   assert.equal(options?.method, "POST");
   assert.equal(String(options?.body), `hashes=${hash}`);
   assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer test-qbit-key");
+});
+
+test("stopping or starting a torrent qBittorrent no longer has is a 404, never said to have worked, and nothing is sent to change it", async () => {
+  const other = "fedcba9876543210fedcba9876543210fedcba98";
+  for (const action of ["stop", "start"]) {
+    for (const listed of [[], [{ ...oneTorrent, hash: other }]]) {
+      const fetchMock = mock.method(globalThis, "fetch", async (url: string) => (url.includes("/torrents/info") ? Response.json(listed) : new Response(null, { status: 200 })));
+      const response = await buildApp().inject({ method: "POST", url: `/media/downloads/${hash}/${action}` });
+      assert.deepEqual([response.statusCode, response.json()], [404, { error: "No torrent with that hash" }], action);
+      assert.deepEqual(fetchMock.mock.calls.map((call) => call.arguments[0]), [`http://qbittorrent:8081/api/v2/torrents/info?hashes=${hash}`]);
+      mock.restoreAll();
+    }
+  }
+});
+
+test("an error from qBittorrent on the stop itself is a 502, once the torrent is known to be there", async () => {
+  mock.method(globalThis, "fetch", async (url: string) => (url.includes("/torrents/info") ? Response.json([oneTorrent]) : new Response(null, { status: 409 })));
+  const response = await buildApp().inject({ method: "POST", url: `/media/downloads/${hash}/stop` });
+  assert.deepEqual([response.statusCode, response.json()], [502, { error: "qBittorrent replied 409" }]);
 });
 
 test("the hash 'all' is refused before anything reaches qBittorrent", async () => {
@@ -104,11 +129,11 @@ test("downloads asks qBittorrent for downloading torrents with the API key", asy
 });
 
 test("start sends the hash to qBittorrent's start endpoint", async () => {
-  const fetchMock = mock.method(globalThis, "fetch", async () => new Response(null, { status: 200 }));
+  const fetchMock = qbitThatObeys();
   const response = await buildApp().inject({ method: "POST", url: `/media/downloads/${hash}/start` });
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.json(), { status: "started" });
-  const [url, options] = fetchMock.mock.calls[0].arguments;
+  const [url, options] = fetchMock.mock.calls[1].arguments;
   assert.equal(url, "http://qbittorrent:8081/api/v2/torrents/start");
   assert.equal(options?.method, "POST");
   assert.equal(String(options?.body), `hashes=${hash}`);

@@ -2391,6 +2391,40 @@ test("after a restart that forgot what was seen, listings with options from befo
   assert.equal(again.matches(at(94))[0].listings.every((shown) => shown.option === "Storage Capacity: 4 TB"), true);
 });
 
+test("in memory-only mode, a new listing still waiting for its options when the hub restarts is alerted once they're read", async () => {
+  const { world, watcher, restart } = richSetup([drive], { keepSeen: false });
+  world.found.set("drive", []);
+  await watcher.run(at(0));
+  const many = Array.from({ length: 11 }, (_, i) => grouped(i + 1, String(300 + i), { listedAt: at(20).toISOString() }));
+  for (let i = 0; i < 11; i++) world.groups.set(String(300 + i), sizes(String(300 + i), ["1 TB", 1500], ["4 TB", 6000 - i * 100]));
+  world.groups.set("310", sizes("310", ["1 TB", 1500], ["4 TB", 4000]));
+  world.found.set("drive", many);
+  await watcher.run(at(31));
+  assert.ok(world.sent.every((sent) => !sent.message.includes("£40.00")), "the eleventh wasn't read yet");
+  const again = restart();
+  const before = world.sent.length;
+  await again.run(at(62));
+  await again.run(at(93));
+  assert.equal(world.sent.slice(before).filter((sent) => sent.title.startsWith("Deal:") && sent.message.includes("£40.00")).length, 1);
+  const settled = world.sent.length;
+  await restart().run(at(124));
+  assert.deepEqual(titles(world.sent.slice(settled)), [], "with nothing waiting, a restart repeats nothing");
+});
+
+test("in memory-only mode, a listing waiting for its options that a restart can't find again by its date is counted as held", async () => {
+  const { world, watcher, restart } = richSetup([drive], { keepSeen: false });
+  world.found.set("drive", []);
+  await watcher.run(at(0));
+  const many = Array.from({ length: 12 }, (_, i) => grouped(i + 1, String(300 + i), { listedAt: i < 10 ? at(20).toISOString() : i === 10 ? null : at(-60).toISOString() }));
+  for (let i = 0; i < 12; i++) world.groups.set(String(300 + i), sizes(String(300 + i), ["1 TB", 1500], ["4 TB", 6000]));
+  world.found.set("drive", many);
+  await watcher.run(at(31));
+  const before = world.sent.length;
+  await restart().run(at(62));
+  const held = world.sent.slice(before).filter((sent) => sent.title === "Deal watcher: alerts held");
+  assert.deepEqual(held.map((sent) => sent.message), ["2 deal alerts were held, and the hub restarted before they could be sent. Anything still for sale is on the Deals page."]);
+});
+
 test("readOptions on a search that names no size reads nothing and holds nothing back", async () => {
   const { world, watcher } = richSetup([{ ...drive, query: "ironwolf nas hard drive", mustInclude: ["ironwolf"] }]);
   world.found.set("drive", []);

@@ -179,8 +179,8 @@ export function createJarvisDesk(): JarvisDesk {
     report(given, at) {
       forget(at);
       const report = { ...given, heard: given.heard !== null && sameHeard(given.heard, forgotten.heard) ? null : given.heard, said: given.said !== null && given.said === forgotten.said ? null : given.said };
-      if (report.heard === null && given.heard === null) forgotten = { ...forgotten, heard: null };
-      if (report.said === null && given.said === null) forgotten = { ...forgotten, said: null };
+      if (report.heard !== null || given.heard === null) forgotten = { ...forgotten, heard: null };
+      if (report.said !== null || given.said === null) forgotten = { ...forgotten, said: null };
       const was = kept.report;
       const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp) || !sameAnswers(was.answers, report.answers) || !sameUsing(was.using, report.using) || !sameYes(was.yes, report.yes);
       const heardAt = report.heard === null ? null : sameHeard(was.heard, report.heard) && kept.heardAt !== null ? kept.heardAt : at;

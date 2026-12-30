@@ -181,7 +181,7 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
     const found: Stored[] = [];
     const unread: string[] = [];
     let bad = 0;
-    for (const name of names.sort()) {
+    for (const name of names.sort((one, other) => Number(other.startsWith("kept.")) - Number(one.startsWith("kept.")) || (one < other ? -1 : 1))) {
       let text: string | null = null;
       try {
         text = Buffer.byteLength(name) > 255 ? null : await readFile(join(folder, name), "utf8");
@@ -251,7 +251,8 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
         const fresh: Stored = { state: "draft", from: page.from, id: page.id, made: now, keptAt: null, key: makeKey(), page };
         if (!(await write(fresh))) return { refused: "not saved" };
         const others = pages.filter((one) => one !== before);
-        const drafts = others.filter((one) => one.state === "draft").sort((one, other) => other.made - one.made);
+        const on = showingAt(now)?.key;
+        const drafts = others.filter((one) => one.state === "draft").sort((one, other) => Number(other.key === on) - Number(one.key === on) || other.made - one.made);
         const dropped = drafts.slice(mostDrafts - 1);
         for (const one of dropped) await unlink(one);
         stored = [fresh, ...others.filter((one) => !dropped.includes(one))];

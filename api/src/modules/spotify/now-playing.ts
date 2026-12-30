@@ -79,7 +79,7 @@ export function createMusicNow(options: { client: Pick<SpotifyClient, "playing" 
   const now = options.now ?? Date.now;
   const keptMs = options.keptMs ?? musicKeptMs;
   const dipped = () => options.dip?.state().dipped === true;
-  let playing: { at: number; until: number; read: Promise<Playing> } | null = null;
+  let playing: { at: number; until: number; dipped: boolean; read: Promise<Playing> } | null = null;
   let whole: { at: number; until: number; read: Promise<Read> } | null = null;
   let held: { device: string | null; percent: number } | null = null;
   let lastGoodAt: number | null = null;
@@ -96,10 +96,10 @@ export function createMusicNow(options: { client: Pick<SpotifyClient, "playing" 
 
   const left = (read: Playing, at: number) => (read.playing && read.item?.durationMs != null && read.progressMs !== null ? at + Math.max(0, read.item.durationMs - read.progressMs) + 500 : Number.POSITIVE_INFINITY);
 
-  function askPlaying(): { at: number; until: number; read: Promise<Playing> } {
+  function askPlaying(): { at: number; until: number; dipped: boolean; read: Promise<Playing> } {
     const at = now();
     if (playing !== null && at >= playing.at && at < playing.until) return playing;
-    const one = { at, until: at + keptMs, read: options.client.playing() };
+    const one = { at, until: at + keptMs, dipped: dipped(), read: options.client.playing() };
     playing = one;
     one.read.then(
       (read) => {
@@ -115,13 +115,12 @@ export function createMusicNow(options: { client: Pick<SpotifyClient, "playing" 
   function askWhole(): { at: number; until: number; read: Promise<Read> } {
     const at = now();
     if (whole !== null && at >= whole.at && at < whole.until) return whole;
-    const before = dipped();
     const from = askPlaying();
     const one = {
       at: from.at,
       until: at + keptMs,
       read: from.read.then(async (read): Promise<Read> => {
-        const volume = volumeOf(read, before);
+        const volume = volumeOf(read, from.dipped);
         const queue = read.active && read.item !== null ? await options.client.queue().catch(() => null) : null;
         return { at: from.at, playing: read, queue, volume };
       }),

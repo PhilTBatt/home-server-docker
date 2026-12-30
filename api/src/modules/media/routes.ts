@@ -153,8 +153,10 @@ export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiK
   app.post<{ Params: TorrentAction }>(
     "/downloads/:hash/:action",
     { schema: torrentActionSchema },
-    async (request) => {
+    async (request, reply) => {
       const { hash, action } = request.params;
+      const torrents = await qbitTorrents(`http://qbittorrent:8081/api/v2/torrents/info?hashes=${hash}`, qbitAuth);
+      if (!torrents.some((t) => t.hash === hash)) return reply.code(404).send({ error: "No torrent with that hash" });
       const response = await fetch(`http://qbittorrent:8081/api/v2/torrents/${action}`, {
         method: "POST",
         headers: { Authorization: qbitAuth },

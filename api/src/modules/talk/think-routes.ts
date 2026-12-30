@@ -48,7 +48,7 @@ function fieldsOf(body: unknown): Record<string, unknown> {
 
 function textWithin(value: unknown, most: number): string | null {
   if (typeof value !== "string") return null;
-  const tidied = tidyText(value, most + 1);
+  const tidied = tidyText(value, value.length);
   return tidied === "" || tidied.length > most ? null : tidied;
 }
 
