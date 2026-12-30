@@ -3,7 +3,7 @@ import { isWord, readTweak, tweakBodyLimit } from "./cards.js";
 import { RunsUnreadable, type Deckbuilder } from "./deckbuilder.js";
 import { idPattern, readRun, runBodyLimit, thingPattern } from "./run.js";
 
-export const deckbuilderOff = { error: "The deckbuilder is switched off: set DECKBUILDER to on in api/.env" };
+export const deckbuilderOff = { error: "The deckbuilder is switched off: it needs DECKBUILDER_TOKEN in api/.env" };
 export const elementWrong = { error: "element must be one word or a few, letters only, like Earth" };
 export const noSuchRun = { error: "No run with that id" };
 export const noSuchCard = { error: "No card with that id in the card table" };

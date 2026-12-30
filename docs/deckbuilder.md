@@ -1,11 +1,10 @@
 # The deckbuilder's database
 
-The hub keeps the runs of my deckbuilder game, a card table I can tweak from the phone, and how each card and element does (record 0162). The game posts each run at its end with its own token. Everything here is off until `DECKBUILDER=on`.
+The hub keeps the runs of my deckbuilder game, a card table I can tweak from the phone, and how each card and element does (record 0162). The game posts each run at its end with its own token. Everything here is off until `DECKBUILDER_TOKEN` is set.
 
 ## Settings (`api/.env`)
-- `DECKBUILDER`: `off` unless set, or `on`. It isn't a switch chore.
-- `DECKBUILDER_TOKEN`: the game's own token, needed with `DECKBUILDER=on`: 32 to 200 printable characters, different from `API_TOKEN`, `WALL_TOKEN` and, with `LOCATION=on`, `LOCATION_TOKEN` (`openssl rand -hex 24` makes one). It opens two routes only, and only over https: `POST /deckbuilder/runs` and `GET /deckbuilder/cards`. It's a secret: never print it.
-- Jarvis follows `DECKBUILDER` (with `JARVIS_HUB_TOOLS=on`), so he can answer "How are the Earth cards doing?". He only reads.
+- `DECKBUILDER_TOKEN`: the game's own token, and all it needs: 32 to 200 printable characters, different from `API_TOKEN`, `WALL_TOKEN` and, with `LOCATION=on`, `LOCATION_TOKEN` (`openssl rand -hex 24` makes one). It opens two routes only, and only over https: `POST /deckbuilder/runs` and `GET /deckbuilder/cards`. It's a secret: never print it.
+- Jarvis follows it (with `JARVIS_HUB_TOOLS=on`), so he can answer "How are the Earth cards doing?". He only reads.
 
 ## Files (`api/data/deckbuilder/`, mounted at `/data/deckbuilder`)
 - `runs.jsonl`: one run a line, as the game sent it plus `receivedAt`. The newest 1,000 are kept (the file is trimmed once it's 50 over). Lines that aren't runs are left out and counted (`skipped`); if the file can't be read at all, new runs are refused (409) until it's fixed or moved.
@@ -125,4 +124,4 @@ public static class Example
 }
 ```
 
-A 201 means kept, a 200 means that id was already there, a 400 says which field is wrong, a 401 is a wrong token, a 403 is plain http, and a 404 means `DECKBUILDER` is off. `SendAsync` never throws on a network problem, so a hub that's down doesn't crash the game; keep the run and try again later if you want none lost. To use numbers tweaked on the phone, `GET /deckbuilder/cards` with the same header gives `{ table, cards }`.
+A 201 means kept, a 200 means that id was already there, a 400 says which field is wrong, a 401 is a wrong token, a 403 is plain http, and a 404 means `DECKBUILDER_TOKEN` isn't set. `SendAsync` never throws on a network problem, so a hub that's down doesn't crash the game; keep the run and try again later if you want none lost. To use numbers tweaked on the phone, `GET /deckbuilder/cards` with the same header gives `{ table, cards }`.

@@ -73,7 +73,7 @@ type Push = { way: Way | "wait" | null; nextAt: number };
 type Press = { since: number; drive: number; slide: number; used: boolean; leant: boolean; rolled: number; at: { x: number; y: number }; look: Look };
 type Held = { boot: string; n: number; at: number; go: boolean; free: boolean; buttons: number; extra: number; set: HandSet; push: Push; press: Press | null; look: Look; usedAt: number };
 
-export const pointerOff = "The pointer needs the wand, which is switched off";
+export const pointerOff = "The pointer needs the wall, which is switched off";
 export const musicOff = "Spotify is switched off";
 export const robotStopped = "Stopped the robot";
 

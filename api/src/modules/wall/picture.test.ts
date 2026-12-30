@@ -250,7 +250,7 @@ test("the picture tells the wall's page whether the TV remote's pointer is on, o
   const sources = { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }) };
   assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).remote, false);
   assert.equal((await buildPicture(sources, { speaking: "wobble", remote: true, trainAlerts: null }, morning)).remote, true);
-  assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).wand, false, "the wand is off unless WAND says on");
+  assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).wand, false, "the wand is off unless the hub says it's on");
   assert.equal((await buildPicture(sources, { speaking: "wobble", wand: true, trainAlerts: null }, morning)).wand, true);
   assert.equal((await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning)).weatherTop, "off", "the weather along the top is off unless WALL_WEATHER_TOP says calm or on");
   for (const weatherTop of ["calm", "on"] as const) assert.equal((await buildPicture(sources, { speaking: "wobble", weatherTop, trainAlerts: null }, morning)).weatherTop, weatherTop);

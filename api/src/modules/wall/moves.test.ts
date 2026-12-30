@@ -473,7 +473,7 @@ test("with nothing beside, the trackpad's answer says which swipe goes on from t
 });
 
 test("a swipe on the wall you touch from the phone goes where the next page goes, Home and the ends included", async () => {
-  const { app, move, onWall } = await hubWith({ WAND: "on" });
+  const { app, move, onWall } = await hubWith();
   let seq = 0;
   const swipe = async (way: string) => {
     await new Promise((done) => setTimeout(done, 110));
@@ -492,7 +492,7 @@ test("a swipe on the wall you touch from the phone goes where the next page goes
 
 test("every page the phone's list offers to send goes up when it's sent, a kept page and a project's among them, for him, for guests, with one binned and in a lockdown", async () => {
   const folder = await mkdtemp(join(tmpdir(), "send-"));
-  const config = readConfig({ ...env, WAND: "on", LOCKDOWN: "on", PROJECTS: "example/one,example/two", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" });
+  const config = readConfig({ ...env, LOCKDOWN: "on", PROJECTS: "example/one,example/two", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const lockdown = createLockdown({ file: lockdownPath(folder) });
@@ -534,7 +534,7 @@ test("every page the phone's list offers to send goes up when it's sent, a kept 
 });
 
 test("with guests here, a swipe or a page sent from the phone never says it opened one that has nothing on it for them", async () => {
-  const { app, modes, open, onWall } = await hubWith({ WAND: "on" });
+  const { app, modes, open, onWall } = await hubWith();
   await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   let seq = 0;
   const gesture = async (body: object) => {

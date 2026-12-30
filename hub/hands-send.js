@@ -248,7 +248,7 @@ export function answerOf(status) {
  */
 export function noteWords(note) {
   if (note === "login") return "Log in on the hub page first, then come back.";
-  if (note === "off") return "The wand is switched off on the hub (WAND). Everything here still works: it just isn't going to the wall.";
+  if (note === "off") return "The wand is switched off on the hub: it needs the wall, and a lockdown switches it off. Everything here still works: it just isn't going to the wall.";
   if (note === "failed") return "Couldn't reach the hub: trying again.";
   if (note === "hands-off") return "Hand control has been switched off on the hub (HANDS), so grabbing, throwing, spinning and stretching have stopped. Pointing and tapping still go to the wall.";
   return "";

@@ -84,8 +84,8 @@ test("the list is tidy: no setting twice, every category used and known, names s
 });
 
 test("a value is only ever on, off, one of that setting's own words, set or unset, and always a word the page will take", () => {
-  const seen = seenOf({ SHARED: "on", WAND: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { SHARED: "on", WAND: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
-  assert.deepEqual([seen.SHARED, seen.WAND, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
+  const seen = seenOf({ SHARED: "on", PARTY: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { SHARED: "on", PARTY: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", WALL_SPEAKING: "wobble", NFC: "off" });
+  assert.deepEqual([seen.SHARED, seen.PARTY, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
   assert.deepEqual([seen.PROJECTOR_POWER.value, seen.FOOTBALL_COMPETITION.value], ["wake-sleep", "PL"], "a word with a hyphen or capitals is still a word");
   assert.deepEqual(seen.FORECAST_SOURCE, { value: "metoffice", given: true }, "one of its own words shows even when the feature it belongs to is off and the hub never read it");
   assert.deepEqual([seen.TRAMS.value, seen.LOCATION.value], [settingSet, settingSet], "never the text itself");

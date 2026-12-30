@@ -10,8 +10,9 @@ const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 
-async function appWith(settings: Record<string, string> = {}) {
-  const config = readConfig({ ...fewest, GUEST_WIFI: "on", WIFI_SSID: "MadeUpWiFi", WIFI_PASSWORD: "a-made-up-pass", ...settings });
+async function appWith(settings: Record<string, string> = {}, cards = true) {
+  const read = readConfig({ ...fewest, GUEST_WIFI: "on", WIFI_SSID: "MadeUpWiFi", WIFI_PASSWORD: "a-made-up-pass", ...settings });
+  const config = cards ? read : { ...read, canvas: undefined };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const app = await buildApp({ logger: false, config, modes, startedAt: new Date(Date.now() - 60 * 60_000) });
   const open = async (page: string) => assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words" } })).statusCode, 200, page);
@@ -83,15 +84,15 @@ test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list ha
 });
 
 test("Ask Jarvis offers a card or a page only when this hub takes them, whatever he's been told he can do", async () => {
-  const offers = async (settings: Record<string, string>) => {
-    const { app, open, look } = await appWith(settings);
+  const offers = async (settings: Record<string, string>, cards = true) => {
+    const { app, open, look } = await appWith(settings, cards);
     await open("ask");
     const phrase = (id: string) => ({ id, does: "x", says: ["x"], parts: null, room: true, phone: null, typed: "to Claude", when: null, switches: [], hub: [] });
     for (const [url, payload] of [["/wall/jarvis/switches", { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_CANVAS: "on", JARVIS_PAGES: "on" } }], ["/phrases", { phrases: ["page"].map(phrase) }], ["/wall/jarvis", { activity: "waiting", muted: false, heard: null, said: null }]] as const) assert.equal((await app.inject({ method: "POST", url, headers: jarvis, payload })).statusCode, 200, url);
     const says = ((await look("ask")).page.tabs.find((tab) => tab.id === "makeme")?.body?.draw?.tiles ?? []) as { head: string }[];
     return says.map((tile) => tile.head).filter((head) => ["A page", "A picture"].includes(head));
   };
-  assert.deepEqual(await offers({}), []);
-  assert.deepEqual(await offers({ CANVAS: "on" }), ["A picture"]);
-  assert.deepEqual(await offers({ CANVAS: "on", CANVAS_PAGES: "on", CANVAS_JARVIS_PAGES: "on" }), ["A page", "A picture"]);
+  assert.deepEqual(await offers({}, false), []);
+  assert.deepEqual(await offers({}), ["A picture"]);
+  assert.deepEqual(await offers({ CANVAS_PAGES: "on", CANVAS_JARVIS_PAGES: "on" }), ["A page", "A picture"]);
 });

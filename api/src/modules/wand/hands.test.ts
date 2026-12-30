@@ -161,13 +161,12 @@ test("the wand's own kinds and the touch kinds are read just as before with HAND
   }
 });
 
-test("HANDS is left out unless on, and on needs the wall and WAND on", () => {
+test("HANDS is left out unless on, and on needs the wall", () => {
   assert.equal("hands" in readConfig(env).wall, false);
-  assert.equal("hands" in readConfig({ ...env, WAND: "on", HANDS: "off" }).wall, false);
-  assert.equal(readConfig({ ...env, WAND: "on", HANDS: "on" }).wall.hands, true);
-  for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...env, WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
-  assert.throws(() => readConfig({ ...env, HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
-  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
+  assert.equal("hands" in readConfig({ ...env, HANDS: "off" }).wall, false);
+  assert.equal(readConfig({ ...env, HANDS: "on" }).wall.hands, true);
+  for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...env, HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
+  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set in api\/\.env too\)/);
 });
 
 test("GET /wall and the phone's features carry hands: true only with HANDS on", async () => {
@@ -179,14 +178,14 @@ test("GET /wall and the phone's features carry hands: true only with HANDS on", 
     await app.close();
     return { picture, features, shown: featuresShown(config, false) };
   };
-  const off = await read({ WAND: "on" });
+  const off = await read({});
   assert.deepEqual(["hands" in off.picture, "hands" in off.features, "hands" in off.shown], [false, false, false]);
-  const on = await read({ WAND: "on", HANDS: "on" });
+  const on = await read({ HANDS: "on" });
   assert.deepEqual([on.picture.hands, on.features.hands, on.shown.hands], [true, true, true]);
 });
 
 test("with HANDS on the hub's token sends each new kind and the wall reads it with its own, but the wall's token can't send one", async () => {
-  const app = await buildHub({ logger: false, config: readConfig({ ...env, WAND: "on", HANDS: "on" }) });
+  const app = await buildHub({ logger: false, config: readConfig({ ...env, HANDS: "on" }) });
   const hub = { authorization: `Bearer ${hubToken}` };
   const wall = { authorization: `Bearer ${wallToken}` };
   for (const payload of good) {
@@ -203,7 +202,7 @@ test("with HANDS on the hub's token sends each new kind and the wall reads it wi
 });
 
 test("with HANDS off the whole hub answers each new kind with a 400 and the wand's old words, and the wall hears nothing", async () => {
-  const app = await buildHub({ logger: false, config: readConfig({ ...env, WAND: "on", WALL_TOUCH: "on" }) });
+  const app = await buildHub({ logger: false, config: readConfig({ ...env, WALL_TOUCH: "on" }) });
   const hub = { authorization: `Bearer ${hubToken}` };
   for (const payload of good) {
     const answer = await app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload });
@@ -478,7 +477,7 @@ test("pause and resume, for a hand that has stopped taking moves for now and one
   await app.close();
   const told = logs.map((line) => JSON.parse(line)).filter((line) => line.wand !== undefined);
   assert.deepEqual(told.map((line) => line.wand.gestures), [{ pause: 1, resume: 2, tap: mostGesturesPerSecond - 1 }], "the tally counts them by kind");
-  const off = await buildHub({ logger: false, config: readConfig({ ...env, WAND: "on", WALL_TOUCH: "on" }) });
+  const off = await buildHub({ logger: false, config: readConfig({ ...env, WALL_TOUCH: "on" }) });
   for (const kind of ["pause", "resume"]) {
     const answer = await off.inject({ method: "POST", url: "/wand/gesture", headers: { authorization: `Bearer ${hubToken}` }, payload: { seq: 1, kind } });
     assert.deepEqual([answer.statusCode, answer.json()], [400, { error: gestureWrong }], `${kind} with HANDS off`);

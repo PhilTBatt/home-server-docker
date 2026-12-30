@@ -27,7 +27,7 @@ export const thatWallCutSay = "It's on the wall, cut short to fit.";
 export const thatBrainSay = "Saved to the brain.";
 export const thatGuestSay = "The hub's in guest mode, so nothing goes to your phone.";
 export const thatCanvasOffSay = "I can't put cards on the wall.";
-export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVIS_CANVAS=on in jarvis/.env (with CANVAS=on and WALL_TOKEN in api/.env)";
+export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVIS_CANVAS=on in jarvis/.env (with WALL_TOKEN in api/.env)";
 export const thatInboxOffNote = olderHubNote("the phone inbox");
 export const thatUploadOffNote = uploadsOffNote;
 export const thatBrainTitle = "jarvis answer";
@@ -155,7 +155,7 @@ async function toWall(text: string, token: string, canvas: boolean, signal: Abor
   if (made === null) return { say: failed(problems.wall, "There were no words left once the formatting was taken out."), note: "there were no words left to show once the formatting was taken out" };
   const { status, fields } = await post("/canvas", made.card, token, signal, url);
   if (status === 200) return { say: made.cut ? thatWallCutSay : thatWallSay };
-  if (status === 404) return { say: failed(problems.wall, offInHubWhy), note: "cards on the wall are off in the hub, so set CANVAS=on in api/.env and restart the hub" };
+  if (status === 404) return { say: failed(problems.wall, offInHubWhy), note: "cards on the wall are off in the hub, so it may be older than Jarvis: rebuild it with docker compose up --build --wait api" };
   return { say: failed(problems.wall, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 

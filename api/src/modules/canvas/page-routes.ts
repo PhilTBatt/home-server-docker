@@ -20,7 +20,7 @@ export const pageServeRoute = "GET /p/:key";
 export const claudePageWallReach: ReadonlySet<string> = new Set(["GET /wall/claudepage", "POST /canvas/pages/keep"]);
 export const pageBodyBytes = 6 * limits.pageBytes + 65_536;
 
-export const claudePagesOff = { error: "Pages from Claude are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS on and WALL_TOKEN set" };
+export const claudePagesOff = { error: "Pages from Claude are switched off: set CANVAS_PAGES to on in api/.env, with WALL_TOKEN set" };
 export const pagesFromClaudeCode = { error: "Pages are written by Claude Code with the hub's token: Jarvis asks Claude Code for one" };
 export const pagePrivateInGuest = { error: "That page is private, so it isn't shown or changed while the hub is in guest mode" };
 export const jarvisPageLocked = { error: "The hub is locked down, so it takes no page from Jarvis until Phil undoes it from his phone" };

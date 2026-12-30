@@ -11,7 +11,7 @@ import { errorLines, type FormatError } from "./words.js";
 import { answerPage, pageBodyBytes, takePage, type PagesWiring } from "./page-routes.js";
 import { reportBodyBytes, reportPostSchema, reportsFromSenders, reportsOff, takeReport } from "./report.js";
 
-export const canvasOff = { error: "Cards on the wall are switched off: set CANVAS to on in api/.env" };
+export const canvasOff = { error: "Cards on the wall are switched off in this hub" };
 export const sendersOnly = { error: "Cards come from Claude Code with the hub's token, or from Jarvis with his own; a login or the wall can't send one" };
 export const jarvisNeedsToken = { error: "Jarvis needs his own token, JARVIS_API_TOKEN, to put things on the wall" };
 export const jarvisReadsOwn = { error: "Jarvis needs his own token, JARVIS_API_TOKEN, to read his answers: with the hub's token he'd be reading Claude Code's" };
@@ -27,7 +27,7 @@ export const answerReaders = { error: "Answers are read by the card's sender, wi
 export const noSuchCard = { error: "That card isn't on the phone any more, or never was" };
 export const notOnWall = { error: "That card isn't showing on the wall just now" };
 export const afterWrong = { error: "after must be 0 or a whole number, the seq of the last answer read" };
-export const wallCardsOff = { error: "Cards on the wall need WALL_TOKEN in api/.env, as well as CANVAS" };
+export const wallCardsOff = { error: "Cards on the wall need WALL_TOKEN in api/.env" };
 export const canvasWallReads: ReadonlySet<string> = new Set(["GET /wall/canvas", "POST /canvas/answer"]);
 export const picturesSwitchedOff = { error: "Pictures on cards are switched off: set CANVAS_PICTURES to on in api/.env" };
 export const jarvisNoPictures = { error: "Jarvis doesn't send pictures: leave out image parts and a step's image" };

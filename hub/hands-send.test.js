@@ -215,7 +215,7 @@ test("the hub's answers: 401 says log in and stops sending, 404 says the wand is
     assert.equal(fake.posts.length, 1, "nothing more is sent");
   }
   assert.equal(noteWords("login"), "Log in on the hub page first, then come back.");
-  assert.match(noteWords("off"), /^The wand is switched off on the hub \(WAND\)\./);
+  assert.match(noteWords("off"), /^The wand is switched off on the hub: it needs the wall, and a lockdown switches it off\./);
   assert.equal(noteWords(""), "");
 
   const fake = rig([500]);

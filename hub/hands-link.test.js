@@ -16,7 +16,7 @@ test("the phone's Wall page has a Use your hands row, hidden until the hub says 
   assert.ok(readFileSync(new URL("./hands.html", import.meta.url), "utf8").includes("<h1>Hand control</h1>"), "the page it opens is in the hub's folder");
 });
 
-test("the row sits straight after Touch the wall, inside the wand's part, so it's only there with WAND on too", () => {
+test("the row sits straight after Touch the wall, inside the wand's part, so it's only there with the wand", () => {
   const touch = html.indexOf('                <p id="touch-wall" hidden>');
   assert.ok(touch > html.indexOf('id="wand-on"'));
   assert.equal(html.indexOf(row), html.indexOf("\n", touch) + 1);

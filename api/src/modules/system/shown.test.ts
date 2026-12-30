@@ -16,7 +16,7 @@ async function featuresOf(more: Partial<typeof config>): Promise<Record<string, 
   return reply.json() as Record<string, unknown>;
 }
 
-const always = { devices: true, explorer: true, houseMap: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true };
+const always = { devices: true, explorer: true, houseMap: true, connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true, goodnight: true, recap: true, timings: true, lists: true, canvas: true };
 
 test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
   assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });
@@ -109,14 +109,14 @@ test("with WALL_CAST on (it needs WALL) the features list says cast, so the phon
   assert.equal((await featuresOf({ features: { ...config.features, wall: true }, wall: { ...config.wall, cast: true } })).cast, true);
 });
 
-test("with WAND on (it needs WALL) the features list says wand, so the phone asks for GET /wand/state only then", async () => {
+test("with the wand (it needs the wall) the features list says wand, so the phone asks for GET /wand/state only then", async () => {
   assert.equal("wand" in (await featuresOf({})), false);
   assert.equal("wand" in featuresShown({ ...config, wall: { ...config.wall, wand: true } }, false), false);
   assert.equal("wand" in featuresShown({ ...config, features: { ...config.features, wall: true } }, false), false);
   assert.equal((await featuresOf({ features: { ...config.features, wall: true }, wall: { ...config.wall, wand: true } })).wand, true);
 });
 
-test("with HANDS on (it needs WALL and WAND) the features list says hands, so the camera page sends a grab, a throw and a stretch only then", async () => {
+test("with HANDS on (it needs the wall) the features list says hands, so the camera page sends a grab, a throw and a stretch only then", async () => {
   const wall = { features: { ...config.features, wall: true }, wall: { ...config.wall, wand: true } };
   assert.equal("hands" in (await featuresOf({})), false);
   assert.equal("hands" in (await featuresOf(wall)), false);

@@ -291,7 +291,7 @@ test("wall.js in touch mode: no voice, no pairing code, no keystone set-up, the 
 test("the phone's Wall page offers Touch the wall only when the hub's features say touch, as a plain same-site link", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.ok(html.includes('<p id="touch-wall" hidden><a id="touch-wall-open" class="row door" href="/wall.html?touch=1">'));
-  assert.ok(html.indexOf('id="touch-wall"') > html.indexOf('id="wand-on"'), "inside the wand's part, so it's only there with WAND on too");
+  assert.ok(html.indexOf('id="touch-wall"') > html.indexOf('id="wand-on"'), "inside the wand's part, so it's only there with the wand");
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.ok(app.includes('byId("touch-wall").hidden = features.touch !== true;'));
 });

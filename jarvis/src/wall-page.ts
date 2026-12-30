@@ -151,7 +151,7 @@ export function hubWhy(status: number, fields: Record<string, unknown>): string 
   const error = typeof fields.error === "string" ? fields.error : "";
   if (status === 403 && error.startsWith(notTakenAtHub)) return "the hub doesn't take pages from Jarvis: set CANVAS_JARVIS_PAGES=on in api/.env";
   if (status === 400 && error.startsWith(pagesOffAtHub)) return "pages are off on the hub: set CANVAS_PAGES=on and CANVAS_JARVIS_PAGES=on in api/.env";
-  if (status === 404) return "cards are off on the hub: set CANVAS=on in api/.env";
+  if (status === 404) return "cards are off on the hub, so it may be older than Jarvis";
   return `the hub said ${status}: ${errorOf(fields, status)}`;
 }
 

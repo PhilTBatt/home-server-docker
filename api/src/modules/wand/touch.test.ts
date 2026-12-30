@@ -26,25 +26,26 @@ async function buildApp(options: { touch?: boolean; privatePages?: string[]; mod
 const gesture = (app: Awaited<ReturnType<typeof buildApp>>["app"], payload: object) => app.inject({ method: "POST", url: "/wand/gesture", payload });
 const firstPages = wallPages.map((page) => page.id).filter((id) => !notSwiped.includes(id));
 
-test("touching the wall comes with the wand, whatever a line left for WALL_TOUCH says", () => {
+test("touching the wall comes with the wand, whatever a line left for WAND or WALL_TOUCH says", () => {
   for (const left of ["on", "off", "yes"]) {
-    assert.equal("touch" in readConfig({ ...env, WALL_TOUCH: left }).wall, false, left);
-    assert.equal(readConfig({ ...env, WAND: "on", WALL_TOUCH: left }).wall.touch, true, left);
+    assert.equal("touch" in readConfig({ ...env, WALL_TOKEN: "", WAND: left, WALL_TOUCH: left }).wall, false, left);
+    assert.equal(readConfig({ ...env, WAND: left, WALL_TOUCH: left }).wall.touch, true, left);
   }
 });
 
-test("GET /wall and the phone's features carry touch: true only with WAND on", async () => {
-  const read = async (more: Record<string, string>) => {
-    const config = readConfig({ ...env, ...more });
+test("GET /wall and the phone's features carry touch: true only with the wand", async () => {
+  const read = async (wand: boolean) => {
+    const whole = readConfig(env);
+    const config = wand ? whole : { ...whole, wall: { ...whole.wall, wand: false, touch: undefined } };
     const app = await buildHub({ logger: false, config });
     const picture = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${wallToken}` } })).json();
     const features = (await app.inject({ method: "GET", url: "/system/features", headers: { authorization: "Bearer test-token-0123456789abcdef0123456789" } })).json();
     await app.close();
     return { picture, features, shown: featuresShown(config, false) };
   };
-  const off = await read({});
+  const off = await read(false);
   assert.deepEqual(["touch" in off.picture, "touch" in off.features, "touch" in off.shown], [false, false, false]);
-  const on = await read({ WAND: "on" });
+  const on = await read(true);
   assert.deepEqual([on.picture.touch, on.features.touch, on.shown.touch], [true, true, true]);
 });
 

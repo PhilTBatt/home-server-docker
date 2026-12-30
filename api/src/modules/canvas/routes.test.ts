@@ -18,7 +18,7 @@ const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMOR
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
-const on = { CANVAS: "on" };
+const on = {};
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
 const wall = { authorization: `Bearer ${wallToken}` };
@@ -31,8 +31,9 @@ function modesAt(mode: { now: Mode }): Modes {
   return { view: () => ({ mode: mode.now, since: "2026-12-01T09:00:00.000Z", until: null, by: "phone", held: 0 }) } as unknown as Modes;
 }
 
-async function built(settings: Record<string, string> = on, more: { mode?: { now: Mode }; desk?: JarvisDesk; logger?: { write: (line: string) => void } } = {}) {
-  const config: Config = readConfig({ ...env, ...settings });
+async function built(settings: Record<string, string> = on, more: { without?: true; mode?: { now: Mode }; desk?: JarvisDesk; logger?: { write: (line: string) => void } } = {}) {
+  const read = readConfig({ ...env, ...settings });
+  const config: Config = more.without === true ? { ...read, canvas: undefined } : read;
   return buildApp({ logger: more.logger === undefined ? false : ({ stream: more.logger } as never), config, modes: more.mode === undefined ? undefined : modesAt(more.mode), jarvisDesk: more.desk });
 }
 
@@ -45,22 +46,15 @@ const quiz = [{ type: "quiz", questions: [{ id: "q1", question: "How many bits a
 const steps = [{ type: "steps", steps: [{ heading: "One", text: "First" }, { heading: "Two", text: "Second" }, { heading: "Three", text: "Third" }] }];
 const buttons = [{ type: "buttons", prompt: "Now or later?", buttons: [{ id: "now", label: "Now" }, { id: "later", label: "Later" }] }];
 
-test("CANVAS and MCP_CANVAS are off unless on, aren't switch chores, MCP_CANVAS needs CANVAS, and anything else is refused", () => {
-  assert.ok(!("canvas" in readConfig(env)), "left out, the config is as it was");
-  assert.ok(!("canvas" in readConfig({ ...env, CANVAS: "off", MCP_CANVAS: "off" })));
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on" }).canvas, { on: true });
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on", MCP_CANVAS: "on" }).canvas, { on: true });
-  assert.equal(Object.keys(readConfig({ ...env, CANVAS: "on" }).features).length, 23);
-  for (const extra of [{ MCP_CANVAS: "on" }, { CANVAS: "off", MCP_CANVAS: "on" }]) assert.throws(() => readConfig({ ...env, ...extra }), { message: "Settings in api/.env with a value that isn't allowed: MCP_CANVAS (on needs CANVAS=on too)" }, JSON.stringify(extra));
-  for (const value of ["yes", "On", "1"]) {
-    assert.throws(() => readConfig({ ...env, CANVAS: value }), { message: "Settings in api/.env with a value that isn't allowed: CANVAS (off or on)" }, value);
-    assert.throws(() => readConfig({ ...env, CANVAS: "on", MCP_CANVAS: value }), { message: "Settings in api/.env with a value that isn't allowed: MCP_CANVAS (off or on)" }, value);
-  }
+test("cards are there with nothing set, whatever a leftover CANVAS says, aren't a switch chore, and MCP_CANVAS is a switch that needs nothing else", () => {
+  for (const left of [{}, { CANVAS: "off" }, { CANVAS: "on" }, { CANVAS: "yes" }]) for (const tool of [{}, { MCP_CANVAS: "off" }, { MCP_CANVAS: "on" }]) assert.deepEqual(readConfig({ ...env, ...left, ...tool }).canvas, { on: true }, JSON.stringify([left, tool]));
+  assert.equal(Object.keys(readConfig(env).features).length, 23);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...env, MCP_CANVAS: value }), { message: "Settings in api/.env with a value that isn't allowed: MCP_CANVAS (off or on)" }, value);
 });
 
-test("with CANVAS off every /canvas route and GET /wall/canvas is a 404 saying how to switch it on, the wall's token reaches neither, and the lists are as they were", async () => {
+test("in a hub built without cards every /canvas route and GET /wall/canvas is a 404 saying they're switched off, the wall's token reaches neither, and the lists are as they were", async () => {
   const desk = createJarvisDesk();
-  const app = await built({}, { desk });
+  const app = await built({}, { desk, without: true });
   for (const [method, url, payload] of [["POST", "/canvas", card()], ["GET", "/canvas", undefined], ["POST", "/canvas/answer", { from: "claude-code", id: "shopping-list", answer: { type: "buttons", button: "now" } }], ["GET", "/canvas/answers", undefined], ["GET", "/wall/canvas", undefined]] as const) {
     const reply = await app.inject({ method, url, headers: hub, ...(payload === undefined ? {} : { payload }) });
     assert.deepEqual([reply.statusCode, reply.json()], [404, canvasOff], `${method} ${url}`);
@@ -243,7 +237,7 @@ test("a wall card opens the card page for its seconds, the wall reads it only wh
 });
 
 test("cards for the wall need the wall, phone cards don't, and the refusal says which switch", async () => {
-  const app = await built({ CANVAS: "on", WALL_TOKEN: "" });
+  const app = await built({ WALL_TOKEN: "" });
   const reply = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card() });
   assert.deepEqual([reply.statusCode, reply.json()], [400, wallCardsOff]);
   assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card({ showOn: ["phone"] }) })).statusCode, 200);
@@ -412,7 +406,7 @@ test("a private card on the wall goes from every wall the moment guest mode star
   const open = (await app.inject({ method: "GET", url: "/wall/jarvis?after=-1", headers: wall })).json();
   assert.deepEqual([open.page?.id, open.privateNow], ["canvas", privateIdsOf(["roadmap", "model", ...alwaysPrivate])], "a card that isn't private stays in guest mode");
   const canvas = createCanvas();
-  assert.equal(guestDesk(desk, undefined, () => true), desk, "with CANVAS off the desk is the one it was given, so nothing changes");
+  assert.equal(guestDesk(desk, undefined, () => true), desk, "with no cards the desk is the one it was given, so nothing changes");
   assert.equal(privateShowing(canvas, 0), false);
   canvas.put({ ...(card({ id: "p", private: true }) as unknown as Card) }, 0);
   canvas.show("claude-code", "p", 0);

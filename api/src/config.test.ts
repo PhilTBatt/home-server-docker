@@ -47,7 +47,7 @@ const complete = {
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
-const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", wand: true, touch: true, remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });
@@ -91,6 +91,7 @@ test("reads every setting into its own field", () => {
     diagnostics: { on: true },
     labNotebook: { on: true },
     parts: { deals: false },
+    canvas: { on: true },
     countdowns: { on: true },
     phoneInbox: { on: true },
     lists: { on: true },
@@ -144,6 +145,7 @@ test("ignores anything else in the environment", () => {
     "diagnostics",
     "labNotebook",
     "parts",
+    "canvas",
     "countdowns",
     "phoneInbox",
     "lists",
@@ -766,7 +768,7 @@ test("JARVIS_API_TOKEN can't be the hub's, the wall's, the game's or the phone's
   const same = "s".repeat(40);
   const refusal = "JARVIS_API_TOKEN (a different token from API_TOKEN, WALL_TOKEN, DECKBUILDER_TOKEN and LOCATION_TOKEN, since it tells the hub a request is Jarvis's)";
   assert.throws(() => readConfig({ ...complete, API_TOKEN: same, JARVIS_API_TOKEN: same }), (error: Error) => error.message === `Settings in api/.env with a value that isn't allowed: ${refusal}`);
-  for (const other of [{ WALL_TOKEN: same }, { DECKBUILDER: "on", DECKBUILDER_TOKEN: same }, { DECKBUILDER_TOKEN: same }, { LOCATION: "on", LOCATION_TOKEN: same }, { LOCATION_TOKEN: same }]) {
+  for (const other of [{ WALL_TOKEN: same }, { DECKBUILDER_TOKEN: same }, { LOCATION: "on", LOCATION_TOKEN: same }, { LOCATION_TOKEN: same }]) {
     assert.throws(() => readConfig({ ...complete, ...other, JARVIS_API_TOKEN: same }), (error: Error) => error.message.includes(refusal) && !error.message.includes(same), JSON.stringify(Object.keys(other)));
   }
   assert.equal(readConfig({ ...complete, DECKBUILDER_TOKEN: "t".repeat(40), LOCATION_TOKEN: "u".repeat(40), JARVIS_API_TOKEN: same }).jarvisToken, same);
@@ -885,12 +887,12 @@ test("WALL_CAST_TALK is off unless set to on, left out of the settings while off
   for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST_TALK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST_TALK (off or on)" }, value);
 });
 
-test("WAND is off unless set to on, brings touching the wall with it, needs the wall, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.wand, false);
-  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual([readConfig({ ...complete, WAND: "on", WALL_TOUCH: left }).wall, readConfig({ ...complete, WAND: "off", WALL_TOUCH: left }).wall], [{ ...fullWall, wand: true, touch: true }, fullWall], `WALL_TOUCH=${left}`);
-  assert.throws(() => readConfig({ ...complete, WAND: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WAND (off or on)" });
-  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "on" }), /WAND \(on needs WALL_TOKEN set too\)/);
-  assert.equal(readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "off" }).wall.wand, false);
+test("the wand and touching the wall are there with the wall and only with it, whatever a leftover WAND or WALL_TOUCH says", () => {
+  for (const left of ["on", "off", "yes", ""]) {
+    assert.deepEqual(readConfig({ ...complete, WAND: left, WALL_TOUCH: left }).wall, fullWall, left);
+    const none = readConfig({ ...complete, WALL_TOKEN: undefined, WAND: left, WALL_TOUCH: left }).wall;
+    assert.deepEqual([none.wand, "touch" in none], [false, false], left);
+  }
 });
 
 test("the network's sources are off by default, AdGuard's address is the one inside Docker's network, and no login is needed while they're off", () => {
@@ -1464,20 +1466,20 @@ test("GAMES_FRIENDS is left out unless set to on, and anything else is refused",
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GAMES_FRIENDS: value }), { message: "Settings in api/.env with a value that isn't allowed: GAMES_FRIENDS (off or on)" }, value);
 });
 
-test("HANDS is left out unless set to on, on needs the wall and WAND on, and anything else is refused", () => {
+test("HANDS is left out unless set to on, on needs the wall, and anything else is refused", () => {
   assert.equal("hands" in readConfig(complete).wall, false);
   assert.equal("hands" in readConfig({ ...complete, HANDS: "off" }).wall, false);
-  assert.equal("hands" in readConfig({ ...complete, WAND: "on", HANDS: "" }).wall, false, "an empty value is the same as unset");
+  assert.equal("hands" in readConfig({ ...complete, HANDS: "" }).wall, false, "an empty value is the same as unset");
   assert.equal("hands" in readConfig({ ...complete, WAND: "on" }).wall, false);
-  assert.equal(readConfig({ ...complete, WAND: "on", HANDS: "on" }).wall.hands, true);
-  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
-  assert.throws(() => readConfig({ ...complete, WAND: "off", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
-  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
+  assert.equal(readConfig({ ...complete, HANDS: "on" }).wall.hands, true);
+  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
+  assert.equal(readConfig({ ...complete, WAND: "off", HANDS: "on" }).wall.hands, true, "a leftover WAND line changes nothing");
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set in api\/\.env too\)/);
 });
 
-test("a bad HANDS value, or HANDS on without the wall and the wand, says the line is in the top-level .env, where it lives", () => {
-  assert.throws(() => readConfig({ ...complete, WAND: "on", HANDS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: off or on)" });
-  assert.throws(() => readConfig({ ...complete, HANDS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: on needs WALL_TOKEN set and WAND=on in api/.env too)" });
+test("a bad HANDS value, or HANDS on without the wall, says the line is in the top-level .env, where it lives", () => {
+  assert.throws(() => readConfig({ ...complete, HANDS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: off or on)" });
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, HANDS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: on needs WALL_TOKEN set in api/.env too)" });
   assert.doesNotThrow(() => readConfig({ ...complete, HANDS: "off" }));
 });
 
@@ -1565,33 +1567,35 @@ test("HUB_HOSTNAME is left out unless set, kept in lower case, and refused unles
   }
 });
 
-test("DECKBUILDER is left out unless set to on, then needs its own DECKBUILDER_TOKEN, unlike the hub's and the wall's, never repeated in an error", () => {
+test("the deckbuilder is there once it has its own DECKBUILDER_TOKEN, whatever a leftover DECKBUILDER says, and left out without one; the token is unlike the hub's and the wall's, never repeated in an error", () => {
   const token = "deckbuilder-test-token-0123456789abcdef";
   assert.ok(!("deckbuilder" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("deckbuilder" in readConfig({ ...complete, DECKBUILDER: "off", DECKBUILDER_TOKEN: token })));
-  assert.deepEqual(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token }).deckbuilder, { on: true, token });
-  assert.equal(Object.keys(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token }).features).length, Object.keys(readConfig(complete).features).length, "not a switch chore");
-  assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on" }), /Missing settings in api\/\.env: DECKBUILDER_TOKEN/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DECKBUILDER: value, DECKBUILDER_TOKEN: token }), /DECKBUILDER \(off or on\)/, value);
+  for (const value of ["off", "on", "yes", ""]) {
+    assert.ok(!("deckbuilder" in readConfig({ ...complete, DECKBUILDER: value })), value);
+    assert.ok(!("deckbuilder" in readConfig({ ...complete, DECKBUILDER: value, DECKBUILDER_TOKEN: "" })), value);
+    assert.deepEqual(readConfig({ ...complete, DECKBUILDER: value, DECKBUILDER_TOKEN: token }).deckbuilder, { on: true, token }, value);
+  }
+  assert.deepEqual(readConfig({ ...complete, DECKBUILDER_TOKEN: token }).deckbuilder, { on: true, token });
+  assert.equal(Object.keys(readConfig({ ...complete, DECKBUILDER_TOKEN: token }).features).length, Object.keys(readConfig(complete).features).length, "not a switch chore");
   for (const bad of ["short-token", `${"a".repeat(20)} ${"b".repeat(20)}`, "x".repeat(201), `${"c".repeat(31)}\u00e9`]) {
-    assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: bad }), (error: Error) => {
+    assert.throws(() => readConfig({ ...complete, DECKBUILDER_TOKEN: bad }), (error: Error) => {
       assert.match(error.message, /DECKBUILDER_TOKEN \(32 to 200 printable characters/);
       assert.ok(!error.message.includes(bad));
       return true;
     });
   }
   const hubToken = "h".repeat(40);
-  assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER: "on", DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: hubToken, DECKBUILDER_TOKEN: hubToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
   const wallToken = "w".repeat(40);
-  assert.throws(() => readConfig({ ...complete, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", DECKBUILDER: "on", DECKBUILDER_TOKEN: wallToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
-  assert.throws(() => readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: token }), (error: Error) => {
+  assert.throws(() => readConfig({ ...complete, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", DECKBUILDER_TOKEN: wallToken }), /DECKBUILDER_TOKEN \(a different token from API_TOKEN and WALL_TOKEN/);
+  assert.throws(() => readConfig({ ...complete, DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: token }), (error: Error) => {
     assert.match(error.message, /DECKBUILDER_TOKEN \(a different token from LOCATION_TOKEN, since the game's token must never post where you are/);
     assert.ok(!error.message.includes(token));
     return true;
   });
-  const place = readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: "p".repeat(40) });
+  const place = readConfig({ ...complete, DECKBUILDER_TOKEN: token, LOCATION: "on", LOCATION_TOKEN: "p".repeat(40) });
   assert.deepEqual([place.deckbuilder?.token, place.location?.token], [token, "p".repeat(40)], "two tokens of their own are fine");
-  assert.equal(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION_TOKEN: token }).deckbuilder?.token, token, "a LOCATION_TOKEN line with LOCATION off opens nothing, so it isn't compared");
+  assert.equal(readConfig({ ...complete, DECKBUILDER_TOKEN: token, LOCATION_TOKEN: token }).deckbuilder?.token, token, "a LOCATION_TOKEN line with LOCATION off opens nothing, so it isn't compared");
 });
 
 test("HOUSE_SOUNDS is left out unless set to on, and anything else is refused", () => {

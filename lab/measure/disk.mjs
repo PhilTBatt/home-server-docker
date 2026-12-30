@@ -16,7 +16,6 @@ const more = {
   EBAY_CLIENT_ID: "lab-ebay-client-id",
   EBAY_CLIENT_SECRET: "lab-ebay-client-secret",
   CHORES: "on",
-  CANVAS: "on",
   CANVAS_PAGES: "on",
   DECK: "on",
   DOG_LOG: "on",
@@ -40,7 +39,6 @@ const more = {
   UPDATE_WATCH: "on",
   BACKUP_EXPECTED: "on",
   BACKUP_DRILL: "on",
-  WAND: "on",
   LOCKDOWN_SUGGEST: "on",
 };
 const minuteMs = 60_000;

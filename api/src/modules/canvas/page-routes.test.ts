@@ -21,7 +21,7 @@ const switches = ["DAILY_SUMMARY", "DEALS", "TRAIN_ALERTS", "CHORES", "SESSIONS"
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
-const on = { CANVAS: "on", CANVAS_PAGES: "on" };
+const on = { CANVAS_PAGES: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
 const wall = { authorization: `Bearer ${wallToken}` };
@@ -62,18 +62,18 @@ function ownHeaders(headers: Record<string, unknown>): Record<string, string> {
 
 const expectedHeaders = Object.fromEntries(Object.entries(sandboxHeaders(hubOrigin)).map(([name, value]) => [name.toLowerCase(), value]));
 
-test("CANVAS_PAGES is off unless on, needs CANVAS and the wall, isn't a switch chore, and anything else is refused", () => {
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on" }).canvas, { on: true });
-  assert.deepEqual(readConfig({ ...env, CANVAS: "on", CANVAS_PAGES: "off" }).canvas, { on: true });
+test("CANVAS_PAGES is off unless on, needs the wall, isn't a switch chore, and anything else is refused", () => {
+  assert.deepEqual(readConfig(env).canvas, { on: true });
+  assert.deepEqual(readConfig({ ...env, CANVAS_PAGES: "off" }).canvas, { on: true });
   assert.deepEqual(readConfig({ ...env, ...on }).canvas, { on: true, pages: true });
   assert.equal(Object.keys(readConfig({ ...env, ...on }).features).length, 23);
-  for (const extra of [{ CANVAS_PAGES: "on" }, { CANVAS_PAGES: "on", CANVAS: "on", WALL_TOKEN: "" }]) assert.throws(() => readConfig({ ...env, ...extra }), /CANVAS_PAGES \(on needs CANVAS=on and WALL_TOKEN set too\)/, JSON.stringify(extra));
+  for (const extra of [{ CANVAS_PAGES: "on", WALL_TOKEN: "" }]) assert.throws(() => readConfig({ ...env, ...extra }), /CANVAS_PAGES \(on needs WALL_TOKEN set too\)/, JSON.stringify(extra));
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...env, ...on, CANVAS_PAGES: value }), /CANVAS_PAGES \(off or on\)/, value);
 });
 
 test("with CANVAS_PAGES off nothing changes: a page is refused as before, no page route answers, nothing is read or written, and the lists are as they were", async () => {
   const desk = createJarvisDesk();
-  const { app, folder } = await built({ CANVAS: "on" }, { desk });
+  const { app, folder } = await built({}, { desk });
   const sent = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: page() });
   assert.deepEqual([sent.statusCode, sent.json()], [400, pagesOff]);
   for (const [method, url, payload] of [["GET", "/canvas/pages", undefined], ["POST", "/canvas/pages/keep", {}], ["POST", "/canvas/pages/forget", { from: "claude-code", id: "x", state: "draft" }], ["POST", "/canvas/pages/show", { from: "claude-code", id: "x", state: "draft" }], ["GET", "/wall/claudepage", undefined]] as const) {
@@ -122,7 +122,7 @@ test("CANVAS_JARVIS_PAGES is off unless on, needs CANVAS_PAGES and Jarvis's own 
   assert.deepEqual(readConfig({ ...env, ...on, CANVAS_JARVIS_PAGES: "on" }).canvas, { on: true, pages: true, jarvisPages: true });
   assert.equal(Object.keys(readConfig({ ...env, ...on, CANVAS_JARVIS_PAGES: "on" }).features).length, 23);
   const needs = /CANVAS_JARVIS_PAGES \(on needs CANVAS_PAGES=on and Jarvis's own token, JARVIS_API_TOKEN, too\)/;
-  assert.throws(() => readConfig({ ...env, CANVAS: "on", CANVAS_JARVIS_PAGES: "on" }), needs);
+  assert.throws(() => readConfig({ ...env, CANVAS_JARVIS_PAGES: "on" }), needs);
   assert.throws(() => readConfig({ ...env, ...on, JARVIS_API_TOKEN: "", CANVAS_JARVIS_PAGES: "on" }), needs);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...env, ...on, CANVAS_JARVIS_PAGES: value }), /CANVAS_JARVIS_PAGES \(off or on\)/, value);
 });
@@ -221,7 +221,7 @@ test("page-making mode: Jarvis reads his own draft's page and replaces it in pla
   const offApp = (await built(on)).app;
   assert.deepEqual((await offApp.inject({ method: "POST", url: "/canvas/replace", headers: jarvis, payload: page({ from: "jarvis", id: "x" }) })).json(), onlyJarvisReplaces, "without CANVAS_JARVIS_PAGES nothing is replaced");
   assert.deepEqual((await offApp.inject({ method: "GET", url: "/canvas/pages/draft?id=x", headers: jarvis })).json(), draftReadsJarvis);
-  const noPages = (await built({ CANVAS: "on" })).app;
+  const noPages = (await built({})).app;
   assert.deepEqual((await noPages.inject({ method: "POST", url: "/canvas/replace", headers: jarvis, payload: page({ from: "jarvis", id: "x" }) })).json(), pagesOff);
 });
 
@@ -619,7 +619,7 @@ test("a page's messages are answers for its sender: from the wall only for the p
 
 test("with PRIVACY on, pages are a store of personal data on the privacy card, listed only while pages are on, and forgetting them takes every page and the one on the wall", async () => {
   const privacy = { PRIVACY: "on", PRIVACY_FORGET: "on" };
-  const off = await built({ CANVAS: "on", ...privacy });
+  const off = await built({ ...privacy });
   assert.ok(!(await off.app.inject({ method: "GET", url: "/privacy", cookies: login })).json().stores.some((row: { id: string }) => row.id === "claude-pages"), "not listed with pages off");
   const desk = createJarvisDesk();
   const { app, folder } = await built({ ...on, ...privacy }, { desk });
