@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { fromJarvis } from "../../caller.js";
 import { readTimings, timingsBodyLimit, timingsShape, type Timings } from "./timings.js";
 
-export const timingsOff = { error: "Jarvis's timings are switched off: set TIMINGS to on in api/.env" };
+export const timingsOff = { error: "Jarvis's timings are switched off in this hub" };
 export const timingsByJarvis = { error: "Only Jarvis says how long his answers took" };
 
 export const timingsRoutes: FastifyPluginAsync<{ timings?: Timings; now?: () => Date }> = async (app, options) => {

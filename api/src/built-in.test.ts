@@ -24,9 +24,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("66 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 66);
-  assert.equal(new Set(builtInHub).size, 66);
+test("74 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 74);
+  assert.equal(new Set(builtInHub).size, 74);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "spotify", "talk", "projector", "morning", "switches"], "the main switches that are left");
@@ -130,6 +130,9 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["marks on the map", (config) => config.wall.mapMarks === true, wall],
     ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
+    ["what Jarvis is doing in the glow", (config) => config.wall.glowStates === true, { ...wall, WALL_GLOW: "dim" }],
+    ["keeping a page up", (config) => config.wall.pins === true, wall],
+    ["the trackpad", (config) => config.wall.trackpad === true, wall],
     ["the wall's newer pages", (config) => config.wall.folders === true && config.wall.pageSets === true && config.wall.city === true && config.wall.cast === true && config.wall.remote && config.wall.notes && config.wall.music && config.wall.lookUps && config.wall.weather && config.wall.builtPages && config.wall.showMum !== undefined, wall],
   ];
   for (const [what, on, needs] of parts) {
@@ -137,7 +140,7 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     assert.equal(on(readConfig({ ...fewest, ...needs })), true, what);
   }
   const bare = readConfig(fewest);
-  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap].map((one) => one?.on), Array.from({ length: 11 }, () => true), "these need nothing");
+  assert.deepEqual([bare.phrases, bare.routines, bare.search, bare.countdowns, bare.phoneInbox, bare.labNotebook, bare.connections, bare.diagnostics, bare.devices, bare.explorer, bare.houseMap, bare.recap, bare.goodnight, bare.timings, bare.lists].map((one) => one?.on), Array.from({ length: 15 }, () => true), "these need nothing");
   assert.deepEqual([bare.parts, bare.settings?.on, bare.settings?.flip, bare.settingsGeneral?.on], [{ deals: false }, true, false, true]);
   assert.deepEqual(Object.entries(bare.wall).filter(([, value]) => value === true), [], "and with no WALL_TOKEN nothing of the wall's is on");
 });
@@ -160,7 +163,7 @@ test("half of a pair, or a key without the stations that go with it, still stops
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {
   const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE)`), Object.keys(env)[0]);
-  for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
+  for (const name of ["WAND", "WALL_GLOW", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));
 });

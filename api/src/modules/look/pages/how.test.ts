@@ -84,7 +84,7 @@ test("no time is ever made up: he isn't running, timings are off, none yet, or t
   assert.deepEqual([draw.built, draw.balls.every((ball) => ball.time === null && !ball.off)], [true, true]);
   assert.ok(!/\d\u00a0s/.test(JSON.stringify(untold)));
   const off = await read(parts(his, { timed: false }, null));
-  assert.match(body(off, "listens").sub, /TIMINGS/);
+  assert.match(body(off, "listens").sub, / His times are switched off in this hub\.$/);
   assert.deepEqual(body(off, "listens").rows, [["Memory", "1.6\u00a0GB"]]);
   assert.ok(!/\d\u00a0s"/.test(JSON.stringify(await read(parts(his, {}, null)))));
   assert.match(body(await read(parts(his, {}, timings({ stale: true }))), "thinks").sub, /The times are from earlier\.$/);

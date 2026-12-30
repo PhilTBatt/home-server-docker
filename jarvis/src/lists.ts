@@ -12,11 +12,11 @@ export const listSpokenMost = 6;
 export const listItemsAtOnce = 5;
 export const listItemMost = 80;
 export const listClearAgainMs = 30_000;
-export const listsOffNote = "lists are off in the hub, so set LISTS=on in api/.env and restart the hub";
+export const listsOffNote = "lists are off in the hub, so it may be older than Jarvis: rebuild it with docker compose up --build --wait api";
 export const listsHubOffNote = "lists are kept on the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env";
 export const listsGuestSay = "The hub's in guest mode, so the lists stay as they are.";
 export const listsPronounItems = ["that", "this", "it", "them", "those", "these", "one", "something", "that one", "this one", "a song", "this song", "that song"];
-const hubListsOff = "Lists are switched off: set LISTS to on in api/.env";
+const hubListsOff = "Lists are switched off";
 const notLists = ["play", "queue", "watch", "block", "guest wifi", "wifi", "build", "deals", "can't do", "cant do", "print", "printing", "to print", "3d print", "3d printing", "prints"];
 export const sameAsDefault = ["shopping", "grocery", "groceries", "food shopping", "food"];
 export const listInstructionStarts = ["add", "put", "stick", "pop", "take", "remove", "cross", "tick", "strike", "scratch", "delete", "clear", "empty", "wipe", "read", "tell", "remind", "set", "turn", "switch", "play", "show", "open", "start", "stop"];
@@ -165,7 +165,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
   const problem = (word: ListWord): string => (word.kind === "add" ? "I couldn't add to the list." : word.kind === "remove" ? "I couldn't take that off the list." : word.kind === "clear" ? "I couldn't clear the list." : "I couldn't read the list.");
   const ask = (token: string, path: string, init: RequestInit, signal: AbortSignal) => hubAsk(path, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { "content-type": "application/json" }) } }, signal, url);
   const refusal = (word: ListWord, status: number, fields: Record<string, unknown>): CodeWordReply => {
-    if (status === 404 && fields.error === hubListsOff) return { say: failed(problem(word), offInHubWhy), note: listsOffNote };
+    if (status === 404 && typeof fields.error === "string" && fields.error.startsWith(hubListsOff)) return { say: failed(problem(word), offInHubWhy), note: listsOffNote };
     if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: listsGuestSay };
     return { say: failed(problem(word), hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   };

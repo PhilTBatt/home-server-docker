@@ -16,7 +16,7 @@ import { askWords } from "../controls/asks.js";
 
 async function hubWith(settings: Record<string, string> = {}) {
   const dir = await mkdtemp(join(tmpdir(), "drive-app-"));
-  const config = readConfig({ ...fewest, ...sessionsOn, WALL: "on", WALL_LOOK: "new", WALL_TRACKPAD: "on", MODES: "on", ...settings });
+  const config = readConfig({ ...fewest, ...sessionsOn, WALL: "on", WALL_LOOK: "new", MODES: "on", ...settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const file = join(dir, "gadgets.json");
   const gadgets = createGadgets({ file });

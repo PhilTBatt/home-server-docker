@@ -150,7 +150,7 @@ test("with the settings list the page has every hub switch by category: its key,
   assert.deepEqual(categories.flatMap((category) => category.rows.map((row) => [row.key, row.name, row.on])), settings.hub.groups.flatMap((group) => group.rows.map((row) => [row.key, row.name, row.on])), "on is the settings list's own, so the wall and the phone's Switches page count the same");
   const onOf = (key: string) => categories.flatMap((category) => category.rows).find((row) => row.key === key)?.on;
   assert.deepEqual(["REMINDERS_LATER", "MORNING", "ROADMAP"].map(onOf), [true, false, false], "a line that says on, one that says off, and no line");
-  assert.deepEqual(["FORECAST_SOURCE", "WALL_GLOW", "TRAMS", "FIND_PHONE_RING", "WALL_SPEAKING"].map(onOf), [true, false, false, false, false], "a line with one of the setting's own words counts as on; a line with anything else, a default that's a word, and nothing at all don't");
+  assert.deepEqual(["FORECAST_SOURCE", "WALL_GLOW", "TRAMS", "WALL_SPEAKING"].map(onOf), [true, false, false, false], "a line with one of the setting's own words counts as on; a line with anything else, a default that's a word, and nothing at all don't");
   const sent = JSON.stringify(categories);
   for (const never of ["metoffice", "blinding", "secret", "once", "unset"]) assert.equal(sent.includes(never), false, never);
 });

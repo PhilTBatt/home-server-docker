@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
-import { readConfig } from "../../config.js";
+import { readConfig, type Config } from "../../config.js";
 import type { CatchUp } from "../catchup/catchup.js";
 import { createEventFeed } from "../events/feed.js";
 import { steamOf } from "../games/stand-in.js";
@@ -32,8 +32,8 @@ const shown = steamOf({ appid: 440, name: "Test Fortress", since: "2026-11-29T17
 const steam: Steam = { read: () => shown, refresh: async () => shown, start: () => undefined, stop: () => undefined };
 const catchUp = { commits: async () => [{ repo: "alpha/one", count: 3, more: false, latestAt: null, days: [{ day: "2026-11-29", commits: [{}, {}] }, { day: "2026-11-24", commits: [{}] }] }, { repo: "beta/two", failed: "GitHub said no" }] } as unknown as CatchUp;
 
-async function appWith(env: Record<string, string>, more: { mode?: string; store?: SaidStore } = {}) {
-  const config = readConfig({ ...fewest, ...env });
+async function appWith(env: Record<string, string>, more: { mode?: string; store?: SaidStore; without?: Partial<Config> } = {}) {
+  const config = { ...readConfig({ ...fewest, ...env }), ...more.without };
   const modes = createModes({ store: { load: async () => (more.mode === undefined ? "missing" : ({ mode: more.mode, since: now.toISOString(), until: null, by: "phone" }) as never), save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(now);
   const events = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 }, now: () => now });
@@ -49,15 +49,11 @@ async function appWith(env: Record<string, string>, more: { mode?: string; store
   return { app, saved };
 }
 
-const allOn = { RECAP: "on", RECAP_SUNDAY: "on", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123", EVENTS: "on", STEAM: "on", STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077", PLAY_TIME: "on", CATCH_UP: "on", CATCH_UP_REPOS: "alpha/one,beta/two" };
+const allOn = { RECAP_SUNDAY: "on", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123", EVENTS: "on", STEAM: "on", STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077", PLAY_TIME: "on", CATCH_UP: "on", CATCH_UP_REPOS: "alpha/one,beta/two" };
 
-test("RECAP and RECAP_SUNDAY are off unless on; RECAP_SUNDAY needs RECAP; with RECAP off every recap route is a 404 that says how", async () => {
-  assert.equal(readConfig(fewest).recap, undefined);
-  assert.deepEqual(readConfig({ ...fewest, RECAP: "on" }).recap, { on: true, sunday: false });
-  assert.deepEqual(readConfig({ ...fewest, RECAP: "on", RECAP_SUNDAY: "on" }).recap, { on: true, sunday: true });
-  assert.throws(() => readConfig({ ...fewest, RECAP_SUNDAY: "on" }), /RECAP_SUNDAY \(on needs RECAP=on too\)/);
-  assert.throws(() => readConfig({ ...fewest, RECAP: "yes" }), /RECAP \(off or on\)/);
-  const { app } = await appWith({});
+test("the recap is there with nothing set, whatever a leftover RECAP says, RECAP_SUNDAY is off unless on and needs nothing else, and a hub built without a recap says so on every route", async () => {
+  for (const value of [undefined, "off", "on", "yes"]) assert.deepEqual([readConfig({ ...fewest, RECAP: value }).recap, readConfig({ ...fewest, RECAP: value, RECAP_SUNDAY: "on" }).recap], [{ on: true, sunday: false }, { on: true, sunday: true }], String(value));
+  const { app } = await appWith({}, { without: { recap: undefined } });
   for (const [method, url] of [["GET", "/recap"], ["GET", "/recap/sunday"], ["POST", "/recap/sunday/said"]] as const) {
     const reply = await app.inject({ method, url, headers: hub, payload: method === "POST" ? { key: "2026-11-29" } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, recapOff], url);

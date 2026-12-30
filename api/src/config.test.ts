@@ -47,7 +47,7 @@ const complete = {
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
-const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, showMum: { stops: defaultStops } };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, map: true, mapMarks: true, trackpad: true, pins: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });
@@ -66,7 +66,7 @@ test("reads every setting into its own field", () => {
     trainAlerts: { days: ["mon", "wed"], start: 420, end: 510, reminder: 405 },
     catchUp: { repos: [], token: "" },
     modes: { bedtimeFrom: null, bedtimeUntil: null },
-    phone: { ring: "once", seconds: 30 },
+    phone: { ring: "clear", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
     wall: fullWall,
     login: { guard: false, sessions: false },
@@ -84,13 +84,16 @@ test("reads every setting into its own field", () => {
     explorer: { on: true },
     projects: { repos: [], token: "" },
     spend: { on: false },
+    timings: { on: true },
     phrases: { on: true },
     connections: { on: true },
+    goodnight: { on: true },
     diagnostics: { on: true },
     labNotebook: { on: true },
     parts: { deals: false },
     countdowns: { on: true },
     phoneInbox: { on: true },
+    lists: { on: true },
     pageReview: { on: true },
     search: { on: true },
     routines: { on: true },
@@ -98,6 +101,7 @@ test("reads every setting into its own field", () => {
     stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "AAA" },
     commute: { on: true },
     houseMap: { on: true },
+    recap: { on: true, sunday: false },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -133,13 +137,16 @@ test("ignores anything else in the environment", () => {
     "explorer",
     "projects",
     "spend",
+    "timings",
     "phrases",
     "connections",
+    "goodnight",
     "diagnostics",
     "labNotebook",
     "parts",
     "countdowns",
     "phoneInbox",
+    "lists",
     "pageReview",
     "settings",
     "settingsGeneral",
@@ -149,6 +156,7 @@ test("ignores anything else in the environment", () => {
     "stationBoards",
     "commute",
     "houseMap",
+    "recap",
     "features",
   ]);
 });
@@ -672,17 +680,13 @@ test("BEDTIME_UNTIL is needed with BEDTIME_FROM, and is a time before midday lat
   }
 });
 
-test("FIND_PHONE_RING is once unless it says clear or repeat, and FIND_PHONE_SECONDS is 30 unless it's 10 to 120", () => {
-  assert.deepEqual(readConfig(complete).phone, { ring: "once", seconds: 30 });
-  assert.deepEqual(readConfig({ ...complete, FIND_PHONE_RING: "clear", FIND_PHONE_SECONDS: "10" }).phone, { ring: "clear", seconds: 10 });
-  assert.deepEqual(readConfig({ ...complete, FIND_PHONE_RING: "repeat", FIND_PHONE_SECONDS: "120" }).phone, { ring: "repeat", seconds: 120 });
-  for (const value of ["ring", "Once", "loud", " once"]) {
-    assert.throws(() => readConfig({ ...complete, FIND_PHONE_RING: value }), { message: "Settings in api/.env with a value that isn't allowed: FIND_PHONE_RING (once or clear or repeat)" }, value);
-  }
+test("finding the phone rings once and clears itself, whatever a leftover FIND_PHONE_RING says, and FIND_PHONE_SECONDS is 30 unless it's 10 to 120", () => {
+  assert.deepEqual(readConfig(complete).phone, { ring: "clear", seconds: 30 });
+  for (const value of ["once", "clear", "repeat", "loud", ""]) assert.deepEqual(readConfig({ ...complete, FIND_PHONE_RING: value, FIND_PHONE_SECONDS: "10" }).phone, { ring: "clear", seconds: 10 }, value);
+  assert.deepEqual(readConfig({ ...complete, FIND_PHONE_SECONDS: "120" }).phone, { ring: "clear", seconds: 120 });
   for (const value of ["9", "121", "30.5", "thirty", "030", "-30", "1000"]) {
     assert.throws(() => readConfig({ ...complete, FIND_PHONE_SECONDS: value }), { message: "Settings in api/.env with a value that isn't allowed: FIND_PHONE_SECONDS (a whole number of seconds from 10 to 120, like 30)" }, value);
   }
-  assert.throws(() => readConfig({ ...allOff, ...silent, FIND_PHONE_RING: "loud" }), /FIND_PHONE_RING/);
 });
 
 test("CHORES must be written out, as exactly on or off, and needs no other setting, not even the ntfy topic", () => {
@@ -1163,13 +1167,9 @@ test("NFC is left out unless set to on, refused in the usual words otherwise, an
   assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, featureCount);
 });
 
-test("GOODNIGHT is left out unless set to on, refused in the usual words otherwise, needs nothing else, and isn't a switch chore", () => {
-  assert.ok(!("goodnight" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("goodnight" in readConfig({ ...complete, GOODNIGHT: "off" })));
-  assert.deepEqual(readConfig({ ...complete, GOODNIGHT: "on" }).goodnight, { on: true });
-  assert.deepEqual(readConfig({ ...allOff, GOODNIGHT: "on" }).goodnight, { on: true }, "the wall's page needs the wall, but the reading doesn't");
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GOODNIGHT: value }), { message: "Settings in api/.env with a value that isn't allowed: GOODNIGHT (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, GOODNIGHT: "on" }).features).length, featureCount);
+test("goodnight is there with nothing set, whatever a leftover GOODNIGHT says, and isn't a switch chore", () => {
+  for (const given of [complete, allOff]) for (const value of [undefined, "off", "on", "yes"]) assert.deepEqual(readConfig({ ...given, GOODNIGHT: value }).goodnight, { on: true }, String(value));
+  assert.equal(Object.keys(readConfig(complete).features).length, featureCount);
   assert.ok(!Object.values(switchKeys).includes("GOODNIGHT"));
 });
 

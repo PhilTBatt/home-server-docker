@@ -25,9 +25,10 @@ export const nets = () => [{ address: "172.30.0.5", netmask: "255.255.0.0" }];
 export const overHttps = (token: string) => ({ authorization: `Bearer ${token}`, "x-forwarded-proto": "https", "x-forwarded-for": "192.168.50.7" });
 export const fromServer = (token: string) => ({ authorization: `Bearer ${token}`, "x-forwarded-proto": "http", "x-forwarded-for": serverDoor });
 
-export async function gadgetsApp(settings: Record<string, string> = {}, more: { dir?: string; locked?: boolean; choresDir?: string; now?: () => Date; root?: () => Promise<string | null>; room?: Parameters<typeof buildApp>[0]["room"]; wallNow?: () => number; wallMenuFile?: string; reminders?: Parameters<typeof buildApp>[0]["reminders"]; asks?: (asks: PadAsks) => void; python?: ReturnType<typeof createPython>; spotify?: Parameters<typeof buildApp>[0]["spotify"] } = {}) {
+export async function gadgetsApp(settings: Record<string, string> = {}, more: { noTrackpad?: true; dir?: string; locked?: boolean; choresDir?: string; now?: () => Date; root?: () => Promise<string | null>; room?: Parameters<typeof buildApp>[0]["room"]; wallNow?: () => number; wallMenuFile?: string; reminders?: Parameters<typeof buildApp>[0]["reminders"]; asks?: (asks: PadAsks) => void; python?: ReturnType<typeof createPython>; spotify?: Parameters<typeof buildApp>[0]["spotify"] } = {}) {
   const dir = more.dir ?? await mkdtemp(join(tmpdir(), "gadgets-app-"));
-  const config = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(more.locked === undefined ? {} : { LOCKDOWN: "on" }) });
+  const read = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(more.locked === undefined ? {} : { LOCKDOWN: "on" }) });
+  const config = more.noTrackpad === true ? { ...read, wall: { ...read.wall, trackpad: undefined } } : read;
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const lockdown = more.locked === undefined ? undefined : createLockdown({ file: lockdownPath(dir) });
   await lockdown?.load();

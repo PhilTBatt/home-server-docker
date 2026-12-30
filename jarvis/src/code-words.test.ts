@@ -917,8 +917,8 @@ test("a move asks the hub's one route and says the page's title, or plainly why 
   assert.deepEqual([await movePage(token, "up", signal, top.url), await movePage(token, "next", signal, top.url)], [{ say: "That's as far up as it goes." }, { say: "There's nothing beside this one." }]);
   const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private" } }));
   assert.deepEqual(await movePage(token, "up", signal, guarded.url), { say: pagePrivateSay });
-  const off = await standInHub(() => ({ status: 404, body: { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" } }));
-  assert.deepEqual(await movePage(token, "up", signal, off.url), { say: "I couldn't move the wall. That's switched off in the hub.", note: "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub" });
+  const off = await standInHub(() => ({ status: 404, body: { error: "The trackpad is switched off: it needs WALL_TOKEN in api/.env" } }));
+  assert.deepEqual(await movePage(token, "up", signal, off.url), { say: "I couldn't move the wall. That's switched off in the hub.", note: "moving the wall's pages is off in the hub: it needs WALL_TOKEN in api/.env, or the hub is older than Jarvis and needs rebuilding" });
   const wallOff = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
   assert.deepEqual(await movePage(token, "up", signal, wallOff.url), { say: "I couldn't move the wall. That's switched off in the hub.", note: "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
   assert.deepEqual(await movePage(null, "up", signal, hub.url), { say: "I couldn't move the wall. My hub tools are off.", note: hubOffNote });

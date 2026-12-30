@@ -65,13 +65,11 @@ test("lockdown keeps the glow's level, like low power, and leaves it out when it
   assert.equal("glow" in lockedPicture(off), false);
 });
 
-test("WALL_GLOW_STATES is left out unless on, needs WALL_GLOW, and anything else is refused", () => {
-  assert.equal("glowStates" in readConfig({ ...base, WALL_GLOW: "on" }).wall, false);
-  assert.equal("glowStates" in readConfig({ ...base, WALL_GLOW: "on", WALL_GLOW_STATES: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_GLOW: "dim", WALL_GLOW_STATES: "on" }).wall.glowStates, true);
-  assert.throws(() => readConfig({ ...base, WALL_GLOW_STATES: "on" }), /WALL_GLOW_STATES \(on needs WALL_GLOW set to dim or on too\)/);
-  assert.throws(() => readConfig({ ...base, WALL_GLOW: "off", WALL_GLOW_STATES: "on" }), /WALL_GLOW_STATES \(on needs WALL_GLOW set to dim or on too\)/);
-  for (const value of ["yes", "On", "1", "listening"]) assert.throws(() => readConfig({ ...base, WALL_GLOW: "on", WALL_GLOW_STATES: value }), /WALL_GLOW_STATES \(off or on\)/, value);
+test("what Jarvis is doing shows in the glow whenever there's a glow, whatever a leftover WALL_GLOW_STATES says, and without a glow the hub still starts", () => {
+  for (const value of [undefined, "off", "on", "listening"]) {
+    for (const glow of ["dim", "on"]) assert.equal(readConfig({ ...base, WALL_GLOW: glow, WALL_GLOW_STATES: value }).wall.glowStates, true, String(value));
+    for (const glow of [undefined, "off"]) assert.equal("glowStates" in readConfig({ ...base, WALL_GLOW: glow, WALL_GLOW_STATES: value }).wall, false, String(value));
+  }
 });
 
 test("the picture carries glowStates only beside a glow level, GET /wall too, and lockdown leaves it out", async () => {
@@ -88,8 +86,8 @@ test("the picture carries glowStates only beside a glow level, GET /wall too, an
     await app.close();
     return answer.json() as Record<string, unknown>;
   };
-  assert.equal((await read({ WALL_GLOW: "dim", WALL_GLOW_STATES: "on" })).glowStates, true);
-  assert.equal("glowStates" in (await read({ WALL_GLOW: "dim" })), false);
+  assert.equal((await read({ WALL_GLOW: "dim" })).glowStates, true);
+  assert.equal("glowStates" in (await read({ WALL_GLOW: "off", WALL_GLOW_STATES: "on" })), false);
 });
 
 test("each of the five moments has its own colour, every one a mode colour, the same as the WLED strip's", () => {

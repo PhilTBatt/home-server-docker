@@ -117,7 +117,7 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
   const draw = (lit: number[], waves: HowDraw["waves"]): HowDraw => ({ kind: "wire", balls, lit, waves, built });
   const sub = (words: string, timed: boolean) => {
     if (built) return plain;
-    if (!facts.timed) return `${words}${timed ? " His times show once TIMINGS is on." : ""}`;
+    if (!facts.timed) return `${words}${timed ? " His times are switched off in this hub." : ""}`;
     return timed && times.stale ? `${words} The times are from earlier.` : words;
   };
   const reaches = (id: string) => page.told && page.reach.find((one) => one.id === id)?.state === "on";

@@ -26,7 +26,7 @@ type Ask = { code: number; body: unknown; headers: Record<string, unknown>; raw:
 
 async function hubWith(t: TestContext, options: { settings?: Record<string, string>; dir?: string; log?: string[]; driveFile?: string } = {}) {
   const dir = options.dir ?? (await mkdtemp(join(tmpdir(), "drive-mode-")));
-  const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", WALL_TRACKPAD: "on", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", ...options.settings });
+  const config = readConfig({ ...fewest, ...sessionsOn, WALL_LOOK: "new", MODES: "on", LOCKDOWN: "on", PICO_GADGETS: "on", DRIVE_MODE: "on", ...options.settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   const lockdown = createLockdown({ file: lockdownPath(dir) });
   await lockdown.load();

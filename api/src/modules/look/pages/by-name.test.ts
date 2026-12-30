@@ -59,7 +59,7 @@ test("with next to nothing on, a page that opens is one the new look has, and th
   }
   const drawn = "opens, look 200";
   const cardOnly = "opens, look 404";
-  assert.deepEqual(went, { daymap: cardOnly, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, myroom: "404", inbox: drawn, maze: drawn, robots: drawn, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
+  assert.deepEqual(went, { daymap: drawn, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, myroom: "404", inbox: drawn, maze: drawn, robots: drawn, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
   await app.close();
 });
 

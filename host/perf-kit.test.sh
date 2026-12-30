@@ -125,7 +125,7 @@ chmod +x "$work/bin/"*
 cat > "$work/timings.json" <<'JSON'
 {"answers":[{"at":"2026-12-01T07:50:00.000Z","wake":300,"recording":2500,"whisper":900,"claude":1800,"sentence":400,"kokoro":500,"playback":100},{"at":"2026-12-01T08:00:10.000Z","wake":null,"recording":null,"whisper":null,"claude":2000,"sentence":300,"kokoro":null,"playback":null},{"at":"2026-12-01T08:00:20.000Z","wake":350,"recording":3000,"whisper":4600,"claude":2600,"sentence":500,"kokoro":700,"playback":200},{"at":"2026-12-01T08:00:25.000Z","wake":320,"recording":2000,"whisper":1200,"claude":1700,"sentence":350,"kokoro":600,"playback":150}],"averages":{"answers":4},"toldAt":"2026-12-01T08:00:26.000Z","stale":false}
 JSON
-echo '{"error":"Jarvis'"'"'s timings are switched off: set TIMINGS to on in api/.env"}' > "$work/timings-off.json"
+echo '{"error":"Jarvis'"'"'s timings are switched off in this hub"}' > "$work/timings-off.json"
 
 export FAKE_PS="$work/power-save" FAKE_PROC="$work/proc" FAKE_STEP="$work/step" FAKE_CLOCK="$work/clock" FAKE_SCENE="$work/scene.sh" FAKE_START=$start FAKE_CALLS="$work/calls"
 route=$'default via 192.168.1.1 dev wlx0 proto dhcp src 192.168.1.10 metric 600\n'
@@ -180,7 +180,7 @@ again=$(kit "$work/sys" "$work/timings.json" summary "$(basename "$folder")")
 check "summary prints an earlier run again, the same" "$(sed -n '/^== The server/,/in UTC)$/p' <<< "$output")" "$(sed -n '/^== The server/,/in UTC)$/p' <<< "$again")"
 
 output=$(kit "$work/sys" "$work/timings-off.json" 30)
-has "timings switched off says so, in its own words" "== Jarvis's stage timings: not read (TIMINGS is off in api/.env)" "$output"
+has "timings switched off says so, in its own words" "== Jarvis's stage timings: not read (they're switched off in the hub)" "$output"
 check "and never repeats the hub's text" "0" "$(grep -c 'switched off: set' <<< "$output")"
 
 echo "export API_TOKEN='fake-token-for-tests'" > "$repo/api/.env"

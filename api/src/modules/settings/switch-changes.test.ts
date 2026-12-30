@@ -22,23 +22,23 @@ async function hub() {
 
 test("the first start only takes note of how the switches are, and says nothing changed", async () => {
   const { file, start } = await hub();
-  assert.deepEqual(await start({ MORNING: on, RECAP: off }, "2026-12-20"), { last: null, lines: [] });
-  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { on: { MORNING: true, RECAP: false }, changes: [] });
+  assert.deepEqual(await start({ MORNING: on, ROADMAP: off }, "2026-12-20"), { last: null, lines: [] });
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { on: { MORNING: true, ROADMAP: false }, changes: [] });
   assert.equal((await stat(file)).mode & 0o777, 0o600);
 });
 
 test("a switch that's different at the next start is the last one changed, by its plain name, with the day, however it was changed", async () => {
   const { start } = await hub();
-  await start({ MORNING: on, RECAP: off }, "2026-12-20");
-  assert.deepEqual((await start({ MORNING: on, RECAP: on }, "2026-12-21")).last, { name: "a recap of your day or your week", on: true, day: "2026-12-21", others: 0 });
-  assert.equal((await start({ MORNING: on, RECAP: on }, "2026-12-22")).last?.day, "2026-12-21", "a restart with nothing changed keeps it");
-  assert.deepEqual((await start({ MORNING: off, RECAP: off }, "2026-12-23")).last, { name: "the wake-up in the morning", on: false, day: "2026-12-23", others: 1 });
+  await start({ MORNING: on, ROADMAP: off }, "2026-12-20");
+  assert.deepEqual((await start({ MORNING: on, ROADMAP: on }, "2026-12-21")).last, { name: "the build list", on: true, day: "2026-12-21", others: 0 });
+  assert.equal((await start({ MORNING: on, ROADMAP: on }, "2026-12-22")).last?.day, "2026-12-21", "a restart with nothing changed keeps it");
+  assert.deepEqual((await start({ MORNING: off, ROADMAP: off }, "2026-12-23")).last, { name: "the wake-up in the morning", on: false, day: "2026-12-23", others: 1 });
 });
 
 test("a switch that's new to the hub isn't one he changed", async () => {
   const { start } = await hub();
   await start({ MORNING: on }, "2026-12-20");
-  assert.equal((await start({ MORNING: on, RECAP: on }, "2026-12-21")).last, null);
+  assert.equal((await start({ MORNING: on, ROADMAP: on }, "2026-12-21")).last, null);
 });
 
 test("only names, on or off and the day are ever kept: never a value, a key or a setting with words", async () => {

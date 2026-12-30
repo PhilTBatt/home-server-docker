@@ -95,15 +95,12 @@ test("the routes take a good list, refuse a bad one with the shape, and are 404s
   }
 });
 
-test("TIMINGS is left out of the settings unless set to on, and anything else is refused in the usual words", () => {
-  assert.equal("timings" in readConfig(env), false);
-  assert.equal("timings" in readConfig({ ...env, TIMINGS: "off" }), false);
-  assert.deepEqual(readConfig({ ...env, TIMINGS: "on" }).timings, { on: true });
-  assert.throws(() => readConfig({ ...env, TIMINGS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: TIMINGS (off or on)" });
+test("the timings are there with nothing set, whatever a leftover TIMINGS says", () => {
+  for (const value of [undefined, "", "off", "on", "yes"]) assert.deepEqual(readConfig({ ...env, TIMINGS: value }).timings, { on: true }, String(value));
 });
 
-test("in the app, only the hub's token tells and reads /timings, and the how page carries the averages only with TIMINGS on", async () => {
-  const app = await buildApp({ logger: false, config: readConfig({ ...env, TIMINGS: "on" }) });
+test("in the app, only the hub's token tells and reads /timings, and the how page carries the averages only in a hub with them", async () => {
+  const app = await buildApp({ logger: false, config: readConfig({ ...env }) });
   for (const auth of [{ headers: wall }, { cookies: { wall_token: env.WALL_TOKEN } }, {}]) {
     assert.equal((await app.inject({ method: "POST", url: "/timings", payload: { answers: [answer()] }, ...auth })).statusCode, 401);
     assert.equal((await app.inject({ method: "GET", url: "/timings", ...auth })).statusCode, 401);
@@ -118,7 +115,7 @@ test("in the app, only the hub's token tells and reads /timings, and the how pag
   assert.equal(typeof after.timings.ageMs, "number");
   assert.equal(after.timings.stale, false);
   assert.ok(!JSON.stringify(after.timings).includes("2026-11-29"), "the wall gets averages, never the answers' times");
-  const off = await buildApp({ logger: false, config: readConfig(env) });
+  const off = await buildApp({ logger: false, config: { ...readConfig(env), timings: undefined } });
   assert.equal((await off.inject({ method: "GET", url: "/timings", headers: hub })).statusCode, 404);
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "how", by: "words" } })).statusCode, 200);
   assert.equal("timings" in (await off.inject({ method: "GET", url: "/wall/pages/how", headers: wall })).json().details, false, "off means the page is exactly as before");
@@ -126,7 +123,7 @@ test("in the app, only the hub's token tells and reads /timings, and the how pag
 
 test("only Jarvis's token, or the hub's he uses without his own, tells /timings: the phone's login is refused and still reads, and the wall's token never gets in", async () => {
   const jarvisToken = "test-jarvis-token-0123456789abcdef01";
-  const app = await buildApp({ logger: false, config: readConfig({ ...env, TIMINGS: "on", JARVIS_API_TOKEN: jarvisToken }) });
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, JARVIS_API_TOKEN: jarvisToken }) });
   const tell = (auth: Record<string, unknown>) => app.inject({ method: "POST", url: "/timings", payload: { answers: [answer()] }, ...auth });
   const login = await tell({ cookies: { hub_token: env.API_TOKEN } });
   assert.deepEqual([login.statusCode, login.json()], [403, timingsByJarvis]);

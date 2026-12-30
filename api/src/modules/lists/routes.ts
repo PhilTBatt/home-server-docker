@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { listAskedMost, listIdPattern, listItemsMost, listName, listNameMost, listsBroken, listsMost, listText, listTextMost, type Lists } from "./lists.js";
 
-export const listsOff = { error: "Lists are switched off: set LISTS to on in api/.env" };
+export const listsOff = { error: "Lists are switched off in this hub" };
 export const listsCallers = { error: "Lists are read and changed from the phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
 export const listsGuest = { error: "The hub's in guest mode, so the lists aren't changed until that's off" };
 export const listsShape = { error: `Send { text }: 1 to ${listAskedMost} characters as sent; the hub takes out hidden characters and keeps the first ${listTextMost}` };

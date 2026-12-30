@@ -17,14 +17,15 @@ import { cardOnlyPages, isPrivate, openOnlyPages, pageIds, pageShownMs, wallFold
 import { createJarvisDesk } from "./jarvis.js";
 import { anotherPage, privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
 
-const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", WALL_TRACKPAD: "on" };
+const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
 const hub = { authorization: `Bearer ${env.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${env.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${env.WALL_TOKEN}` };
 const phone = { hub_token: env.API_TOKEN };
 
-async function hubWith(more: Record<string, string> = {}) {
-  const config = readConfig({ ...env, ...more });
+async function hubWith(more: Record<string, string> = {}, trackpad = true) {
+  const read = readConfig({ ...env, ...more });
+  const config = trackpad ? read : { ...read, wall: { ...read.wall, trackpad: undefined } };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const app = await buildApp({ logger: false, config, modes });
@@ -148,12 +149,12 @@ test("the edges of the walk: a page with no folder counts as last in the folder 
   }
 });
 
-test("WALL_TRACKPAD is left out unless on and needs the wall; off, the route is a 404 and the phone isn't told of it", async () => {
-  assert.equal("trackpad" in readConfig({ ...env, WALL_TRACKPAD: "off" }).wall, false);
-  assert.equal(readConfig(env).wall.trackpad, true);
-  assert.throws(() => readConfig({ ...env, WALL_TRACKPAD: "yes" }), /WALL_TRACKPAD \(off or on\)/);
-  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "" }), /WALL_TRACKPAD \(on needs WALL_TOKEN set too\)/);
-  const off = await hubWith({ WALL_TRACKPAD: "off" });
+test("the trackpad is there with the wall, whatever a leftover WALL_TRACKPAD says; in a hub built without it the route is a 404 and the phone isn't told of it", async () => {
+  for (const value of [undefined, "off", "on", "yes"]) {
+    assert.equal(readConfig({ ...env, WALL_TRACKPAD: value }).wall.trackpad, true, String(value));
+    assert.equal("trackpad" in readConfig({ ...env, WALL_TRACKPAD: value, WALL_TOKEN: "" }).wall, false, String(value));
+  }
+  const off = await hubWith({}, false);
   const none = await off.move("close");
   assert.deepEqual([none.statusCode, none.json()], [404, trackpadOff]);
   assert.ok(!("trackpad" in (await off.app.inject({ url: "/system/features", headers: hub })).json()));

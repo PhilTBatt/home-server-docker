@@ -13,7 +13,8 @@ import { modeWordIn } from "./modes.js";
 import { thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
-const off = { error: "Lists are switched off: set LISTS to on in api/.env" };
+const off = { error: "Lists are switched off in this hub" };
+const olderOff = { error: "Lists are switched off: set LISTS to on in api/.env" };
 const guest = { error: "The hub's in guest mode, so the lists aren't changed until that's off" };
 
 type Held = { name: string; items: { id: string; text: string; at: string }[] };
@@ -226,9 +227,11 @@ test("clearing only happens when it's said twice within 30 seconds for the same 
 test("with the hub's lists off, guest mode on, no token or no hub, he says so in fixed words and nothing he says or notes has the words in it", async () => {
   const words: ListWord[] = [{ kind: "add", list: "shopping", items: ["secretword"] }, { kind: "remove", list: "shopping", item: "secretword" }, { kind: "read", list: "shopping" }, { kind: "clear", list: "shopping" }];
   const problems = ["I couldn't add to the list.", "I couldn't take that off the list.", "I couldn't read the list.", "I couldn't clear the list."];
-  const offHub = await standIn([], { fail: { status: 404, body: off } });
-  for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: offHub.url }).act(word, signal), { say: failed(problems[at], offInHubWhy), note: listsOffNote });
-  await offHub.close();
+  for (const body of [off, olderOff]) {
+    const offHub = await standIn([], { fail: { status: 404, body } });
+    for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: offHub.url }).act(word, signal), { say: failed(problems[at], offInHubWhy), note: listsOffNote }, body.error);
+    await offHub.close();
+  }
   const guestHub = await standIn([], { fail: { status: 403, body: guest } });
   for (const word of words) assert.deepEqual(await listsWords({ token: "t", url: guestHub.url }).act(word, signal), { say: listsGuestSay });
   await guestHub.close();

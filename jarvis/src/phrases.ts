@@ -54,7 +54,7 @@ import { doorStopIn, doorStopWords } from "./stopping.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
 import { pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeStartIn, pageModeStartWords, type PageModeWord } from "./page-mode.js";
 import { hubApiUrl } from "./hub-tools.js";
-import { followedNames } from "./twins.js";
+import { followedNames, hubSwitchOf } from "./twins.js";
 
 export type PhoneWay = "asks first" | "says why" | "as a question" | "to Claude";
 export type TypedWay = "his code" | "to Claude";
@@ -409,7 +409,7 @@ export function phrasesNow(switches: Readonly<Record<string, string>>, list: rea
   return list
     .filter((phrase) => phrase.switches.every((name) => (name === "JARVIS_EARS" ? switches[name] === "wake" : isOn(switches, name))) && (phrase.hub ?? []).every((name) => !followedNames.includes(name) || isOn(switches, name)))
     .map((phrase): PhraseView => {
-      const anyTime = (phrase.id === "show-next" || phrase.id === "show-back") && isOn(switches, "WALL_TRACKPAD");
+      const anyTime = (phrase.id === "show-next" || phrase.id === "show-back") && isOn(switches, hubSwitchOf("trackpad"));
       return { id: phrase.id, does: phrase.does, says: phrase.says.filter((words) => !anyTime || /\bpage\b/.test(words)), parts: phrase.parts ?? null, room, phone: phone ? phrase.phone : null, typed: phrase.typed, when: anyTime ? null : (phrase.when ?? null), switches: [], hub: [...(phrase.hub ?? [])] };
     })
     .filter((view) => view.room || (view.phone !== null && view.phone !== "to Claude") || view.typed === "his code");

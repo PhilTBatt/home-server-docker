@@ -94,7 +94,7 @@ function print_host(    i, key, name, names, count, j, swap, lost, pings) {
 
 function print_timings(    n, s, i, during, total, all, label) {
   if (state == "no-hub") { print "== Jarvis's stage timings: not read (no api/.env with API_TOKEN beside the kit; run it from ~/docker on the server)"; return }
-  if (state == "off") { print "== Jarvis's stage timings: not read (TIMINGS is off in api/.env)"; return }
+  if (state == "off") { print "== Jarvis's stage timings: not read (they're switched off in the hub)"; return }
   if (state != "read") { print "== Jarvis's stage timings: not read (the hub didn't answer)"; return }
   if (answers == 0) { print "== Jarvis's stage timings: the hub has none yet (he tells it within 5 minutes of an answer, with JARVIS_LOG=on in jarvis/.env)"; return }
   during = 0
