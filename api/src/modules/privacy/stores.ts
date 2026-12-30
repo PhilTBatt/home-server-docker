@@ -42,7 +42,7 @@ export type PrivacyStores = {
 };
 
 export const storeIdPattern = /^[a-z][a-z0-9-]{1,30}$/;
-export const mostStores = 64;
+export const mostStores = 80;
 export const countWaitMs = 3_000;
 const plainText = /^[\x20-\x7E]{1,240}$/;
 
@@ -90,10 +90,12 @@ export async function bytesOn(paths: readonly string[]): Promise<number | null> 
   return total;
 }
 
-export type Leftover = { id: string; title: string; paths: readonly string[]; holds?: string; forget?: () => Promise<void>; noForget?: string };
+export type Leftover = { id: string; title: string; paths: readonly string[]; holds?: string; forget?: () => Promise<void>; noForget?: string; gone?: true };
 export const leftTitle = (title: string) => `${title} (switched off)`;
 export const leftHolds = "What it saved while it was switched on, still on the server's disk: nothing reads or trims it while it's off";
 export const leftKept = "Until you forget it here, or switch it back on and its own limits apply again";
+export const goneTitle = (title: string) => `${title} (taken out)`;
+export const goneKept = "Until you forget it here: the part that saved it is gone, so nothing adds to it";
 
 function filesIn(path: string): string[] {
   try {
@@ -129,9 +131,9 @@ export function leftoverStore(left: Leftover): PersonalStore {
   const forget = left.forget;
   return {
     id: left.id,
-    title: leftTitle(left.title),
+    title: left.gone === true ? goneTitle(left.title) : leftTitle(left.title),
     holds: left.holds ?? leftHolds,
-    kept: leftKept,
+    kept: left.gone === true ? goneKept : leftKept,
     place: "disk",
     async count() {
       const files = leftOn(left.paths);

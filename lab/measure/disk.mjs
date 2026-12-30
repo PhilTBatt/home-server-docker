@@ -15,7 +15,6 @@ const more = {
   EBAY_CLIENT_SECRET: "lab-ebay-client-secret",
   CHORES: "on",
   CANVAS_PAGES: "on",
-  DECK: "on",
   EXPLAIN: "on",
   FILAMENT: "on",
   WORKSHOP: "on",

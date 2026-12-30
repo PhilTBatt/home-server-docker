@@ -54,7 +54,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "GUEST_WIFI", name: "the Wi-Fi code page", category: "pages", phone: "off-only" },
   { key: "MISSION", name: "what the lab did overnight", category: "lab", phone: "off-only" },
   { key: "NFC", name: "the Tags card, for trying NFC tags", category: "phone", phone: "both" },
-  { key: "DECK", name: "what the phone's old Stream Deck tab counted", category: "phone", phone: "off-only" },
   { key: "LIBRARY_PLAY", name: "play on a Jellyfin app", category: "media", phone: "off-only" },
   { key: "LIBRARY_PHONE", name: "watching a film on the phone", category: "media", phone: "off-only" },
   { key: "LIBRARY_YOUTUBE", name: "YouTube in the library", category: "media", phone: "off-only" },

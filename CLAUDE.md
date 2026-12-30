@@ -42,7 +42,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | projects, github, catchup, roadmap, teach, notebook, mission | `projects.md` |
 | location, daymap, outings | `location.md` |
 | lockdown, privacy | `privacy-and-lockdown.md` |
-| opens, deck | `hub-pages.md` |
+| opens | `hub-pages.md` |
 | voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
 | circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
 | benchcam (Build with Jarvis), benchlight | `benchcam.md`, `bench-light.md` |
