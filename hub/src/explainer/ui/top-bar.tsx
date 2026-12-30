@@ -11,7 +11,7 @@ export function TopBar({ title, under, tone, items, open, onOpen, onItem, onHome
   return (
     <header class="xp-top">
       {onHome === null ? (
-        <a class="xp-round xp-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
+        <a class="xp-round xp-back" href="/#studios" aria-label="Back to the hub" onClick={goBack}>
           <BackIcon />
         </a>
       ) : (

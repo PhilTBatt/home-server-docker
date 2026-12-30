@@ -55,6 +55,7 @@ import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
 import { canSendToBrain, loadWorklog, openLoggedEntry, openLoggedPrint, showNewestLogged, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
 import { loadMake, makeEveryMs, showMakeCard } from "./make-card.js";
+import { createNunchukSlot } from "./workshop-page.js";
 import { pieceKinds } from "./making.js";
 import { addToProject, hushMaking, loadMaking, showMakingCard } from "./making-card.js";
 import { createOpenThing } from "./open-thing.js";
@@ -856,6 +857,7 @@ const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, link
   places.drew();
 }, brief: (page) => briefOf(page, leads.now()).says, drawn: pageDrawn, lifted: () => (leads.now().asked ? [...lifted, ...inLeads] : lifted) });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
+const nunchukSlot = createNunchukSlot(sheets);
 const spotifySheet = createSpotifySheet({ sheets, changed: () => void loadPlaying(), elsewhere: (text) => createUndoLine(byId("undo-line")).say(text) });
 const places = createPlaces({ flags: () => knownFeatures, gone: () => levels.allGone(), said: levels.said, go: goTo, open: sheets.open, now: () => levels.now() }, () => leads.now());
 const turns = createTurns({ area: dashboard, levels, row: places, drawn: pageDrawn });
@@ -893,7 +895,7 @@ function readHeard() {
   tops.drew();
 }
 dropSecondTaps(document);
-keepAnswersInSight(["page-room", "page-projects", "page-parts", "page-workshop"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
+keepAnswersInSight(["page-room", "page-projects", "page-parts", "page-workshop", "page-studios"].map(byId), { bar: document.querySelector(".bottom"), tall: () => window.innerHeight });
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, guests: () => modeSeen === "guest", addTo: (piece, from) => void addToProject(piece, from) });
@@ -2139,7 +2141,8 @@ const sheetsBeside = { "modellib-card": ["modellib-sheet", "design-sheet", "piec
  */
 function hush(card) {
   if (card === "canvas-card") return hushClaude();
-  if (card === "make-card") levels.says("workshop", null);
+  if (card === "studios-card") levels.says("workshop", null);
+  if (card === "printer-card") byId("print-says").hidden = true;
   if (card === "making-card") hushMaking();
   const own = /** @type {HTMLDialogElement[]} */ ([...byId(card).querySelectorAll("dialog"), ...(sheetsBeside[card] ?? []).map(byId)]);
   for (const sheet of own) if (sheet.open) sheet.close();
@@ -3021,7 +3024,7 @@ const findBox = createFindBox({
   fetchReply,
 });
 
-const menuNeeds = ["make-card", "lockdown-card", "home-devices", "image-updates"];
+const menuNeeds = ["studios-card", "lockdown-card", "home-devices", "image-updates"];
 
 function openMenu() {
   places.menu(byId("bar-menu"));
@@ -3272,7 +3275,7 @@ function showHome(features) {
   showFilamentCard(features.printer === true, sheets);
   showWorklogCard(sheets, openPastPrint);
   showMakeCard({ open: openThing, says: (line) => levels.says("workshop", line) });
-  showMakingCard({ sheets, open: openThing, all: () => levels.down({ page: "projects", view: "making" }), kinds: () => pieceKinds.filter((kind) => (kind === "design" ? pageOf("forge") !== null : kind === "robot" ? pageOf("robots") !== null : kind !== "repo" || knownFeatures?.projects === true)) });
+  showMakingCard({ sheets, open: openThing, kinds: () => pieceKinds.filter((kind) => (kind === "design" ? pageOf("forge") !== null : kind === "robot" ? pageOf("robots") !== null : kind !== "repo" || knownFeatures?.projects === true)) });
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true || features.tvsOnly === true;
   tvsCard.hidden = features.tvs !== true;
@@ -3293,6 +3296,7 @@ function showHome(features) {
   showSharedCard(features.shared === true);
   showTrackpad(features.trackpad === true);
   showNunchuk(features.driveMode === true, { tabs: tabIds, tab: () => pageOf(levels.now().page)?.tab ?? "home", toTab: levels.tab, up: levels.up, wall: () => levels.now().page === "wall", menu: openMenu });
+  nunchukSlot.show(cardOn("nunchuk-card", features));
   showRobotSign(features.jarvisDrives === true, () => goTo({ page: "drive", view: null }));
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
@@ -3425,7 +3429,8 @@ const cardLoads = {
   "upkeep-card": { every: upkeepEveryMs, load: () => loadUpkeep() },
   "filament-card": { every: filamentEveryMs, load: () => loadFilament() },
   "worklog-card": { every: worklogEveryMs, load: () => loadWorklog() },
-  "make-card": { every: makeEveryMs, load: async () => (await Promise.all([loadMake(), loadMaking()])).every(Boolean) },
+  "make-card": { every: makeEveryMs, load: () => loadMaking() },
+  "studios-card": { every: makeEveryMs, load: () => loadMake() },
   "making-card": { every: makeEveryMs, load: () => loadMaking() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };

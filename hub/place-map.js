@@ -18,7 +18,7 @@ export const wallPages = { day: "calendar", travel: "train", room: "myroom", med
 /** @type {Readonly<Record<string, string>>} */
 export const pictures = {
   home: "home", day: "calendar", travel: "train", room: "myroom", media: "music", workshop: "printer", more: "server", jarvis: "ask", settings: "settings",
-  wall: "screen", lists: "folder", calendar: "calendar", weather: "weather", bins: "kerb", deliveries: "van", deals: "dealwatch", projects: "models", parts: "plug",
+  wall: "screen", lists: "folder", calendar: "calendar", weather: "weather", bins: "kerb", deliveries: "van", deals: "dealwatch", projects: "models", parts: "plug", studios: "bench", nunchuk: "nunchuk",
   circuits: "bench", pc: "rack", forge: "shapes", robots: "robots", explainer: "how", gadgetstudio: "pads", benchcam: "steps", benchlight: "lampon", drive: "rover", gadgets: "games", health: "health",
   house: "network", security: "security", privacy: "key", updates: "updates", uses: "bars", inbox: "inbox", library: "library",
 };
@@ -26,10 +26,13 @@ export const pictures = {
 /** @type {Readonly<Record<string, string>>} */
 export const briefs = {
   home: "Your front page", day: "What's on", travel: "Trains and boards", room: "Lights and more", media: "Films and music", workshop: "Make things", more: "How it's doing", jarvis: "Ask anything", settings: "Switches and keys",
-  wall: "Wand and screens", lists: "Reminders too", calendar: "And your mail", weather: "Where you are", bins: "Which, and when", deliveries: "On their way", deals: "What's cheap", projects: "What you've made", parts: "What you've got",
-  circuits: "Build and run", pc: "Plan a PC", forge: "Design parts", robots: "Teach one to walk", explainer: "How things work", gadgetstudio: "Cases that fit", benchcam: "Step by step", benchlight: "Lights up a hole", drive: "Drive the robot", gadgets: "Pads and boards",
+  wall: "Wand and screens", lists: "Reminders too", calendar: "And your mail", weather: "Where you are", bins: "Which, and when", deliveries: "On their way", deals: "What's cheap", projects: "Your builds", parts: "Your parts", studios: "All six", nunchuk: "What it works",
+  circuits: "Wire and test", pc: "Plan a PC", forge: "Shape a part", robots: "Make it move", explainer: "Short films", gadgetstudio: "Cases that fit", benchcam: "Step by step", benchlight: "Find a hole", drive: "Your robot", gadgets: "Pads and boards",
   health: "Alerts, backups", house: "Who's on", security: "Who's logged in", privacy: "What it knows", updates: "What's newer", uses: "Most opened", inbox: "What needs you",
 };
+
+/** @type {Readonly<Record<string, string>>} */
+export const shortNames = { circuits: "Circuits", forge: "Design", robots: "Robots", pc: "PCs", gadgetstudio: "Gadgets", explainer: "Explainers" };
 
 /** @type {Readonly<Partial<Record<TabId, Away>>>} */
 export const aways = {
@@ -37,7 +40,6 @@ export const aways = {
   travel: { route: { page: "weather", view: null }, name: "Weather", art: "weather", brief: "Where you are" },
   room: { route: { page: "media", view: "listen" }, name: "Now playing", art: "music", brief: "Films and music" },
   media: { route: { page: "room", view: "lights" }, name: "Your room", art: "myroom", brief: "Lights" },
-  workshop: { route: { page: "deals", view: null }, name: "Deals", art: "dealwatch", brief: "What's cheap" },
   jarvis: { route: { page: "jarvis", view: "inbox" }, name: "Inbox", art: "inbox", brief: "What needs you" },
 };
 

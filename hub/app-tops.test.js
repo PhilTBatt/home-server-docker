@@ -70,6 +70,7 @@ test("a shut top's words end before the picture starts, and the picture makes ro
   assert.match(tops, /wide: mix\(wide \* 0\.44 - beside, /);
   const round = Number(/\n\.round \{[^}]*\n  width: (\d+)px;/.exec(readFileSync(new URL("./style.css", import.meta.url), "utf8"))?.[1]);
   assert.ok(actionWide >= round);
+  assert.match(tops, /querySelector\("\.page-action:not\(\[hidden\], \.ws-new-at\)"\) === null \? 0 : actionWide;/, "the button to start a project is under the words, so the picture isn't moved for it");
 });
 
 test("each place has one top with its name for a screen reader, which opens and shuts with a press and shuts when he leaves", async () => {

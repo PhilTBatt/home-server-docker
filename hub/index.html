@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="board-card.css">
     <link rel="stylesheet" href="app-look.css">
     <link rel="stylesheet" href="gadgets-page.css">
+    <link rel="stylesheet" href="workshop-page.css">
     <script type="module" src="first-reads.js"></script>
     <script type="module" src="app.js"></script>
   </head>
@@ -1194,6 +1195,21 @@
         </dialog>
       </div>
 
+      <div id="page-studios" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Studios</h1>
+        </header>
+        <div id="studios-card" class="stack">
+          <button id="make-carry" class="ws-carry" type="button" hidden>
+            <canvas id="make-carry-pic" class="pic" aria-hidden="true"></canvas>
+            <span class="ws-foot"><span class="row-words"><span id="make-carry-title" class="door-name"></span><span id="make-carry-line" class="row-sub"></span></span><span class="ws-go">Carry on</span></span>
+          </button>
+          <p id="make-status" class="small" aria-live="polite"></p>
+        </div>
+        <div class="pic-tiles" data-doors="studios"></div>
+      </div>
+
       <div id="page-projects" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
@@ -1376,33 +1392,20 @@
       <div id="page-workshop" class="tab" hidden>
         <header class="page-top" data-top="workshop">
           <h1>Workshop</h1>
-          <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-view="log" data-card="worklog-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <span class="page-action ws-new-at" data-view="make" data-card="make-card" hidden><button id="make-start" class="ws-new" type="button" aria-label="Start a project" aria-haspopup="dialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Project</button></span>
         </header>
         <div id="segments-workshop" class="segments" role="group" aria-label="Workshop" hidden></div>
         <p id="workshop-said" class="page-said" role="status" hidden></p>
         <div id="view-workshop-make" class="stack view" hidden>
           <div id="make-card" class="stack">
-            <button id="make-carry" class="card carry-on" type="button" hidden>
-              <span id="make-carry-icon" class="door-icon"></span>
-              <span class="row-words"><span id="make-carry-title" class="door-name"></span><span id="make-carry-line" class="row-sub"></span></span>
-            </button>
-            <p id="make-status" class="small" aria-live="polite"></p>
-            <div class="make-head">
-              <h2 id="make-projects-head" class="card-label" hidden>What you're making</h2>
-              <button id="make-all" class="make-all" type="button" hidden></button>
-            </div>
-            <div id="make-projects" class="make-projects"></div>
             <p id="make-projects-status" class="small" aria-live="polite"></p>
-            <button id="make-start" class="card carry-on" type="button" aria-haspopup="dialog" hidden>
-              <span class="row-words"><span class="door-name">Start a project</span><span class="row-sub">Keep its circuits, prints and notes together</span></span>
-            </button>
           </div>
-          <div class="pic-tiles" data-doors="workshop"></div>
-          <div class="rows">
-            <p><a class="row door" href="tiny.html"><span class="row-words"><span class="door-name">The tiny AI</span><span class="row-sub">See what it's thinking at every word it writes</span></span></a></p>
+          <div id="make-tiles" class="ws-tiles">
+            <div class="pic-tiles" data-doors="workshop"></div>
           </div>
         </div>
         <div id="view-workshop-print" class="stack view" hidden>
+          <p id="print-says" class="ws-says" role="status" hidden></p>
           <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
             <div class="lists-head">
               <h2 id="printlist-heading" class="card-label">To print</h2>
@@ -1547,7 +1550,7 @@
             </div>
             <p id="modellib-guest" class="small" hidden>Your models are hidden while the hub's in guest mode.</p>
             <p id="modellib-empty" class="small" hidden>No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.</p>
-            <ul id="modellib-rows" class="models-results"></ul>
+            <ul id="modellib-rows" class="models-results ws-models"></ul>
             <button id="modellib-all" class="see-all" type="button" hidden></button>
             <p id="modellib-full" class="small" hidden>The model library is full, so nothing more is taken until you delete some models.</p>
             <div id="modellib-add" class="models-extras">
@@ -1717,6 +1720,7 @@
               <h2 id="worklog-heading" class="card-label">Workshop log</h2>
               <span id="worklog-count" class="lists-count"></span>
             </div>
+            <button id="notebook-new" class="ws-note" type="button" aria-label="Add a note" aria-haspopup="dialog"><span class="ws-note-box">Add a note</span><span class="ws-note-add">Add</span></button>
             <p id="worklog-guest" class="small" hidden>Your workshop log is hidden while the hub's in guest mode.</p>
             <p id="worklog-damaged" class="small" hidden></p>
             <p id="worklog-empty" class="small" hidden></p>
@@ -2658,6 +2662,14 @@
           <div id="menu-views" class="menu-views"></div>
           <div id="menu-pages" class="pic-tiles"></div>
         </div>
+      </dialog>
+
+      <dialog id="nunchuk-sheet" class="sheet ws-nunchuk" aria-labelledby="nunchuk-sheet-title">
+        <div class="sheet-top">
+          <h2 id="nunchuk-sheet-title">Nunchuk</h2>
+          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <div id="nunchuk-here"></div>
       </dialog>
 
       <dialog id="making-sheet" class="sheet" aria-labelledby="making-sheet-title">

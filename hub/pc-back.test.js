@@ -83,7 +83,7 @@ test("opened from the app, the arrow goes back to it; any other way it's a link 
   arrive(view);
   assert.equal(stepsToApp(view.history.state), -1);
   const bar = read("top-bar.tsx");
-  assert.match(bar, /href="\/#workshop" aria-label="Back to the hub" onClick=\{goBack\}/);
+  assert.match(bar, /href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}/);
   assert.match(bar, /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
   assert.match(readFileSync(new URL("./src/pc.tsx", import.meta.url), "utf8"), /arrive\(window\);\s*if \(app !== null\)/);
   assert.deepEqual([...read("studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#pc"], "the Log in link comes back to the studio");

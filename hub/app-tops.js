@@ -279,7 +279,7 @@ export function createTops(deps) {
       return;
     }
     const mix = (/** @type {number} */ a, /** @type {number} */ b) => a + (b - a) * head.p;
-    const beside = head.node.querySelector(".page-action:not([hidden])") === null ? 0 : actionWide;
+    const beside = head.node.querySelector(".page-action:not([hidden], .ws-new-at)") === null ? 0 : actionWide;
     const foot = head.said !== null && head.said.facts.length > 0 ? 78 : 16;
     art.drawPicture(head.canvas, head.said?.art ?? pictures[head.id], { t: time, wide, tall, sharp, sway: 0.05 * Math.sin(time * 0.3), box: { left: mix(wide * 0.54, 20), top: mix(6, 116), wide: mix(wide * 0.44 - beside, wide - 40), tall: mix(low - 14, high - 116 - foot) } });
   }

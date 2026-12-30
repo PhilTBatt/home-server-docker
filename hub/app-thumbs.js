@@ -202,9 +202,30 @@ function bars(pen) {
   [4.6, 3.3, 2.4, 1.2].forEach((high, i) => pen.box(-3.4 + i * 1.75, -1, 0, 1.4, 2, high, ["next", "watch", "field", "civic"][i], { fl: 1.3 }));
 }
 
+/** @type {Draw} */
+function nunchuk(pen) {
+  slab(pen);
+  const half = [[-3.3, 0.7], [-2.6, 1.45], [-1.2, 1.75], [0.3, 1.5], [1.7, 1.05], [2.9, 0.95], [3.5, 0.45]];
+  const rim = [...half.map(([x, y]) => [x, -y]), ...[...half].reverse()];
+  const at = (/** @type {number} */ z, /** @type {number} */ by) => rim.map(([x, y]) => /** @type {Point} */ ([x * by, y * by, z]));
+  const [low, top] = [at(0.1, 1), at(1.25, 0.9)];
+  rim.forEach(([x, y], i) => {
+    const next = (i + 1) % rim.length;
+    const [across, along] = [rim[next][0] - x, rim[next][1] - y];
+    const long = Math.hypot(across, along);
+    pen.face([top[next], top[i], low[i], low[next]], "field", { n: [along / long, -across / long], m: [x, y, 0], up: 0.2, fl: 1.2 });
+  });
+  pen.face(top, "field", { up: 0.8, fl: 1.7 });
+  pen.wire(ringOf(0.95, 1.3, 24).map(([x, y, z]) => [x - 1.5, y, z]), "voice", 4, { up: 1.4 });
+  pen.wire([[-1.5, 0, 1.3], [-1.5, 0, 1.9]], "metal", 6, { up: 1.6 });
+  pen.ball([-1.5, 0, 2.1], 0.6, "metal", { up: 2 });
+  pen.wire([[0.5, 0, 1.3], [2.4, 0, 1.3]], "line", 2.6, { up: 1.2, plain: 1, a: 0.5 });
+  pen.ball([-3.15, 0, 1.15], 0.34, "next", { up: 2, glow: 4 });
+}
+
 /** @type {Record<string, Draw>} */
 export const drawings = {
-  ...thumbs, network, pads, shapes, folder, rack, key, screen, models, kerb, van, plug, steps, rover, health, updates, bars,
+  ...thumbs, nunchuk, network, pads, shapes, folder, rack, key, screen, models, kerb, van, plug, steps, rover, health, updates, bars,
   home: outside({ cloud: 0 }),
   rain: outside({ cloud: 1, wet: 1 }),
   cloud: outside({ cloud: 1 }),

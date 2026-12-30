@@ -45,7 +45,7 @@ export function TopBar(props: TopBarProps) {
   const short = shortStatus(props.status);
   return (
     <header class="cs-top">
-      <a class="cs-round cs-back" href="/#workshop" aria-label="Back to the hub" onClick={goBack}>
+      <a class="cs-round cs-back" href="/#studios" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
       <button type="button" class="cs-name" aria-label={`${props.name}: ${short}. Saved circuits`} onClick={props.onName}>

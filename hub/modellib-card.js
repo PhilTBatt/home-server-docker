@@ -414,7 +414,7 @@ async function remove() {
   await loadModelLibrary();
 }
 
-export const modelsFirst = 4;
+export const modelsFirst = 6;
 /** @type {ReturnType<typeof createSeeAll> | null} */
 let seeAll = null;
 /** @type {LibraryReply | null} */

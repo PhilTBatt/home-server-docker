@@ -188,7 +188,7 @@ export function createLevels(deps) {
   const drawTiles = () => {
     const on = deps.flags();
     const open = on === null ? [] : sectionsOn(on, gone);
-    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors).sort((a, b) => Number(b.file !== undefined) - Number(a.file !== undefined)), { open: (page) => down({ page, view: null }), line: lineOf, brief: deps.brief ?? ((page) => page) });
+    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors), { open: (page) => down({ page, view: null }), line: lineOf, brief: deps.brief ?? ((page) => page) });
     deps.tiles(on === null ? [] : tilesOn(on, gone, deps.lifted?.()));
   };
 

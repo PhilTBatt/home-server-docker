@@ -5,6 +5,7 @@ paths:
   - "hub/shared-card.js"
   - "hub/app-*.js"
   - "hub/app-look.css"
+  - "hub/workshop-page.css"
   - "hub/page-look.css"
   - "hub/kept.js"
   - "hub/kept.test.js"

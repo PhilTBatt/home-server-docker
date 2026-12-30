@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inPlace, isMakingReply, pieceKinds, pieceRow, piecesLine, thingsIn } from "./making.js";
 import { deleteWords, offWords, sureWords, swapMs, unsavedWords } from "./making-card.js";
-import { unreadWords } from "./open-thing.js";
+import { goneWords, unreadWords } from "./open-thing.js";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pieceOf } from "./worklog-card.js";
@@ -89,17 +89,25 @@ test("the Projects page opens on what he's making, with his code beside it, and 
   assert.deepEqual([off.page.shown("view-projects-making"), off.page.shown("making-empty"), off.page.shown("making-new")], [true, true, true]);
 });
 
-test("the Workshop's first view has the two newest, a way to the rest, and a way to start when there's none", async () => {
+test("the Workshop's first view has a small button to start a project beside its name, whether or not there are any, and no list of them", async () => {
   const many = [walker, lamp, { ...lamp, id: "0a0b0c10", name: "Third" }, { ...lamp, id: "0a0b0c11", name: "Fourth" }];
   const { page } = await hub(structuredClone(many));
   await page.open("workshop");
-  assert.deepEqual([titles(page, "make-projects", ".door-name"), titles(page, "make-projects", ".row-sub"), page.text("make-all"), page.shown("make-start")], [["Walker", "Desk lamp"], ["Next: Order the servos", "Nothing in it yet"], "All 4 projects", false]);
-  await page.click("make-all");
+  assert.deepEqual([page.shown("make-start"), page.byId("make-start").closest(".page-top") !== null, page.byId("page-workshop").textContent.includes("Walker")], [true, true, false]);
+  await page.click(page.page.querySelector('#page-workshop [data-page="projects"]'));
   await page.pass(5);
-  assert.equal(page.shown("view-projects-making"), true);
+  assert.deepEqual([page.shown("view-projects-making"), titles(page, "making-list", ".projects-card-name")], [true, ["Walker", "Desk lamp", "Third", "Fourth"]], "all of them are behind the Projects tile");
+  await page.open("workshop/print");
+  assert.equal(page.shown("make-start"), false, "it's for Make alone");
+  const guests = await hub([], { "/api/projects/making": { guest: true, damaged: false, projects: [] } });
+  await guests.page.open("workshop");
+  assert.equal(guests.page.shown("make-start"), false, "a guest can't start one");
+  const damaged = await hub([], { "/api/projects/making": { guest: false, damaged: true, projects: [] } });
+  await damaged.page.open("workshop");
+  assert.equal(damaged.page.shown("make-start"), false, "nor can anyone while the file can't be read");
   const none = await hub([]);
   await none.page.open("workshop");
-  assert.deepEqual([none.page.shown("make-start"), none.page.shown("make-projects-head"), none.page.shown("make-all")], [true, false, false]);
+  assert.equal(none.page.shown("make-start"), true);
   await none.page.click("make-start");
   assert.deepEqual([none.page.byId("addto-sheet").open, none.page.text("addto-title"), none.page.text("addto-label")], [true, "A new project", "What are you making?"]);
   none.page.byId("addto-name").value = " Walker ";
@@ -368,6 +376,19 @@ test("a slow save that lands after a lockdown puts nothing back, and a repo whos
   await off.page.click(off.page.byId("making-pieces").querySelector(".making-open"));
   await off.page.pass(swapMs + 1_200);
   assert.deepEqual([off.page.shown("making-status"), off.page.text("making-status")], [true, unreadWords]);
+});
+
+test("a thing that can't be opened from a project started on the Workshop says so there", async () => {
+  const { page } = await hub([], { "POST /api/projects/making": replied(201, { project: walker }), "PUT /api/circuits/open": () => replied(404, { error: "No circuit with that id" }) });
+  await page.open("workshop");
+  await page.click("make-start");
+  page.byId("addto-name").value = "Walker";
+  page.byId("addto-form").requestSubmit();
+  await page.settle();
+  await page.pass(swapMs + 20);
+  await page.click(page.byId("making-pieces").querySelector(".making-open"));
+  await page.pass(swapMs + 1_200);
+  assert.deepEqual([page.shown("make-projects-status"), page.text("make-projects-status")], [true, goneWords]);
 });
 
 test("the picker names each sort plainly, and says nothing of when for one that has no time", async () => {

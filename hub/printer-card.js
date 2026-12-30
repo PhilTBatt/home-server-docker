@@ -328,6 +328,26 @@ export function printerCardView(reply) {
 
 /**
  * @param {PrinterReply} reply
+ * @returns {string}
+ */
+export function printSays(reply) {
+  const printer = reply.guest === true || !reply.live ? null : reply.printer;
+  if (printer === null) return "";
+  if (["idle", "finished", "failed"].includes(printer.state)) return "Nothing printing";
+  if (!["preparing", "printing", "paused"].includes(printer.state)) return "";
+  const name = printer.name ?? printer.file ?? "";
+  return [`${printer.word}${name === "" ? "" : `: ${name}`}`, ...(printer.percent === null ? [] : [`${printer.percent}%`]), ...(printer.minutesLeft === null ? [] : [leftWords(printer.minutesLeft)])].join(", ");
+}
+
+/** @param {string} words */
+function sayPrint(words) {
+  const line = part("print-says");
+  if (line.textContent !== words) line.textContent = words;
+  line.hidden = words === "";
+}
+
+/**
+ * @param {PrinterReply} reply
  * @returns {ControlsView}
  */
 export function controlsView(reply) {
@@ -512,6 +532,7 @@ const lockedReply = { at: "", guest: true, live: false, why: null, trust: "none"
  */
 export function showPrinter(reply) {
   const view = printerCardView(reply);
+  sayPrint(printSays(reply));
   const card = part("printer-card");
   for (const tone of tones) card.classList.toggle(`printer-${tone}`, view.shown && view.tone === tone);
   part("printer-guest").hidden = !view.guest;
@@ -1133,6 +1154,7 @@ async function askToStart(button, file, plate, done) {
  * @param {string} words
  */
 function showUnread(words) {
+  sayPrint("");
   part("printer-guest").textContent = `${words} ${heldWords.unread}`;
   part("printer-guest").hidden = false;
   part("printer-held").hidden = false;

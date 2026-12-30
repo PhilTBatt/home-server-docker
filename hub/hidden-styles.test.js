@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+const css = ["style.css", "workshop-page.css"].map((name) => readFileSync(new URL(name, import.meta.url), "utf8")).join("\n");
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors.split(",").map((one) => one.trim()), body }));
 const selectors = new Set(rules.flatMap((rule) => rule.selectors));

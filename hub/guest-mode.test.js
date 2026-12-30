@@ -74,7 +74,7 @@ test("each card whose routes the hub answers differently with guests here is on 
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
   assert.deepEqual([...found].sort(), Object.keys(told).sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");
   const bySetting = ["bins-card", "here-card", "daymap-card", "mail-card"];
-  const shares = ["make-card"];
+  const shares = ["make-card", "studios-card"];
   assert.deepEqual([...guestCards].sort(), [...Object.values(told).filter((card) => card !== null), ...bySetting, ...shares].sort());
   for (const card of guestCards) assert.ok(card in cardRules && pages.some((page) => page.views.some((view) => view.cards.includes(card))), card);
 });
