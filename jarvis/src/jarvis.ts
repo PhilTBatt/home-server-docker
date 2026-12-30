@@ -5,12 +5,10 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearLine, createInterface, cursorTo } from "node:readline";
-import { query } from "@anthropic-ai/claude-agent-sdk";
 import { startAgentSession, type AgentSession } from "./agent.js";
 import { answerLogFile, loggingNote, startAnswerLog, type AnswerLog } from "./answer-log.js";
 import { betterLookUpModels, lookUpsLine, type Helper, type LookedUp } from "./look-up.js";
 import { apiHelper } from "./look-up-api.js";
-import { lookUpServer } from "./look-up-sdk.js";
 import { createLookUpTool, createOutsideWatch, withLookUp } from "./look-up-tool.js";
 import { claudeHelper, findProgram, guardFile, noGuard, noProgram, planToken } from "./look-up-claude.js";
 import { lookUpLogFile, lookUpLoggingNote, lookUpNumbers, startLookUpLog, type LookUpMode } from "./look-up-log.js";
@@ -48,7 +46,6 @@ import { askHubForButtons, tellHubButtonDone, watchGadgetButtons } from "./gadge
 import { askHubForPrints, watchPrints } from "./print-news.js";
 import { askHubForFilmNews, filmsHeardIn, watchFilmNews, type FilmNews } from "./film-news.js";
 import { askHubForFilm, createFilmStarter, withFilmTool, type FilmStarter } from "./film-tool.js";
-import { filmServer } from "./film-tool-sdk.js";
 import { filmDesk } from "./film-desk.js";
 import { filmModel } from "./film-claude.js";
 import { filmAsker, watchFilms } from "./film-work.js";
@@ -128,10 +125,8 @@ import { createPageMaker, pageToHub, withPageLine, withPageTool, type PageMaker 
 import { createPageMode, draftFromHub, pageListenMs, replaceOnHub, type PageMode } from "./page-mode.js";
 import { glowState } from "./glow-state.js";
 import { betterPages, claudePageHelper, pagesLine, pagesProblem } from "./wall-page-claude.js";
-import { pageServer } from "./wall-page-sdk.js";
 import { createResearcher, researchCountsIn, reportToHub, researchStartLine, withResearchLine, withResearchTool, type Researcher } from "./research.js";
 import { claudeResearchHelper, researchProblem } from "./research-claude.js";
-import { researchServer } from "./research-sdk.js";
 import { researchWordIn } from "./research-words.js";
 import { pricesPerMTok } from "./prices.js";
 import { notesFound, notesLine, readSessionNotes } from "./session-notes.js";
@@ -158,7 +153,6 @@ import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./
 import { houseWordsOf } from "./stays-home.js";
 import { phrases, phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
-import { phraseServer } from "./phrase-tool-sdk.js";
 import { createLoosely } from "./loose.js";
 import { changesThings, idsOf, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
 import { createStopMoving } from "./stopping.js";
@@ -218,6 +212,7 @@ lines.on("SIGINT", () => {
 
 try {
   const config = readConfig(process.env);
+  const { query, lookUpServer, filmServer, pageServer, researchServer, phraseServer } = config.engine === "api" ? ({} as never) : await import("./agent-parts.js");
   const projectorWiring = projectorCodeWords(config.projector, config.hubToken);
   delete process.env.JARVIS_WEB_TOKEN;
   delete process.env.JARVIS_ELEVENLABS_KEY;
