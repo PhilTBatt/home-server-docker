@@ -221,9 +221,9 @@ test("only a resistor, a button and the Pico can ever tick: every other part in 
     const at = Array.from({ length: legs }, (_, index) => `${"dgbi"[Math.floor(index / 8)]}${5 + (index % 8)}`);
     const built = { ...circuit, parts: [{ id: "one", kind, at }] };
     const dots = at.map((hole) => spotIn({ columns: 30 }, hole)).map((spot) => ({ line: [spot, { x: spot.x + 0.001, y: spot.y }], thick: 0.32, colour: paints.black }));
-    for (const colour of ["black", "blue", "green", "silver"]) {
-      const slabs = [{ x0: 3.4, y0: 5.2, x1: 3.6 + Math.min(8, legs), y1: 12.6, colour: paints[colour] }];
-      for (const how of [{ strokes: dots, slabs: [] }, { strokes: dots, slabs }]) assert.notEqual(verdict(how.strokes, { kind: "part", need: { kind, name: "", look: "", value: null }, mark: { holes: at, wire: null, part: "one" } }, { circuit: built, slabs: how.slabs }).kind, "ticked", `${kind}, ${colour}`);
+    for (const colour of ["", "black", "blue", "green", "silver"]) {
+      const slabs = colour === "" ? [] : [{ x0: 3.4, y0: 5.2, x1: 3.6 + Math.min(8, legs), y1: 12.6, colour: paints[colour] }];
+      assert.notEqual(verdict(dots, { kind: "part", need: { kind, name: "", look: "", value: null }, mark: { holes: at, wire: null, part: "one" } }, { circuit: built, slabs }).kind, "ticked", `${kind}, ${colour}`);
     }
   }
 });

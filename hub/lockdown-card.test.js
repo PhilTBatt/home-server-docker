@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
 import { postMostMs, isLockdown, lockAskLine, lockdownCard, lockdownShows } from "./lockdown-card.js";
+
+mock.timers.enable({ apis: ["setTimeout"] });
 
 const open = { locked: false, since: null, by: null, unreadable: false, pinSet: true };
 /** @type {import("./lockdown-card.js").LockdownView} */
