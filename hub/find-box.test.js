@@ -82,7 +82,7 @@ async function type(page, words) {
 const rows = (/** @type {any} */ page) => page.byId("find-list").querySelectorAll("button").map((/** @type {any} */ one) => one.textContent);
 const found = { query: "bin", sources: { reminders: "ok", settings: "ok" }, results: [{ source: "reminders", id: "r1", title: "bins out", when: null }, { source: "settings", id: "BINS", title: "which bins to put out", when: null }], more: 0 };
 
-test("the box is at the top of Home; typing shows pages at once and the hub's things after a moment, and going opens the first", async () => {
+test("the box is on Home; typing shows pages at once and the hub's things after a moment, and going opens the first", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/search": found } });
   await page.click("open-find");
   assert.equal(page.byId("find-sheet").open, true);
@@ -98,6 +98,22 @@ test("the box is at the top of Home; typing shows pages at once and the hub's th
   assert.deepEqual([page.byId("find-sheet").open, page.view.location.hash, page.shown("bins-card")], [false, "#bins", true]);
   await page.back();
   assert.equal(page.shown("page-home"), true, "and back is Home, not the box");
+});
+
+test("the box is the first thing in the Menu too, from any page, and Back from it is the Menu again", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/search": found } });
+  await page.click("tab-button-travel");
+  await page.click("bar-menu");
+  assert.deepEqual(page.byId("menu-sheet").children.map((/** @type {any} */ one) => one.id).slice(1, 3), ["menu-find", "menu-places"]);
+  await page.click("menu-find");
+  assert.equal(page.byId("find-sheet").open, true);
+  await page.back();
+  assert.deepEqual([page.byId("find-sheet").open, page.byId("menu-sheet").open], [false, true]);
+  await page.click("menu-find");
+  await type(page, "weather");
+  page.byId("find-form").dispatchEvent(pageEvent("submit"));
+  await page.pass(50);
+  assert.deepEqual([page.byId("find-sheet").open, page.byId("menu-sheet").open, page.view.location.hash], [false, false, "#weather"]);
 });
 
 test("a page inside a tab opens on that view, one letter never asks the hub, and an answer to older words is dropped", async () => {
