@@ -3,6 +3,7 @@ import { ease, lookTall, lookTheme, lookWide, mix } from "../../wall-look-pen.js
 import { boardDepth, boardWidth, sceneOf as boardOf } from "../circuits/board3d.js";
 import { readCircuit, type Circuit } from "../circuits/model.js";
 import { layoutSchematic, type SymbolNode } from "../circuits/schematic.js";
+import { ampsWords } from "../circuits/units.js";
 import { readBuild } from "../pc/model.js";
 import { sceneOf as pcOf } from "../pc/scene3d.js";
 import { buildOf, noPicture, noteWords, type Build } from "./build.js";
@@ -10,9 +11,10 @@ import { liveRests, liveShare, paintLive, stillWaiting } from "./live.js";
 import { boardTall, targetOf, wideOf, type Box } from "./marks.js";
 import { stripLeft, stripWide, type Drawer, type Strip } from "./need.js";
 import { furthestFirst, slicesOf, type Slice } from "./order.js";
-import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, outlined, painted, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
+import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, outlined, painted, toBench, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
 import { slab, towards } from "./slab.js";
 import { noteOn, paintStrip, stripOf } from "./strip.js";
+import { followLesson, paintRun, type Running } from "./running.js";
 import { boundsNow, joinedOf, paintTogether, pieceInHand, togetherRests, type Joined } from "./together.js";
 
 type Lit = { parts: string[]; joins: string[] };
@@ -23,7 +25,7 @@ type Draw = {
   circuit?: Circuit;
   build?: unknown;
   outline?: Outline;
-  frame?: { running: boolean; parts: { id: string; state: string; light?: number }[]; wires: { id: string; amps: number }[]; faults: { part: string }[] } | null;
+  frame?: { running: boolean; parts: { id: string; state: string; light?: number; amps?: number; rgb?: number[] }[]; wires: { id: string; amps: number }[]; faults: { part: string }[] } | null;
   stale?: boolean;
   say?: string;
   apart: boolean;
@@ -37,8 +39,10 @@ type Draw = {
   steps: string[];
   at: number;
   walks?: { name: string; steps: number }[];
+  run?: Running;
 };
-type Made = { id: string; what: "circuit" | "pc" | "outline"; painted: Painted; apart: Map<string, Spot>; outline: Outline | null };
+type Pixel = { part: string; index: number; at: Spot };
+type Made = { pixels: Pixel[]; id: string; what: "circuit" | "pc" | "outline"; painted: Painted; apart: Map<string, Spot>; outline: Outline | null };
 type View = { yaw: number; pitch: number; zoom: number };
 
 export const room = { left: 716, right: 1808, top: 196, bottom: 884 };
@@ -46,6 +50,7 @@ export const labelColumn = 1480;
 export const fadeWide = 90;
 const leastWide = 84;
 const changeSeconds = 1.3;
+const scenesKept = 3;
 const homes: Record<Made["what"], { yaw: number; pitch: number; apartYaw: number; apartPitch: number }> = {
   circuit: { yaw: -0.42, pitch: 0.6, apartYaw: -0.42, apartPitch: 0.5 },
   pc: { yaw: -0.46, pitch: 0.24, apartYaw: -0.84, apartPitch: 0.42 },
@@ -60,18 +65,20 @@ function made(draw: Draw): Made | null {
   if (draw.thing === "circuit") {
     const read = readCircuit(draw.circuit);
     if (!("circuit" in read)) return null;
-    const scene = painted(boardOf(read.circuit));
-    return { id: draw.id, what: "circuit", painted: scene, apart: apartBy(scene, "circuit"), outline: null };
+    const solids = boardOf(read.circuit);
+    const scene = painted(solids);
+    const pixels = solids.flatMap((solid): Pixel[] => (solid.role === "pixel" && solid.part !== null ? [{ part: solid.part, index: solid.index ?? 0, at: toBench(solid.at) }] : []));
+    return { pixels, id: draw.id, what: "circuit", painted: scene, apart: apartBy(scene, "circuit"), outline: null };
   }
   if (draw.thing === "pc") {
     const read = readBuild(draw.build);
     if (!("build" in read)) return null;
     const scene = painted(pcOf(read.build).solids, true);
-    return { id: draw.id, what: "pc", painted: scene, apart: apartBy(scene, "pc"), outline: null };
+    return { pixels: [], id: draw.id, what: "pc", painted: scene, apart: apartBy(scene, "pc"), outline: null };
   }
   if (draw.thing === "outline" && isOutline(draw.outline)) {
     const scene = outlined(draw.outline);
-    return { id: draw.id, what: "outline", painted: scene, apart: apartBy(scene, "outline", Math.max(...draw.outline.size)), outline: draw.outline };
+    return { pixels: [], id: draw.id, what: "outline", painted: scene, apart: apartBy(scene, "outline", Math.max(...draw.outline.size)), outline: draw.outline };
   }
   return null;
 }
@@ -168,7 +175,7 @@ export function spaced(ys: readonly number[], gap: number, top: number, bottom: 
 }
 
 const state = {
-  scene: null as Made | null,
+  scenes: new Map<string, Made | null>(),
   sceneFor: null as unknown,
   key: "",
   before: null as { made: Made; draw: Draw } | null,
@@ -196,11 +203,12 @@ function shapeOf(outline: Outline): unknown {
 
 function sceneFor(draw: Draw): Made | null {
   const from = JSON.stringify([draw.thing, draw.id, draw.circuit ?? (draw.thing === "pc" ? draw.build : null) ?? null, isOutline(draw.outline) ? shapeOf(draw.outline) : null]);
-  if (state.sceneFor !== from) {
-    state.sceneFor = from;
-    state.scene = made(draw);
-  }
-  return state.scene;
+  state.sceneFor = from;
+  const kept = state.scenes.has(from) ? (state.scenes.get(from) as Made | null) : made(draw);
+  state.scenes.delete(from);
+  state.scenes.set(from, kept);
+  if (state.scenes.size > scenesKept) state.scenes.delete([...state.scenes.keys()][0] as string);
+  return kept;
 }
 
 function turnedView(f: LookFrame): { yaw: number; tip: number; zoom: number } {
@@ -247,7 +255,7 @@ function presence(list: "parts" | "joins", id: string, s: Look3): number {
 }
 
 function focus(list: "parts" | "joins", id: string, s: Look3): number {
-  const shade = (draw: Draw) => (draw.lit.parts.length + draw.lit.joins.length === 0 || draw.lit[list].includes(id) ? 1 : 0);
+  const shade = (draw: Draw) => (draw.run !== undefined || draw.lit.parts.length + draw.lit.joins.length === 0 || draw.lit[list].includes(id) ? 1 : 0);
   return s.was === null ? shade(s.draw) : mix(shade(s.was), shade(s.draw), s.e);
 }
 
@@ -471,6 +479,39 @@ function names(pen: Pen, made: Made, s: Look3): void {
   });
 }
 
+const runRoom = 60;
+
+function tagAt(pen: Pen, pixels: Pixel[], x: number, y: number): [number, number] {
+  if (pixels.length === 0) return [x, y];
+  const spots = pixels.map((pixel) => pen.project(pixel.at));
+  const [xs, ys] = [spots.map((spot) => spot[0]), spots.map((spot) => spot[1])];
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys) - 26];
+}
+
+function working(pen: Pen, f: LookFrame, group: Group, made: Made, part: NonNullable<Draw["frame"]>["parts"][number], box: [number, number, number, number], a: number): void {
+  const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const turn = f.still ? 0 : f.t * 9;
+  if (part.state === "pressed") {
+    pen.lock(x, y, box[2] - box[0] + 26, box[3] - box[1] + 26, "next", a, 1);
+    pen.lamp(x, y, 70, "next", a * 0.7);
+  } else if (part.state === "spinning") for (let q = 0; q < 3; q += 1) pen.arc(x, y, (box[2] - box[0]) * 0.34, turn + q * 2.1, turn + q * 2.1 + 1.2, "watch", 5, a);
+  else if (part.state === "sounding") for (let q = 0; q < 3; q += 1) pen.arc(x, y, 34 + q * 22, -0.9, 0.9, "next", 5, a * (f.still || (f.t * 5) % 3 > q ? 0.95 : 0.25));
+  const pixels = made.pixels.filter((pixel) => pixel.part === part.id);
+  if (part.rgb !== undefined) for (const pixel of pixels) {
+    const [r = 0, g = 0, b = 0] = part.rgb.slice(pixel.index * 3, pixel.index * 3 + 3);
+    const most = Math.max(r, g, b);
+    if (most < 2) continue;
+    const [px, py] = pen.project(pixel.at);
+    const tone = `#${[r, g, b].map((one) => Math.round((one * 15) / most).toString(16).repeat(2)).join("")}`;
+    const bright = Math.sqrt(most / 255);
+    pen.lamp(px, py, 26 + 34 * bright, tone, a * (0.45 + 0.55 * bright));
+    pen.lamp(px, py, 12, "#FFFFFF", a * 0.6 * bright);
+  }
+  const amps = Math.abs(part.amps ?? 0);
+  const kind = group.id.replace(/\d+$/, "");
+  if (["led", "mot", "bz", "px"].includes(kind) && amps >= 0.00005 && part.state !== "burnt") pen.text(ampsWords(amps), ...tagAt(pen, pixels, x, box[1] - 20), 30, lookTheme.ink, a, "center", 700);
+}
+
 function live(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
   const frame = s.draw.frame;
   if (!frame || made.what !== "circuit" || s.apart > 0.3) return;
@@ -481,6 +522,7 @@ function live(pen: Pen, f: LookFrame, made: Made, s: Look3): void {
     if (group === undefined) continue;
     const box = screenBox(pen, cornersOf(group));
     const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    if (s.draw.run !== undefined) working(pen, f, group, made, part, box, a);
     if (wrong.has(part.id) || part.state === "burnt" || part.state === "smoking") pen.lock(x, y, box[2] - box[0] + 34, box[3] - box[1] + 34, "bad", a, 1);
     else if ((part.light ?? 0) > 0.02) for (const ball of group.balls) {
       const [bx, by] = pen.project(ball.b);
@@ -660,7 +702,7 @@ function stage3d(pen: Pen, f: LookFrame, draw: Draw, beside: { box: Box; share: 
   const s: Look3 = { draw, was, e, apart, wasApart: was === null ? apart : Number(was.apart), a: f.a };
   const view = viewNow(f, scene.what, apart, f.t, beside?.share ?? 0);
   const aside = names2(draw, was, e);
-  const whole: [number, number, number, number] = [room.left + 34, room.top + 30, mix(room.right - 34, labelColumn - 70, aside), mix(floorOf(pen, was ?? draw, 40, room.bottom - 24), floorOf(pen, draw, 40, room.bottom - 24), e)];
+  const whole: [number, number, number, number] = [room.left + 34, room.top + 30 + (draw.run === undefined ? 0 : runRoom), mix(room.right - 34, labelColumn - 70, aside), mix(floorOf(pen, was ?? draw, 40, room.bottom - 24), floorOf(pen, draw, 40, room.bottom - 24), e)];
   const box = beside === null ? whole : (whole.map((one, i) => mix(one, beside.box[i] as number, ease(beside.share))) as typeof whole);
   const clip = beside === null ? undefined : ([[700, -8], [180, -8], [1824, 8], [900, 10]].map(([edge, more], i) => mix(edge as number, (beside.box[i] as number) + (more as number), ease(beside.share))) as unknown as Box);
   const all = [...cornersOf(scene.painted.base), ...scene.painted.groups.flatMap((group) => cornersOf(group, offsetOf(scene, group.id, apart)))];
@@ -723,6 +765,7 @@ function stage3d(pen: Pen, f: LookFrame, draw: Draw, beside: { box: Box; share: 
     lit(pen, f, scene, s);
     names(pen, scene, s);
   }, clip);
+  if (draw.run !== undefined) paintRun(pen, f, draw.run, f.a * (1 - ease(pen.scatter * 1.5)));
   if (buildOf(draw) === null) foot(pen, f, draw, (was === null ? 1 : ease((e - 0.3) / 0.7)) * f.a * (1 - ease(pen.scatter * 1.5)));
 }
 
@@ -900,7 +943,7 @@ export const look: Look = {
     return sceneFor(draw) !== null;
   },
   paint(pen, f) {
-    const draw = f.draw as unknown as Draw;
+    const draw = followLesson(pen, f, f.draw as unknown as Draw);
     const plain = f.a * (1 - ease(pen.scatter * 1.5));
     if (draw.thing === "none") return nothing(pen, draw, plain);
     const build = draw.thing === "words" ? null : buildOf(draw);
