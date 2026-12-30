@@ -226,7 +226,7 @@ export function createSpotifySheet({ sheets, changed, elsewhere }) {
     say("Finishing the sign-in...");
     const response = await post("callback", answer);
     if (response === null || response.status === 401 || response.status === 403) {
-      address.value = `${window.location.origin}/spotify.html${search}`;
+      address.value = `${new URL("/spotify.html", window.location.origin)}${search}`;
       back.open = true;
       const why = response === null ? "Couldn't reach the hub to finish signing in" : `Couldn't finish signing in: ${await reasonOf(response)}`;
       return say(`${why}. The address is still in the box below: tap Finish signing in to try again.`);
