@@ -631,19 +631,19 @@
         </div>
         <div id="view-lists-lists" class="stack view" hidden>
           <section id="lists-section" class="card lists-section" aria-labelledby="lists-heading" hidden>
-            <h2 id="lists-heading" class="card-label">Shopping and other lists</h2>
+            <h2 id="lists-heading" class="unseen">Shopping and other lists</h2>
             <p id="lists-guest" class="small" hidden>Your lists are hidden while the hub's in guest mode.</p>
-            <div id="lists-all"></div>
             <form id="lists-form" class="lists-form">
-              <label for="lists-text">Add to a list</label>
+              <label for="lists-text" class="unseen">Add to a list</label>
               <div class="lists-add-row">
                 <input id="lists-text" maxlength="80" autocomplete="off" placeholder="Milk">
+                <label id="lists-which-label" for="lists-which" class="unseen" hidden>Which list</label>
+                <select id="lists-which" hidden></select>
                 <button id="lists-add" type="submit">Add</button>
               </div>
-              <label id="lists-which-label" for="lists-which" hidden>Which list</label>
-              <select id="lists-which" hidden></select>
             </form>
             <p id="lists-status" class="small" aria-live="polite"></p>
+            <div id="lists-all"></div>
           </section>
         </div>
         <div id="view-lists-watching" class="stack view" hidden>
@@ -720,7 +720,7 @@
                 </div>
               </details>
               <details id="email-undo" class="fold" hidden>
-                <summary><span class="fold-words"><span class="fold-name">Undo</span><span class="fold-sub">Archived, stopped, done or not important, last 30 days</span></span></summary>
+                <summary><span class="fold-words"><span class="fold-name">Undo</span><span class="fold-sub">Put back anything from the last 30 days</span></span></summary>
                 <div class="rows">
                   <ul id="email-undo-list" class="rows-in"></ul>
                   <button id="email-undo-more" class="see-all" type="button" hidden></button>
@@ -805,7 +805,7 @@
           <h1>Bins</h1>
         </header>
         <section id="bins-card" class="card" aria-labelledby="bins-heading" hidden>
-          <h2 id="bins-heading" class="card-label">Bin days</h2>
+          <h2 id="bins-heading" class="unseen">Bin days</h2>
           <p id="bins-tonight" class="bins-tonight" hidden></p>
           <ul id="bins-list" class="bins-list"></ul>
           <p id="bins-note" class="small" hidden></p>
@@ -820,9 +820,10 @@
           <h1>Deliveries</h1>
         </header>
         <section id="deliveries-card" class="card" aria-labelledby="deliveries-heading" hidden>
-          <h2 id="deliveries-heading" class="card-label">Deliveries</h2>
+          <h2 id="deliveries-heading" class="unseen">Deliveries</h2>
           <p id="deliveries-summary" class="small" aria-live="polite">Loading...</p>
           <ul id="deliveries-list" class="deliveries-list"></ul>
+          <button id="deliveries-all" class="see-all" type="button" hidden></button>
           <p id="deliveries-note" class="small"></p>
         </section>
       </div>

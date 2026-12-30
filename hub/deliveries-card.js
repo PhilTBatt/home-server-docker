@@ -1,5 +1,6 @@
 // @ts-check
 import { hiddenWords } from "./email-view.js";
+import { createSeeAll } from "./see-all.js";
 import { tileRead } from "./tile-reads.js";
 
 /**
@@ -109,7 +110,7 @@ export function deliveriesView(reply) {
   const known = reply.todayCount > 0 ? `${reply.todayCount} coming today, ${coming} on the way in all.` : coming > 0 ? `${coming} on the way.` : reply.deliveries.length === 1 ? "The one that was coming has come." : `All ${reply.deliveries.length} that were coming have come.`;
   const nothing = failed ? "The hub can't say what's on its way." : "Nothing on its way that your email mentions.";
   const summary = reply.deliveries.length === 0 ? nothing : failed ? `${knownAt(reply)}: ${known.charAt(0).toLowerCase()}${known.slice(1)}` : known;
-  const note = failed ? `The email couldn't be read just now: ${(reply.source.why ?? "no reason given").replace(/: open google\.html on the hub$/, "")}.${reply.deliveries.length === 0 ? "" : " Showing what the hub already knew."}` : "Picked out of your unread email's subjects. Delivered ones go after a day.";
+  const note = failed ? `The email couldn't be read just now: ${(reply.source.why ?? "no reason given").replace(/: open google\.html on the hub$/, "")}.${reply.deliveries.length === 0 ? "" : " Showing what the hub already knew."}` : "From your unread email. Delivered ones go after a day.";
   return { summary, lines, note };
 }
 
@@ -145,15 +146,24 @@ function part(id) {
   return found;
 }
 
+export const deliveriesFirst = 6;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+/** @type {DeliveriesReply | null} */
+let last = null;
+
 /**
  * @param {DeliveriesReply} reply
  */
 function draw(reply) {
   const view = deliveriesView(reply);
+  last = reply;
+  seeAll ??= createSeeAll(part("deliveries-all"), { most: deliveriesFirst, all: (total) => `See all ${total}`, redraw: () => (last === null ? undefined : draw(last)) });
   part("deliveries-summary").textContent = view.summary;
   part("deliveries-note").textContent = view.note;
+  const shown = seeAll.shown(view.lines).length;
   part("deliveries-list").replaceChildren(
-    ...view.lines.map((line) => {
+    ...view.lines.filter((line, index) => index < shown || line.today).map((line) => {
       const item = document.createElement("li");
       item.className = `deliveries-item${line.today ? " deliveries-today" : ""}${line.delivered ? " deliveries-done" : ""}`;
       const title = document.createElement("span");

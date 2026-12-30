@@ -62,5 +62,6 @@ test("everything you tap is at least 44 pixels: the tick, the clear button, the 
   assert.match(rule(".lists-form[hidden]"), /display: none;/, "the box really goes in guest mode, though the form is a flex box");
   assert.match(rule(".lists-clear"), /min-height: 44px;/);
   assert.match(rule(".lists-add-row > input"), /min-height: 44px;/);
-  assert.match(rule(".lists-add-row > button,\n.lists-form > select"), /min-height: 44px;/);
+  assert.ok(css.includes(".lists-add-row > select,\n.lists-add-row > input {"), "the choice of list too");
+  assert.match(rule(".lists-add-row > button"), /min-height: 44px;/);
 });
