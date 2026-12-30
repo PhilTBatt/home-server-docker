@@ -27,9 +27,9 @@ const whole = { ...fewest, ...rail, ...alerts, ...bins, ...coordinates, ...wall,
 
 const leftovers = ["on", "off", "", "maybe", "\"on\"", "'off'", " on ", "ON", "0", "on # yes", "sk-not-a-key"];
 
-test("90 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
-  assert.equal(builtInHub.length, 90);
-  assert.equal(new Set(builtInHub).size, 90);
+test("91 of the hub's switches are just how it works: each is named once, and is on neither the switch list nor the list of other settings", () => {
+  assert.equal(builtInHub.length, 91);
+  assert.equal(new Set(builtInHub).size, 91);
   const listed = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches, ...Object.values(switchKeys)]);
   assert.deepEqual(builtInHub.filter((name) => listed.has(name)), []);
   assert.deepEqual(Object.keys(switchKeys), ["dailySummary", "deals", "trainAlerts", "chores", "sessions", "talk", "projector", "morning", "switches"], "the main switches that are left");

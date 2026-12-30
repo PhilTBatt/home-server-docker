@@ -17,6 +17,7 @@ export const builtInHub = [
   "SPOTIFY", "LIBRARY", "MEDIA_JELLYFIN", "MEDIA_QBIT", "MEDIA_RADARR", "MEDIA_SONARR", "MEDIA_SEERR", "STEAM", "ACHIEVEMENTS",
   "NETWORK_ADGUARD", "NETWORK_TAILSCALE",
   "DEALS_PAGE", "DEALS_SEEN",
+  "API_QUIET_LOGS",
 ] as const;
 
 export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;

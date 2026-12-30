@@ -6,7 +6,7 @@ import { Writable } from "node:stream";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { plainLogger, type QuietLogger } from "../../request-logs.js";
+import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { tokenPattern } from "../sensors/boards.js";
 import { driveModeKeys } from "../drive/who.js";
 import { createGadgets, mostGadgets } from "./gadgets.js";
@@ -217,7 +217,7 @@ test("the server's own door needs the proxy's own word: an address nobody forwar
     },
   });
   const caddy = "172.30.0.2";
-  const logger: QuietLogger & { stream: Writable } = { ...plainLogger, stream };
+  const logger: QuietLogger & { stream: Writable } = { ...quietLogger, stream };
   const app = await buildApp({ logger, config: readConfig({ ...fewest, TRUSTED_PROXY: "caddy" }), gadgets: { gadgets, nets }, proxyLookup: async () => [caddy], pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const mine = (headers: Record<string, string>, remoteAddress: string) => app.inject({ url: "/gadgets/mine", headers: { authorization: `Bearer ${added.token}`, ...headers }, remoteAddress });
   const plain = { "x-forwarded-proto": "http", "x-forwarded-for": serverDoor };

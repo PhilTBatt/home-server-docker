@@ -12,22 +12,3 @@ export const quietLogger: QuietLogger = {
     res: (reply) => ({ statusCode: typeof reply.statusCode === "number" ? reply.statusCode : undefined }),
   },
 };
-
-export const aboveInfo: readonly unknown[] = ["warn", "error", "fatal", "silent"];
-
-export const plainLogger: QuietLogger = {
-  serializers: {
-    req: (request) => ({
-      method: request.method,
-      url: aboveInfo.includes(request.routeOptions?.logLevel) ? pathOf(request.url) : request.url,
-      version: request.headers?.["accept-version"],
-      host: request.host,
-      remoteAddress: request.ip,
-      remotePort: request.socket ? request.socket.remotePort : undefined,
-    }),
-  },
-};
-
-export function loggerOf(quiet: boolean): QuietLogger {
-  return quiet ? quietLogger : plainLogger;
-}
