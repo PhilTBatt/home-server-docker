@@ -2217,7 +2217,7 @@ Reading it:
 - Logs hold counts only.
 
 ### Your day, in the wall's new look
-"Show me my day" opens one page with a line of steps along the bottom: up to four bits of the day, then **What happened** and **Goodnight**. It opens at the bit it is now, and at Goodnight from 22:00 or at bedtime. Until 04:00 it's still the day just gone.
+"Show me my day" opens one page with a line of steps along the bottom: up to four bits of the day, then **What happened** and **Goodnight**. It opens at what's on now, or else the next thing still to come (with nothing left, the last thing you did), and at Goodnight from 22:00 or at bedtime. Until 04:00 it's still the day just gone.
 - **The bits** come from what the hub already has, and one with nothing behind it isn't there: the train in and the train home (the commute log, or the train you're leaving for), the office (`REACH_WORK_PLACE`, or without it the place you spent at least 3 hours at on a weekday), lunch (when you went out from the office between 11:15 and 14:30, named only if it was a place you've saved), anything in your calendar outside work, and other places you've saved. Football keeps its place first; then the office, the train, lunch and the rest.
 - **The map** is there with `WALL_DAY_MAP=on`. The line on it is your own trail and the names are your own; the hills are only decoration, so there's no road, river, scale or north on it. Without it the bits are beads on a line.
 - "Your usual train" means you didn't tap On my way, so the hub took the one you usually get. "How did you get on?" goes once you've told Jarvis the score.

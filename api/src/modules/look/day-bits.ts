@@ -12,7 +12,7 @@ import { clockOf, cut, rowsOf } from "./parts.js";
 import type { LookTone } from "./types.js";
 
 export type BitKind = "train" | "office" | "lunch" | "football" | "event" | "place" | "home" | "trainhome";
-export type DayBit = { kind: BitKind; from: number; to: number | null; name: string; chip: string; tone: LookTone; place: string | null; weight: number; words: { kick: string; big: string; sub: string; rows: [string, string][] } };
+export type DayBit = { kind: BitKind; from: number; to: number; name: string; chip: string; tone: LookTone; place: string | null; weight: number; words: { kick: string; big: string; sub: string; rows: [string, string][] } };
 export type Score = { us: number; them: number };
 export type BitsFrom = {
   day: string;
@@ -43,6 +43,7 @@ export const workLeast = 180;
 export const workBefore = 14 * 60;
 export const quietAfter = 2 * 60;
 export const missedAfter = 20;
+export const rideGuess = 30;
 export const nbsp = "\u00a0";
 const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
 
@@ -109,7 +110,7 @@ function trainBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayBit |
     if (gone && stays.some((stay) => stay.home && stay.from <= goes && (stay.to ?? from.minute) >= goes + missedAfter)) return null;
     const bus = nudge?.bus === true;
     const running = gone ? null : nudge?.delayed === true ? "delayed" : runningLate(nudge?.board === "timetable" || nudge?.notListed === true ? null : expected);
-    return { ...base, ...(bus ? { name: "Bus in" } : {}), to: null, words: { kick: bus ? "Your bus in" : "Your train in", big: train, sub: [bus ? "It’s a replacement bus." : null, between === null ? null : `${between}${running === null ? "" : `, ${running}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", gone ? null : (nudge?.leaveAt ?? null)] : ["Left home", clockAt(from, leftAt)], ["Platform", nudge?.platform ?? null]]) } };
+    return { ...base, ...(bus ? { name: "Bus in" } : {}), to: goes + rideGuess, words: { kick: bus ? "Your bus in" : "Your train in", big: train, sub: [bus ? "It’s a replacement bus." : null, between === null ? null : `${between}${running === null ? "" : `, ${running}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", gone ? null : (nudge?.leaveAt ?? null)] : ["Left home", clockAt(from, leftAt)], ["Platform", nudge?.platform ?? null]]) } };
   }
   const minutes = journey?.ride ?? (ride === null ? null : Math.round(ride.to - ride.from));
   const late = journey === null ? null : journey.late;
@@ -118,7 +119,7 @@ function trainBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayBit |
   const line = between === null ? (running === null ? null : `${capital(running)}.`) : `${between}${running === null ? "" : `, ${running}`}.`;
   return {
     ...base,
-    to: ride === null ? at + (minutes ?? 30) : ride.to,
+    to: ride === null ? at + (minutes ?? rideGuess) : ride.to,
     words: {
       kick: "This morning",
       big: minutes === null ? train : spanWords(minutes),
@@ -138,7 +139,7 @@ function trainHomeBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayB
   const home = stays.find((stay) => stay.home && stay.from >= at)?.from ?? null;
   const between = from.stations === null ? null : `${from.stations.to} to ${from.stations.from}`;
   const line = between === null ? (running === null ? null : `${capital(running)}.`) : `${between}${running === null ? "" : `, ${running}`}.`;
-  return { kind: "trainhome", from: at, to: ride?.to ?? at + (minutes ?? 30), name: "Train home", chip: journey.taken, tone: "civic", place: null, weight: 55, words: { kick: "On the way home", big: minutes === null ? journey.taken : spanWords(minutes), sub: [line, journey.by === "usual" ? "Your usual train." : null].filter(Boolean).join(" "), rows: rowsOf([["Train", `the ${journey.taken}`], ["Platform", journey.platform], ["Home by", home === null ? null : clockAt(from, home)]]) } };
+  return { kind: "trainhome", from: at, to: ride?.to ?? at + (minutes ?? rideGuess), name: "Train home", chip: journey.taken, tone: "civic", place: null, weight: 55, words: { kick: "On the way home", big: minutes === null ? journey.taken : spanWords(minutes), sub: [line, journey.by === "usual" ? "Your usual train." : null].filter(Boolean).join(" "), rows: rowsOf([["Train", `the ${journey.taken}`], ["Platform", journey.platform], ["Home by", home === null ? null : clockAt(from, home)]]) } };
 }
 
 function officeBit(from: BitsFrom, work: Stay[]): DayBit | null {
@@ -239,7 +240,7 @@ export function bitsOf(from: BitsFrom): DayBit[] {
   const lunch = lunchBit(from, work, stays, legs);
   const insideWork = (event: CalendarEvent) => {
     const span = eventMinutes(event, from.midnight);
-    return office !== null && span.from >= office.from - 30 && span.from < (work[work.length - 1].to === null ? Math.max(office.to ?? 0, 17 * 60) : (office.to ?? 0));
+    return office !== null && span.from >= office.from - 30 && span.from < (work[work.length - 1].to === null ? Math.max(office.to, 17 * 60) : office.to);
   };
   const events = (from.calendar?.events ?? []).filter((event) => !event.allDay && event.kind !== "birthday" && event.title !== null && londonDay(new Date(event.start)) === from.day && !insideWork(event)).map((event) => eventBit(from, event, stays, work, legs));
   const used = new Set([lunch?.place, ...events.map((one) => one.place)].filter((one): one is string => typeof one === "string"));
@@ -249,6 +250,8 @@ export function bitsOf(from: BitsFrom): DayBit[] {
 }
 
 export function bitNow(bits: readonly DayBit[], minute: number): number {
-  const started = bits.filter((bit) => bit.from <= minute).length;
-  return Math.max(0, started - 1);
+  const going = bits.findLastIndex((bit) => bit.from <= minute && (bit.kind === "office" || bit.kind === "place" ? bit.to >= minute : bit.to > minute));
+  if (going !== -1) return going;
+  const next = bits.findIndex((bit) => bit.from > minute);
+  return next === -1 ? Math.max(0, bits.length - 1) : next;
 }

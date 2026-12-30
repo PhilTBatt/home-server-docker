@@ -106,7 +106,7 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
     const names = map?.places.map((place) => place.name) ?? [];
     const drawn = map !== null && (map.pieces.length > 0 || map.places.length > 0);
     const beads = bits.map((bit) => ({ time: bit.chip, name: bit.name, tone: bit.tone }));
-    const drawOf = (bit: DayBit, index: number): Record<string, unknown> => ({ kind: drawn ? "map" : "line", at: placeIndex(names, bit.place), from: bit.from, upto: Math.min(minute, bit.to ?? minute), on: index, ...(drawn ? {} : { beads }) });
+    const drawOf = (bit: DayBit, index: number): Record<string, unknown> => ({ kind: drawn ? "map" : "line", at: placeIndex(names, bit.place), from: bit.from, upto: Math.min(minute, bit.to), on: index, ...(drawn ? {} : { beads }) });
     const unread = parts.calendar !== undefined && calendar === null && !over ? "I couldn’t read your calendar." : null;
     const lost = [mapFailed ? "I can’t see where you’ve been today." : null, unread].filter(Boolean).join(" ");
     const bodies = bits.map((bit, index) => bodyOf({ ...bit.words, sub: [bit.words.sub, index === 0 ? lost : null].filter(Boolean).join(" "), tone: bit.tone, draw: drawOf(bit, index) }));
