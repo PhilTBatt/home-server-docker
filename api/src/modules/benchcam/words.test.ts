@@ -193,6 +193,7 @@ test("holding something up says what it looks like and where this build uses it"
   assert.equal(where({ kind: "led", value: null, colour: "blue" }), "That looks like a blue LED. This build wants a red LED instead.");
   assert.equal(where({ kind: "buzzer", value: null, colour: null }), "That looks like a buzzer. This build doesn't use one.");
   assert.equal(where({ kind: "wire", value: null, colour: "green" }, wire), "That looks like a green wire. It goes from f20 to f24.");
+  assert.equal(where({ kind: "wire", value: null, colour: null }), "That looks like a wire. I can't tell its colour, but any colour works: go by the holes.");
   assert.equal(where({ kind: "resistor", value: 220, colour: null }), "That looks like a 220 ohm resistor. This build wants a 470 ohm resistor instead.");
   assert.equal(words.thingSeen({ ...nothingWrong, thing: { kind: "resistor", value: 4700, colour: null } }), "That looks like a 4.7 kilohm resistor. Check it with the meter, the stripes are easy to misread.");
   assert.equal(words.thingSeen({ ...nothingWrong, thing: { kind: "unknown", value: null, colour: null } }), words.unknownThing);

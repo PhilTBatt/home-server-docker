@@ -273,13 +273,12 @@ function displayStage(kit: Kit): Stage {
   const vga = `${lights} the VGA light stays on`;
   const onBoard = monitor !== null && monitor.to === `${main.id}.video`;
   const into = monitor === null ? null : (gpus.find((gpu) => monitor.to === `${gpu.id}.video`) ?? null);
+  const card = cards.find((gpu) => gpu === into) ?? cards.find((gpu) => gpu.facts.outputs !== 0) ?? cards[0];
   let through = "the board's video output";
-  if (cards.length > 0) {
-    const card = cards[0] as PartOf<"gpu">;
-    const dark = cards.find((gpu) => gpu.facts.outputs === 0);
+  if (card !== undefined) {
     const unpowered = cards.find((gpu) => gpu.facts.power !== null && socketsOf(build).some((spot) => spot.part === gpu.id && spot.wants === "pcie" && !plugged(build, spot.id)));
     const unsure = cards.find((gpu) => gpu.facts.power === null && !socketsOf(build).some((spot) => spot.part === gpu.id && spot.wants === "pcie" && plugged(build, spot.id)));
-    if (dark !== undefined) findings.push(stops("No picture on the monitor.", `The graphics card (${dark.id}) has no video outputs.`, "Use a graphics card with video outputs, and plug the monitor into it.", ids(dark), []));
+    if (card.facts.outputs === 0) findings.push(stops("No picture on the monitor.", `The graphics card (${card.id}) has no video outputs.`, "Use a graphics card with video outputs, and plug the monitor into it.", ids(card), []));
     else if (unpowered !== undefined) {
       findings.push(stops(`No picture on the monitor, and ${vga}. An ASUS board with a buzzer gives 1 long and 3 short beeps for a graphics card problem.`, `The graphics card (${unpowered.id}) needs its own power from the power supply, and not all its power sockets are plugged in.`, `Plug a PCIe power cable from the power supply into each of ${unpowered.id}'s power sockets.`, ids(unpowered, kit.psu), [s.asusLeds, s.asusCodes, s.asusBeeps]));
     } else if (onBoard && (cpu === null || cpu.facts.graphics === false)) {
@@ -292,6 +291,12 @@ function displayStage(kit: Kit): Stage {
       findings.push(stops(`No picture: the monitor is plugged into ${into.id}, which isn't in a slot.`, "A graphics card gives a picture only from a PCIe x16 slot.", `Fit ${into.id} in a PCIe x16 slot, or plug the monitor into ${card.id}.`, ids(into), []));
     } else if (unsure !== undefined) {
       findings.push(cantTell(`whether ${unsure.id} needs a power cable, because its power sockets aren't known`, "it doesn't, or it's plugged in", "", "the graphics card's power sockets, on its maker's spec page", ids(unsure)));
+    }
+    const shared = checkOf(kit, "m2-sata");
+    const off = shared?.result === "no" ? cards.filter((gpu) => shared.ids.includes(gpu.id)) : [];
+    if (shared !== null && off.length > 0) {
+      const fix = "Move the M.2 drive to a slot that doesn't turn off the graphics card's, or the card to another PCIe x16 slot, as the board's manual gives.";
+      findings.push(into === card && off.includes(card) ? stops("No picture on the monitor.", shared.say, fix, shared.ids, []) : warns(`${listed(ids(...off))} won't work.`, shared.say, fix, shared.ids, []));
     }
     through = into !== null ? into.id : card.id;
   } else {
@@ -309,7 +314,7 @@ function displayStage(kit: Kit): Stage {
       if (main.facts.video === null) findings.push(cantTell("whether the board has video outputs", "it has", "", "the board's video outputs, on its maker's spec page", ids(main)));
     }
   }
-  return stageOf("display", { see: `A picture comes up on the monitor, from ${through}.`, why: "The firmware looks for a graphics output: a graphics card's, or the CPU's own graphics through the board's outputs.", ids: cards.length > 0 ? ids(cards[0]) : ids(main), sources: [s.asusLeds] }, findings);
+  return stageOf("display", { see: `A picture comes up on the monitor, from ${through}.`, why: "The firmware looks for a graphics output: a graphics card's, or the CPU's own graphics through the board's outputs.", ids: card !== undefined ? ids(card) : ids(main), sources: [s.asusLeds] }, findings);
 }
 
 const wrongSlot = "is in an M.2 slot that doesn't suit it";
@@ -340,7 +345,7 @@ function driveStage(kit: Kit): Stage {
   else {
     for (const one of broken) findings.push(warns(`${one.drive.id} won't show up.`, `${one.drive.id} ${one.problem}.`, one.problem === wrongSlot ? move : fix, ids(one.drive), [s.asusLeds]));
     const shared = checkOf(kit, "m2-sata");
-    if (shared?.result === "no") findings.push(warns("A drive on a shared SATA port won't show up.", shared.say, "Move that drive to a SATA port the M.2 slot doesn't share, as the board's manual gives.", shared.ids, []));
+    if (shared?.result === "no" && drives.some((drive) => shared.ids.includes(drive.id) && !drive.at?.startsWith("m2-"))) findings.push(warns("A drive on a shared SATA port won't show up.", shared.say, "Move that drive to a SATA port the M.2 slot doesn't share, as the board's manual gives.", shared.ids, []));
   }
   const named = ready.length === 0 ? "a drive" : listed(ids(...ready));
   return stageOf("drive", { see: `It finds ${named} to start from.`, why: "Last, the firmware looks for a drive to start from. On Gigabyte boards, Delete as it starts opens the BIOS setup and F12 a boot menu, and the BOOT light stays on until the operating system starts.", ids: ids(...ready), sources: [s.gigabyte] }, findings);
