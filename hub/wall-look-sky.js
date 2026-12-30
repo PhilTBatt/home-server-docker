@@ -14,6 +14,8 @@ const left = 704;
 const right = 1820;
 const top = 184;
 const foot = 806;
+const least = 440;
+const most = 900;
 const tints = ["#CFE0FF", "#EEF2FF", "#FFF6E6", "#FFFFFF", "#FFDDB0"];
 /** @type {[string, number][]} */
 const ways = [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]];
@@ -32,24 +34,56 @@ export function place(view, az, alt) {
   return { x: middle + (view.reach * Math.cos(up) * Math.sin(across)) / depth, y: view.foot - (view.reach * Math.sin(up)) / depth };
 }
 
-/** @param {{ facing: number, alt?: number, path?: [number, number][], lines?: number[][] }} wanted @returns {View} */
+/** @param {number} facing @param {number[][]} spots @returns {{ wide: number, tall: number }} */
+function spread(facing, spots) {
+  const flat = { facing, reach: 1, foot: 0 };
+  let wide = 0.3;
+  let tall = 0.3;
+  for (const [az, alt] of spots) {
+    const spot = place(flat, az, alt);
+    if (spot === null) return { wide: Infinity, tall: Infinity };
+    wide = Math.max(wide, Math.abs(spot.x - middle));
+    tall = Math.max(tall, -spot.y);
+  }
+  return { wide, tall };
+}
+
+/** @param {{ facing: number, groups: { worth: number, spots: number[][] }[] }} wanted @returns {View} */
 export function viewFor(wanted) {
-  if (wanted.path !== undefined && wanted.path.length > 1) {
-    const flat = { facing: wanted.facing, reach: 1, foot: 0 };
-    const spots = wanted.path.map(([az, alt]) => place(flat, az, alt)).filter((one) => one !== null);
-    const wide = Math.max(0.3, ...spots.map((one) => Math.abs(one.x - middle)));
-    const tall = Math.max(0.3, ...spots.map((one) => -one.y));
-    return { facing: wanted.facing, reach: Math.min(980, 500 / wide, (foot - top - 60) / tall), foot };
+  let best = { score: -Infinity, facing: wanted.facing, reach: least };
+  for (let facing = 0; facing < 360; facing += 5) {
+    let reach = most;
+    let score = 0;
+    for (const { worth, spots } of wanted.groups) {
+      const { wide, tall } = spread(facing, spots);
+      const fits = Math.min(reach, 490 / wide, (foot - top - 66) / tall);
+      if (fits < least) continue;
+      reach = fits;
+      score += worth;
+    }
+    score += (reach / most) * 2 - Math.abs(turned(wanted.facing, facing)) / 180;
+    if (score > best.score) best = { score, facing, reach };
   }
-  if (wanted.lines !== undefined && wanted.lines.length > 0) {
-    const [x, y, X, Y] = around(linesOn({ facing: wanted.facing, reach: 1, foot: 0 }, { lines: wanted.lines }));
-    const reach = Math.min(1250, 620 / Math.max(0.05, X - x), 400 / Math.max(0.05, Y - y));
-    return { facing: wanted.facing, reach, foot: Math.max(foot, 430 - ((y + Y) / 2) * reach) };
-  }
-  const view = { facing: wanted.facing, reach: 940, foot };
-  const spot = place(view, wanted.facing, wanted.alt ?? 40);
-  const lift = spot === null ? 0 : Math.max(0, 440 - spot.y);
-  return { ...view, foot: foot + lift };
+  return { facing: best.facing, reach: best.reach, foot };
+}
+
+/** @type {WeakMap<object, View>} */
+const views = new WeakMap();
+
+/** @param {Record<string, any>} draw @returns {View} */
+export function viewOf(draw) {
+  const had = views.get(draw);
+  if (had !== undefined) return had;
+  const main = draw.figures.find((/** @type {any} */ one) => one.id === draw.main);
+  const groups = [
+    ...(main === undefined ? [] : [{ worth: draw.pass?.leads === true ? 3 : 9, spots: main.lines.flatMap((/** @type {number[]} */ [az, alt, AZ, ALT]) => [[az, alt], [AZ, ALT]]) }]),
+    ...(draw.moon === null ? [] : [{ worth: 6, spots: [[draw.moon.az, draw.moon.alt]] }]),
+    ...(draw.pass === undefined ? [] : [{ worth: draw.pass.leads ? 12 : 3, spots: draw.pass.path }]),
+    ...draw.planets.map((/** @type {any} */ one) => ({ worth: 2, spots: [[one.az, one.alt]] })),
+  ].sort((a, b) => b.worth - a.worth);
+  const made = viewFor({ facing: draw.facing, groups });
+  views.set(draw, made);
+  return made;
 }
 
 /** @param {Seen | null} spot @param {number} [edge] @returns {spot is Seen} */
@@ -152,19 +186,26 @@ export function linesOn(view, figure) {
 }
 
 /** @param {number[][]} segments @returns {Box} */
-export function around(segments) {
+function around(segments) {
   const xs = segments.flatMap((one) => [one[0], one[2]]);
   const ys = segments.flatMap((one) => [one[1], one[3]]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** @param {View} view @param {Record<string, any> | null} moon @returns {Seen | null} */
+export function moonSpot(view, moon) {
+  const spot = moon === null ? null : place(view, moon.az, moon.alt);
+  if (spot === null) return null;
+  const seen = { x: spot.x, y: Math.min(spot.y, view.foot - 52) };
+  return seen.x >= left + 40 && seen.x <= right - 40 && seen.y >= top + 40 ? seen : null;
 }
 
 /** @param {Pen} pen @param {LookFrame} f @param {Record<string, any>} draw */
 function sky(pen, f, draw) {
   const { t, a } = f;
   const main = draw.figures.find((/** @type {any} */ one) => one.id === draw.main);
-  const planet = draw.planets.find((/** @type {any} */ one) => one.name === draw.planet);
-  const wanted = draw.pass !== undefined ? { facing: draw.facing, path: draw.pass.path } : { facing: draw.facing, alt: planet?.alt, lines: main?.lines };
-  const view = viewFor(wanted);
+  const leads = draw.pass?.leads === true;
+  const view = viewOf(draw);
   /** @type {Box[]} */
   const taken = [];
   /** @type {(() => void)[]} */
@@ -190,23 +231,20 @@ function sky(pen, f, draw) {
   others.forEach((/** @type {any} */ one, /** @type {number} */ i) => strokes(pen, one.on, "jarvis", one.known ? 2.2 : 1.2, a * (one.known ? 0.42 : 0.13), one.known ? 13 : 0, i * 31));
   pen.k.restore();
 
-  const moonAt = draw.moon === null ? null : place(view, draw.moon.az, draw.moon.alt);
+  const moonAt = moonSpot(view, draw.moon);
   const on = main === undefined ? [] : linesOn(view, main);
   const box = on.length === 0 ? null : around(on);
   if (box !== null) taken.push([box[0] - 40, box[1] - 40, box[2] + 40, box[3] + 40]);
-  const planetAt = planet === undefined ? null : place(view, planet.az, planet.alt);
   const near = box !== null && moonAt !== null && moonAt.x > box[0] - 70 && moonAt.x < box[2] + 70 && moonAt.y > box[1] - 70 && moonAt.y < box[3] + 70;
   const r = near ? 40 : 58;
-  if (draw.moon !== null && inside(moonAt, 40)) taken.push(about(moonAt.x, moonAt.y, r * 2 + 8, r * 2 + 8));
-  if (inside(planetAt, 24)) {
-    const { x, y } = planetAt;
-    taken.push(about(x, y, 150, 150));
-    label(planet.name, 44, [[x, y - 98], [x, y + 98], [x + 84, y, 1], [x - 84, y, -1]], "next", 700, false, a);
-  }
-  if (draw.moon !== null && inside(moonAt, 40)) {
-    pen.lamp(moonAt.x, moonAt.y, r * 3.2, "#D9DDF5", 0.5 * a * Math.max(0.2, draw.moon.lit));
-    drawMoon(pen, moonAt.x, moonAt.y, r, draw.moon, a);
-    label("The moon", 32, [[moonAt.x, moonAt.y + r + 36], [moonAt.x, moonAt.y - r - 30], [moonAt.x + r + 14, moonAt.y, 1], [moonAt.x - r - 14, moonAt.y, -1]], lookTheme.ink, 600, false, a);
+  if (moonAt !== null) taken.push(about(moonAt.x, moonAt.y, r * 2 + 8, r * 2 + 8));
+  const planets = draw.planets.map((/** @type {any} */ one) => ({ ...one, at: place(view, one.az, one.alt) })).filter((/** @type {any} */ one) => inside(one.at, 24));
+  for (const { at } of planets) taken.push(about(at.x, at.y, 36, 36));
+  if (moonAt !== null) {
+    const dim = draw.moon.away === undefined ? 1 : 0.7;
+    pen.lamp(moonAt.x, moonAt.y, r * 3.2, "#D9DDF5", 0.5 * a * dim * Math.max(0.2, draw.moon.lit));
+    drawMoon(pen, moonAt.x, moonAt.y, r, draw.moon, a * dim);
+    if (draw.moon.lit < 0.35) pen.arc(moonAt.x, moonAt.y, r - 1, 0, Math.PI * 2, "#D9DDF5", 1.6, a * 0.4);
   }
 
   if (box !== null && main !== undefined) {
@@ -216,33 +254,36 @@ function sky(pen, f, draw) {
     });
     strokes(pen, on, "civic", 2.6, a * 0.9, (x, y) => 27 - (bright.find((/** @type {any} */ one) => Math.abs(one.x - x) < 5 && Math.abs(one.y - y) < 5)?.mag ?? 3.6) * 4.6, 900);
     const [x, y, X, Y] = box;
-    pen.lock((x + X) / 2, (y + Y) / 2, X - x + 76, Y - y + 76, "civic", a, a);
+    if (!leads) pen.lock((x + X) / 2, (y + Y) / 2, X - x + 76, Y - y + 76, "civic", a, a);
     label(main.name, 44, [[(x + X) / 2, Y + 72], [(x + X) / 2, y - 72], [X + 56, (y + Y) / 2, 1], [x - 56, (y + Y) / 2, -1]], "civic", 700, false, a);
+  }
+
+  for (const { name, mag, at } of planets) {
+    const c = name === "Mars" ? "#FF8A5C" : name === "Saturn" ? "#FFE1A8" : "#FFF1D0";
+    pen.lamp(at.x, at.y, 30 - mag * 2, c, a);
+    pen.lamp(at.x, at.y, 12, "#FFFFFF", a);
+    const held = box !== null && at.x > box[0] - 40 && at.x < box[2] + 40 && at.y > box[1] - 40 && at.y < box[3] + 40;
+    const beside = held ? [0, -40, 40, -80, 80].flatMap((down) => [[box[2] + 46, at.y + down, 1], [box[0] - 46, at.y + down, -1]]).sort((p, q) => Math.abs(p[0] - at.x) - Math.abs(q[0] - at.x)) : [[at.x + 26, at.y, 1], [at.x - 26, at.y, -1], [at.x, at.y + 40], [at.x, at.y - 40], [at.x + 26, at.y - 40, 1], [at.x - 26, at.y - 40, -1], [at.x + 26, at.y + 40, 1], [at.x - 26, at.y + 40, -1]];
+    label(name, 32, beside, name === "Mars" ? "bad" : lookTheme.ink, 700, false, a);
+  }
+
+  if (moonAt !== null) {
+    const { away } = draw.moon;
+    const high = moonAt.y - r - 30;
+    const spots = [[moonAt.x, high], [moonAt.x + r + 14, moonAt.y - 24, 1], [moonAt.x - r - 14, moonAt.y - 24, -1], [moonAt.x + 40, high, -1], [moonAt.x - 40, high, 1], [moonAt.x, high - 40], [moonAt.x + 40, high - 40, -1], [moonAt.x - 40, high - 40, 1]];
+    if (away === undefined || !label(`The moon, ${away}`, 32, spots, lookTheme.ink, 600, false, a)) label("The moon", 32, [[moonAt.x, moonAt.y + r + 36], ...spots], lookTheme.ink, 600, false, a);
+  }
+  if (draw.pass !== undefined) pass(pen, f, view, draw.pass, label);
+  if (box !== null) {
+    const [x, y, X, Y] = box;
     for (const star of draw.names) {
       const spot = place(view, star.az, star.alt);
       if (spot === null || spot.x < x - 14 || spot.x > X + 14 || spot.y < y - 14 || spot.y > Y + 14) continue;
       const outward = spot.x < (x + X) / 2 ? -1 : 1;
       const edge = outward < 0 ? x - 46 : X + 46;
-      label(star.name, 30, [[edge, spot.y, outward], [edge, spot.y + 34, outward], [edge, spot.y - 34, outward], [outward < 0 ? X + 46 : x - 46, spot.y, -outward]], lookTheme.soft, 500, true, a);
+      label(star.name, 30, [[edge, spot.y, outward], [edge, spot.y + 34, outward], [edge, spot.y - 34, outward]], lookTheme.soft, 500, true, a);
     }
   }
-
-  for (const one of planet === undefined ? draw.planets : [planet, ...draw.planets.filter((/** @type {any} */ each) => each !== planet)]) {
-    const spot = place(view, one.az, one.alt);
-    if (!inside(spot, 24)) continue;
-    const mine = one === planet;
-    const c = one.name === "Mars" ? "#FF8A5C" : one.name === "Saturn" ? "#FFE1A8" : "#FFF1D0";
-    pen.lamp(spot.x, spot.y, mine ? 80 : 30 - one.mag * 2, c, a);
-    pen.lamp(spot.x, spot.y, mine ? 26 : 12, "#FFFFFF", a);
-    if (mine) {
-      pen.lock(spot.x, spot.y, 130, 130, "next", a, a);
-      continue;
-    }
-    taken.push(about(spot.x, spot.y, 36, 36));
-    label(one.name, 32, [[spot.x + 26, spot.y, 1], [spot.x - 26, spot.y, -1], [spot.x, spot.y + 40], [spot.x, spot.y - 40]], one.name === "Mars" ? "bad" : lookTheme.ink, 700, false, a);
-  }
-
-  if (draw.pass !== undefined) pass(pen, f, view, draw.pass, label);
   for (const one of others) {
     if (!one.known) continue;
     const [x, y, X, Y] = around(one.on);
@@ -252,10 +293,10 @@ function sky(pen, f, draw) {
   for (const write of words) write();
 }
 
-/** @param {Pen} pen @param {LookFrame} f @param {View} view @param {{ path: [number, number][], starts: string, ends: string }} way @param {(said: string, size: number, spots: number[][], c: string, weight: number, body: boolean, alpha: number) => boolean} label */
+/** @param {Pen} pen @param {LookFrame} f @param {View} view @param {{ path: [number, number][], starts: string, ends: string, leads: boolean }} way @param {(said: string, size: number, spots: number[][], c: string, weight: number, body: boolean, alpha: number) => boolean} label */
 function pass(pen, f, view, way, label) {
-  const spots = way.path.map(([az, alt]) => place(view, az, alt)).filter((one) => one !== null);
-  if (spots.length < 2) return;
+  const spots = way.path.map(([az, alt]) => place(view, az, alt)).filter((one) => inside(one));
+  if (spots.length < way.path.length / 2) return;
   const line = smoothed(spots.map((one) => [one.x, one.y]), 14);
   pen.line(line, "jarvis", 3, f.a * 0.5);
   const along = f.still ? 0.5 : (f.t * 0.09) % 1;
@@ -265,15 +306,20 @@ function pass(pen, f, view, way, label) {
   const y = line[i][1] + (line[i + 1][1] - line[i][1]) * (at - i);
   const tail = [...line.slice(Math.max(0, i - 6), i + 1), [x, y]];
   pen.line(tail, "jarvis", 6, f.a);
-  pen.lamp(x, y, 56, "#FFFFFF", f.a);
-  pen.lock(x, y, 90, 90, "jarvis", f.a);
+  pen.lamp(x, y, way.leads ? 56 : 34, "#FFFFFF", f.a);
+  if (way.leads) pen.lock(x, y, 90, 90, "jarvis", f.a);
   const [first, last] = [spots[0], spots[spots.length - 1]];
   const side = first.x < last.x ? -1 : 1;
   const short = Math.abs(first.x - last.x) < 260;
   /** @param {Seen} spot @param {number} way */
   const tries = (spot, way) => (short ? [[spot.x + way * 66, spot.y, way], [spot.x, spot.y - 74], [spot.x + way * 66, spot.y - 40, way]] : [[spot.x, spot.y + 42], [spot.x + way * 30, spot.y + 42], [spot.x - way * 24, spot.y - 20, way], [spot.x, spot.y - 60]]);
-  label(way.starts, 38, tries(first, side), lookTheme.ink, 700, false, f.a);
-  label(way.ends, 38, tries(last, -side), lookTheme.ink, 700, false, f.a);
+  if (way.leads) {
+    label(way.starts, 38, tries(first, side), lookTheme.ink, 700, false, f.a);
+    label(way.ends, 38, tries(last, -side), lookTheme.ink, 700, false, f.a);
+    return;
+  }
+  const marks = [4, 5, 3, 6, 2, 7, 1].map((n) => line[Math.round((n * (line.length - 1)) / 8)]);
+  label(`Space station, ${way.starts}`, 32, [...marks.flatMap(([X, Y]) => [-44, 44].flatMap((up) => [[X, Y + up], [X, Y + up, -1], [X, Y + up, 1]])), ...tries(first, side), ...tries(last, -side)], "jarvis", 700, false, f.a);
 }
 
 /** @param {Pen} pen @param {LookFrame} f @param {Record<string, any>} draw */
@@ -313,7 +359,7 @@ export const look = {
   cont: 0,
   fits(tab, draw) {
     if (tab === "moon") return draw.kind === "moon" && isMoon(/** @type {any} */ (draw)) && Array.isArray(draw.nights) && draw.nights.length <= 7 && draw.nights.every((/** @type {any} */ one) => typeof one.day === "string" && typeof one.lit === "number" && typeof one.growing === "boolean");
-    return draw.kind === "sky" && Number.isFinite(draw.facing) && numbers(draw.stars, 4) && Array.isArray(draw.figures) && draw.figures.every((/** @type {any} */ one) => typeof one.name === "string" && numbers(one.lines, 4)) && Array.isArray(draw.names) && draw.names.every(spotted) && Array.isArray(draw.planets) && draw.planets.every(spotted) && (draw.moon === null || (isMoon(draw.moon) && Number.isFinite(draw.moon.az) && Number.isFinite(draw.moon.alt))) && (draw.pass === undefined || (numbers(draw.pass.path, 2) && typeof draw.pass.starts === "string" && typeof draw.pass.ends === "string"));
+    return draw.kind === "sky" && Number.isFinite(draw.facing) && numbers(draw.stars, 4) && Array.isArray(draw.figures) && draw.figures.every((/** @type {any} */ one) => typeof one.name === "string" && numbers(one.lines, 4)) && Array.isArray(draw.names) && draw.names.every(spotted) && Array.isArray(draw.planets) && draw.planets.every(spotted) && (draw.moon === null || (isMoon(draw.moon) && Number.isFinite(draw.moon.az) && Number.isFinite(draw.moon.alt))) && (draw.pass === undefined || (numbers(draw.pass.path, 2) && typeof draw.pass.leads === "boolean" && typeof draw.pass.starts === "string" && typeof draw.pass.ends === "string"));
   },
   paint(pen, f) {
     if (f.draw === null) return;

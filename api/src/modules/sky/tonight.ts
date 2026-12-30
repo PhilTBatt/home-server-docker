@@ -1,21 +1,23 @@
-import { Body, Constellation, Equator, Horizon, HorizonFromVector, Illumination, MakeTime, RotateVector, Rotation_EQJ_HOR, Spherical, VectorFromSphere } from "astronomy-engine";
+import { Body, Equator, Horizon, HorizonFromVector, Illumination, MakeTime, RotateVector, Rotation_EQJ_HOR, Spherical, VectorFromSphere } from "astronomy-engine";
 import type { ForecastHour, Sky as Weather } from "../forecast/types.js";
 import { clockText, londonNow } from "../trains/alerts.js";
-import { moonFace, moonNow, observerOf, type MoonFace, type MoonNow } from "./moon.js";
+import { moonEdge, moonFace, moonNow, observerOf, type MoonFace, type MoonNow } from "./moon.js";
 import { easyOnes, figures, namedStars, type Easy, type SkyPlace } from "./names.js";
-import { directionOf, planetNames, skyCredit, skyPage, type Direction, type PlanetName, type SkyPage, type SkySettings } from "./sky.js";
+import type { StationPass } from "./passes.js";
+import { azimuth, directionOf, planetNames, skyCredit, skyPage, type Direction, type PlanetName, type SkyPage, type SkySettings } from "./sky.js";
 
 export type SkyHour = Pick<ForecastHour, "at" | "sky">;
 export type Spot = { az: number; alt: number };
 export type SceneFigure = { id: string; name: string; known: boolean; lines: [number, number, number, number][]; middle: Spot };
 export type ScenePlanet = Spot & { name: PlanetName; mag: number };
-export type SkyScene = { at: string; clock: string; facing: number; stars: SkyPage["stars"]; figures: SceneFigure[]; names: (Spot & { name: string })[]; planets: ScenePlanet[]; moon: (Spot & MoonFace) | null };
+export type SkyScene = { at: string; clock: string; facing: number; stars: SkyPage["stars"]; figures: SceneFigure[]; names: (Spot & { name: string })[]; planets: ScenePlanet[]; moon: (Spot & MoonFace & { away?: string }) | null };
 export type Clouds = { state: "unknown" } | { state: "cloudy" } | { state: "clear"; from: number; to: number; now: boolean; allNight: boolean; gone: string | null };
 export type Darkness = { from: number; to: number; proper: boolean };
 export type SkyPick = { id: string; name: string; what: string; him: Easy["him"]; best: number; from: number; alt: number; az: number; direction: Direction; moon: { up: boolean; words: string } };
 export type PlanetTonight = { name: PlanetName; mag: number; from: number; to: number; best: number; az: number; alt: number; direction: Direction; outBy: boolean };
-export type PlanetsTonight = { main: PlanetTonight; where: string; others: { name: PlanetName; words: string }[]; scene: SkyScene };
-export type SkyTonight = { now: string; darkNow: boolean; noon: number; dark: Darkness | null; clouds: Clouds; pick: SkyPick | null; scene: SkyScene; planets: PlanetsTonight | null; moon: MoonNow; credit: string };
+export type PlanetsTonight = { main: PlanetTonight; others: { name: PlanetName; from: number; to: number; words: string }[] };
+export type PassTonight = { pass: StationPass; leads: boolean };
+export type SkyTonight = { now: string; darkNow: boolean; noon: number; dark: Darkness | null; clouds: Clouds; pick: SkyPick | null; scene: SkyScene; planets: PlanetsTonight | null; station: PassTonight | null; moon: MoonNow; credit: string };
 
 export const stepMs = 15 * 60_000;
 export const properDark = -12;
@@ -25,8 +27,10 @@ export const lowestPick = 20;
 export const highestPick = 78;
 export const planetLowest = 8;
 export const nakedEye = 5.5;
+export const thinnestMoon = 0.01;
 export const nextToDegrees = 8;
 export const lateAfterMinutes = 13.5 * 60;
+export const passLeadsMs = 10 * 60_000;
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
 const radians = Math.PI / 180;
@@ -137,41 +141,43 @@ export function sideWords(from: Spot, to: Spot): string {
   return height === "" ? "right beside it" : `just ${height}`;
 }
 
-export function spotsApart(a: Spot, b: Spot): number {
-  const cos = Math.sin(a.alt * radians) * Math.sin(b.alt * radians) + Math.cos(a.alt * radians) * Math.cos(b.alt * radians) * Math.cos((a.az - b.az) * radians);
-  return Math.acos(Math.max(-1, Math.min(1, cos))) / radians;
-}
-
 function whole(spot: Spot): Spot {
   return { az: ((Math.round(spot.az) % 360) + 360) % 360, alt: Math.round(spot.alt) || 0 };
 }
 
-export function sceneOf(settings: SkySettings, eye: Eye, at: number, facing: number): SkyScene {
+function moonIn(settings: SkySettings, eye: Eye, at: number, dark: Darkness | null, page: SkyPage): SkyScene["moon"] {
+  if (page.moon.up) return { az: page.moon.az, alt: page.moon.alt, ...moonFace(settings, new Date(at)) };
+  const edge = moonEdge(settings, at, dark);
+  if (edge === null) return null;
+  const face = moonFace(settings, new Date(edge.at));
+  return face.lit < thinnestMoon ? null : { az: azimuth(eye.body(Body.Moon, edge.at).az), alt: 0, ...face, away: edge.way === "gone" || dark === null || edge.at <= dark.to ? `${edge.way} at ${clockAt(edge.at)}` : "not up tonight" };
+}
+
+export function sceneOf(settings: SkySettings, eye: Eye, at: number, facing: number, dark: Darkness | null = null): SkyScene {
   const date = new Date(at);
   const page = skyPage(settings, date);
-  const ahead = (az: number) => Math.abs(turned(facing, az)) <= 110;
   const near = ([ra, dec]: SkyPlace) => eye.place(ra, dec, at);
   const tenth = (value: number) => Math.round(value * 10) / 10 || 0;
   const shown = figures().flatMap((one): SceneFigure[] => {
     const middle = near(one.middle);
-    if (middle.alt < -10 || !ahead(middle.az)) return [];
+    if (middle.alt < -10) return [];
     const lines = one.lines.flatMap((line) => {
       const spots = line.map(near);
-      return spots.slice(1).flatMap((to, i): [number, number, number, number][] => (spots[i].alt > 0 && to.alt > 0 ? [[tenth(spots[i].az), tenth(spots[i].alt), tenth(to.az), tenth(to.alt)]] : []));
+      return spots.slice(1).flatMap((to, i): [number, number, number, number][] => (spots[i].alt > 0 && to.alt > 0 ? [[azimuth(spots[i].az), tenth(spots[i].alt), azimuth(to.az), tenth(to.alt)]] : []));
     });
     if (lines.length === 0) return [];
     const entire = lines.length === one.lines.reduce((sum, line) => sum + line.length - 1, 0);
-    return [{ id: one.id, name: one.name, known: entire && easyOnes.some((easy) => easy.id === one.id), lines, middle: { az: tenth(middle.az), alt: tenth(middle.alt) } }];
+    return [{ id: one.id, name: one.name, known: entire && easyOnes.some((easy) => easy.id === one.id), lines, middle: { az: azimuth(middle.az), alt: tenth(middle.alt) } }];
   });
   return {
     at: date.toISOString(),
     clock: clockAt(at),
     facing: whole({ az: facing, alt: 0 }).az,
-    stars: page.stars.filter(([az]) => ahead(az)),
+    stars: page.stars,
     figures: shown,
-    names: namedStars().map(({ name, at: star }) => ({ name, ...near(star) })).filter((one) => one.alt > 3 && ahead(one.az)).map((one) => ({ name: one.name, az: tenth(one.az), alt: tenth(one.alt) })),
-    planets: page.planets.filter((one) => one.up && one.mag < nakedEye && ahead(one.az)).map(({ name, az, alt, mag }) => ({ name, az, alt, mag })),
-    moon: page.moon.up ? { az: page.moon.az, alt: page.moon.alt, ...moonFace(settings, date) } : null,
+    names: namedStars().map(({ name, at: star }) => ({ name, ...near(star) })).filter((one) => one.alt > 3).map((one) => ({ name: one.name, az: azimuth(one.az), alt: tenth(one.alt) })),
+    planets: page.planets.filter((one) => one.up && one.mag < nakedEye).map(({ name, az, alt, mag }) => ({ name, az, alt, mag })),
+    moon: moonIn(settings, eye, at, dark, page),
   };
 }
 
@@ -232,37 +238,25 @@ export function planetsOf(settings: SkySettings, eye: Eye, noon: number, dark: D
   const worth = seen.length > 0 ? seen : bright;
   const main = worth.find((one) => one.from - noon <= lateAfterMinutes * 60_000) ?? worth[0];
   if (main === undefined) return null;
-  const at = main.best;
-  const spot = eye.body(Body[main.name], at);
-  const inside = (() => {
-    const place = Equator(Body[main.name], new Date(at), observerOf(settings), false, true);
-    return Constellation(place.ra, place.dec).name;
-  })();
-  const easy = easyOnes.find((one) => one.id === inside);
-  const beside = figures()
-    .filter((one) => easyOnes.some((known) => known.id === one.id))
-    .map((one) => ({ name: one.name, spot: eye.place(one.middle[0], one.middle[1], at) }))
-    .filter((one) => one.spot.alt > 10 && Math.abs(turned(spot.az, one.spot.az)) < 60 && spotsApart(spot, one.spot) < 50)
-    .sort((a, b) => spotsApart(spot, a.spot) - spotsApart(spot, b.spot))[0];
-  const where = easy !== undefined ? `in ${easy.name}` : beside !== undefined && Math.abs(turned(spot.az, beside.spot.az)) >= nextToDegrees ? `${turned(beside.spot.az, spot.az) > 0 ? "right" : "left"} of ${beside.name}` : `in the ${main.direction}`;
   const others = bright
     .filter((one) => one !== main)
     .map((one) => {
-      const theirs = eye.body(Body[one.name], at);
-      if (theirs.alt >= planetLowest && spotsApart(spot, theirs) < nextToDegrees) return { name: one.name, words: "next to it" };
-      if (!one.outBy) return { name: one.name, words: `up after ${hourWord(one.from)}` };
-      if (one.to < dark.to - hourMs) return { name: one.name, words: `gone by ${hourWord(one.to + hourMs / 2)}` };
-      return { name: one.name, words: `in the ${one.direction}` };
+      if (!one.outBy) return { name: one.name, from: one.from, to: one.to, words: `up after ${hourWord(one.from)}` };
+      if (one.to < dark.to - hourMs) return { name: one.name, from: one.from, to: one.to, words: `gone by ${hourWord(one.to + hourMs / 2)}` };
+      return { name: one.name, from: one.from, to: one.to, words: `in the ${one.direction}` };
     });
-  return { main, where, others, scene: sceneOf(settings, eye, at, spot.az) };
+  return { main, others };
 }
 
-export function skyTonight(settings: SkySettings, now: Date, hours: readonly SkyHour[] | null): SkyTonight {
+export function skyTonight(settings: SkySettings, now: Date, hours: readonly SkyHour[] | null, pass: StationPass | null = null): SkyTonight {
   const eye = skyEye(settings);
   const at = now.getTime();
   const { noon, dark } = nightOf(now, eye.sunAlt);
   const clouds = cloudsOf(hours, dark, at);
   const pick = dark === null ? null : pickOf(settings, eye, noon, dark, clouds, at);
+  const starts = pass === null ? NaN : Date.parse(pass.starts);
+  const leads = pass !== null && at >= starts - passLeadsMs && at < Date.parse(pass.ends);
+  const station = pass !== null && (leads || (starts > at && starts >= noon && starts < noon + dayMs)) ? { pass, leads } : null;
   return {
     now: now.toISOString(),
     darkNow: dark !== null && at >= dark.from,
@@ -270,8 +264,9 @@ export function skyTonight(settings: SkySettings, now: Date, hours: readonly Sky
     dark,
     clouds,
     pick,
-    scene: sceneOf(settings, eye, pick?.best ?? at, pick?.az ?? 180),
+    scene: station?.leads === true ? sceneOf(settings, eye, Date.parse(station.pass.starts), station.pass.facing, dark) : sceneOf(settings, eye, pick?.best ?? at, pick?.az ?? 180, dark),
     planets: dark === null ? null : planetsOf(settings, eye, noon, dark, clouds, at),
+    station,
     moon: moonNow(settings, now, noon),
     credit: skyCredit,
   };

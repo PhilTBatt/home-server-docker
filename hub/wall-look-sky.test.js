@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawMoon, faceSize, isMoon, newFace, rowsAtOnce, seaAt, shadeFace, sunFrom, workFace } from "./wall-look-moon.js";
 import { Pen } from "./wall-look-pen.js";
-import { drawn } from "./wall-look-fixtures/drawn.js";
+import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
 import * as fixtures from "./wall-look-fixtures/sky.js";
-import { around, freeSpot, inside, linesOn, look, middle, place, shareInside, smoothed, turned, viewFor } from "./wall-look-sky.js";
+import { freeSpot, inside, linesOn, look, middle, moonSpot, place, shareInside, smoothed, turned, viewFor, viewOf } from "./wall-look-sky.js";
 
 /** @returns {{ pen: Pen, words: string[], pictures: number[], calls: () => number }} */
 function standIn() {
@@ -44,39 +44,45 @@ test("east is on the left looking south, the horizon is level, and higher in the
   assert.deepEqual([turned(350, 10), turned(10, 350), turned(180, 180)], [20, -20, 0]);
 });
 
-test("the view fits what matters: the pick whole and inside, and all of a pass", () => {
-  for (const page of [fixtures.full, fixtures.summer, fixtures.cloudy]) {
+test("the view turns and sizes itself so the pick is whole, the moon and the planets are in, and a pass that's coming fits", () => {
+  for (const [name, page] of Object.entries(fixtures).filter(([name]) => name !== "failed")) {
     const draw = frame(page, "sky").draw;
+    const view = viewOf(draw);
+    assert.equal(view, viewOf(draw), "worked out once for each answer");
+    assert.notEqual(moonSpot(view, draw.moon), null, `${name}: the moon`);
+    for (const one of draw.planets) assert.ok(inside(place(view, one.az, one.alt)), `${name}: ${one.name}`);
     const main = draw.figures.find((/** @type {any} */ one) => one.id === draw.main);
-    const on = linesOn(viewFor({ facing: draw.facing, lines: main.lines }), main);
-    assert.equal(shareInside(on), 1, main.name);
-    const [x, y, X, Y] = around(on);
-    assert.ok(X - x > 200 || Y - y > 200, "big enough to see");
+    if (main !== undefined) assert.equal(shareInside(linesOn(view, main)), 1, `${name}: ${main.name}`);
+    if (draw.pass?.leads === true) for (const [az, alt] of draw.pass.path) assert.ok(inside(place(view, az, alt)), `${az} ${alt}`);
   }
-  const { pass, facing } = frame(fixtures.full, "spacestation").draw;
-  const view = viewFor({ facing, path: pass.path });
-  for (const [az, alt] of pass.path) assert.ok(inside(place(view, az, alt)), `${az} ${alt}`);
+  const alone = viewFor({ facing: 180, groups: [{ worth: 9, spots: [[170, 30], [190, 45]] }] });
+  assert.deepEqual([alone.facing, alone.reach], [180, 900], "with nothing else to fit it's close up");
+  const behind = viewFor({ facing: 180, groups: [{ worth: 9, spots: [[115, 30], [245, 30]] }, { worth: 2, spots: [[0, 5]] }] });
+  assert.equal(behind.facing, 180, "what can't be fitted beside it is left out");
+});
+
+test("the moon is there and named when it isn't up: at the rooftops, saying when", () => {
+  for (const [page, words] of /** @type {const} */ ([[fixtures.leads, "The moon"], [fixtures.gone, "The moon, gone at 20:44"]])) {
+    const { written } = drawn(look, page, "sky");
+    assert.ok(written.some((one) => one.words === words), `${words} in ${written.map((one) => one.words).join()}`);
+  }
+  const view = { facing: 180, reach: 500, foot: 806 };
+  assert.ok((moonSpot(view, { az: 120, alt: 0 })?.y ?? 999) < 770, "high enough to show over the roofs");
+  assert.equal(moonSpot(view, { az: 0, alt: 5 }), null);
+  assert.equal(moonSpot(view, null), null);
+});
+
+test("nothing written on the sky sits on anything else, and it all stays inside the drawing", () => {
+  for (const [name, page] of Object.entries(fixtures).filter(([name]) => name !== "failed")) {
+    const { written } = drawn(look, page, "sky");
+    assert.deepEqual([onTop(written), outsideArea(written)], [[], []], name);
+    for (const one of frame(page, "sky").draw.planets) assert.ok(written.some((word) => word.words === one.name), `${name}: ${one.name}`);
+  }
 });
 
 test("a name goes in the first free place, never on another and never off the drawing", () => {
   assert.deepEqual(freeSpot([[800, 300, 900, 340]], [[850, 310, 950, 350], [910, 310, 990, 350]]), [910, 310, 990, 350]);
   assert.equal(freeSpot([], [[600, 300, 720, 340], [1800, 300, 1900, 340], [800, 780, 900, 820]]), null);
-});
-
-test("the moon's name keeps off the planet he asked about when the moon's right beside it", () => {
-  const page = structuredClone(fixtures.full);
-  const draw = page.tabs.find((/** @type {any} */ tab) => tab.id === "planets").body.draw;
-  const planet = draw.planets.find((/** @type {any} */ one) => one.name === draw.planet);
-  for (const [az, alt] of [[-2, 7], [2, 7], [0, 6], [4, 0], [0, -6]]) {
-    draw.moon = { ...fixtures.full.tabs[0].body.draw.moon, az: planet.az + az, alt: planet.alt + alt };
-    const { written } = drawn(look, page, "planets");
-    const view = viewFor({ facing: draw.facing, alt: planet.alt });
-    const spot = place(view, planet.az, planet.alt);
-    const name = written.find((one) => one.words === "The moon");
-    assert.ok(spot !== null && written.some((one) => one.words === draw.planet));
-    if (name === undefined) continue;
-    assert.ok(name.box[2] < spot.x - 65 || name.box[0] > spot.x + 65 || name.box[3] < spot.y - 65 || name.box[1] > spot.y + 65, `${az} ${alt}: ${name.box}`);
-  }
 });
 
 test("a path given in whole degrees is smoothed, and keeps its two ends", () => {
@@ -99,10 +105,10 @@ test("every tab of every set draws, says its names, and takes nothing it can't r
   }
   const { pen, words } = standIn();
   look.paint(pen, frame(fixtures.full, "sky"));
-  for (const word of ["Orion", "Betelgeuse", "Rigel", "The moon", "SW"]) assert.ok(words.includes(word), `${word} in ${words.join()}`);
-  const planets = standIn();
-  look.paint(planets.pen, frame(fixtures.full, "planets"));
-  assert.ok(planets.words.includes("Jupiter") && planets.words.includes("Mars"));
+  for (const word of ["Orion", "Betelgeuse", "Rigel", "The moon", "Jupiter", "Mars", "Space station, 05:10", "SW"]) assert.ok(words.includes(word), `${word} in ${words.join()}`);
+  const coming = standIn();
+  look.paint(coming.pen, frame(fixtures.leads, "sky"));
+  assert.ok(coming.words.includes("18:12"));
   const good = frame(fixtures.full, "sky").draw;
   for (const bad of [{ ...good, stars: [[1, 2, 3]] }, { ...good, facing: null }, { ...good, moon: { az: 1, alt: 2 } }, { ...good, pass: { path: "x" } }, { ...good, kind: "moon" }, {}]) assert.equal(look.fits("sky", bad), false);
   assert.equal(look.fits("moon", good), false);

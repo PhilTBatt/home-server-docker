@@ -318,7 +318,7 @@ test("a tab picked on the wall's screen moves the hub's page to it, gives it two
   assert.deepEqual(await pick("sky", "moon"), [204, null]);
   assert.deepEqual([(await look()).page.shownMs, (await look()).page.tab], [600_000, "moon"], "a longer time is never cut short");
   clock.at += 600_000;
-  assert.deepEqual(await pick("sky", "planets"), [409, wallTabNotOpen], "nor a page that has gone");
+  assert.deepEqual(await pick("sky", "sky"), [409, wallTabNotOpen], "nor a page that has gone");
   for (const caller of ["hub", "login", "jarvis"] as const) {
     who.caller = caller;
     assert.equal((await app.inject({ method: "POST", url: "/wall/opened", payload: { page: "sky", tab: "moon" } })).statusCode, 403, `${caller}: the others use POST /wall/page`);

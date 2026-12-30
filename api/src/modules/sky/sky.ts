@@ -30,7 +30,7 @@ function tenth(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
-function azimuth(value: number): number {
+export function azimuth(value: number): number {
   const rounded = tenth(((value % 360) + 360) % 360);
   return rounded >= 360 ? 0 : rounded;
 }

@@ -21,6 +21,8 @@ const wentTo: Readonly<Record<string, { opens: string | null; shuts: readonly st
   timelapse: { opens: "printer frame", shuts: ["printer frame"] },
   deals: { opens: "dealwatch dealwatch", shuts: ["dealwatch dealwatch", "dealwatch everydeal", "dealwatch onedeal"] },
   connections: { opens: "settings settings", shuts: ["settings settings"] },
+  planets: { opens: "sky sky", shuts: ["sky sky"] },
+  spacestation: { opens: "sky sky", shuts: ["sky sky"] },
   house: { opens: null, shuts: [] },
   notebook: { opens: null, shuts: [] },
   party: { opens: null, shuts: [] },

@@ -79,6 +79,19 @@ export function closestOfItsYear(full: Date): boolean {
   return Math.abs(closest.at - full.getTime()) < dayMs / 2;
 }
 
+const edgeSlackMs = 15 * 60_000;
+
+export type MoonEdge = { at: number; way: "up" | "gone" };
+
+export function moonEdge(settings: SkySettings, at: number, night: { from: number; to: number } | null): MoonEdge | null {
+  const observer = observerOf(settings);
+  const find = (way: 1 | -1, days: number) => SearchRiseSet(Body.Moon, observer, way, new Date(at - Math.sign(days) * edgeSlackMs), days)?.date.getTime() ?? null;
+  const rises = find(1, 2);
+  const went = find(-1, -2);
+  if (went !== null && night !== null && went >= night.from && (rises === null || rises > night.to)) return { at: went, way: "gone" };
+  return rises === null ? null : { at: rises, way: "up" };
+}
+
 export function moonNow(settings: SkySettings, now: Date, noon: number): MoonNow {
   const observer = observerOf(settings);
   const place = seen(Body.Moon, now, observer);
