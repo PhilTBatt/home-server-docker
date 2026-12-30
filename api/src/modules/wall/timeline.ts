@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Tests } from "./code.js";
@@ -48,15 +49,42 @@ export function readRecord(file: string, text: string): DecisionRecord | null {
   return { file: file.slice(0, -3), number: name[1], date: date === null || !Number.isFinite(Date.parse(`${date[1]}T12:00:00Z`)) ? null : date[1], title: title === "" ? `Record ${name[1]}` : title };
 }
 
-export async function readRecords(dir = decisionsDir): Promise<DecisionRecord[] | null> {
+type KeptRecord = { stamp: string; record: DecisionRecord };
+const keptRecords = new Map<string, Map<string, KeptRecord>>();
+export const settledMs = 2_000;
+
+function stampOf(path: string): { stamp: string; changedAt: number } | null {
+  try {
+    const seen = statSync(path);
+    return seen.isFile() ? { stamp: `${seen.ino} ${seen.size} ${seen.mtimeMs} ${seen.ctimeMs}`, changedAt: Math.max(seen.mtimeMs, seen.ctimeMs) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function readRecords(dir = decisionsDir, now: () => number = Date.now): Promise<DecisionRecord[] | null> {
   const names = await readdir(dir).catch(() => null);
-  if (names === null) return null;
+  if (names === null) {
+    keptRecords.delete(dir);
+    return null;
+  }
+  const before = keptRecords.get(dir);
+  const kept = new Map<string, KeptRecord>();
   const records: DecisionRecord[] = [];
   for (const file of names.filter((one) => recordName.test(one)).sort().slice(0, mostRecords)) {
-    const bytes = await readFile(join(dir, file)).catch(() => null);
-    const record = bytes === null ? null : readRecord(file, bytes.subarray(0, 2048).toString("utf8"));
+    const path = join(dir, file);
+    const seen = stampOf(path);
+    const held = before?.get(file);
+    let record: DecisionRecord | null;
+    if (seen !== null && held?.stamp === seen.stamp) record = held.record;
+    else {
+      const bytes = await readFile(path).catch(() => null);
+      record = bytes === null ? null : readRecord(file, bytes.subarray(0, 2048).toString("utf8"));
+    }
+    if (seen !== null && record !== null && Math.abs(now() - seen.changedAt) > settledMs) kept.set(file, { stamp: seen.stamp, record });
     if (record !== null) records.push(record);
   }
+  keptRecords.set(dir, kept);
   return records;
 }
 

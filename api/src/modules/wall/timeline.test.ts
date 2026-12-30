@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import fs from "node:fs";
+import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -68,4 +70,41 @@ test("a milestone whose record has gone is drawn without a date, the newest reco
 test("the tests counted are the last run-tests chore's passes for the API and Jarvis", () => {
   const tests = { at: "2026-11-28T09:05:00Z", ok: true, timedOut: false, suites: [{ id: "api", name: "The API", tests: 1845, pass: 1843, fail: 2 }, { id: "mcp", name: "The hub's tools", tests: 186, pass: 186, fail: 0 }] };
   assert.deepEqual(timelinePage([], tests, null).tests, { api: 1843, jarvis: null, at: "2026-11-28T09:05:00Z" });
+});
+
+test("the records are read once and then only the ones that changed, however the change was made, and never an old one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "records-"));
+  const real = fs.promises.readFile;
+  const read: string[] = [];
+  fs.promises.readFile = ((path: string, ...more: unknown[]) => {
+    read.push(String(path).slice(dir.length + 1));
+    return (real as (...given: unknown[]) => unknown)(path, ...more);
+  }) as typeof real;
+  syncBuiltinESMExports();
+  const later = () => Date.now() + 10_000;
+  const titles = async (now = later) => (await readRecords(dir, now))?.map((one) => one.title);
+  const taken = () => read.splice(0);
+  try {
+    for (const [file, title] of [["0001-a.md", "One"], ["0002-b.md", "Two"], ["0003-c.md", "Six"]]) await writeFile(join(dir, file), `# ${file.slice(0, 4)}. ${title}\n`);
+    assert.deepEqual([await titles(), taken()], [["One", "Two", "Six"], ["0001-a.md", "0002-b.md", "0003-c.md"]]);
+    assert.deepEqual([await titles(), taken()], [["One", "Two", "Six"], []]);
+    const was = await stat(join(dir, "0002-b.md"));
+    await writeFile(join(dir, "0002-b.md"), "# 0002. Ten\n");
+    await utimes(join(dir, "0002-b.md"), was.atime, was.mtime);
+    assert.deepEqual([await titles(), taken()], [["One", "Ten", "Six"], ["0002-b.md"]], "the same length and the same time on it is still seen");
+    await rm(join(dir, "0001-a.md"));
+    await writeFile(join(dir, "0004-d.md"), "# 0004. New\n");
+    assert.deepEqual([await titles(), taken()], [["Ten", "Six", "New"], ["0004-d.md"]]);
+    await rm(dir, { recursive: true });
+    assert.equal(await readRecords(dir, later), null);
+    await mkdir(dir);
+    await writeFile(join(dir, "0004-d.md"), "# 0004. Old\n");
+    taken();
+    assert.deepEqual([await titles(Date.now), taken()], [["Old"], ["0004-d.md"]]);
+    assert.deepEqual([await titles(Date.now), taken()], [["Old"], ["0004-d.md"]], "one that's only just changed is read again until it's settled");
+  } finally {
+    fs.promises.readFile = real;
+    syncBuiltinESMExports();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
