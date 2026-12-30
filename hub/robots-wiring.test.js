@@ -151,7 +151,7 @@ test("the pin list, the program, the simulated Pico and the circuit all put each
     let servo = 0;
     const reports = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "out", pull: "none", level: 0, duty: 0, edges: 0, use: "pwm" }));
     plan.motors.forEach((/** @type {any} */ motor, /** @type {number} */ at) => {
-      assert.deepEqual(listed.filter((/** @type {any} */ one) => one.what.startsWith(`${motor.joint.id}:`)).map((/** @type {any} */ one) => one.gp), motor.pins);
+      assert.deepEqual(listed.filter((/** @type {any} */ one) => new RegExp(`(?:^|\\()${motor.joint.id}\\)?: `).test(one.what)).map((/** @type {any} */ one) => one.gp), motor.pins);
       const row = motor.pins.length === 0 ? "None" : motor.pins.length === 1 ? String(motor.pins[0]) : `\\(${motor.pins.join(", ")}\\)`;
       assert.match(code, new RegExp(`\\n    \\(${row}, (True|False), [-0-9., ]+\\),  # ${motor.joint.id}\\b`));
       for (const one of reports) one.duty = motor.pins[0] === one.gpio ? (motor.way === "driver" ? 1 : 2500 / 20000) : 0;
@@ -493,7 +493,7 @@ test("wheels on the two sides of a body are driven opposite ways, as their motor
   bridge.commandsFrom(geared, turning.state.pins, commands);
   assert.deepEqual(commands.map((one) => Math.round(one)), [1, 1]);
   assert.match(wiredUp(wheels).notes.join(" "), /Wheels on the two sides lean opposite ways when it drives straight/);
-  assert.match(bridge.pinWords(wheels).join("; "), /^GP0: axlel; GP1: axler, facing the other way, so under 1500 µs is forwards$/);
+  assert.match(bridge.pinWords(wheels).join("; "), /^GP0: Left wheel \(axlel\); GP1: Right wheel \(axler\), facing the other way, so under 1500 µs is forwards$/);
   assert.deepEqual(pins.pinsOf(legs).motors.map((/** @type {any} */ one) => one.flip), Array(8).fill(false), "which way round a leg's servo goes on is his to choose");
 });
 

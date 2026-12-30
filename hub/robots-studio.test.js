@@ -344,6 +344,7 @@ test("one starter makes way for another before anything's done to it, with nothi
   on.down = false;
   await go(3000);
   assert.deepEqual([status(), on.robots.size], ["Saved", 1]);
+  assert.deepEqual([...on.robots.values()].map((/** @type {any} */ one) => one.name), ["Two-wheeler"], "it's named after the starter he picked");
 });
 
 test("a tab left open shows a robot changed on another screen within seconds, and the next change there is made to the newer one", async () => {
@@ -1484,10 +1485,10 @@ test("what he'd set on the sticks is never written over because it couldn't be r
   await tap(button("Drive it on the TV"));
   await go(100);
   const motor = () => all((one) => one.localName === "button" && one.getAttribute("data-motor") === left)[0];
-  assert.deepEqual([motor().disabled, motor().textContent], [true, `${left}Not known yet`]);
+  assert.deepEqual([motor().disabled, motor().textContent], [true, "Left wheelNot known yet"]);
   assert.match(classed("rb-sheet-body")[0].textContent, /Couldn't read what you'd set here, so it can't be changed just now\. The hub didn't answer\./);
   await go(2200);
-  assert.deepEqual([motor().disabled, motor().textContent], [false, `${left}Right stick, side to side, the other way round`], "it's read again by itself");
+  assert.deepEqual([motor().disabled, motor().textContent], [false, `Left wheelRight stick, side to side, the other way round`], "it's read again by itself");
   await tap(motor());
   const flip = all((one) => one.localName === "input", classed("rb-stick-set")[0])[0];
   flip.checked = false;
@@ -1753,9 +1754,9 @@ test("a robot started while the list couldn't be read isn't put away for the las
   await go(8000);
   on.damaged = false;
   await go(3000);
-  assert.deepEqual([title(), kept().robot.brain.hz], ["New robot", 2.2]);
+  assert.deepEqual([title(), kept().robot.brain.hz], ["Crawler", 2.2]);
   await go(20_000);
-  assert.deepEqual([title(), status(), on.robots.size], ["New robot", "Saved", 2]);
+  assert.deepEqual([title(), status(), on.robots.size], ["Crawler", "Saved", 2]);
 });
 
 test("opened while the file's damaged, or while the hub's in trouble, his robot comes by itself once the list can be read", async () => {

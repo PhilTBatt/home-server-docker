@@ -902,6 +902,17 @@
   }
 }
 
+@media (max-width: 360px) and (orientation: portrait) {
+  .pc-top .pc-name-only {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .pc-top .pc-chip-short {
+    display: none;
+  }
+}
+
 @media (max-width: 400px) and (orientation: portrait) {
   .pc-top {
     gap: 0;

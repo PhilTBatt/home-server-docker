@@ -1,5 +1,6 @@
 import { motorNames } from "../brain.js";
 import { defaultHidden, emptyNet, limits, netShape, stillBrain, type Brain, type Robot, type Wave } from "../model.js";
+import { jointName } from "../names.js";
 import { outOfDate, pinWords, starterFor } from "../pico-bridge.js";
 import { isLearnt } from "../store.js";
 import { Choice, Note, Panel, Slide } from "./bits.js";
@@ -27,7 +28,7 @@ export function beatWords(hz: number): string {
 export function BrainTab(props: BrainProps) {
   const { robot } = props;
   const brain = robot.brain;
-  const names = motorNames(robot);
+  const names = motorNames(robot).map((id) => jointName(robot, id));
   const pick = (kind: Brain["kind"]): void => {
     if (kind === brain.kind) return;
     if (kind === "pattern") props.onBrain(stillBrain(robot), "switched to a pattern brain");

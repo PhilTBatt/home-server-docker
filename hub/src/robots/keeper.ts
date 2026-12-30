@@ -22,10 +22,10 @@ export const goneWords = "The robot you asked for isn't there any more";
 export const binnedWords = binnedFor("robot");
 export const againWords = againFor("robot");
 
-const asGiven: readonly string[] = [emptyRobot(), ...starters.map((one) => one.robot)].map((one) => JSON.stringify(one));
+const asGiven: readonly { name: string; robot: string }[] = [{ name: newName, robot: emptyRobot() }, ...starters].map((one) => ({ name: one.name, robot: JSON.stringify(one.robot) }));
 
-export function newDoc(): Doc {
-  return { id: null, name: newName, rev: 0 };
+export function newDoc(name = newName): Doc {
+  return { id: null, name, rev: 0 };
 }
 
 export function heldOf(robot: Robot, doc: Doc, unsaved: boolean): Held {
@@ -37,7 +37,9 @@ export function dirtyOf(held: Held): boolean {
 }
 
 export function isBlank(held: Held): boolean {
-  return held.doc.id === null && held.doc.name === newName && asGiven.includes(JSON.stringify(held.state.robot));
+  if (held.doc.id !== null) return false;
+  const robot = JSON.stringify(held.state.robot);
+  return asGiven.some((one) => one.robot === robot && (held.doc.name === newName || held.doc.name === one.name));
 }
 
 export function toKeep(held: Held): Kept {
@@ -198,13 +200,13 @@ export function createKeeper({ hub, read, write, show, say, changed }: KeeperPar
       if (tried.did === "failed") say(`Couldn't open it: ${saving.damaged !== null ? fileBad : tried.words}.`);
       return tried.did === "opened";
     },
-    async fresh(robot: Robot): Promise<boolean> {
+    async fresh(robot: Robot, name = newName): Promise<boolean> {
       asked += 1;
       if (!(await settle())) {
         stays("It's staying open");
         return false;
       }
-      put(heldOf(robot, newDoc(), true));
+      put(heldOf(robot, newDoc(name), true));
       return true;
     },
     leave(): void {

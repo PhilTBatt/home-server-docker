@@ -150,6 +150,9 @@ test("words that were cut wrap instead: a mechanism's line, what a number is for
   assert.match(body(".fg-size-row .fg-numrow"), /min-width: 0;/);
   const phone = /@media \(max-width: 599px\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
   for (const [name, needs] of Object.entries({ "fg-top .fg-name-text": "white-space: normal;", "fg-name-long .fg-name-text": "font-size: 0.8rem;", "fg-top .fg-name-only": "overflow-wrap: anywhere;[^}]*-webkit-line-clamp: 3;", "fg-top .fg-status": "white-space: normal;" })) assert.match(phone, new RegExp(`\\.${name.replace(".", "\\.")} \\{[^}]*${needs}`), name);
+  const small = /@media \(max-width: 360px\) and \(orientation: portrait\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
+  assert.match(small, /\.fg-top \.fg-name-only \{[^}]*display: block;[^}]*white-space: nowrap;/, "on the smallest phones the name is one line, not a letter a line");
+  assert.match(small, /\.fg-top \.fg-chip-short \{[^}]*display: none;/);
   assert.match(css, /@media \(max-width: 599px\) and \(orientation: portrait\) \{\n {2}\.fg-top:has\(\.fg-name-wide\) \{\n {4}flex-wrap: wrap;/, "which the bar has to make room for");
   assert.match(css, /\.fg-top:has\(\.fg-name-wide\) \.fg-back \{\n {4}margin-right: auto;/, "with Back still on the left of the row it leaves");
   assert.match(css, /@media \(max-width: 480px\) and \(orientation: portrait\) \{\n {2}\.fg-top \.fg-name-icon \{\n {4}display: none;/, "the picture makes way for the name on a phone as wide as his, not only a narrow one");

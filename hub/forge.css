@@ -862,6 +862,17 @@
   }
 }
 
+@media (max-width: 360px) and (orientation: portrait) {
+  .fg-top .fg-name-only {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .fg-top .fg-chip-short {
+    display: none;
+  }
+}
+
 @media (max-width: 400px) and (orientation: portrait) {
   .fg-top {
     gap: 0;

@@ -20,6 +20,7 @@ const { challengeOf } = await bundled("./src/robots/challenges.ts");
 const store = await bundled("./src/robots/store.ts");
 const strength = await bundled("./src/robots/strength.ts");
 const real = await bundled("./src/robots/real.ts");
+const names = await bundled("./src/robots/names.ts");
 const stl = await bundled("./src/robots/stl.ts");
 const model = await bundled("./src/robots/model.ts");
 const bridge = await bundled("./src/robots/pico-bridge.ts");
@@ -28,6 +29,20 @@ const tree = await bundled("./src/robots/ui/evolve-tab.tsx");
 /** @param {any} value */
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const camera = { ...view.startCamera, width: 400, height: 300 };
+
+test("motors have plain names on screen, with the program's own name kept beside them in the pin list", () => {
+  const { jointName, jointNameAndId } = names;
+  const told = (/** @type {any} */ robot) => robot.joints.filter((/** @type {any} */ one) => one.motor !== null).map((/** @type {any} */ one) => jointName(robot, one.id));
+  const by = (/** @type {string} */ id) => starters.find((/** @type {any} */ one) => one.id === id).robot;
+  assert.deepEqual(told(by("two-wheeler")), ["Left wheel", "Right wheel"]);
+  assert.deepEqual(told(by("four-legger")).slice(0, 2), ["Front left hip", "Front left knee"]);
+  assert.deepEqual(told(by("crawler")), ["Left shoulder", "Right shoulder"]);
+  assert.deepEqual(told(by("arm")), ["Turning base", "Shoulder", "Elbow"]);
+  for (const id of ["omni-rover", "printed-rover"]) assert.deepEqual(told(by(id)), ["Left wheel", "Right wheel", "Back wheel"]);
+  const own = { joints: [{ id: "j4", b: "wheel2" }, { id: "j5", b: "tower" }] };
+  assert.deepEqual([jointName(own, "j4"), jointName(own, "j5"), jointNameAndId(own, "j4"), jointNameAndId(own, "j5")], ["Wheel 2", "j5", "Wheel 2 (j4)", "j5"]);
+  assert.match(real.wiringOf(by("two-wheeler")).pins[0].what, /^Left wheel \(axlel\): /);
+});
 
 test("the camera puts what it looks at in the middle, nearer things lower when seen from above, and nothing behind it", () => {
   const middle = view.project(camera, camera.target);

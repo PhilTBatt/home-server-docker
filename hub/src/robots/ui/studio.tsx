@@ -307,9 +307,9 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
     setSheet(null);
     void keeper.open(id);
   };
-  const fresh = (robot: Robot): void => {
+  const fresh = (robot: Robot, name?: string): void => {
     setSheet(null);
-    void keeper.fresh(robot).then((did) => (did ? setTab("build") : undefined));
+    void keeper.fresh(robot, name).then((did) => (did ? setTab("build") : undefined));
   };
   const play = (on: boolean): void => {
     if (on) setSaid((before) => (before.words.trim() === physicsWords ? quiet : before));
@@ -402,7 +402,7 @@ export function Studio({ open, hub: givenHub, project }: { open: string | null; 
           {tab === "real" ? <RealTab robot={state.robot} robotId={doc.id} dirty={dirty || sending} name={doc.name} onPrint={print} say={say} /> : null}
         </div>
         {sheet?.kind === "add" ? <AddSheet robot={state.robot} pad={sheet.pad} onAdd={(kind) => (setSheet(null), edit((before) => store.add(before, sheet.pad, kind)))} onClose={() => setSheet(null)} /> : null}
-        {sheet?.kind === "starters" ? <StartersSheet note={sheet.note} onPick={(starter) => fresh(starter.robot)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
+        {sheet?.kind === "starters" ? <StartersSheet note={sheet.note} onPick={(starter) => fresh(starter.robot, starter.name)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
         {sheet?.kind === "model" ? <ModelSheet hub={hub} onAdd={(ref, size, grams) => (setSheet(null), edit((before) => store.addModel(before, ref, size, grams)))} onClose={() => setSheet(null)} /> : null}
         {sheet?.kind === "project" && project !== undefined ? (
           <Sheet title="Add to a project" onClose={() => setSheet(null)}>
