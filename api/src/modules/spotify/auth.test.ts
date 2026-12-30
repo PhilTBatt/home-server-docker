@@ -106,7 +106,7 @@ test("finishing swaps the code for tokens with the verifier and no secret, saves
 
 test("an answer is used once, only for the sign-in that's waiting, and only within 10 minutes", async () => {
   const { auth, spotify, clock } = await setUp(() => grantReply("access-one", "refresh-one"));
-  await assert.rejects(auth.finishSignIn({ code: "c", state: "nothing-waiting" }), problem(400, "That answer isn't for the sign-in the hub is waiting for: start again from the Spotify page"));
+  await assert.rejects(auth.finishSignIn({ code: "c", state: "nothing-waiting" }), problem(400, "That answer isn't for the sign-in the hub is waiting for: start again on the hub app, under Watch and play, Listen"));
   const state = stateOf(auth.startSignIn().url);
   await assert.rejects(auth.finishSignIn({ code: "c", state: `${state}x` }), problem(400, /isn't for the sign-in/));
   await assert.rejects(auth.finishSignIn({ code: "c", state: state.slice(1) }), problem(400, /isn't for the sign-in/));
@@ -323,7 +323,7 @@ test("the sign-in asks for recently played only with DAY_MAP_MUSIC on, so with i
 test("an answer is only taken from the login that started the sign-in, and one from another login cancels it", async () => {
   const { auth, spotify, lines } = await setUp(() => grantReply("access-one", "refresh-one"));
   const state = stateOf(auth.startSignIn("login one").url);
-  await assert.rejects(auth.finishSignIn({ code: "c", state }, "login two"), problem(400, "That answer isn't for the sign-in the hub is waiting for: start again from the Spotify page"));
+  await assert.rejects(auth.finishSignIn({ code: "c", state }, "login two"), problem(400, "That answer isn't for the sign-in the hub is waiting for: start again on the hub app, under Watch and play, Listen"));
   assert.ok(lines.includes("spotify: an answer to a sign-in was refused: it came from another login"));
   await assert.rejects(auth.finishSignIn({ code: "c", state }, "login one"), problem(400, /isn't for the sign-in/), "the stolen state is burnt, so even the right login has to start again");
   assert.equal(spotify.seen.length, 0);

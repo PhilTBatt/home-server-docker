@@ -657,7 +657,7 @@ test("Switches and Settings say what to do by hand, not only which file, and nam
   assert.match(howTapSays, /One you change by hand counts once you've restarted the hub: docker compose up -d api, in ~\/docker on the server\.$/);
   const hub = readFileSync(new URL("./switches-view.js", import.meta.url), "utf8").split("\n").filter((line) => /\.env/.test(line));
   assert.deepEqual(hub.map((line) => /^export const (\w+)/.exec(line)?.[1] ?? "flipStep"), ["keptStepsSays", "keptCopySays", "flipStep"], "the steps for a copy left behind have to name it");
-  for (const file of ["./switches.html", "./settings.html", "./settings-view.js", "./voice-view.js", "./page-review-view.js", "./google.js", "./spotify.js", "../api/src/modules/settings/general.ts", "../api/src/modules/settings/waiting.ts"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /\.env\b/, file);
+  for (const file of ["./switches.html", "./settings.html", "./settings-view.js", "./voice-view.js", "./page-review-view.js", "./google.js", "./spotify-sheet.js", "../api/src/modules/settings/general.ts", "../api/src/modules/settings/waiting.ts"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /\.env\b/, file);
 });
 
 test("the page loaded again while the hub's still making the changes says so, and never that they're waiting to be applied", async () => {

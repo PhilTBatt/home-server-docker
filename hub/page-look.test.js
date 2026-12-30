@@ -30,12 +30,12 @@ function lightOf(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test("Settings and Switches have the app's look after the shared styles, and no other page does", () => {
+test("Settings, Switches and the page Spotify comes back to have the app's look after the shared styles, and no other page does", () => {
   const linked = readdirSync(new URL(".", import.meta.url)).filter((name) => name.endsWith(".html") && read(`./${name}`).includes("page-look.css"));
-  assert.deepEqual(linked.sort(), ["settings.html", "switches.html"]);
+  assert.deepEqual(linked.sort(), ["settings.html", "spotify.html", "switches.html"]);
   for (const name of linked) {
     assert.deepEqual([...read(`./${name}`).matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, sheet]) => sheet), ["style.css", "page-look.css"], name);
-    assert.match(read(`./${name}`), /<header class="page-top"><a class="page-back" href="\/#settings" aria-label="Back to the hub"><svg [^>]*aria-hidden="true">.*<\/svg><\/a><h1>/, name);
+    if (name !== "spotify.html") assert.match(read(`./${name}`), /<header class="page-top"><a class="page-back" href="\/#settings" aria-label="Back to the hub"><svg [^>]*aria-hidden="true">.*<\/svg><\/a><h1>/, name);
   }
 });
 

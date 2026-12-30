@@ -22,7 +22,7 @@ export const long = page([
   { ...next, body: { ...next.body, big: "The Extraordinarily Long…", sub: "At least 19 more after that.", draw: { look: "queue", songs: songs.map((one) => ({ title: longName, by: longName, length: "1:02:33" })) } } },
 ], { under: "On a games console" });
 export const empty = nothing({ state: "empty", kick: "Now playing", big: "Nothing’s playing", sub: "Say “play”, then a song or somebody’s name.", tone: "media" });
-export const signedout = nothing({ state: "empty", kick: "Spotify", big: "Not signed in", sub: "Sign in on the Spotify page on your phone, and what’s playing turns up here.", tone: "next" });
+export const signedout = nothing({ state: "empty", kick: "Spotify", big: "Not signed in", sub: "Sign in under Listen on your phone, and what’s playing turns up here.", tone: "next" });
 export const failed = nothing({ state: "failed", kick: "No answer", big: "From Spotify", sub: "It last worked at 20:05. I’ll keep trying.", tone: "stone" });
 export const waiting = nothing({ state: "failed", kick: "Asked to wait", big: "From Spotify", sub: "Spotify asked the hub to slow down. I’ll try again by myself.", tone: "stone" });
 export const noqueue = page([now, tab("upnext", "Up next", { state: "failed", kick: "No answer", big: "From Spotify’s queue", sub: "I’ll keep trying.", tone: "stone" })]);

@@ -1955,18 +1955,6 @@ div.health-fault,
   margin: 0.75rem 0 1rem;
 }
 
-.spotify-page {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
-}
-
-.spotify-page a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-
 #room-twin-card a {
   display: inline-block;
   padding: 12px 0;
@@ -2949,6 +2937,59 @@ dialog::backdrop {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+.spotify-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spotify-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.spotify-row > button {
+  flex: 0 0 auto;
+}
+
+.spotify-row > .spotify-start {
+  width: auto;
+}
+
+.spotify-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.spotify-tick {
+  flex: 0 0 auto;
+  color: var(--mint);
+}
+
+.spotify-tick[hidden] {
+  display: none;
+}
+
+.spotify-quiet {
+  display: flex;
+  gap: 10px;
+}
+
+.spotify-quiet > button {
+  flex: 1;
+}
+
+.spotify-quiet:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.spotify-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .wand-pointing {
