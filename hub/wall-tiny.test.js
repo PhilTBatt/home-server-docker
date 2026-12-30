@@ -191,6 +191,7 @@ test("the style sheet: the frame fills the stage, everything of the page's but h
   const css = read("wall-tiny.css");
   assert.match(read("wall.html"), /<link rel="stylesheet" href="wall-tiny\.css">/);
   assert.match(css, /\.wt-frame \{[^}]*left: 0;[^}]*top: 0;[^}]*width: 1280px;[^}]*height: 720px;/s);
+  assert.match(css, /\.wt-on \{\n {2}cursor: pointer;\n\}/, "the mouse shows that a click does something");
   assert.match(css, /\.wt-on > \.lk-canvas,\n\.wt-on \.lk-frame > :not\(\.lk-caption\) \{\n {2}visibility: hidden;\n\}/);
   assert.match(css, /\.wt-on:has\(\.lk-dim\) > \.wt-frame \{\n {2}opacity: 0\.6;\n\}/);
   assert.doesNotMatch(css, /pointer-events|animation|transition/, "it's inert, so it takes no touch: a swipe on the phone's copy is the wall's");
@@ -208,6 +209,36 @@ test("the remote's Left steps back along How Jarvis works from the tiny AI, sinc
     await wall.pass(second);
     assert.equal(frames(wall).length, to === "tiny" ? 1 : 0, key);
   }
+});
+
+test("with only a mouse, a click anywhere on it goes to the step before, as the remote's Left does; the second half of a double click doesn't, nor a touch on the phone's copy, nor a click on any other step", async () => {
+  const click = async (/** @type {Wall} */ wall, /** @type {number} */ detail) => {
+    wall.byId("look").dispatchEvent(pageEvent("click", { detail }));
+    await wall.pass(second);
+  };
+  const byKey = await wallWith();
+  await openHow(byKey);
+  await byKey.key("ArrowLeft");
+  await byKey.pass(second);
+  const wall = await wallWith();
+  await openHow(wall, "thinks");
+  wall.page.querySelector('[data-lk="tab:tiny"]')?.dispatchEvent(pageEvent("click", { detail: 1 }));
+  await wall.pass(second);
+  assert.deepEqual([step(wall), frames(wall).length], ["tiny", 1], "the click that opens it doesn't close it too");
+  assert.deepEqual(wall.byId("look").listening?.get("click")?.map((/** @type {{ first: boolean }} */ one) => one.first), [true], "it's asked before the tab's own button: a real browser carries on up to it once the button has put the tiny AI up, and that same click would close it");
+  await click(wall, 2);
+  assert.deepEqual([step(wall), frames(wall).length], ["tiny", 1], "nor does the second click of a double one");
+  await click(wall, 1);
+  assert.deepEqual([step(wall), ...up(wall)], [step(byKey), true, 0, false]);
+  assert.notEqual(step(wall), "tiny");
+  const left = step(wall);
+  await click(wall, 1);
+  assert.equal(step(wall), left);
+  const phone = await wallWith({ search: "?touch=1" });
+  await openHow(phone);
+  assert.equal(frames(phone).length, 1);
+  await click(phone, 1);
+  assert.equal(frames(phone).length, 1);
 });
 
 test("it takes away its own frame and nobody else's: the robots' stays whatever the wall draws, before the tiny AI, with it up and after it", async () => {

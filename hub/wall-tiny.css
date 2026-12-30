@@ -8,6 +8,10 @@
   background: #0d1a1f;
 }
 
+.wt-on {
+  cursor: pointer;
+}
+
 .wt-on > .lk-canvas,
 .wt-on .lk-frame > :not(.lk-caption) {
   visibility: hidden;
