@@ -7433,12 +7433,34 @@ dialog::backdrop {
   margin-top: 10px;
 }
 
-.txm-now {
+.train-first {
   display: flex;
+  gap: 10px;
+}
+
+.train-first:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.train-first > .card {
+  flex: 1;
+  min-width: 0;
+}
+
+.txm-now {
+  flex: 0 0 76px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
   min-height: 44px;
+}
+
+.train-first > .card[hidden] + .txm-now {
+  flex: 1;
+  flex-direction: row;
+  gap: 8px;
 }
 
 .txm-ways {
