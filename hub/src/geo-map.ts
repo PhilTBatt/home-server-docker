@@ -5,6 +5,7 @@ export type { MapShape, MapStatus, MapTone, LngLat } from "../wall-geo.js";
 
 export type GeoMapOptions = {
   interactive?: boolean;
+  phone?: boolean;
   padding?: number;
   onStatus?: (status: MapStatus) => void;
 };
@@ -14,7 +15,7 @@ export type GeoMap = {
   ready: Promise<MapStatus>;
   show: (overlay: string, shapes: readonly MapShape[]) => number;
   clear: (overlay: string) => void;
-  fit: (to: "file" | "shapes", room?: MapRoom) => void;
+  fit: (to: "file" | "shapes" | readonly MapShape[], room?: MapRoom) => void;
   remove: () => void;
 };
 
@@ -24,7 +25,7 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
   let status: MapStatus = "loading";
   let gl: GeoMapGl | null = null;
   let removed = false;
-  let fitWanted: { to: "file" | "shapes"; room: MapRoom } | null = null;
+  let fitWanted: { to: "file" | "shapes" | ShapeCollection; room: MapRoom } | null = null;
   const tell = (next: MapStatus) => {
     status = next;
     options.onStatus?.(next);
@@ -32,13 +33,13 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
   const allShapes = (): ShapeCollection => ({ type: "FeatureCollection", features: [...overlays.values()].flatMap((one) => one.features) });
   const fitNow = () => {
     if (gl === null || fitWanted === null) return;
-    gl.fitTo(fitWanted.to === "file" ? "file" : allShapes(), fitWanted.room);
+    gl.fitTo(fitWanted.to === "shapes" ? allShapes() : fitWanted.to, fitWanted.room);
     fitWanted = null;
   };
   const ready = import("./geo-map-gl.js")
     .then(async ({ openGeoMapGl }) => {
       if (removed) return "failed" as const;
-      const opened = await openGeoMapGl(box, { interactive: options.interactive ?? false, padding });
+      const opened = await openGeoMapGl(box, { interactive: options.interactive ?? false, phone: options.phone ?? false, padding });
       if (removed) {
         opened.remove();
         return opened.status;
@@ -70,7 +71,7 @@ export function createGeoMap(box: HTMLElement, options: GeoMapOptions = {}): Geo
       gl?.dropShapes(overlay);
     },
     fit(to, room = padding) {
-      fitWanted = { to, room };
+      fitWanted = { to: typeof to === "string" ? to : shapesToFeatures(to).collection, room };
       fitNow();
     },
     remove() {

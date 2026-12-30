@@ -62,7 +62,7 @@ export function createBudget(now: () => number = Date.now, limits: Record<Span, 
       if (spare > 0) {
         const inHour = stamps.filter((stamp) => stamp > at - windowMs.hour);
         const room = limits.hour - spare;
-        if (inHour.length >= room) return { ok: false, until: inHour[Math.max(0, inHour.length - Math.max(1, room))] + windowMs.hour, span: "reserve" };
+        if (inHour.length >= room) return { ok: false, until: (inHour[Math.max(0, inHour.length - Math.max(1, room))] ?? at) + windowMs.hour, span: "reserve" };
         const toldHour = toldNow(at).hour;
         if (toldHour !== null && toldHour <= spare) return { ok: false, until: at + windowMs.minute, span: "reserve" };
       }

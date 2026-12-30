@@ -393,6 +393,7 @@ const whoMayUse = {
     POST /shared /shared/:id/print
     DELETE /shared /shared/:id
     POST /talk/photo /talk/typed
+    GET /train-lines/phone
     GET /voice /voice/clip/:id
     POST /voice/play /voice/use /voice/words /voice/words/play /voice/words/remove
     POST /wall/speed

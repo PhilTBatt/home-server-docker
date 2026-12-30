@@ -38,7 +38,7 @@ export type MyTrain = {
 export type AskedTrain = { state: "none" | "ok" | "failed"; leg: MyLeg | null; row: MyRow | null; day: string | null; today?: string; destination: string | null; standIn: boolean; credit: string | null };
 export type MyTrainAsk = { live?: boolean; last?: boolean };
 export type HomeRide = { trains: MyRow[]; on: string | null };
-export type MyTrainReader = { home(now: Date): Promise<HomeRide>; take(now: Date, leaves: string | null): Promise<boolean>; going(now: Date): string | null; read(now: Date, ask?: MyTrainAsk): Promise<MyTrain>; asked(now: Date): Promise<AskedTrain>; way(now: Date): MyWay };
+export type MyTrainReader = { home(now: Date): Promise<HomeRide>; take(now: Date, leaves: string | null): Promise<boolean>; going(now: Date): string | null; read(now: Date, ask?: MyTrainAsk): Promise<MyTrain>; asked(now: Date): Promise<AskedTrain>; way(now: Date): MyWay; mapped(now: Date, way: MyWay, at: string, guest: boolean): Promise<RunAsk | null> };
 export type MyWaySettings = { settings: TrainSettings; walk: number; spare: number };
 export type BoardReply = unknown;
 export type MyTrainOptions = {
@@ -409,6 +409,19 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
       moved = null;
       held = { day: taken.day, way: "home", row, until: now.getTime() + left * 60_000 };
       return true;
+    }),
+    mapped: (now, way, at, guest) => inTurn(async () => {
+      if (way === "home" && options.home === null) return null;
+      const settings = settingsOf(way);
+      const via = settings.journey?.at ?? null;
+      const first = (leaves: string): RunAsk => ({ from: settings.from, at: leaves, day: dayOfTrain(now, leaves), to: via ?? settings.to });
+      const going = way === "home" ? homeTaken(now) !== null : options.his?.(now)?.going === true;
+      if (guest || !going) return first(at);
+      const my = await readNow(now, { live: false });
+      if (my.way !== way || my.train === null) return first(at);
+      const change = my.train.change;
+      if (via === null || change === null || (minutesUntil(now, change.arrives ?? change.leaves) ?? 1) > 0) return first(my.train.leaves);
+      return { from: via, at: change.leaves, day: dayOfTrain(now, change.leaves), to: settings.to };
     }),
     read: (now, ask = {}) => inTurn(() => readNow(now, ask)),
     asked: (now) => inTurn(async () => {

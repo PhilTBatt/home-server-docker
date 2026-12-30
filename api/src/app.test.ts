@@ -3824,6 +3824,8 @@ test("with the diagram and the train map off their routes are 404s, the pages ar
   const on = await buildRealApp({ logger: false, config: { ...mapOn, trainLines: { diagram: true, map: true, routeBox: null } }, wallSources: sources });
   assert.deepEqual(await listed(on), ["traindiagram", "trainmap"]);
   assert.equal((await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainDiagram, true);
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainMap, (await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().trainMap], [undefined, true], "the phone's way to the map is offered only with the map there");
+  assert.equal((await on.inject({ method: "GET", url: "/train-lines/phone?from=XAC&at=08:33", headers: goodHeader })).statusCode, 403, "a token isn't the phone's login");
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-lines/diagram", ...auth })).statusCode, 401);
   assert.deepEqual((await on.inject({ method: "GET", url: "/train-lines/diagram", headers: goodHeader })).json().state, "none");
   assert.equal((await on.inject({ method: "GET", url: "/train-lines/map", headers: goodHeader })).json().state, "none");

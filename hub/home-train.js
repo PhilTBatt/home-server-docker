@@ -30,19 +30,27 @@ export function isHomeRide(reply) {
 /**
  * @param {HomeTrain} train
  * @param {number} now
+ * @returns {boolean}
+ */
+function hasGone(train, now) {
+  return !train.delayed && ((clockMinutes(train.expected ?? train.leaves) - now + 2160) % 1440) - 720 < 0;
+}
+
+/**
+ * @param {HomeTrain} train
+ * @param {number} now
  * @returns {string}
  */
 export function homeTrainWords(train, now) {
-  const at = clockMinutes(train.expected ?? train.leaves);
-  const gone = ((at - now + 2160) % 1440) - 720 < 0;
+  const gone = hasGone(train, now);
   const running = train.delayed ? "Delayed" : gone ? "Just left" : train.late === null ? "No live time" : train.late > 0 ? `Expected ${train.expected}` : "On time";
   return [running, train.bus ? "replacement bus" : train.platform === null ? null : `platform ${train.platform}`, train.getsIn === null ? null : `gets in ${train.getsIn}`].filter((part) => part !== null).join(", ");
 }
 
 /**
- * @param {{ box: HTMLElement, say: HTMLElement, list: HTMLElement, note: HTMLElement }} parts
+ * @param {{ box: HTMLElement, say: HTMLElement, list: HTMLElement, note: HTMLElement, told?: (leaves: string | null) => void }} parts
  */
-export function createHomeTrain({ box, say, list, note }) {
+export function createHomeTrain({ box, say, list, note, told = () => {} }) {
   let turn = 0;
   let drawn = "";
   let tapping = false;
@@ -53,6 +61,7 @@ export function createHomeTrain({ box, say, list, note }) {
   function draw(ride) {
     box.hidden = ride === null || (ride.trains.length === 0 && ride.on === null);
     const now = londonMinutes(Date.now());
+    told(ride?.on ?? ride?.trains.find((train) => !hasGone(train, now))?.leaves ?? null);
     const rows = (ride?.trains ?? []).map((train) => ({ train, words: homeTrainWords(train, now), on: train.leaves === ride?.on }));
     const next = JSON.stringify([ride?.on ?? null, rows.map(({ train, words }) => [train.leaves, words])]);
     if (next === drawn) return;

@@ -1,5 +1,6 @@
 // @ts-check
 import { askMostMs, within } from "./kept.js";
+import { offerAskedTrain } from "./train-map-sheet.js";
 
 export const stationPattern = /^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/;
 export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -237,6 +238,7 @@ async function look() {
     }
     say("");
     draw(reply);
+    offerAskedTrain(ask);
     part("txc-run").scrollIntoView({ block: "start" });
   } catch {
     if (mine === turn) say("The hub didn't answer.");

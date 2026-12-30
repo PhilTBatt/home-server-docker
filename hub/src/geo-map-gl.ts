@@ -1,5 +1,6 @@
 import { Map as GlMap, addProtocol, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type LngLatBoundsLike, type StyleSpecification, type AddLayerObject } from "maplibre-gl";
 import { PMTiles, Protocol } from "pmtiles";
+import { phoneLayers, phoneMinZoom, phonePixels, phoneStyle } from "../phone-geo.js";
 import { featuresBounds, fileBounds, mapCssFile, mapMaxZoom, mapStyle, mapTilesPath, mapWorkerFile, overlayLayers, overlaySource, placesFilter, type MapBounds, type MapRoom, type MapStatus, type ShapeCollection } from "../wall-geo.js";
 
 export type GeoMapGl = {
@@ -10,7 +11,7 @@ export type GeoMapGl = {
   remove: () => void;
 };
 
-export type GeoMapGlOptions = { interactive: boolean; padding: number };
+export type GeoMapGlOptions = { interactive: boolean; phone: boolean; padding: number };
 
 let protocol: Protocol | null = null;
 
@@ -73,12 +74,13 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
   try {
     map = new GlMap({
       container: box,
-      style: mapStyle(origin) as unknown as StyleSpecification,
+      style: (options.phone ? phoneStyle(mapStyle(origin)) : mapStyle(origin)) as unknown as StyleSpecification,
       bounds: boundsOf(whole),
       fitBoundsOptions: { padding: options.padding },
       interactive: options.interactive,
       attributionControl: { compact: false },
       pixelRatio: 1,
+      ...(options.phone ? { pixelRatio: Math.min(phonePixels, window.devicePixelRatio), dragRotate: false, pitchWithRotate: false, touchPitch: false, minZoom: phoneMinZoom } : {}),
       fadeDuration: 0,
       renderWorldCopies: false,
       maxZoom: mapMaxZoom,
@@ -88,6 +90,7 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
   } catch {
     return failed("failed");
   }
+  if (options.phone) map.touchZoomRotate.disableRotation();
   if (!(await loaded(map))) {
     map.remove();
     return failed("failed");
@@ -112,7 +115,8 @@ export async function openGeoMapGl(box: HTMLElement, options: GeoMapGlOptions): 
         return;
       }
       map.addSource(source, { type: "geojson", data: collection as unknown as Parameters<GeoJSONSource["setData"]>[0] });
-      for (const layer of overlayLayers(overlay)) map.addLayer(layer as unknown as AddLayerObject);
+      const layers = overlayLayers(overlay);
+      for (const layer of options.phone ? phoneLayers(layers) : layers) map.addLayer(layer as unknown as AddLayerObject);
     },
     dropShapes(overlay) {
       if (!shown.has(overlay)) return;

@@ -78,6 +78,7 @@ import { deliveriesEveryMs, loadDeliveries, showDeliveries } from "./deliveries-
 import { showTrainExplorer } from "./train-explorer-card.js";
 import { showJourneysDiagram, showTrainJourneys } from "./train-journeys-card.js";
 import { createHomeTrain } from "./home-train.js";
+import { offerMyTrain, showTrainMap, shutTrainMap } from "./train-map-sheet.js";
 import { showTrainShare } from "./train-share-card.js";
 import { loadLeavePlan, showLeavePlan } from "./leave-plan-card.js";
 import { trainCardShown } from "./office-day.js";
@@ -242,6 +243,7 @@ import { dropWifi } from "./wifi-kept.js";
  * @property {boolean} [trainJourneys]
  * @property {boolean} [trainDiagram]
  * @property {boolean} [trainShare]
+ * @property {boolean} [trainMap]
  * @property {boolean} [leavePlan]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
@@ -706,7 +708,7 @@ const trainState = byId("train-state");
 const trainChange = byId("train-change");
 const trainLater = byId("train-later");
 const trainLaterList = byId("train-later-list");
-const homeTrain = createHomeTrain({ box: byId("train-home"), say: byId("train-home-say"), list: byId("train-home-list"), note: byId("train-home-note") });
+const homeTrain = createHomeTrain({ box: byId("train-home"), say: byId("train-home-say"), list: byId("train-home-list"), note: byId("train-home-note"), told: (leaves) => offerMyTrain("home", leaves) });
 const trainTram = byId("train-tram");
 const trainKept = byId("train-kept");
 const leaveText = byId("leave-line");
@@ -2153,6 +2155,7 @@ function guestsChanged() {
   leadsAt = -leadsEveryMs;
   if (modeSeen === "guest") {
     homeTrain.forget();
+    shutTrainMap();
     void kept.forget();
     sheets.closeRead();
     /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
@@ -3299,6 +3302,7 @@ function showHome(features) {
   showTrainJourneys(features.trainJourneys === true);
   showJourneysDiagram(features.trainJourneys === true && features.trainDiagram === true);
   showTrainShare(features.trainShare === true);
+  showTrainMap(features.trainMap === true, sheets);
   showLeavePlan(features.leavePlan === true);
   todayCard.hidden = features.events !== true;
   commuteCard.hidden = features.commute !== true;
@@ -3584,6 +3588,7 @@ async function loadTrain() {
   const office = kept.away ? { status: 0, reply: null } : await fetch("/api/office-days", { cache: "no-store", signal: within(cardWaitMs) }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
   if (trainCard.hidden) {
+    offerMyTrain("out", null);
     onMyWayLate.textContent = "";
     return;
   }
@@ -3597,6 +3602,7 @@ async function loadTrain() {
   trainTram.hidden = true;
   trainChange.hidden = true;
   trainLater.hidden = true;
+  offerMyTrain("out", at === null ? (leg?.leaves ?? null) : null);
   if (read === null || leg === undefined) {
     trainTime.textContent = "-";
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;

@@ -1,13 +1,13 @@
-import type { RttClient } from "../rtt/client.js";
+import { reserved, RttError, type RttClient } from "../rtt/client.js";
 import { londonClockOf, londonDayOf } from "../rtt/clock.js";
-import type { TrainExplorer } from "../trainexplorer/explorer.js";
+import type { RunView, TrainExplorer } from "../trainexplorer/explorer.js";
 import { mostWhy } from "../trainexplorer/page.js";
 import { failure } from "../trainexplorer/routes.js";
-import { calls, type WhereKind } from "../trainexplorer/run.js";
+import { calls, type RunAsk, type WhereKind } from "../trainexplorer/run.js";
 import type { TrainDot, TrainWatch } from "../watchers/train.js";
 import type { WatcherView } from "../watchers/watchers.js";
 import { canRead } from "./diagram.js";
-import { createKeptPage } from "../rtt/kept-page.js";
+import { createKeptPage, type KeptPage } from "../rtt/kept-page.js";
 import { pageRereadMs } from "../trainexplorer/page.js";
 import type { LinePlaces, PlacesRead } from "./places.js";
 
@@ -15,6 +15,8 @@ export const mostMapTrains = 4;
 export const mostRouteReads = 2;
 export const mostKeptRoutes = 20;
 export const mostRouteStops = 80;
+export const mostLooks = 4;
+export const missedAgainMs = 20_000;
 export const watchTones = ["mint", "blue", "warm"] as const;
 export const shownTone = "accent";
 export const placeDecimals = 4;
@@ -26,7 +28,7 @@ export type MapTrain = { source: "shown" | "watch"; label: string; tone: string;
 export type TrainMapPage = { kind: "trainmap"; state: "none" | "ok" | "failed"; why: string | null; standIn: boolean; at: number; trains: MapTrain[]; places: number; credit: string };
 export type TrainMapSummary = { at: string; state: TrainMapPage["state"]; why: string | null; standIn: boolean; trains: { source: MapTrain["source"]; label: string; stops: number; placed: number; dot: "placed" | "not placed" | "not known"; asOf: string | null }[]; places: number; note: string; credit: string };
 export type MapFacts = Record<string, number | string | boolean>;
-export type TrainMap = { page(guest: boolean): Promise<TrainMapPage>; summary(guest: boolean): Promise<TrainMapSummary> };
+export type TrainMap = { page(guest: boolean): Promise<TrainMapPage>; summary(guest: boolean): Promise<TrainMapSummary>; look(ask: RunAsk | null, guest: boolean): Promise<TrainMapPage> };
 export type MapOptions = { now?: () => number; watched?: () => WatcherView[]; log?: (facts: MapFacts) => void };
 
 export const mapNote = "Lines join each train's stops in order; the dot is where the train is by the railway's reports, or by the timetable where there are none. Stops whose place the hub doesn't keep are left out, and the line then jumps straight past them.";
@@ -103,6 +105,19 @@ export function guessedRoute(watch: Pick<TrainWatch, "fromCode" | "from" | "stop
   return points;
 }
 
+export const heldBack = "The hub is keeping its last Realtime Trains reads for now, so it can't fetch this train. Try again in a few minutes.";
+
+function whyNot(error: unknown): string {
+  const words = failure(error).body.error;
+  return (typeof words === "string" ? words : "Couldn't get the train").slice(0, mostWhy);
+}
+
+function runOnMap(places: LinePlaces, view: RunView, at: number): MapTrain {
+  const route = view.stops.map((stop) => ({ code: stop.code, name: stop.name }));
+  const ends = view.stops.flatMap((stop, i) => (stop.asked !== null || (i === view.stops.length - 1 && !view.stops.some((one) => one.asked === "to")) ? [i] : []));
+  return trainOnMap(places, "shown", `${view.train.departs}${view.train.bus === true ? " bus" : ""} from ${view.train.from}${view.train.cancelled ? ", cancelled" : ""}`, shownTone, route, ends, dotOf(places, route, view.where, at));
+}
+
 function isTrainWatch(view: WatcherView): view is WatcherView & TrainWatch {
   return view.kind === "train-due";
 }
@@ -130,6 +145,8 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
   const routes = new Map<string, { day: string; route: RoutePoint[] }>();
   let lastShown: { ask: string; train: MapTrain } | null = null;
 
+  const watchedNow = () => (options.watched?.() ?? []).filter(isTrainWatch);
+
   const routeOf = async (watch: TrainWatch, budget: { left: number }): Promise<RoutePoint[] | null> => {
     const key = `${watch.identity}|${watch.date}`;
     const today = londonDayOf(now());
@@ -148,6 +165,22 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
     }
   };
 
+  const watchedOnMap = async (known: LinePlaces, guest: boolean, most: number, budget: { left: number }, but: RunView | null = null): Promise<MapTrain[]> => {
+    if (guest) return [];
+    const same = (watch: TrainWatch) => but !== null && watch.at === but.train.departs && watch.fromCode === but.train.fromCode && watch.day === but.day;
+    const trains: MapTrain[] = [];
+    for (const [i, watch] of watchedNow().filter((one) => !same(one)).slice(0, most).entries()) {
+      const reading = watch.now?.dot ?? null;
+      const route = (await routeOf(watch, budget)) ?? guessedRoute(watch, reading);
+      const from = route.findIndex((point) => point.code === watch.fromCode);
+      const stop = route.findIndex((point, k) => k >= Math.max(0, from) && point.code === watch.stopCode);
+      const dot = reading === null ? null : dotOf(known, route, watchDot(route, reading), Date.parse(reading.at));
+      const ends = [...new Set([from, stop].filter((one) => one >= 0))];
+      trains.push(trainOnMap(known, "watch", `${watch.at} from ${watch.from}${watch.now?.state === "cancelled" ? ", cancelled" : ""}`, watchTones[i % watchTones.length], route, ends, dot));
+    }
+    return trains;
+  };
+
   const build = async (guest: boolean): Promise<{ page: TrainMapPage; read: number }> => {
     const at = now();
     const known = await places();
@@ -157,33 +190,49 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
     const ask = explorer.shown();
     if (ask !== null) {
       try {
-        const view = await explorer.run(ask, guest);
-        const route = view.stops.map((stop) => ({ code: stop.code, name: stop.name }));
-        const ends = view.stops.flatMap((stop, i) => (stop.asked !== null || (i === view.stops.length - 1 && !view.stops.some((one) => one.asked === "to")) ? [i] : []));
-        const dot = dotOf(known, route, view.where, at);
-        lastShown = { ask: JSON.stringify(ask), train: trainOnMap(known, "shown", `${view.train.departs}${view.train.bus === true ? " bus" : ""} from ${view.train.from}${view.train.cancelled ? ", cancelled" : ""}`, shownTone, route, ends, dot) };
+        lastShown = { ask: JSON.stringify(ask), train: runOnMap(known, await explorer.run(ask, guest), at) };
         trains.push(lastShown.train);
       } catch (error) {
-        const words = failure(error).body.error;
-        why = (typeof words === "string" ? words : "Couldn't get the train").slice(0, mostWhy);
+        why = whyNot(error);
         if (lastShown?.ask === JSON.stringify(ask)) trains.push(lastShown.train);
       }
     }
     const budget = { left: mostRouteReads };
-    if (!guest) {
-      const watched = (options.watched?.() ?? []).filter(isTrainWatch).slice(0, mostMapTrains - trains.length);
-      for (const [i, watch] of watched.entries()) {
-        const reading = watch.now?.dot ?? null;
-        const route = (await routeOf(watch, budget)) ?? guessedRoute(watch, reading);
-        const from = route.findIndex((point) => point.code === watch.fromCode);
-        const stop = route.findIndex((point, k) => k >= Math.max(0, from) && point.code === watch.stopCode);
-        const dot = reading === null ? null : dotOf(known, route, watchDot(route, reading), Date.parse(reading.at));
-        const ends = [...new Set([from, stop].filter((one) => one >= 0))];
-        trains.push(trainOnMap(known, "watch", `${watch.at} from ${watch.from}${watch.now?.state === "cancelled" ? ", cancelled" : ""}`, watchTones[i % watchTones.length], route, ends, dot));
-      }
-    }
+    trains.push(...(await watchedOnMap(known, guest, mostMapTrains - trains.length, budget)));
     const page: TrainMapPage = trains.length === 0 ? emptyMap(client.standIn, at, credit, why, known.kept) : { kind: "trainmap", state: "ok", why, standIn: client.standIn, at, trains, places: known.kept, credit };
     return { page, read: mostRouteReads - budget.left };
+  };
+
+  const watchedKeys = (guest: boolean) => (guest ? [] : watchedNow().map((one) => `${one.identity}|${one.date}`));
+
+  const looks = new Map<string, KeptPage<TrainMapPage>>();
+  const lookFor = (key: string): KeptPage<TrainMapPage> => {
+    const held = looks.get(key) ?? createKeptPage<TrainMapPage>((page) => (page.why === null ? pageRereadMs : missedAgainMs), now);
+    looks.delete(key);
+    looks.set(key, held);
+    if (looks.size > mostLooks) looks.delete(looks.keys().next().value as string);
+    return held;
+  };
+
+  const lookAgain = async (ask: RunAsk | null, guest: boolean): Promise<TrainMapPage> => {
+    const at = now();
+    const known = await places();
+    const credit = [client.credit, ...known.credits].join(". ");
+    const trains: MapTrain[] = [];
+    let why: string | null = null;
+    let run: RunView | null = null;
+    if (ask !== null) {
+      try {
+        run = await explorer.run(ask, guest, canRead(client) ? client : reserved(client, Infinity));
+        trains.push(runOnMap(known, run, at));
+      } catch (error) {
+        why = error instanceof RttError && error.reserve ? heldBack : whyNot(error);
+      }
+    }
+    const budget = { left: mostRouteReads };
+    trains.push(...(await watchedOnMap(known, guest, mostMapTrains - trains.length, budget, run)));
+    options.log?.({ phone: true, trains: trains.length, placed: trains.reduce((sum, one) => sum + one.known, 0), dots: trains.filter((one) => one.dot !== null).length, read: mostRouteReads - budget.left, ms: now() - at, standIn: client.standIn });
+    return trains.length === 0 ? emptyMap(client.standIn, at, credit, why, known.kept) : { kind: "trainmap", state: "ok", why, standIn: client.standIn, at, trains, places: known.kept, credit };
   };
 
   const kept = createKeptPage<{ page: TrainMapPage; read: number }>(pageRereadMs, now);
@@ -191,13 +240,17 @@ export function createTrainMap(explorer: TrainExplorer, places: PlacesRead, opti
   return {
     async page(guest) {
       const started = now();
-      const watched = guest ? [] : (options.watched?.() ?? []).filter(isTrainWatch).map((one) => `${one.identity}|${one.date}`);
+      const watched = watchedKeys(guest);
       const { page, read } = await kept.read(`${guest}|${JSON.stringify(explorer.shown())}|${watched.join(",")}`, () => build(guest), (one) => one.page.why === null || one.page.trains.length > 0);
       options.log?.({ trains: page.trains.length, placed: page.trains.reduce((sum, one) => sum + one.known, 0), stops: page.trains.reduce((sum, one) => sum + one.total, 0), dots: page.trains.filter((one) => one.dot !== null).length, read, places: page.places, ms: now() - started, standIn: page.standIn });
       return page;
     },
     async summary(guest) {
       return summaryOf((await build(guest)).page);
+    },
+    look: (ask, guest) => {
+      const key = `${guest}|${JSON.stringify(ask)}|${watchedKeys(guest).join(",")}`;
+      return lookFor(key).read(key, () => lookAgain(ask, guest), (page) => page.why === null);
     },
   };
 }
