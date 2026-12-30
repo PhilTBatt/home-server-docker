@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
-import { postMostMs, isLockdown, lockAskLine, lockdownCard, lockdownShows } from "./lockdown-card.js";
+import { postMostMs, isLockdown, lockAskLine, lockdownCard, lockdownFold, lockdownShows } from "./lockdown-card.js";
 
 mock.timers.enable({ apis: ["setTimeout"] });
 
@@ -35,7 +35,7 @@ function element() {
 }
 
 function parts() {
-  return { card: element(), text: element(), lock: element(), ask: element(), askText: element(), undo: element(), sure: element(), pin: element(), yes: element(), keep: element(), pinForm: element(), oldBox: element(), oldPin: element(), newPin: element(), savePin: element() };
+  return { card: element(), text: element(), lock: element(), ask: element(), askText: element(), undo: element(), sure: element(), pin: element(), yes: element(), keep: element(), pinForm: element(), oldBox: element(), oldPin: element(), newPin: element(), savePin: element(), fold: { ...element(), open: false }, heading: element(), state: element(), pinFold: { ...element(), open: false }, pinName: element() };
 }
 
 /** @param {Record<string, { status: number; body: unknown }[]>} replies */
@@ -192,6 +192,6 @@ test("a PIN left in the box when it's put away, or when the answer to an undo is
     assert.equal(page.byId("lockdown-pin").value, "");
     page.replies["/api/lockdown"] = open;
     await page.pass(31_000);
-    assert.match(page.text("lockdown-text"), /^The hub is running normally\./, how);
+    assert.match(page.text("lockdown-text"), /^If a key leaks/, how);
   }
 });

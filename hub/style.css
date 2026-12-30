@@ -3523,12 +3523,205 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-#lockdown-card.locked-down {
+.security-glance {
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.security-glance[hidden] {
+  display: none;
+}
+
+.security-picture {
+  flex: 0 0 104px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.security-ring {
+  stroke: #1b2638;
+  stroke-width: 6;
+}
+
+.security-left {
+  stroke: var(--mint);
+  stroke-width: 6;
+}
+
+.security-left-soon {
+  stroke: var(--yellow);
+}
+
+.security-left-look {
+  stroke: var(--warm);
+}
+
+.security-shield {
+  fill: rgba(143, 168, 255, 0.14);
+  stroke: var(--blue);
+  stroke-width: 2.5;
+}
+
+.security-house {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+}
+
+.security-shackle {
+  stroke: var(--warm);
+  stroke-width: 3;
+}
+
+.security-lock {
+  fill: var(--warm);
+}
+
+.security-locked .security-shield {
+  fill: rgba(255, 159, 90, 0.16);
+  stroke: var(--warm);
+}
+
+.security-unknown .security-shield,
+.security-unknown .security-house {
+  fill: none;
+  stroke: var(--muted);
+}
+
+.security-dot {
+  fill: var(--accent);
+}
+
+.security-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.security-look {
+  color: var(--warm);
+}
+
+.security-facts {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.security-fact {
+  position: relative;
+  margin: 2px 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+
+.security-fact::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.security-fact-expiring::before {
+  background: var(--mint);
+}
+
+.security-fact-pin::before {
+  background: var(--blue);
+}
+
+.security-fact.security-is-soon::before {
+  background: var(--yellow);
+}
+
+.security-fact.security-is-look::before {
+  background: var(--warm);
+}
+
+.security-devices {
+  gap: 0;
+}
+
+.security-devices > li {
+  min-height: 48px;
+}
+
+.security-devices > li + li,
+.security-expiring > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.security-expiring {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.security-expiring > li {
+  margin: 0;
+}
+
+.security-expiring .security-item {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.security-item > summary {
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.security-item > p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.security-item .fold-name {
+  font-weight: 500;
+}
+
+.security-days {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.security-days.security-is-soon {
+  color: var(--yellow);
+}
+
+.security-days.security-is-look {
+  color: var(--warm);
+}
+
+#lockdown-card.locked-down > .fold {
   border-color: #ff9f5a;
 }
 
-#lockdown-card > button {
-  width: 100%;
+#lockdown-card.locked-down > .fold > summary::after {
+  display: none;
+}
+
+#lockdown-state {
+  color: var(--yellow);
+}
+
+#speed-start,
+#lockdown-fold > button {
+  width: calc(100% - 28px);
+}
+
+#lockdown-card > .try-again {
   margin-top: 8px;
 }
 

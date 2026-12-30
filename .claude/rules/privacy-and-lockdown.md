@@ -3,6 +3,7 @@ paths:
   - "api/src/modules/lockdown/**"
   - "jarvis/src/lockdown.ts"
   - "hub/lockdown-card.js"
+  - "hub/security-look.js"
   - "hub/wall-lockdown.js"
   - "host/devices-scout.sh"
   - "host/morning-mic.sh"
@@ -31,3 +32,5 @@ paths:
 - The wall's lockdown in the new look is `#lk-locked` in `hub/wall.html` (`showLockedLook` in `hub/wall.js`): a cover with the clock and the two fixed words of `hub/wall-lockdown.js`, drawn after everything has been let go exactly as in the old look. Never put anything on it that was read before the lock.
 - A forget answers `forgot` only when it's all gone. A store made of files throws if one wouldn't list or delete, best after going through the rest, as the model library does; a failed save throws too, and past prints change nothing in memory until theirs is written (`history.ts`). A file already missing is fine. Never put a `.catch(() => false)` on a delete a forget counts on.
 - A store that sets a damaged file aside as `.bad` takes that copy too when it's forgotten (`removeAside`, or an `rm` with `force`): it's the same words.
+- The phone's Security page: `hub/security-look.js` draws the block at the top (`securityGlance`) from the replies the page's own cards read, never a request of its own, and never says "secure". Its facts come from `glanceSeen` in `app.js`; what's expiring turns to `guest` in `guestsChanged` and stays so for an answer that lands late. `#lockdown-card` is the last thing on the page, a closed fold; `placeLockdown` moves it first while locked, where `show` opens it and `shut` opens it again if it's closed. Closing either fold empties the PIN boxes and takes an open question back, or the card would stay `busy` out of sight.
+- What the hub knows about me is a fold a store (`storeRow`): its name and how many on the closed line, everything else inside. Which ones are open is kept by id (`opened`), since the list is drawn afresh on every read.

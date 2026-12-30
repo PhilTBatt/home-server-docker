@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterLogOut, loggedOutText, othersCount, recentDays, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
+import { afterLogOut, loggedOutText, othersCount, recentDays, seenFormat, seenWords, sessionsFrom, sessionWords, switchesOff } from "./devices-card.js";
 
 const timeOf = (/** @type {string} */ at) => at.slice(11, 16);
 const phone = { id: "0123456789ab", label: "Android phone \u00b7 Chrome", createdAt: "2026-11-20T09:00:00.000Z", lastSeenAt: "2026-11-29T10:30:00.000Z", current: true };
@@ -19,8 +19,9 @@ test("a reply that isn't a list of logins is refused rather than shown in part",
 });
 
 test("this device is named as such, and every other one says when it was last seen", () => {
-  assert.equal(sessionLine(phone, timeOf), "Android phone \u00b7 Chrome, this device");
-  assert.equal(sessionLine(laptop, timeOf), "Windows PC \u00b7 Edge, last seen 18:05");
+  assert.deepEqual(sessionWords(phone, timeOf), { name: "Android phone \u00b7 Chrome", sub: "This device" });
+  assert.deepEqual(sessionWords(laptop, timeOf), { name: "Windows PC \u00b7 Edge", sub: "Last seen 18:05" });
+  assert.equal(seenWords("2026-10-01T09:00:00.000Z", Date.parse("2026-11-30T09:00:00.000Z")), "1 Oct", "the day before the month, whatever the phone's language");
 });
 
 test("the other devices are counted without this one, and the count is said in words", () => {

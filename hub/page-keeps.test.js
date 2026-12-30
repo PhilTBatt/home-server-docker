@@ -133,7 +133,7 @@ test("an answer that's dropped because you're typing leaves the card's Try again
   assert.deepEqual([page.byId("lockdown-new-pin").value, again() !== null, again()?.disabled], ["12", true, false]);
   page.byId("lockdown-new-pin").value = "";
   await page.pass(31_000, 10_000);
-  assert.deepEqual([again(), /running normally/.test(page.text("lockdown-text"))], [null, true]);
+  assert.deepEqual([again(), /^If a key leaks/.test(page.text("lockdown-text"))], [null, true]);
 });
 
 test("why a lockdown didn't work stays for a couple of minutes, through the refreshes, then goes", async () => {

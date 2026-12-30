@@ -1,5 +1,5 @@
 // @ts-check
-import { seenFormat } from "./devices-card.js";
+import { seenWords } from "./devices-card.js";
 
 /**
  * @typedef {object} ImageRow
@@ -193,7 +193,7 @@ export async function showImageUpdates(section, on, given = {}) {
   }
   const ask = given.fetch ?? ((input, init) => fetch(input, init));
   const confirmIt = given.confirm ?? ((text) => window.confirm(text));
-  const timeOf = given.timeOf ?? ((at) => new Date(at).toLocaleString(undefined, seenFormat(at, Date.now())));
+  const timeOf = given.timeOf ?? ((at) => seenWords(at, Date.now()));
   const wait = given.wait ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
   const summary = section.querySelector(".updates-summary");
   const list = section.querySelector(".updates-list");

@@ -126,7 +126,7 @@ test("the services are listed problems first, then what needs a look, then the r
 });
 
 test("the rows' lines say what the hub said, and what needs doing stands out", () => {
-  assert.deepEqual(securityLine({ locked: false, logins: 3 }), { text: "Not locked down · 3 logins", look: false });
+  assert.deepEqual(securityLine({ locked: false, logins: 3 }), { text: "3 logins · Not locked down", look: false });
   assert.deepEqual(securityLine({ locked: true, logins: 1 }), { text: "Locked down · 1 login", look: true });
   assert.deepEqual(securityLine({ locked: null, logins: 2 }), { text: "2 logins", look: false });
   assert.equal(securityLine({ locked: null, logins: null }), null);
@@ -166,7 +166,7 @@ test("Server is the ring with every service under it, problems first, then a til
   assert.equal(services.length, 18);
   const server = doors(page, "more");
   assert.deepEqual(Object.keys(server), ["Health", "Security", "Updates"]);
-  assert.equal(server.Security, "Not locked down");
+  assert.equal(server.Security, "2 logins");
   assert.equal(server.Updates, "2 containers waiting");
   assert.deepEqual(Object.keys(doors(page, "settings")), ["What I use"]);
   await page.click("tab-button-room");
