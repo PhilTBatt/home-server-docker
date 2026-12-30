@@ -39,8 +39,8 @@ cat > "$work/bin/docker" << 'FAKE'
 echo "docker $*" >> "$CALLS"
 [ -z "${DOCKER_DOWN:-}" ] || exit 1
 case "$*" in
-  "compose --ansi never ps -a "*) printf 'api|running|healthy|0\nlook|running||0\nkuma|exited||137\n$(touch x)|running||0\nsonarr|<script>|odd|x\n' ;;
-  "compose --ansi never logs "*) if [ -f "$CASE/logs-${*: -1}" ]; then cat "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n'; fi ;;
+  "compose --ansi never ps -a "*) printf 'api|running|healthy|0|api\nlook|running||0|look\nkuma|exited||137|kuma\n$(touch x)|running||0|x\nsonarr|<script>|odd|x|sonarr\n' ;;
+  "logs --since 1h -- "*) [ ! -f "$CASE/refused-${*: -1}" ] || { cat "$CASE/refused-${*: -1}"; echo "Error response from daemon: configured logging driver does not support reading"; exit 1; } >&2; if [ -f "$CASE/logs-${*: -1}" ]; then cat "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n'; fi ;;
   "logs look") cat "$CASE/look-says" 2> /dev/null ;;
   "compose build look") [ -z "${BUILD_FAILS:-}" ] || { echo "no such image"; exit 1; }; [ -z "${OFF_MEANWHILE:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
   "compose up -d look look-tunnel" | "compose up -d --force-recreate look look-tunnel") touch "$CASE/up"; rm -f "$CASE/look-says"; [ -z "${OFF_AS_IT_STARTS:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
@@ -368,6 +368,11 @@ check_has "though all of them are counted" "api: running, healthy, exit 0, 61 er
 echo fine > "$case_dir/logs-api"
 run gather
 check "once there are none the file goes" "no" "$(there "$shown/errors-api.txt")"
+{ seq -f 'error %g' 1 41; } > "$case_dir/refused-api"
+: > "$calls"
+run gather
+check "Docker's own word that it can't read a container's log isn't counted or shown as that container's error" "api: running, healthy, exit 0, 41 errors, 41 lines|40|error 2|error 41" "$(grep -o 'api: .*' "$shown/health.txt")|$(grep -c . "$shown/errors-api.txt")|$(head -n 1 "$shown/errors-api.txt")|$(tail -n 1 "$shown/errors-api.txt")"
+check "each container's log is asked for by its name, without reading every compose file again for each one" "0|4" "$(grep -c 'compose .*logs' "$calls")|$(grep -c '^docker logs --since 1h -- [a-z]*$' "$calls")"
 listed=$(sed -n 's/^errors_of="\(.*\)"$/\1/p' "$here/look.sh")
 check "what's heard or said aloud, the names looked up on your network, and the page's own login are never in the lines it can show" "" "$(for one in ears whisper openwakeword piper kokoro jarvis adguard look look-tunnel mcp; do [[ "$listed" != *" $one "* ]] || echo "$one"; done)"
 check "and every one that is, is a service here" "" "$(for one in $listed; do grep -q "^  $one:$" "$here/../docker-compose.yaml" || echo "$one"; done)"
