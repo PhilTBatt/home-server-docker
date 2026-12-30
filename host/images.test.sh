@@ -190,6 +190,7 @@ check "README's table of the ready-made apps names a version for the digest each
 check "Seerr isn't back on 3.4.1, which lets anybody on the network fill the disk with no sign-in (GHSA-849x-56wc-5rrv)" "" "$(git -C "$repo" grep -l -e 'f4768d''e5f616')"
 check "Homepage isn't back on 2.1.2, which lets anybody on the network send requests to the other apps with the keys it holds (GHSA-669x-4pg4-w24r)" "" "$(git -C "$repo" grep -l -e 'da9dca''9ec258')"
 check "Uptime Kuma isn't back on 2.5.3, from before its autumn 2026 security fixes (GHSA-v2p3-6f5h-6hhf)" "" "$(git -C "$repo" grep -l -e '3e24e9''6c89ef')"
+check "Byparr isn't back on 3.0.4, which opens other people's pages without its autumn 2026 fixes" "" "$(git -C "$repo" grep -l -e '874f71''9518f6')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
