@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { createHimself, himselfHub, himselfLostSay, himselfMissedSay, himselfNotNow, himselfNotSetOffSay, himselfOverSay, himselfStartFailed, himselfTimes, himselfUnreachedSay, lookIn, movedIn, thoughtIn, type Himself, type HimselfDeps, type HimselfHub, type HimselfLine, type HimselfReply } from "./drive-himself.js";
 import { endPlain, type Manner } from "./drive-himself-manner.js";
 import type { EndWhy, Goal, LookForHim, Numbers, Thinker, Thought } from "./drive-himself-think.js";
@@ -10,6 +10,8 @@ import { driveNotHeardSay, driveOnSay, driveStartFailed } from "./drive-words.js
 import { spentIn } from "./spend.js";
 
 const limit = { timeout: 10_000 };
+const closers: AbortController[] = [];
+after(() => closers.forEach((one) => one.abort()));
 const signal = new AbortController().signal;
 const manner: Manner = { setOff: (goal) => `Off I go: ${goal}.`, forMove: (does) => `I'll go ${does}.`, forEnd: (why, tell) => (tell === "" ? endPlain[why] : tell) };
 const goId = "0a1b2c3d";
@@ -124,6 +126,7 @@ function drives(options: { hub?: ReturnType<typeof standInHub>; think?: Thinker;
   const room = { busy: false, shut: null as EndWhy | null, turnedOn: 0 };
   let sayingNow: ((line: string) => void) | null = null;
   const closing = new AbortController();
+  closers.push(closing);
   const himself: Himself = createHimself({
     hub: stand.hub,
     think: options.think ?? careful(),

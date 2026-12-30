@@ -127,7 +127,7 @@ export async function startStandInEleven(options: { pace?: StandInPace; slowMs?:
     if (fault === "json") return json(response, 200, { detail: "KEY_ECHO" });
     if (fault === "broken") return void response.writeHead(500, { "content-type": "text/html" }).end(`<html><body>Something went wrong for ${key}</body></html>`);
     if (fault === "redirect") return void response.writeHead(302, { location: "/elsewhere" }).end();
-    if (fault === "slow start") await new Promise((resolve) => setTimeout(resolve, options.slowMs ?? 2_000));
+    if (fault === "slow start") await new Promise((resolve) => setTimeout(resolve, options.slowMs ?? 2_000).unref());
     else if (options.pace !== undefined) await new Promise((resolve) => setTimeout(resolve, options.pace?.firstMs));
     if (response.destroyed) return;
     response.writeHead(200, { "content-type": fault === "mp3" ? "audio/mpeg" : fault === "phone sound" ? "audio/basic" : "audio/pcm", "request-id": randomUUID(), "character-cost": String(fields.text.length * times), "current-concurrent-requests": "1", "maximum-concurrent-requests": "6" });
