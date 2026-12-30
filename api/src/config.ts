@@ -618,10 +618,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
     else wall.roomTwin = true;
   }
   if (features.wall) wall.map = true;
-  if (readChoice("WALL_MAP_MARKS", ["off", "on"] as const, false) === "on") {
-    if (wall.map !== true) notAllowed.push("WALL_MAP_MARKS (on needs WALL_TOKEN set too)");
-    else wall.mapMarks = true;
-  }
+  if (features.wall) wall.mapMarks = true;
   if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;
   if (readChoice("WALL_CAST_TALK", ["off", "on"] as const, false) === "on") {
     if (!features.wall || !features.talk) notAllowed.push("WALL_CAST_TALK (on needs WALL_TOKEN set and TALK=on too)");
