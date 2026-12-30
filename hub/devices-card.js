@@ -1,4 +1,5 @@
 // @ts-check
+import { londonDay } from "./london.js";
 
 /**
  * @typedef {object} LoginSession
@@ -35,10 +36,10 @@ export function sessionsFrom(reply) {
 /**
  * @param {LoginSession} session
  * @param {(at: string) => string} timeOf
- * @returns {string}
+ * @returns {{ name: string, sub: string }}
  */
-export function sessionLine(session, timeOf) {
-  return session.current ? `${session.label}, this device` : `${session.label}, last seen ${timeOf(session.lastSeenAt)}`;
+export function sessionWords(session, timeOf) {
+  return { name: session.label, sub: session.current ? "This device" : `Last seen ${timeOf(session.lastSeenAt)}` };
 }
 
 /**
@@ -68,8 +69,17 @@ export const recentDays = 6;
 export function seenFormat(lastSeenAt, now) {
   const age = now - Date.parse(lastSeenAt);
   if (age <= recentDays * 24 * 60 * 60 * 1000) return { weekday: "short", hour: "2-digit", minute: "2-digit" };
-  const sameYear = new Date(lastSeenAt).getFullYear() === new Date(now).getFullYear();
+  const sameYear = londonDay(Date.parse(lastSeenAt)).slice(0, 4) === londonDay(now).slice(0, 4);
   return sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" };
+}
+
+/**
+ * @param {string} at
+ * @param {number} now
+ * @returns {string}
+ */
+export function seenWords(at, now) {
+  return new Date(at).toLocaleString("en-GB", { timeZone: "Europe/London", ...seenFormat(at, now) });
 }
 
 /**

@@ -2387,50 +2387,57 @@
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Security</h1>
         </header>
-        <section id="lockdown-card" class="card" aria-labelledby="lockdown-heading" hidden>
-          <h2 id="lockdown-heading">Lockdown</h2>
-          <p id="lockdown-text" aria-live="polite">Loading...</p>
-          <button id="lockdown-lock" type="button" hidden>Lock down now</button>
-          <div id="lockdown-ask" role="group" aria-labelledby="lockdown-ask-text" hidden>
-            <p id="lockdown-ask-text">Lock everything down?</p>
-            <div class="pair">
-              <button id="lockdown-lock-yes" type="button">Yes, lock down</button>
-              <button id="lockdown-lock-cancel" type="button">Cancel</button>
-            </div>
-          </div>
-          <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
-          <div id="lockdown-sure" hidden>
-            <label for="lockdown-pin">Undo PIN</label>
-            <input id="lockdown-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            <div class="pair">
-              <button id="lockdown-yes" type="button">Yes, undo it</button>
-              <button id="lockdown-keep" type="button">Keep it locked</button>
-            </div>
-          </div>
-          <form id="lockdown-pin-form" hidden>
-            <div id="lockdown-old" hidden>
-              <label for="lockdown-old-pin">Current undo PIN</label>
-              <input id="lockdown-old-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            </div>
-            <label for="lockdown-new-pin">New undo PIN (6 to 12 digits)</label>
-            <input id="lockdown-new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
-            <button id="lockdown-save-pin" type="submit">Set undo PIN</button>
-          </form>
-        </section>
+        <div id="security-glance" class="security-glance" hidden></div>
 
         <section id="devices" class="card" aria-labelledby="devices-heading" hidden>
           <h2 id="devices-heading">Devices logged in</h2>
-          <ul id="devices-list" class="devices"></ul>
+          <ul id="devices-list" class="devices security-devices"></ul>
           <button id="devices-others" type="button" hidden>Log out the other devices</button>
           <p id="devices-status" class="small" aria-live="polite"></p>
         </section>
 
         <div id="expiry" class="card" hidden>
           <h2>Expiring</h2>
-          <ul id="expiry-list"></ul>
+          <ul id="expiry-list" class="security-expiring"></ul>
         </div>
 
         <div class="rows" data-doors="security"></div>
+
+        <section id="lockdown-card" aria-labelledby="lockdown-heading" hidden>
+          <details id="lockdown-fold" class="fold">
+            <summary><span class="fold-words"><h2 id="lockdown-heading" class="fold-name">Lockdown</h2><span id="lockdown-state" class="fold-sub">Loading...</span></span></summary>
+            <p id="lockdown-text" aria-live="polite"></p>
+            <button id="lockdown-lock" type="button" hidden>Lock down now</button>
+            <div id="lockdown-ask" role="group" aria-labelledby="lockdown-ask-text" hidden>
+              <p id="lockdown-ask-text">Lock everything down?</p>
+              <div class="pair">
+                <button id="lockdown-lock-yes" type="button">Yes, lock down</button>
+                <button id="lockdown-lock-cancel" type="button">Cancel</button>
+              </div>
+            </div>
+            <button id="lockdown-undo" type="button" hidden>Undo lockdown</button>
+            <div id="lockdown-sure" hidden>
+              <label for="lockdown-pin">Undo PIN</label>
+              <input id="lockdown-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+              <div class="pair">
+                <button id="lockdown-yes" type="button">Yes, undo it</button>
+                <button id="lockdown-keep" type="button">Keep it locked</button>
+              </div>
+            </div>
+            <details id="lockdown-pin-fold" class="fold" hidden>
+              <summary><span class="fold-words"><span id="lockdown-pin-name" class="fold-name">Change undo PIN</span></span></summary>
+              <form id="lockdown-pin-form" hidden>
+                <div id="lockdown-old" hidden>
+                  <label for="lockdown-old-pin">Current undo PIN</label>
+                  <input id="lockdown-old-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+                </div>
+                <label for="lockdown-new-pin">New undo PIN (6 to 12 digits)</label>
+                <input id="lockdown-new-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+                <button id="lockdown-save-pin" type="submit">Set undo PIN</button>
+              </form>
+            </details>
+          </details>
+        </section>
       </div>
 
       <div id="page-privacy" class="tab" hidden>

@@ -448,3 +448,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-29: Make a part, under Your models on the hub app's Workshop page, does the same by typing, with a list of the parts to tap, a slider for each size and the file to download.
 - 2026-12-29 DRIVE_MODE: If the robot's camera phone slips onto its side, tap Turn picture on the drive screen until it's the right way up. It works from wherever you're driving.
 - 2026-12-30 DRIVE_MODE: With the robot's picture on the TV and the Nunchuk on your phone, the phone shows a small copy at the top. Tap it for full screen.
+- 2026-12-29: The hub app's Security page starts with a small picture of whether the hub's locked down, how many devices are logged in and what expires first. Lockdown is the last line on it: tap it for the button.

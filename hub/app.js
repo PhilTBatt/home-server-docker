@@ -24,6 +24,7 @@ import { countWords, latestWords, todayFirst, todayRows, todayWords } from "./to
 import { backupLook, backupUnread, drawBackupIcon } from "./backup-card.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
+import { drawExpiring, drawGlance, nothingSeen, sayExpiring } from "./security-look.js";
 import { createHome, inLeads, lifted } from "./app-home.js";
 import { createLeads } from "./app-leads.js";
 import { briefOf, createPlaces } from "./app-places.js";
@@ -87,7 +88,7 @@ import { shortcutIn, talkAsleep, talkReady } from "./shortcuts.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
-import { afterLogOut, loggedOutText, othersCount, seenFormat, sessionLine, sessionsFrom, switchesOff } from "./devices-card.js";
+import { afterLogOut, loggedOutText, othersCount, seenWords, sessionsFrom, sessionWords, switchesOff } from "./devices-card.js";
 import { createUndoLine } from "./undo-line.js";
 import { showImageUpdates, updatesLine } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
@@ -531,14 +532,20 @@ const alertsList = byId("alerts");
 const healthParts = { mark: byId("doctor-mark"), title: byId("doctor-summary"), line: byId("doctor-line"), faults: byId("doctor-checks"), alerts: alertsList };
 const explainer = explainCard({ card: byId("explain-card"), text: byId("explain-text"), when: byId("explain-when"), ask: /** @type {HTMLButtonElement} */ (byId("explain-ask")) });
 byId("explain-ask").addEventListener("click", () => void explainer.ask());
-const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")) }, {
+const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")), fold: /** @type {HTMLDetailsElement} */ (byId("lockdown-fold")), heading: byId("lockdown-heading"), state: byId("lockdown-state"), pinFold: /** @type {HTMLDetailsElement} */ (byId("lockdown-pin-fold")), pinName: byId("lockdown-pin-name") }, {
   seen: (locked) => {
     securitySeen.locked = locked;
     kept.lockSeen(locked);
     showSecurity();
   },
+  looked: (view) => {
+    if (typeof view === "object") placeLockdown(view.locked);
+    glanceSeen.lock = view;
+    drawGlance(securityGlance, glanceSeen);
+  },
   showing: () => levels.now().page === "security",
 });
+for (const fold of ["lockdown-fold", "lockdown-pin-fold"]) byId(fold).addEventListener("toggle", () => lockdown.shut());
 byId("lockdown-lock").addEventListener("click", () => void lockdown.askLock());
 byId("lockdown-lock-yes").addEventListener("click", () => void lockdown.lock());
 byId("lockdown-lock-cancel").addEventListener("click", () => lockdown.cancelLock());
@@ -549,6 +556,15 @@ byId("lockdown-pin-form").addEventListener("submit", (event) => {
   event.preventDefault();
   void lockdown.savePin();
 });
+const securityGlance = byId("security-glance");
+const glanceSeen = nothingSeen();
+
+/** @param {boolean} locked */
+function placeLockdown(locked) {
+  const card = byId("lockdown-card");
+  if (locked && card.nextElementSibling !== securityGlance) securityGlance.before(card);
+  if (!locked && card.nextElementSibling !== null) byId("page-security").append(card);
+}
 const switchesText = byId("switches");
 const switchesLink = byId("switches-link");
 const settingsLink = byId("settings-link");
@@ -1230,7 +1246,11 @@ function showBrain(features) {
  * @returns {HTMLLIElement}
  */
 function deviceItem(session) {
-  const item = listItem(sessionLine(session, (at) => new Date(at).toLocaleString(undefined, seenFormat(at, Date.now()))));
+  const item = document.createElement("li");
+  const { name, sub } = sessionWords(session, (at) => seenWords(at, Date.now()));
+  const words = wordsIn("span", "row-words", "");
+  words.append(wordsIn("span", "", name), wordsIn("span", "row-sub", sub));
+  item.append(words);
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Log out";
@@ -1258,6 +1278,8 @@ function devicesNotLoaded(text) {
   devicesList.replaceChildren();
   devicesOthers.hidden = true;
   securitySeen.logins = null;
+  glanceSeen.logins = "unread";
+  drawGlance(securityGlance, glanceSeen);
   showSecurity();
   sayLoad(devicesStatus, text);
 }
@@ -1751,6 +1773,8 @@ async function loadDevices() {
   }
   clearLoad(devicesStatus);
   securitySeen.logins = sessions.length;
+  glanceSeen.logins = sessions.length;
+  drawGlance(securityGlance, glanceSeen);
   showSecurity();
   devicesList.replaceChildren(...(sessions.length === 0 ? [listItem("No devices are logged in.")] : sessions.map(deviceItem)));
   devicesOthers.hidden = othersCount(sessions) === 0;
@@ -1845,27 +1869,21 @@ async function loadInbox() {
  */
 function showExpiry(features) {
   expirySection.hidden = !features.expiryAlerts;
-}
-
-/**
- * @param {ExpiryItem} item
- * @returns {string}
- */
-function expiryText(item) {
-  const date = new Date(`${item.date}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-  const days = Math.abs(item.daysLeft);
-  const when = item.overdue ? `overdue by ${days} day${days === 1 ? "" : "s"}` : item.daysLeft === 0 ? "expires today" : `${days} day${days === 1 ? "" : "s"} left`;
-  return `${item.name}: ${when} (${date})${item.note === null ? "" : `. ${item.note}`}`;
+  if (!features.expiryAlerts) glanceSeen.expiring = "off";
+  if (features.loginSessions !== true) glanceSeen.logins = "off";
 }
 
 async function loadExpiry() {
   const got = await fetchReply("/api/expiry", "Couldn't load the list");
+  const list = "text" in got ? null : /** @type {ExpiryList} */ (got.reply);
+  glanceSeen.expiring = list === null ? "unread" : list.guest === true || modeSeen === "guest" ? "guest" : list.items;
+  drawGlance(securityGlance, glanceSeen);
   if ("text" in got) {
-    expiryList.replaceChildren(listItem(got.text));
+    sayExpiring(expiryList, got.text);
     return false;
   }
-  const list = /** @type {ExpiryList} */ (got.reply);
-  expiryList.replaceChildren(...(list.items.length === 0 ? [listItem(list.guest === true ? hiddenWords.guest : "Nothing on the list.")] : list.items.map((item) => listItem(expiryText(item)))));
+  if (list === null || list.items.length === 0) sayExpiring(expiryList, list?.guest === true ? hiddenWords.guest : "Nothing on the list.");
+  else drawExpiring(expiryList, list.items);
 }
 
 /**
@@ -2081,6 +2099,8 @@ function guestsChanged() {
     projectsTab.close();
     if (!wandTaken.hidden) wandTakenClose.click();
     if (knownFeatures?.emailReader === true) emailPage.hide("guest");
+    if (Array.isArray(glanceSeen.expiring)) glanceSeen.expiring = "guest";
+    drawGlance(securityGlance, glanceSeen);
     for (const card of guestCardsOn(knownFeatures ?? {})) if (cardLoads[card].busy?.() !== true) hush(card);
   }
   readAllAgain();

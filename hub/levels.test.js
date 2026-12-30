@@ -271,7 +271,7 @@ test("mode and lockdown keep up too, and a refresh never wipes a refusal's reaso
   assert.equal(page.shown("lockdown-undo"), true);
   page.replies["/api/lockdown"] = open;
   await page.pass(31_000);
-  assert.match(page.text("lockdown-text"), /^The hub is running normally/, "once the hub's state changes the old reason goes");
+  assert.match(page.text("lockdown-text"), /^If a key leaks/, "once the hub's state changes the old reason goes");
 });
 
 test("a refresh leaves a device's half-typed name alone", async () => {
