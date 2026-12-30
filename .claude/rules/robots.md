@@ -10,6 +10,7 @@ paths:
   - "hub/robots-frame.js"
   - "hub/robots*.css"
   - "hub/robots-*.test.js"
+  - "hub/robots-engine.mjs"
   - "hub/wall-look-robots*"
   - "hub/wall-look-fixtures/robots.js"
   - "api/src/modules/robots/**"
@@ -23,6 +24,7 @@ paths:
 
 - Eleven files are the same bytes in three places: `model`, `parts`, `brain`, `goals`, `evolve`, `rng`, `shape`, `challenges`, `strength`, `gait` and `rooms` in `hub/src/robots/`, `api/src/modules/robots/` and `robots/src/robots/`, and `world.ts` and `rolling.ts` from `hub/src/physics/` in `robots/src/physics/`. Change the hub's and `cp` it over; `hub/robots-copies.test.js` fails otherwise. `controls.ts` (which stick moves which motor) is in two: the hub's and the API's. The evolver's image builds only from its own folder, which is why they're copies and not imports.
 - `hub/src/physics/world.ts` (and its copy) is the only file that imports Rapier. Never import it anywhere else, and never import `world.ts` into a file the API loads: the API holds no physics.
+- The build's last step (`hub/robots-engine.mjs`) takes Rapier's WebAssembly out of the studio's script into `dist/robots-engine.wasm`, which the page and its worker fetch. Without the step it stays inside the script and works as before. `robots-wall.js` keeps it inside, since the frame may fetch nothing.
 - No outside address goes in the copied files: the API's test for outside addresses reads them. Datasheet links live in `hub/src/robots/sources.ts`, which only the page loads.
 - A motor's numbers come from a datasheet that was opened, with its link in `sources.ts` and its words in `parts.ts`. A number that's a guess says so in its `says`. Never round one up.
 - `tuning`, `servoShare` and `spinShare` in `world.ts` are measured, not chosen (record 0331). Rapier's own motor limit doesn't hold with more than one solver pass. Change any of them and `hub/robots-physics.test.js` must pass again: a servo holds 0.9 of its real limit and gives way at 1.1, and a still robot stays put.
