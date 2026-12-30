@@ -1,5 +1,6 @@
 import { GPIOPinState, Simulator, USBCDC } from "rp2040js";
 import type { RP2040, RPI2C } from "rp2040js";
+import { keep } from "./pico-keep.js";
 import { createKit } from "./pico-kit.js";
 import type { KitPin } from "./pico-kit.js";
 import type { KitSetting, RoughWires } from "./kit-types.js";
@@ -16,6 +17,7 @@ export type PicoOptions = {
   now?: () => number;
   reportEvery?: number;
   byteNanos?: number;
+  keepLoaded?: number;
 };
 
 export type Pico = {
@@ -421,6 +423,7 @@ export function installer(files: Readonly<Record<string, string>> | null): strin
   return `${lines.join("\n")}\n`;
 }
 
+type Call = { talking: boolean; device: Device | null };
 type Phase = "boot" | "interrupt" | "enter" | "reset" | "hello" | "paste" | "ack" | "out" | "err" | "tail" | "prompt";
 
 export function createPico(options: PicoOptions): Pico {
@@ -483,6 +486,7 @@ export function createPico(options: PicoOptions): Pico {
   let buses: Bus[] = [];
   let hubReply = 0;
   let files: Uint8Array | null = null;
+  let filesText = "";
   let installed = false;
   let installing = false;
   let calm: (() => void) | null = null;
@@ -548,8 +552,49 @@ export function createPico(options: PicoOptions): Pico {
     });
   }
 
+  function remember(): () => void {
+    const chip = keep([sim, cdc, mailbox, calls, leads, inputs, level, edges, since, high, lastRise, cycleHigh, wholeHigh, wholePeriod, lastDuty, lastPeriod, lastGap, outbox, inbox, hello, trace].filter((one) => one !== null));
+    const was = { sim, mcu, quick, cdc, mailbox, calls, calm, windowStart, installed, installing, phase, tail, outbox, inbox, hello, trace, pasteAt, pasteWindow, pasteStep, wantReset, sawReboot, stopAsked, deadline, sendAt, decoder, text, dropped, secondStart, secondCount, paceCredit, paceLast, lastReport };
+    return () => {
+      for (const part of mcu?.pio ?? []) part.stop();
+      chip();
+      ({ sim, mcu, quick, cdc, mailbox, calls, calm, windowStart, installed, installing, phase, tail, outbox, inbox, hello, trace, pasteAt, pasteWindow, pasteStep, wantReset, sawReboot, stopAsked, deadline, sendAt, decoder, text, dropped, secondStart, secondCount, paceCredit, paceLast, lastReport } = was);
+      halted = false;
+      faulted = null;
+      rebooted = false;
+      restartWith = undefined;
+      anchorReal = null;
+      sent.fill("");
+      freshParts();
+      rebus();
+      for (let gpio = 0; gpio < gpioCount; gpio += 1) refresh(gpio);
+      applyAdc();
+      mcu?.writeUint32(hubScratch, hubReply);
+    };
+  }
+
+  function freshParts(): void {
+    for (const strip of strips.values()) {
+      strip.bits = [];
+      strip.riseAt = -1;
+      strip.fallAt = 0;
+    }
+    stripFrames = new Map();
+    kit.reset();
+    kitSent = "";
+    for (const one of imus) one.device.reset();
+    climate.reset();
+    light.reset();
+    gadgets.reset();
+  }
+
   function pump(): void {
     if (cdc === null) return;
+    if (justLoaded) {
+      justLoaded = false;
+      if (loaded.size >= (options.keepLoaded ?? 0)) loaded.delete(loaded.keys().next().value ?? "");
+      loaded.set(filesText, remember());
+    }
     const at = nanos();
     carry(at);
     if (at >= sendAt) {
@@ -604,6 +649,10 @@ export function createPico(options: PicoOptions): Pico {
   }
 
   let restartWith: Uint8Array | null | undefined = undefined;
+  let mailbox: number[] = [];
+  let calls: Call[] = [];
+  let justLoaded = false;
+  const loaded = new Map<string, () => void>();
 
   function pacedRoom(at: number): number {
     paceCredit = Math.min(stdinPace.most, paceCredit + (Math.max(0, at - paceLast) / 1e6) * stdinPace.perMs);
@@ -652,6 +701,7 @@ export function createPico(options: PicoOptions): Pico {
       installed = error === null;
       if (error === null && pending !== null) {
         arrived();
+        justLoaded = (options.keepLoaded ?? 0) > 0;
         return;
       }
       const lost = pending !== null;
@@ -897,38 +947,38 @@ export function createPico(options: PicoOptions): Pico {
   }
 
   function attach(bus: number, port: RPI2C): void {
-    let talking = false;
-    let device: Device | null = null;
+    const call: Call = { talking: false, device: null };
+    calls.push(call);
     const carried = (done: () => void): void => {
       if (options.byteNanos === undefined || sim === null) done();
       else sim.clock.createAlarm(done).schedule(options.byteNanos);
     };
     port.onStart = () => port.completeStart();
     port.onConnect = (address, mode) => {
-      if (talking) device?.end?.();
-      device = null;
+      if (call.talking) call.device?.end?.();
+      call.device = null;
       for (const one of buses) {
-        if (device === null && onBus(bus, one)) device = one.seats.find((seated) => seated.address === address)?.device ?? null;
+        if (call.device === null && onBus(bus, one)) call.device = one.seats.find((seated) => seated.address === address)?.device ?? null;
       }
-      talking = device !== null && device.begin(mode === readMode);
-      port.completeConnect(talking);
-      if (!talking && (port.intRaw & transmitEmpty) === 0) {
+      call.talking = call.device !== null && call.device.begin(mode === readMode);
+      port.completeConnect(call.talking);
+      if (!call.talking && (port.intRaw & transmitEmpty) === 0) {
         port.intRaw |= transmitEmpty;
         port.checkInterrupts();
       }
     };
     port.onWriteByte = (value) => {
-      const heard = talking;
-      if (heard) device?.write(value);
+      const heard = call.talking;
+      if (heard) call.device?.write(value);
       carried(() => port.completeWrite(heard));
     };
     port.onReadByte = () => {
-      const value = talking ? (device?.read() ?? 0xff) : 0xff;
+      const value = call.talking ? (call.device?.read() ?? 0xff) : 0xff;
       carried(() => port.completeRead(value));
     };
     port.onStop = () => {
-      if (talking) device?.end?.();
-      talking = false;
+      if (call.talking) call.device?.end?.();
+      call.talking = false;
       port.completeStop();
     };
   }
@@ -958,10 +1008,13 @@ export function createPico(options: PicoOptions): Pico {
     const sio = chip.sio;
     const read = sio.readUint32.bind(sio);
     const write = sio.writeUint32.bind(sio);
-    const mailbox: number[] = [];
+    const letters: number[] = [];
+    mailbox = letters;
+    calls = [];
+    justLoaded = false;
     sio.readUint32 = (offset: number): number => {
-      if (offset === fifoStatus) return mailbox.length > 0 ? 3 : 2;
-      if (offset === fifoRead) return mailbox.shift() ?? 0;
+      if (offset === fifoStatus) return letters.length > 0 ? 3 : 2;
+      if (offset === fifoRead) return letters.shift() ?? 0;
       return read(offset);
     };
     const power = chip.peripherals[powerBase];
@@ -970,7 +1023,7 @@ export function createPico(options: PicoOptions): Pico {
       power.writeUint32 = (offset: number, value: number): void => {
         const was = power.readUint32(forceOff);
         powerWrite(offset, value);
-        if (offset === forceOff && (was & secondCoreBit) !== 0 && (value & secondCoreBit) === 0) mailbox.push(0);
+        if (offset === forceOff && (was & secondCoreBit) !== 0 && (value & secondCoreBit) === 0) letters.push(0);
       };
     }
     sio.writeUint32 = (offset: number, value: number): void => {
@@ -1024,18 +1077,7 @@ export function createPico(options: PicoOptions): Pico {
     lastGap.fill(0);
     sent.fill("");
     windowStart = 0;
-    for (const strip of strips.values()) {
-      strip.bits = [];
-      strip.riseAt = -1;
-      strip.fallAt = 0;
-    }
-    stripFrames = new Map();
-    kit.reset();
-    kitSent = "";
-    for (const one of imus) one.device.reset();
-    climate.reset();
-    light.reset();
-    gadgets.reset();
+    freshParts();
     for (const bus of buses) {
       bus.low = false;
       bus.wire.release();
@@ -1213,6 +1255,14 @@ export function createPico(options: PicoOptions): Pico {
       if (mcu === null) boot();
       pending = bytes;
       if (current === "off" || current === "booting") return;
+      const again = files === null ? undefined : loaded.get(filesText);
+      if (again !== undefined) {
+        again();
+        pending = bytes;
+        feed = bytes;
+        setState("loading");
+        return;
+      }
       interrupt();
     },
     stop() {
@@ -1300,6 +1350,7 @@ export function createPico(options: PicoOptions): Pico {
     },
     setFiles(next) {
       const text = installer(next);
+      filesText = text ?? "";
       files = text === null ? null : encoder.encode(text);
     },
     setHubReply(reply) {
