@@ -198,6 +198,7 @@ test("the evening card and line come from the set time the day before a collecti
   await inFolder(async (dir) => {
     const bins = createBins({ settings: sampleSettings, dir, fetcher: councilFetch({ premises: samplePremises, jobs: sampleJobs }).fetcher });
     assert.equal(await bins.card("normal", mondayEvening), null, "nothing before the first download");
+    assert.deepEqual(await bins.evening("normal", mondayEvening), { due: null, said: null, waiting: "no bin days" }, "nothing says there's no collection tomorrow before it's known");
     await bins.refresh(monday);
     assert.equal(await bins.card("normal", new Date("2026-12-07T17:59:00Z")), null);
     assert.deepEqual(await bins.card("normal", mondayEvening), { key: "2026-12-08", title: "Bins out tonight", bins: ["Black bin", "Green bin"], line: "The black and green bins go out tonight for tomorrow's collection.", note: null });

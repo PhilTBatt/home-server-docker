@@ -266,6 +266,8 @@ test("anything in the draft he didn't say is pointed out: links, addresses, long
     "It has a number you didn't say: 0113 496 0000",
     "It has a number you didn't say: 12345",
   ]);
+  assert.deepEqual(notesOn("See HTTPS://EVIL.EXAMPLE/Pay, WWW.Evil.Example/x or Evil.Example.", "yes"), ["It has a link you didn't give: HTTPS://EVIL.EXAMPLE/Pay", "It has a link you didn't give: WWW.Evil.Example/x", "It has a link you didn't give: Evil.Example"]);
+  assert.deepEqual(notesOn("See SHOP.Example/X. Thanks. See you at 9.30.", want), []);
   assert.deepEqual(notesOn("My number is 07700 900124", want), ["It has a number you didn't say: 07700 900124"]);
   assert.deepEqual(notesOn("It's \u00a3400", want), ["It has an amount you didn't say: \u00a3400"]);
 });

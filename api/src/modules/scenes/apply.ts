@@ -24,6 +24,7 @@ export const spotifyOffSays = "Spotify isn't switched on in settings";
 export const spotifySignedOutSays = "Spotify isn't connected";
 export const noDeviceSays = "Spotify has no device to play on";
 export const musicFailedSays = "Spotify didn't take it";
+export const volumeFailedSays = ", but its volume couldn't be set";
 
 async function lights(scene: Scene, room: Room | undefined): Promise<{ done: boolean; says: string }> {
   if (room === undefined) return { done: false, says: lightsOffSays };
@@ -55,6 +56,10 @@ async function tv(scene: Scene, deps: SceneDeps): Promise<{ done: boolean; says:
   }
 }
 
+function alreadyPaused(error: unknown): void {
+  if (!(error instanceof SpotifyProblem && error.status === 403)) throw error;
+}
+
 async function music(scene: Scene, deps: SceneDeps): Promise<{ done: boolean; says: string }> {
   const asked = scene.music;
   if (asked === null) return { done: false, says: "" };
@@ -68,13 +73,12 @@ async function music(scene: Scene, deps: SceneDeps): Promise<{ done: boolean; sa
       if (found === undefined || found.id === null) return { done: false, says: "Spotify can't see the device it names" };
       device = found.id;
     }
-    if (asked.play === null) await deps.spotify.client.pause(device);
+    if (asked.play === null) await deps.spotify.client.pause(device).catch(alreadyPaused);
     else await deps.spotify.client.play(asked.play, device);
-    if (asked.volume !== null) await deps.spotify.client.volume(asked.volume, device).catch(() => undefined);
-    return { done: true, says: asked.play === null ? "music paused" : "music playing" };
+    const loud = asked.volume === null || (await deps.spotify.client.volume(asked.volume, device).then(() => true, () => false));
+    return { done: true, says: `${asked.play === null ? "music paused" : "music playing"}${loud ? "" : volumeFailedSays}` };
   } catch (error) {
     if (error instanceof SpotifyProblem && error.status === 409) return { done: false, says: noDeviceSays };
-    if (asked.play === null && error instanceof SpotifyProblem && error.status === 403) return { done: true, says: "music paused" };
     return { done: false, says: musicFailedSays };
   }
 }

@@ -12,7 +12,7 @@ export type BinsFile = { version: 1; built: string; address: string; collections
 export type BinDay = { date: string; weekday: string; inDays: number; bins: string[] };
 export type BinsView = { at: string; updated: string; stale: boolean; next: BinDay[]; tomorrow: string[] | null; note: string | null; credit: string; tried: string | null; failed: string | null } | { at: string; guest: true; next: []; tomorrow: null; note: null; credit: string };
 export type BinsCard = { key: string; title: string; bins: string[]; line: string; note: string | null };
-export type EveningView = { due: { key: string; line: string } | null; said: string | null; waiting: "none tomorrow" | "before" | "said" | "quiet" | "unreadable" | null };
+export type EveningView = { due: { key: string; line: string } | null; said: string | null; waiting: "no bin days" | "none tomorrow" | "before" | "said" | "quiet" | "unreadable" | null };
 export type BinsLog = { info?: (facts: Record<string, number | string>, line: string) => void; warn?: (facts: Record<string, number | string>, line: string) => void };
 export type Bins = { refresh(now?: Date): Promise<boolean>; view(guest: boolean, now?: Date): Promise<BinsView>; card(mode: string | null, now?: Date): Promise<BinsCard | null>; evening(mode: string | null, now?: Date): Promise<EveningView>; said(key: string, mode: string | null, now?: Date): Promise<boolean> };
 
@@ -341,7 +341,8 @@ export function createBins(options: { settings: BinsSettings; dir?: string; fetc
     const shown = said ?? null;
     if (saidUnreadable) return { due: null, said: shown, waiting: "unreadable" };
     const kept = await load();
-    const tomorrow = kept === null ? null : tomorrowOf(kept, now);
+    if (kept === null) return { due: null, said: shown, waiting: "no bin days" };
+    const tomorrow = tomorrowOf(kept, now);
     if (tomorrow === null) return { due: null, said: shown, waiting: "none tomorrow" };
     if (!evening(now)) return { due: null, said: shown, waiting: "before" };
     if (shown === tomorrow.key) return { due: null, said: shown, waiting: "said" };

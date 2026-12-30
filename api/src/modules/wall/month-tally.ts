@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import type { Bins } from "../bins/collections.js";
@@ -120,6 +120,7 @@ export function createMonthTally(options: { file?: string; now?: () => Date; log
         const fresh = { since: londonNow(at).day, days: new Map() };
         await write(fresh);
         month = fresh;
+        await rm(`${file}.bad`, { force: true });
       }),
   };
 }

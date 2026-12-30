@@ -103,7 +103,7 @@ export function stillFresh(lines: readonly CantDoLine[], at: Date): CantDoLine[]
 
 export function buildWordsOf(asked: string): string | null {
   const plain = tidyText(asked, cantDoTextMost * 2);
-  if ([...plain].length <= patchesCaps.askedWords) return askedWords(plain);
+  if (plain.length <= patchesCaps.askedWords) return askedWords(plain);
   const cut = cutWhole(plain, patchesCaps.askedWords - 1);
   const atSpace = cut.replace(/\s+\S*$/, "");
   return askedWords(`${atSpace.length >= patchesCaps.askedWords / 2 ? atSpace : cut.trimEnd()}…`);

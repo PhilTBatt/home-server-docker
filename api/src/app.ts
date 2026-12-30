@@ -893,7 +893,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     } }),
     ...(features.catchUp && options.config.catchUp.repos.length > 0 ? { commits: async (days: number, now: Date) => {
       const counts = new Map<string, number>();
-      for (const repo of await catchingUp.commits(days, now)) if ("days" in repo) for (const day of repo.days) counts.set(day.day, (counts.get(day.day) ?? 0) + day.commits.length);
+      const reports = await catchingUp.commits(days, now);
+      if (!reports.some((repo) => "days" in repo)) throw new Error("no repo's commits could be read");
+      for (const repo of reports) if ("days" in repo) for (const day of repo.days) counts.set(day.day, (counts.get(day.day) ?? 0) + day.commits.length);
       return counts;
     } } : {}),
   };

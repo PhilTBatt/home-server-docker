@@ -34,7 +34,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 export function countdownName(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const name = cleanText(value, nameMost + 1);
+  const name = cleanText(value, Infinity);
   const length = [...name].length;
   return length < 1 || length > nameMost ? null : name;
 }

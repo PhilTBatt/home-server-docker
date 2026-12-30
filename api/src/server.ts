@@ -15,7 +15,7 @@ import { batchWith, createCodesStore, createNotifier, holdWith, sendPastBatch } 
 import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
-import { createDailySummary } from "./modules/notify/daily.js";
+import { createDailySummary, createDayStore } from "./modules/notify/daily.js";
 import { builtInLine } from "./built-in.js";
 import { readConfig } from "./config.js";
 import { loggerOf } from "./request-logs.js";
@@ -505,7 +505,7 @@ const countDeals = () => {
   const searches = dealWatcher?.searches() ?? [];
   return { on: searches.filter((search) => search.on).length, off: searches.filter((search) => !search.on).length };
 };
-const sendDailySummary = createDailySummary(config.ntfyTopic, readStatus, allProblems, 8, config.features, countWaiting, readBackupState, dealWatcher === undefined ? undefined : countDeals, expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now).then(expiringLine), config.backupExpected?.staleDays);
+const sendDailySummary = createDailySummary(config.ntfyTopic, readStatus, allProblems, 8, config.features, countWaiting, readBackupState, dealWatcher === undefined ? undefined : countDeals, expiryChecker === undefined ? undefined : (now) => expiryChecker.list(now).then(expiringLine), config.backupExpected?.staleDays, { store: createDayStore(join(dataDir, "daily-summary.json")), warn: (message) => app.log.warn(message) });
 
 function runCheck() {
   if (config.features.alerts) {

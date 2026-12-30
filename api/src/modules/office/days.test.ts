@@ -72,6 +72,20 @@ test("today can be changed too, which the train alerts follow straight away", as
   assert.equal(office.officeToday(tuesday), false);
 });
 
+test("today and tomorrow set at the same moment are both kept, and a save that fails doesn't stop the next", async () => {
+  const { store, saves } = memoryStore();
+  let fail = false;
+  const office = createOfficeDays({ settings: { days: ["tue"] }, store: { load: store.load, save: async (oneOffs) => (fail ? Promise.reject(new Error("Couldn't save the one-off day")) : store.save(oneOffs)) } });
+  await office.load(tuesday);
+  await Promise.all([office.set("today", false, tuesday), office.set("tomorrow", true, tuesday)]);
+  const both = [{ day: "2026-12-01", office: false }, { day: "2026-12-02", office: true }];
+  assert.deepEqual([office.view(tuesday).oneOffs, saves.at(-1)], [both, both]);
+  fail = true;
+  await assert.rejects(office.set("tomorrow", false, tuesday), /Couldn't save/);
+  fail = false;
+  assert.deepEqual((await office.set("today", true, tuesday)).view.oneOffs, [both[1]]);
+});
+
 test("loading keeps only one-offs from today on, and an unreadable file starts with none", async () => {
   const warned: string[] = [];
   const kept = createOfficeDays({ settings: { days: ["tue"] }, store: memoryStore([{ day: "2026-11-30", office: true }, { day: "2026-12-02", office: true }]).store });

@@ -159,6 +159,17 @@ test("towards bedtime the bulbs that are on dim to their lowest, and go off when
   assert.deepEqual(sent(), done);
 });
 
+test("a lamp that's already lower than the fade goes is never turned up by it, and goes off with the rest", async () => {
+  const lamp = fake("wooden", "lamp", { on: true, brightness: 4, warmth: null, colour: null });
+  const { wake, world } = rig({ lights: [lamp] });
+  world.mode = "normal";
+  for (const time of ["22:00:00", "22:10:00", "22:29:30"]) await wake.tick(at(`2026-12-21T${time}Z`));
+  assert.deepEqual([...new Set(lamp.sets.map((change) => change.brightness))], [4]);
+  world.mode = "bedtime";
+  await wake.tick(at("2026-12-21T22:30:10Z"));
+  assert.deepEqual(lamp.sets.at(-1), { on: false });
+});
+
 test("the bulbs go off at bedtime even when the mode changes a little after the minute it's set for", async () => {
   const { wake, world, lights } = rig({ lights: [fake("big", "ceiling", { on: true, brightness: 80, warmth: 30, colour: null })] });
   world.mode = "normal";
@@ -226,5 +237,5 @@ test("what's next: today before the fade, tomorrow after it, the next morning da
 test("the fade lengths are whole minutes with a most, and the levels stay in range", () => {
   assert.deepEqual([readFadeMinutes("", 20, 60), readFadeMinutes("0", 20, 60), readFadeMinutes("60", 20, 60), readFadeMinutes("61", 20, 60), readFadeMinutes("ten", 20, 60), readFadeMinutes("-5", 20, 60), readFadeMinutes("2.5", 20, 60)], [20, 0, 60, null, null, null, null]);
   assert.deepEqual([wakeLevel(0), wakeLevel(0.5), wakeLevel(1), wakeLevel(3)], [1, 50, 100, 100]);
-  assert.deepEqual([windLevel(80, 0), windLevel(80, 0.5), windLevel(80, 1), windLevel(5, 0.5), windLevel(80, 7)], [80, 45, 10, 10, 10]);
+  assert.deepEqual([windLevel(80, 0), windLevel(80, 0.5), windLevel(80, 1), windLevel(5, 0.5), windLevel(80, 7)], [80, 45, 10, 5, 10]);
 });

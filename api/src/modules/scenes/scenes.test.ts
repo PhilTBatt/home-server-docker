@@ -156,3 +156,19 @@ test("each part that isn't there is skipped and said plainly, and the rest still
   assert.deepEqual([pause.said, paused.calls], ["Film night: the projector off; music paused.", ["pause undefined"]]);
   assert.equal((await applyScene({ ...scene, lights: [] }, { tvsOn: true, spotifyOn: true }, ["tv", "music"])).said, "Film night: nothing in it could be set here.");
 });
+
+test("a scene whose volume Spotify won't set says so, playing or pausing, and music that was already paused still gets its volume", async () => {
+  const scene = shown({ name: "film night", lights: [], tv: null, music: { play: playlist, device: null, volume: 30 } });
+  const quieter = shown({ ...scene, music: { play: null, device: null, volume: 10 } });
+  const no = async () => Promise.reject(new SpotifyProblem(403, "that device's volume can't be set"));
+  const phone = fakeSpotify();
+  const deps: SceneDeps = { tvsOn: true, spotify: { ...phone, client: { ...phone.client, volume: no } }, spotifyOn: true };
+  const played = await applyScene(scene, deps);
+  assert.deepEqual([played.said, played.parts.music?.done], ["Film night: music playing, but its volume couldn't be set.", true]);
+  assert.equal((await applyScene(quieter, deps)).said, "Film night: music paused, but its volume couldn't be set.");
+  const already = fakeSpotify();
+  const paused = await applyScene(quieter, { ...deps, spotify: { ...already, client: { ...already.client, pause: no } } });
+  assert.deepEqual([paused.said, already.calls], ["Film night: music paused.", ["volume 10 undefined"]]);
+  const unread = await applyScene(shown({ ...quieter, music: { play: null, device: "Desk speaker", volume: null } }), { ...deps, spotify: { ...already, client: { ...already.client, devices: no } } });
+  assert.deepEqual([unread.said, unread.parts.music?.done], ["Film night: Spotify didn't take it.", false], "nothing was paused");
+});

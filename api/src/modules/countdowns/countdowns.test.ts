@@ -57,6 +57,7 @@ test("a date given whole can be today but never gone, never a date that doesn't 
 
 test("a name is Phil's text: spaces folded, hidden characters taken out, 1 to 40 characters", () => {
   assert.equal(countdownName("  Japan   trip "), "Japan trip");
+  assert.equal(countdownName(`${"n".repeat(nameMost)} and more`), null, "a space just past the end doesn't let it in cut short");
   const hidden = `Mum${String.fromCharCode(0x200b)}'s birthday${String.fromCharCode(0x202e)}`;
   assert.equal(countdownName(hidden), "Mum's birthday");
   assert.equal(countdownName(`Line one${String.fromCharCode(10)}line two`), "Line one line two");

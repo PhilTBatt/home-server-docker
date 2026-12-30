@@ -159,7 +159,7 @@ function readDue(value: unknown): Due | null {
   if ((value.ask === undefined && value.askedAt !== undefined) || (value.home !== undefined && (value.home !== true || value.ask !== true))) return null;
   const because = value.because === undefined ? undefined : readBecause(value.because);
   if (because === null || (because !== undefined && value.ask !== true)) return null;
-  return { seq: value.seq, id: value.id, text, at: value.at, late: value.late, urgent: value.urgent, addedAt: value.addedAt, ...(value.ask === true ? { ask: true as const, askedAt: value.askedAt as string } : {}), ...(value.home === true ? { home: true as const } : {}), ...(because !== undefined ? { because } : {}) };
+  return { seq: value.seq, id: value.id, text, at: value.at, late: value.late, urgent: value.urgent, ...(value.repeats === true ? { repeats: true as const } : {}), addedAt: value.addedAt, ...(value.ask === true ? { ask: true as const, askedAt: value.askedAt as string } : {}), ...(value.home === true ? { home: true as const } : {}), ...(because !== undefined ? { because } : {}) };
 }
 
 export function readKept(text: string): Kept | null {
@@ -523,9 +523,10 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       if (reminder.kind === "ask") return { refused: "Something to do later can't be snoozed: cancel it and set a new one" };
       if (waits(reminder.kind) && reminder.firedAt === null) return { refused: reminder.kind === "office" ? "It hasn't gone off yet: it waits for your next office day" : "It hasn't gone off yet: it waits for you to get home" };
       const until = new Date(now.getTime() + minutes * 60_000);
-      const before = reminder.snoozedTo;
+      const { at, snoozedTo } = reminder;
       reminder.snoozedTo = until.toISOString();
-      await savedOr(() => void (reminder.snoozedTo = before));
+      if (reminder.repeat === null && at !== null && Date.parse(at) <= until.getTime()) reminder.at = null;
+      await savedOr(() => void Object.assign(reminder, { at, snoozedTo }));
       const unsentDropped = dropUnsent(id);
       const message = reminder.firedAt === null ? null : snoozedNotification(reminder, until);
       if (message !== null) shows.set(id, message);
