@@ -2,6 +2,7 @@
 import { clearLoad, sayLoad } from "./load-line.js";
 import { londonClock, londonDay } from "./london.js";
 import { tileRead } from "./tile-reads.js";
+import { createSeeAll } from "./see-all.js";
 
 export const inboxTextMost = 4000;
 export const inboxTitleMost = 60;
@@ -84,7 +85,7 @@ export function inboxLine(item) {
  * @returns {string}
  */
 export function emptyWords(list) {
-  return list.guest === true ? "Hidden while the hub's in guest mode." : `Nothing waiting. Say "send that to my phone" after Jarvis answers, and it lands here for ${list.keptDays} days.`;
+  return list.guest === true ? "Hidden while the hub's in guest mode." : `Nothing waiting. Say "send that to my phone" (kept ${list.keptDays} days).`;
 }
 
 /**
@@ -122,11 +123,18 @@ function errorText(reply, status) {
   return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
 }
 
+export const inboxFirst = 5;
+/** @type {InboxList | null} */
+let latest = null;
+/** @type {ReturnType<typeof createSeeAll> | null} */
+let seeAll = null;
+
 /**
  * @param {InboxList} list
  */
 function showList(list) {
-  const items = list.items.map((item) => {
+  latest = list;
+  const items = (seeAll?.shown(list.items) ?? list.items).map((item) => {
     const line = inboxLine(item);
     const row = document.createElement("li");
     const button = document.createElement("button");
@@ -221,5 +229,6 @@ export function showInbox(on, sheetsOnPage, count) {
   if (!on || sheets !== null) return;
   sheets = sheetsOnPage;
   counted = count;
+  seeAll = createSeeAll(part("inbox-all"), { most: inboxFirst, all: (total) => `See all ${total}`, redraw: () => latest !== null && showList(latest) });
   part("inbox-clear").addEventListener("click", () => void clearInbox());
 }

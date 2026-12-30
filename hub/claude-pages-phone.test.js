@@ -76,7 +76,7 @@ test("the gallery is in the From Claude card, shown only while the features list
   assert.match(phone, /\n {2}if \(!framesHere\(location\.origin\)\) \{\n {4}closeOpened\(false\);\n {4}gallery\.note = notHereWords;\n {4}draw\(\);\n {4}part\("cpg-summary"\)\.scrollIntoView\(\{ block: "start" \}\);\n {4}return;\n {2}\}\n {2}const frame = frameHere\(\);/, "a phone that reaches the hub by the server's own name says why instead of opening a frame");
   assert.match(phone, /\n {4}focusBack: false,\n/, "but it leaves the keyboard to the page: a phone has no remote whose Back it could take");
   assert.match(phone, /\.\.\.\(row\.show \? \[button\("Show on the wall", \(\) => void act\("show", page\)\)\] : \[\]\)/);
-  assert.match(html, /<h3 class="card-label">Pages<\/h3>\n\s+<p class="small">Open runs a page here on your phone too, in the same locked box as the wall, even one sent for the wall only\./, "the phone says it runs pages too");
+  assert.match(html, /<h3 class="card-label">Pages<\/h3>\n\s+<p id="cpg-summary"[^]*<div id="cpg-list" class="cpg-list"><\/div>\n\s+<details class="fold">\n\s+<summary>.*Opening one here.*<\/summary>\n\s+<p class="small">It runs in the same locked box as on the wall, even one sent for the wall only\./, "the phone says how it runs pages, in a fold under them");
   assert.match(phone, /confirm\(`Forget/, "forgetting asks first");
   assert.doesNotMatch(phone, /innerHTML|insertAdjacentHTML|outerHTML|postMessage/);
   assert.match(read("style.css"), /\.cpg-frame \.cp-frame \{[^}]*transform: scale\(var\(--cpg-scale\)\);/);

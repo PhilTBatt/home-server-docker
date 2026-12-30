@@ -21,7 +21,7 @@ test("each routine is its name, then its steps numbered in order", () => {
 });
 
 test("the note says how many of the most, how to run one, and how to make the first", () => {
-  assert.equal(routinesNote(fixture), "1 of 20. Say a routine's name in the room and Jarvis does its steps in turn, or set a time and he starts it himself. Ask him to change or remove one.");
+  assert.equal(routinesNote(fixture), "1 of 20. Say its name, or ask Jarvis to change it.");
   assert.match(routinesNote({ most: 20, mostSteps: 5, routines: [] }), /^No routines yet\. Ask Jarvis to make one/);
 });
 
