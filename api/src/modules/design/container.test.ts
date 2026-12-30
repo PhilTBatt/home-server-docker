@@ -48,6 +48,15 @@ else if (source.includes("// loud")) { process.stderr.write("x".repeat(500000));
 else writeFileSync(out, one());
 `;
 
+const realTimeout = setTimeout;
+async function until(there: () => Promise<boolean>, what: string): Promise<void> {
+  const end = performance.now() + 120_000;
+  while (!(await there())) {
+    assert.ok(performance.now() < end, `${what} never happened`);
+    await new Promise((resolve) => realTimeout(resolve, 10));
+  }
+}
+
 async function kit(options: { renderMs?: number; outputBytes?: number; waiting?: number; triangles?: number } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "designer-"));
   const scratch = join(dir, "scratch");
@@ -56,7 +65,20 @@ async function kit(options: { renderMs?: number; outputBytes?: number; waiting?:
   await writeFile(join(dir, "openscad.cjs"), pretend);
   const designer = lib.createDesigner({ command: [process.execPath, join(dir, "openscad.cjs")], scratch, ...options });
   const calls = async () => (await readFile(join(dir, "calls.log"), "utf8").catch(() => "")).split("\n").filter((line) => line !== "").map((line) => JSON.parse(line) as { args: string[]; env: string[]; seen: string; cwd: boolean });
-  return { dir, scratch, designer, calls, render: (asked: unknown, gone = new AbortController().signal) => designer.render(asked, gone), close: () => rm(dir, { recursive: true, force: true }) };
+  const began = () => until(async () => (await calls()).length > 0, "the first render starting");
+  const closing = new AbortController();
+  const going: Promise<Rendered>[] = [];
+  const render = (asked: unknown, gone = new AbortController().signal) => {
+    const rendering = designer.render(asked, AbortSignal.any([gone, closing.signal]));
+    going.push(rendering);
+    return rendering;
+  };
+  const close = async () => {
+    closing.abort();
+    await Promise.allSettled(going);
+    await rm(dir, { recursive: true, force: true });
+  };
+  return { dir, scratch, designer, calls, began, render, close };
 }
 
 async function alive(pid: number): Promise<boolean> {
@@ -179,16 +201,24 @@ test("the request's shape and size are checked", async () => {
   }
 });
 
-test("a render past its time limit is killed with everything it started, and its folder removed", async () => {
+test("a render past its time limit is killed with everything it started, and its folder removed", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const k = await kit({ renderMs: 400 });
   try {
-    const began = Date.now();
-    const made = await k.render({ scad: "// slow\ncube(1);", params: {} });
+    const rendering = k.render({ scad: "// slow\ncube(1);", params: {} });
+    const written = () => readFile(join(k.dir, "grandchild.pid"), "utf8").catch(() => "");
+    await until(async () => (await written()) !== "", "the render starting a process of its own");
+    const pid = Number(await written());
+    t.mock.timers.tick(399);
+    assert.equal(await alive(pid), true, "it runs until then");
+    t.mock.timers.tick(1);
+    let over = false;
+    void rendering.then(() => (over = true));
+    await until(async () => over, "the render being stopped");
+    const made = await rendering;
     assert.equal(made.status, 422);
     assert.equal(made.body?.error, "too slow");
-    assert.ok(Date.now() - began < 5000);
-    const pid = Number(await readFile(join(k.dir, "grandchild.pid"), "utf8"));
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await until(async () => !(await alive(pid)), "the end of the process it started");
     assert.equal(await alive(pid), false, "the process it started is gone too");
     assert.equal(await alive(process.pid), true);
     assert.deepEqual(await readdir(k.scratch), []);
@@ -198,12 +228,13 @@ test("a render past its time limit is killed with everything it started, and its
   }
 });
 
-test("a caller that goes away stops its render", async () => {
+test("a caller that goes away stops its render", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const k = await kit({ renderMs: 20_000 });
   try {
     const gone = new AbortController();
     const rendering = k.render({ scad: "// slow\ncube(1);", params: {} }, gone.signal);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await k.began();
     gone.abort();
     assert.equal((await rendering).status, 499);
     assert.deepEqual(await readdir(k.scratch), []);
@@ -280,16 +311,19 @@ test("an OpenSCAD that doesn't know a flag is asked again without it, and it isn
   }
 });
 
-test("one render at a time: one more waits its turn, and any past that is told it's busy", async () => {
+test("one render at a time: one more waits its turn, and any past that is told it's busy", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const k = await kit({ renderMs: 1500 });
   try {
     const first = k.render({ scad: "// slow\ncube(1);", params: {} });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await k.began();
     const second = k.render({ scad: "cube(2);", params: {} });
     const third = await k.render({ scad: "cube(3);", params: {} });
     assert.equal(third.status, 429);
     assert.equal(third.body?.error, "busy");
     assert.equal((await k.calls()).length, 1, "the waiting one hasn't started");
+    assert.equal((await readdir(k.scratch)).length, 1, "and has no folder of its own yet");
+    t.mock.timers.tick(1500);
     assert.equal((await first).body?.error, "too slow");
     assert.equal((await second).status, 200);
     assert.equal((await k.calls()).length, 2);
@@ -299,12 +333,13 @@ test("one render at a time: one more waits its turn, and any past that is told i
   const moved = await kit({ renderMs: 1500 });
   try {
     const first = moved.render({ scad: "// slow\ncube(1);", params: {} });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await moved.began();
     const left = new AbortController();
     const second = moved.render({ scad: "cube(2);", params: {} }, left.signal);
     left.abort();
     assert.equal((await second).status, 499, "a caller that leaves while waiting is let go at once");
     const third = moved.render({ scad: "cube(3);", params: {} });
+    t.mock.timers.tick(1500);
     assert.equal((await first).body?.error, "too slow");
     assert.equal((await third).status, 200, "and its place goes to the next one instead of a busy answer");
     assert.equal((await moved.calls()).length, 2, "the one that left never started");
@@ -314,9 +349,10 @@ test("one render at a time: one more waits its turn, and any past that is told i
   const none = await kit({ renderMs: 800, waiting: 0 });
   try {
     const first = none.render({ scad: "// slow\ncube(1);", params: {} });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await none.began();
     assert.equal((await none.render({ scad: "cube(2);", params: {} })).status, 429);
-    await first;
+    t.mock.timers.tick(800);
+    assert.equal((await first).body?.error, "too slow");
   } finally {
     await none.close();
   }
