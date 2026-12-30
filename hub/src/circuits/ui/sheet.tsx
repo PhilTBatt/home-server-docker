@@ -5,13 +5,13 @@ import { useBack } from "./back.js";
 export { focusablesIn, trapTab };
 
 export function useFocusReturn(): void {
-  useFocusReturnTo(".cs-name");
+  useFocusReturnTo(".stu-title-button, .stu-door-top > h1");
 }
 
 export function Sheet({ title, onClose, children, full = false }: { title: string; onClose: () => void; children: ComponentChildren; full?: boolean }) {
   useBack(true, onClose);
   return (
-    <SheetFrame prefix="cs" focusBack=".cs-name" title={title} onClose={onClose} full={full}>
+    <SheetFrame prefix="cs" focusBack=".stu-title-button, .stu-door-top > h1" title={title} onClose={onClose} full={full}>
       {children}
     </SheetFrame>
   );

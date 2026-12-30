@@ -386,13 +386,13 @@ export function focusedView(view: View, box: Box, near: boolean, board: Board, s
   return framed(near ? { ...view, k: Number.MAX_VALUE } : view, { x: box.x - beside, y: box.y - pitch, width: box.width + 2 * beside, height: box.height + 2 * pitch }, board, size, cover, bounds);
 }
 
-function order(part: Part): number {
+export function order(part: Part): number {
   const shape = catalogue[part.kind].footprint;
   if (part.kind === "pico" || breakouts.includes(part.kind)) return 0;
   return shape === "lead" ? 2 : 1;
 }
 
-function WireShape({ wire, faint = false }: { wire: Wire; faint?: boolean }) {
+export function WireShape({ wire, faint = false }: { wire: Wire; faint?: boolean }) {
   const path = wirePath(wire);
   const from = holePoint(wire.from);
   const to = holePoint(wire.to);
@@ -469,8 +469,8 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
   const id = useMemo(() => `cs-world-${(boards += 1)}`, []);
   const board = circuit.board;
   const bounds = useMemo(() => (fast ? panBounds(circuit) : undefined), [fast, circuit]);
-  const live = useRef({ circuit, state, cover, editing, run, bounds, frameBox });
-  live.current = { circuit, state, cover, editing, run, bounds, frameBox };
+  const live = useRef<{ circuit: Circuit; state: StudioState | null; cover: Cover; editing: boolean; run: BoardRun | undefined; bounds: Box | undefined; frameBox: { key: number; box: Box } | null; wanted: Box | null }>({ circuit, state, cover, editing, run, bounds, frameBox, wanted: null });
+  live.current = { circuit, state, cover, editing, run, bounds, frameBox, wanted: live.current.wanted };
   const pressing = useRef(new Map<number, string>());
 
   const clamped = (next: View, room: Cover = live.current.cover): View => clampView(next, live.current.circuit.board, size.current, room, live.current.bounds);
@@ -705,12 +705,17 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
     if (element === null) return;
     const measure = () => {
       const rect = element.getBoundingClientRect();
-      const first = size.current.width === 0;
+      const before = size.current;
+      const first = before.width === 0;
       size.current = { width: rect.width, height: rect.height };
       if (rect.width === 0) return;
       if (first || fitted.current) fit(false);
       else {
-        const next = clamped(view.current);
+        const { k, x, y } = view.current;
+        const middle = clamped({ k, x: x + (rect.width - before.width) / 2, y: y + (rect.height - before.height) / 2 });
+        const kept = live.current.wanted;
+        if (kept !== null) stop();
+        const next = kept === null ? middle : framed(middle, kept, live.current.circuit.board, size.current, live.current.cover, live.current.bounds);
         show(next);
         settle(next);
       }
@@ -754,11 +759,13 @@ export function BoardView({ circuit, readOnly = false, edit, showJoined = false,
 
   useEffect(() => {
     const wanted = selected ?? (keepInView === null ? null : { what: "part" as const, id: keepInView });
+    live.current.wanted = null;
     if (!ready || wanted === null || gesture.current.kind !== "idle") return;
     const part = wanted.what === "part" ? circuit.parts.find((one) => one.id === wanted.id) : undefined;
     const wire = wanted.what === "wire" ? circuit.wires.find((one) => one.id === wanted.id) : undefined;
     const box = part !== undefined ? partBounds(part, spots.get(part.id)) : wire !== undefined ? boundsOfWire(wire) : null;
     if (box === null) return;
+    live.current.wanted = box;
     const target = framed(view.current, box, board, size.current, cover, bounds);
     if (!sameView(target, view.current)) {
       fitted.current = false;

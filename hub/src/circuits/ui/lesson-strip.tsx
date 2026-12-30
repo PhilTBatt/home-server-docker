@@ -31,11 +31,11 @@ export function LessonStrip(props: LessonStripProps) {
 }
 
 export function LessonsSheet(props: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onGuide: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
-  return <StudioLessonsSheet prefix="cs" focusBack=".cs-name" lessons={lessons} words={lessonsWords} noteDoor={<LoginDoor words={props.note} />} {...props} />;
+  return <StudioLessonsSheet prefix="cs" focusBack=".stu-title-button, .stu-door-top > h1" lessons={lessons} words={lessonsWords} noteDoor={<LoginDoor words={props.note} />} {...props} />;
 }
 
 export function SourcesSheet({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
-  return <StudioSourcesSheet prefix="cs" focusBack=".cs-name" number={lesson.number} sources={lesson.sources} onClose={onClose} />;
+  return <StudioSourcesSheet prefix="cs" focusBack=".stu-title-button, .stu-door-top > h1" number={lesson.number} sources={lesson.sources} onClose={onClose} />;
 }
 
 export function tickKey(title: string): string {

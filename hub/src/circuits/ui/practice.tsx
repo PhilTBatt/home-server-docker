@@ -32,7 +32,7 @@ export function newsSaid(news: News, eye: Eye | null): string {
   return watched && slips.some((how) => how === news) ? `${newsWords[news]} ${caughtWords}` : newsWords[news];
 }
 
-export const phoneTip = "On your phone, open the hub, then Workshop, Studios, Circuits. Tap the three dots at the top right, Practice board, then Watch with this phone.";
+export const phoneTip = "On your phone, open the hub, then Workshop, Studios, Circuits. Tap For real, then Practice board, then Watch with this phone.";
 export const watchAddress = "benchcam.html?from=studio#starter=practice";
 const keepKey = "cs-practice";
 const everyMs = 500;
@@ -117,7 +117,7 @@ export function PracticeBoard({ onClose, ask }: { onClose: () => void; ask?: Ask
   const alive = useRef(true);
   const mine = useRef(false);
   const look = useMemo(() => createLooker(hub), []);
-  useFocusReturn(".cs-name");
+  useFocusReturn(".stu-title-button, .stu-door-top > h1");
 
   const arrived = async (walk: OpenWalk | null, fresh = false): Promise<void> => {
     if (walk === null) return setStage({ on: "ready" });

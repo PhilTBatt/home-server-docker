@@ -212,8 +212,8 @@ test("the room box's build guide: the pin plan is the parts' own pins with none 
   assert.match(guide.setup[server + 1], /^On the laptop: open the hub's Gadgets page, tap the plus \(Add a gadget\), pick Room box \(Room sensors is ticked already\) and tap Add it\./);
   assert.match(guide.setup.at(-1), /pick Room box case under Start from a board case \(needs MODEL_DESIGN on\)/);
   const hint = course.lessonById("room-box").steps.find((/** @type {any} */ step) => step.id === "box").hint;
-  assert.match(hint, /pick Room box under Starting set\..*three dots, Lessons, lesson 21, and paste it/);
-  assert.ok(readFileSync(new URL("./src/circuits/ui/circuits-sheet.tsx", import.meta.url), "utf8").includes(">Starting set<"));
+  assert.match(hint, /Tap the lesson's name at the top, Ready-made, then Room box\. Tap Code and copy .*tap the name again, Lessons, lesson 21, and paste it/);
+  assert.ok(readFileSync(new URL("./src/circuits/ui/top-bar.tsx", import.meta.url), "utf8").includes("<span>Ready-made</span>"));
 });
 
 test("the lamp part on the simulated Pico: off at boot and until told, then PWM on GP22 at the level the hub gives, faded there", () => {

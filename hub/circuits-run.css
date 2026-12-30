@@ -84,7 +84,7 @@
   padding: 8px 10px;
   border-left: 3px solid var(--accent);
   border-radius: 6px;
-  background: rgba(95, 212, 244, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   font-size: 0.95rem;
   line-height: 1.35;
 }
@@ -146,6 +146,20 @@
   }
 }
 
+.cs-card-fault .cs-datasheet {
+  padding: 6px 10px;
+  font-size: 0.86rem;
+}
+
+.cs-oled {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  align-self: center;
+  border: 2px solid #1d3557;
+  border-radius: 4px;
+  background: #05070a;
+}
 @media (orientation: landscape) and (max-height: 540px) {
   .cs-scope-canvas {
     height: 92px;
@@ -177,28 +191,4 @@
   .cs-scope-read {
     font-size: 0.76rem;
   }
-}
-
-.cs-card .cs-card-actions {
-  position: sticky;
-  bottom: -12px;
-  z-index: 1;
-  margin: 0 -14px -12px;
-  padding: 8px 14px 12px;
-  background: #0f1828;
-}
-
-.cs-card-fault .cs-datasheet {
-  padding: 6px 10px;
-  font-size: 0.86rem;
-}
-
-.cs-oled {
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  align-self: center;
-  border: 2px solid #1d3557;
-  border-radius: 4px;
-  background: #05070a;
 }

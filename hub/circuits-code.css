@@ -277,7 +277,7 @@
     max-height: 5.9em;
     overflow-y: auto;
     background:
-      linear-gradient(rgba(15, 24, 40, 0), #0f1828 70%) center bottom / 100% 28px no-repeat local,
+      linear-gradient(rgba(18, 21, 32, 0), #10131e 70%) center bottom / 100% 28px no-repeat local,
       radial-gradient(farthest-side at 50% 100%, rgba(95, 212, 244, 0.55), rgba(95, 212, 244, 0)) center bottom / 100% 12px no-repeat scroll;
   }
 }
@@ -561,7 +561,7 @@
   padding: 8px 18px;
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
-  background: #0f1828;
+  background: #10131e;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }

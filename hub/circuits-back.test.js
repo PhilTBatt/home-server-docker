@@ -141,8 +141,8 @@ test("Forward to a sheet that's gone comes straight back, and so does a reload w
 test("every sheet in the studio and its menu close on Back", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(`./src/circuits/ui/${name}`, import.meta.url), "utf8");
   assert.match(read("sheet.tsx"), /useBack\(true, onClose\);/);
-  assert.match(read("top-bar.tsx"), /useBack\(props\.menuOpen, \(\) => props\.onMenu\(false\)\);/);
-  for (const name of ["photo-check.tsx", "circuits-sheet.tsx", "needs-sheet.tsx", "lesson-strip.tsx", "studio.tsx", "code-panel.tsx", "scope-panel.tsx", "board3d-panel.tsx", "diagram-view.tsx"]) assert.doesNotMatch(read(name), /role="dialog"|<dialog/, `${name}: a window over the board is a Sheet`);
+  assert.match(read("../../studio/title.tsx"), /useBack\(open, \(\) => onOpen\(false\)\);/);
+  for (const name of ["photo-check.tsx", "circuits-sheet.tsx", "ready-sheet.tsx", "needs-list.tsx", "build-shelf.tsx", "try-shelf.tsx", "real-shelf.tsx", "top-bar.tsx", "lesson-strip.tsx", "studio.tsx", "code-panel.tsx", "scope-panel.tsx", "board3d-panel.tsx", "diagram-view.tsx"]) assert.doesNotMatch(read(name), /role="dialog"|<dialog/, `${name}: a window over the board is a Sheet`);
 });
 
 test("opened from the app, the arrow goes back to it, over any step the studio added; opened any other way it follows its link", () => {
@@ -169,6 +169,7 @@ test("opened from the app, the arrow goes back to it, over any step the studio a
   assert.deepEqual([alone.state(), stepsToApp(alone.state())], [{ over: true }, null]);
   const bar = readFileSync(new URL("./src/circuits/ui/top-bar.tsx", import.meta.url), "utf8");
   assert.match(bar, /href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}/);
-  assert.match(bar, /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
+  assert.match(bar, /import \{ goBack \} from "\.\.\/\.\.\/studio\/back\.js";/);
+  assert.match(readFileSync(new URL("./src/studio/back.ts", import.meta.url), "utf8"), /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
   assert.match(readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8"), /arrive\(window\);\s*if \(app !== null\)/);
 });

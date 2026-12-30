@@ -158,9 +158,9 @@ export function culpritsOf(circuit: Circuit, reasons: readonly string[], skip: s
   return circuit.parts.filter((part) => part.id !== skip && new RegExp(`\\b${part.id}\\b`).test(text)).map((part) => part.id);
 }
 
-function Card({ title, label, tone = "", onClose, onSize, children }: { title: ComponentChildren; label?: string; tone?: string; onClose: () => void; onSize?: (element: HTMLElement | null) => void; children: ComponentChildren }) {
+function Card({ title, label, tone = "", onClose, children }: { title: ComponentChildren; label?: string; tone?: string; onClose: () => void; children: ComponentChildren }) {
   return (
-    <section ref={onSize} class={`cs-inspector cs-card${tone}`} aria-label={label ?? (typeof title === "string" ? title : "Reading")}>
+    <section class={`cs-inspector cs-card${tone}`} aria-label={label ?? (typeof title === "string" ? title : "Reading")}>
       <header class="cs-inspector-top">
         <h2>{title}</h2>
         <button type="button" class="cs-round" aria-label="Close" onClick={onClose}>
@@ -200,7 +200,7 @@ export function againWords(advice: BurnAdvice | null, running: boolean, noun = "
   return advice === null || advice.action === "" ? `It'll ${noun} again ${when} unless the cause is fixed.` : `It'll ${noun} again ${when} unless you ${advice.action} first.`;
 }
 
-export function ReadingCard(props: { circuit: Circuit; frame: RunFrame; target: Target; onClose: () => void; onEdit: (id: string) => void; onWire: (hole: string) => void; onMend: (id: string) => void; onSize?: (element: HTMLElement | null) => void; extra?: ComponentChildren; running?: boolean; onPause?: () => void; onCulprits?: (ids: readonly string[]) => void }) {
+export function ReadingCard(props: { circuit: Circuit; frame: RunFrame; target: Target; onClose: () => void; onEdit: (id: string) => void; onWire: (hole: string) => void; onMend: (id: string) => void; extra?: ComponentChildren; running?: boolean; onPause?: () => void; onCulprits?: (ids: readonly string[]) => void }) {
   const { circuit, frame, target } = props;
   const [why, setWhy] = useState<string | null>(null);
   const part = target.what === "part" ? circuit.parts.find((one) => one.id === target.id) : undefined;
@@ -215,7 +215,7 @@ export function ReadingCard(props: { circuit: Circuit; frame: RunFrame; target: 
   useEffect(() => () => onCulprits?.([]), [onCulprits]);
   if (target.what === "strip") {
     return (
-      <Card title={`Hole ${target.hole}`} onClose={props.onClose} onSize={props.onSize}>
+      <Card title={`Hole ${target.hole}`} onClose={props.onClose}>
         <p class="cs-plain">{frame.solved ? plainStrip(frame, stripOf(target.hole)) : (frame.words ?? "")}</p>
         <div class="cs-actions">
           <button type="button" class="cs-action" onClick={() => props.onWire(target.hole)}>
@@ -242,7 +242,7 @@ export function ReadingCard(props: { circuit: Circuit; frame: RunFrame; target: 
   const reached = frame.parts.find((one) => one.id === part.id)?.amps ?? 0;
   const tooMuch = part.kind === "led" && !burnt && reached > ledLimit(part.colour).value ? burnAdvice(circuit, frame, part.id) : null;
   return (
-    <Card title={reading.title} onClose={props.onClose} onSize={props.onSize}>
+    <Card title={reading.title} onClose={props.onClose}>
       <p class="cs-plain">{first}</p>
       {burnFault !== undefined ? <p class="cs-plain cs-advice">{faultWhy(burnFault, advice)}</p> : null}
       {rest.length > 0 ? (
@@ -302,7 +302,7 @@ export function faultWhy(fault: Fault, advice: BurnAdvice | null): string {
   return advice === null ? fault.why.replace(/\s*Fit a new one\.\s*$/, "") : `${said} ${advice.words}`;
 }
 
-export function FaultCard({ fault, more, onMend, onClose, onSize, circuit, frame, running = false, onPause, onCulprits }: { fault: Fault; more: number; onMend: (id: string) => void; onClose: () => void; onSize?: (element: HTMLElement | null) => void; circuit?: Circuit; frame?: RunFrame | null; running?: boolean; onPause?: () => void; onCulprits?: (ids: readonly string[]) => void }) {
+export function FaultCard({ fault, more, onMend, onClose, circuit, frame, running = false, onPause, onCulprits }: { fault: Fault; more: number; onMend: (id: string) => void; onClose: () => void; circuit?: Circuit; frame?: RunFrame | null; running?: boolean; onPause?: () => void; onCulprits?: (ids: readonly string[]) => void }) {
   const rating = (ratings as Readonly<Record<string, Rating>>)[fault.rating];
   const advice = fault.kind === "led-burnt" && circuit !== undefined ? burnAdvice(circuit, frame ?? null, fault.part) : null;
   const culpritKey = advice !== null && advice.still && advice.inLine !== null ? advice.inLine.resistors.join(" ") : "";
@@ -323,7 +323,6 @@ export function FaultCard({ fault, more, onMend, onClose, onSize, circuit, frame
         </span>
       }
       onClose={onClose}
-      onSize={onSize}
     >
       <p class="cs-plain">{faultWhy(fault, advice)}</p>
       {again !== null ? <p class="cs-again">{again}</p> : null}
@@ -338,9 +337,9 @@ export function FaultCard({ fault, more, onMend, onClose, onSize, circuit, frame
   );
 }
 
-export function StuckCard({ words, onClose, onSize }: { words: string; onClose: () => void; onSize?: (element: HTMLElement | null) => void }) {
+export function StuckCard({ words, onClose }: { words: string; onClose: () => void }) {
   return (
-    <Card title="This one can't be worked out" tone=" cs-card-fault" onClose={onClose} onSize={onSize}>
+    <Card title="This one can't be worked out" tone=" cs-card-fault" onClose={onClose}>
       <p class="cs-plain">{words}</p>
     </Card>
   );

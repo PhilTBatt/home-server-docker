@@ -1,0 +1,37 @@
+import type { Kind } from "./model.js";
+
+export type PartInfo = { use: string; fit: string; needs?: string };
+
+export const partInfo: Readonly<Record<Kind, PartInfo>> = {
+  battery: { use: "Powers the board.", fit: "Red to a plus line, black to a minus line. Connect it last." },
+  supply: { use: "Gives the board 5 V from a USB plug.", fit: "Red to a plus line, black to a minus line. Connect it last." },
+  resistor: { use: "Holds the current back, or shares out a voltage.", fit: "Either way round." },
+  pot: { use: "A resistance you change by turning it.", fit: "The middle pin gives the voltage. The outer two go to plus and minus." },
+  led: { use: "Lights when current goes through it the right way.", fit: "Long leg towards plus, short leg towards minus.", needs: "A resistor in the same path" },
+  capacitor: { use: "Stores a little charge and evens out dips in the power.", fit: "On the round metal kind, the stripe marks minus." },
+  button: { use: "Joins two points while it's pressed.", fit: "Sits across the gap in the middle of the board." },
+  switch: { use: "Sends the current one way or the other.", fit: "The middle pin is shared by both sides." },
+  diode: { use: "Lets current through one way only.", fit: "The end with the band goes towards minus." },
+  npn: { use: "A small current into the middle leg switches a bigger one.", fit: "The order of its legs changes with the maker, so check yours.", needs: "A resistor into its middle leg" },
+  nmos: { use: "A switch for bigger loads, worked by a voltage.", fit: "Gate, drain, source from the left, with the writing facing you.", needs: "A resistor that holds its gate off" },
+  motor: { use: "Spins when it's powered. Swap its leads to turn the other way.", fit: "Never straight on to a Pico's pin.", needs: "A transistor, and a diode across it" },
+  buzzer: { use: "Beeps when it's powered.", fit: "Long leg to plus." },
+  ldr: { use: "Its resistance falls as it gets brighter.", fit: "Either way round. A Pico reads it from the point it shares with a resistor.", needs: "A resistor" },
+  pico: { use: "A small computer that runs your code.", fit: "Sits across the middle gap. Its pins work at 3.3 V." },
+  strip: { use: "A row of lights, each with its own colour.", fit: "Power, ground and one data wire. The arrows on it point away from the data wire." },
+  imu: { use: "Feels tilting and turning.", fit: "Power, ground, and two data wires: SCL and SDA." },
+  sht: { use: "Measures the room's temperature and humidity.", fit: "Power, ground, and two data wires: SCL and SDA." },
+  lux: { use: "Measures how bright it is.", fit: "Power, ground, and two data wires: SCL and SDA." },
+  pir: { use: "Notices someone moving.", fit: "Power, ground, and one wire that goes high when something moves." },
+  joystick: { use: "Two dials in one, and a press.", fit: "Power, ground, two pins that can measure, and one for the press. On a Pico, its +5V lead goes to 3.3 V." },
+  keypad: { use: "Sixteen keys on eight wires.", fit: "Four wires for the rows and four for the columns.", needs: "Eight free Pico pins" },
+  lcd: { use: "Shows two lines of words.", fit: "Sixteen pins: power, contrast, six for the words and two for its light.", needs: "Something to set its contrast" },
+  servo: { use: "Turns to an angle and holds it.", fit: "Red to 5 V, brown to ground, orange to a Pico pin." },
+  sonar: { use: "Times an echo to measure how far away things are.", fit: "Power, ground, Trig and Echo.", needs: "Two resistors to bring its 5 V echo down to 3.3 V" },
+  reed: { use: "Closes when its magnet is near, so it knows a door is shut.", fit: "Either way round." },
+  beam: { use: "Knows when something breaks its beam.", fit: "Two halves facing each other: the sender has two leads, the receiver has three." },
+  bme: { use: "Measures temperature, humidity and air pressure.", fit: "Power, ground, and two data wires: SCL and SDA." },
+  veml: { use: "Measures how bright it is.", fit: "Power, ground, and two data wires: SCL and SDA." },
+  oled: { use: "Shows words and small pictures.", fit: "Power, ground, and two data wires. Read the four letters on yours first." },
+  dial: { use: "Turns for ever, counts each click and can be pressed.", fit: "Power, ground, and two data wires: SCL and SDA." },
+};

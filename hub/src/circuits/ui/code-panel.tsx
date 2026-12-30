@@ -14,6 +14,7 @@ const pushAfterMs = 450;
 const historyMost = 30;
 const sendMostChars = 512;
 export const firmwareWords = "Loading the Pico's firmware (341 KB)…";
+export const readsInput = (code: string): boolean => /\binput\s*\(|\bstdin\b/.test(code);
 export const starterCode = 'from machine import Pin\nimport time\n\nled = Pin("LED", Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.5)\n';
 
 const about: readonly string[] = [
@@ -52,7 +53,7 @@ function Words({ text }: { text: string }) {
   );
 }
 
-function Printed({ serial }: { serial: Serial }) {
+export function Printed({ serial }: { serial: Serial }) {
   if (serial.lines.length === 0 && serial.marks.length === 0) return <span class="cs-serial-none">Nothing yet. print() shows up here.</span>;
   const rows: JSX.Element[] = [];
   const markAt = (index: number) => {
@@ -64,6 +65,88 @@ function Printed({ serial }: { serial: Serial }) {
   });
   markAt(serial.lines.length);
   return <>{rows}</>;
+}
+
+export function SendLine({ controller, snap, onFocused = () => undefined }: { controller: RunController; snap: RunSnapshot; onFocused?: (focused: boolean) => void }) {
+  const [typed, setTyped] = useState("");
+  const [sentLines, setSentLines] = useState<readonly string[]>([]);
+  const [browsing, setBrowsing] = useState<number | null>(null);
+  const [sendNote, setSendNote] = useState<string | null>(null);
+  const status = snap.pico.status;
+  const canSend = status === "running";
+  const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
+  const sendLine = () => {
+    if (snap.pico.status !== "running") return;
+    if (!controller.sendSerial(`${typed}\n`)) {
+      setSendNote("Not sent: the program is still starting. Try again in a moment.");
+      return;
+    }
+    setSentLines((before) => (before[before.length - 1] === typed || typed === "" ? before : [...before, typed].slice(-historyMost)));
+    setSendNote(typed === "" ? "Sent an empty line." : `Sent: ${typed}`);
+    setTyped("");
+    setBrowsing(null);
+  };
+  const browse = (older: boolean) => {
+    if (sentLines.length === 0) return;
+    const at = older ? (browsing === null ? sentLines.length - 1 : Math.max(0, browsing - 1)) : browsing === null ? null : browsing + 1;
+    if (at === null || at >= sentLines.length) {
+      setBrowsing(null);
+      setTyped("");
+      return;
+    }
+    setBrowsing(at);
+    setTyped(sentLines[at] ?? "");
+  };
+  return (
+    <>
+      <div class="cs-value-box">
+        <input
+          type="text"
+          class="cs-number"
+          aria-label="A line to send to the running program"
+          aria-describedby={canSend ? undefined : "cs-send-why"}
+          placeholder={canSend ? "Type a line, then Enter" : "Not running"}
+          autocapitalize="off"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck={false}
+          enterkeyhint="send"
+          maxLength={sendMostChars}
+          disabled={!canSend}
+          value={typed}
+          onFocus={() => onFocused(true)}
+          onBlur={() => onFocused(false)}
+          onInput={(event) => {
+            setTyped((event.target as HTMLInputElement).value.slice(0, sendMostChars));
+            setBrowsing(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.isComposing) {
+              event.preventDefault();
+              sendLine();
+            } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              browse(event.key === "ArrowUp");
+            }
+          }}
+        />
+        <button type="button" class="cs-pill" disabled={!canSend} onPointerDown={(event) => event.preventDefault()} onClick={sendLine}>
+          Send
+        </button>
+      </div>
+      {canSend ? (
+        sendNote === null ? null : (
+          <p class="cs-muted" role="status">
+            {sendNote}
+          </p>
+        )
+      ) : (
+        <p id="cs-send-why" class="cs-muted">
+          {sendWhy}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function CodePanel(props: { code: string; onCode: (text: string) => void; controller: RunController; snap: RunSnapshot; canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; typing: boolean; extra?: ComponentChildren }) {
@@ -82,10 +165,6 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   latest.current = text;
   const caret = useRef<{ start: number; end: number } | null>(null);
   const stuck = useRef(true);
-  const [typed, setTyped] = useState("");
-  const [sentLines, setSentLines] = useState<readonly string[]>([]);
-  const [browsing, setBrowsing] = useState<number | null>(null);
-  const [sendNote, setSendNote] = useState<string | null>(null);
   const [sendFocus, setSendFocus] = useState(false);
   const real = useRealPico(text);
 
@@ -206,29 +285,6 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
     return () => clearTimeout(done);
   }, [flash]);
 
-  const sendLine = () => {
-    if (snap.pico.status !== "running") return;
-    if (!controller.sendSerial(`${typed}\n`)) {
-      setSendNote("Not sent: the program is still starting. Try again in a moment.");
-      return;
-    }
-    setSentLines((before) => (before[before.length - 1] === typed || typed === "" ? before : [...before, typed].slice(-historyMost)));
-    setSendNote(typed === "" ? "Sent an empty line." : `Sent: ${typed}`);
-    setTyped("");
-    setBrowsing(null);
-  };
-  const browse = (older: boolean) => {
-    if (sentLines.length === 0) return;
-    const at = older ? (browsing === null ? sentLines.length - 1 : Math.max(0, browsing - 1)) : browsing === null ? null : browsing + 1;
-    if (at === null || at >= sentLines.length) {
-      setBrowsing(null);
-      setTyped("");
-      return;
-    }
-    setBrowsing(at);
-    setTyped(sentLines[at] ?? "");
-  };
-
   const edit = (key: string) => {
     const element = area.current;
     if (element === null) return;
@@ -264,8 +320,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   useEffect(() => {
     if (!canSend) setSendFocus(false);
   }, [canSend]);
-  const reads = /\binput\s*\(|\bstdin\b/.test(snap.pico.ranCode ?? text);
-  const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
+  const reads = readsInput(snap.pico.ranCode ?? text);
   const talk = stopped === null ? (real.showing && real.words.bad && real.words.more !== "" ? { plain: real.words.more, raw: "" } : null) : friendlyError(stopped, ran ?? text);
   const told = refused === null && hushed !== errorKey && !typingHere ? talk : null;
   const hideWhileSending = (element: HTMLElement | null) => {
@@ -478,52 +533,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
         </div>
         {!real.showing && (printsOpen || reads) ? (
           <>
-            <div class="cs-value-box">
-              <input
-                type="text"
-                class="cs-number"
-                aria-label="A line to send to the running program"
-                aria-describedby={canSend ? undefined : "cs-send-why"}
-                placeholder={canSend ? "Type a line, then Enter" : "Not running"}
-                autocapitalize="off"
-                autocomplete="off"
-                autocorrect="off"
-                spellcheck={false}
-                enterkeyhint="send"
-                maxLength={sendMostChars}
-                disabled={!canSend}
-                value={typed}
-                onFocus={() => setSendFocus(true)}
-                onBlur={() => setSendFocus(false)}
-                onInput={(event) => {
-                  setTyped((event.target as HTMLInputElement).value.slice(0, sendMostChars));
-                  setBrowsing(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.isComposing) {
-                    event.preventDefault();
-                    sendLine();
-                  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                    event.preventDefault();
-                    browse(event.key === "ArrowUp");
-                  }
-                }}
-              />
-              <button type="button" class="cs-pill" disabled={!canSend} onPointerDown={(event) => event.preventDefault()} onClick={sendLine}>
-                Send
-              </button>
-            </div>
-            {canSend ? (
-              sendNote === null ? null : (
-                <p class="cs-muted" role="status">
-                  {sendNote}
-                </p>
-              )
-            ) : (
-              <p id="cs-send-why" class="cs-muted">
-                {sendWhy}
-              </p>
-            )}
+            <SendLine controller={controller} snap={snap} onFocused={setSendFocus} />
           </>
         ) : null}
         {note === "" ? null : (

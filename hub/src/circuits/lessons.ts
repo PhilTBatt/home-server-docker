@@ -14,7 +14,7 @@ export type WandSignal = { kind: "move"; x: number; y: number } | { kind: "gestu
 export type PicoSeen = { running: boolean; pins: readonly PinReport[]; text: string; strips: readonly { gpio: number; pixels: Uint8Array }[]; error: { line: number | null; message: string } | null; wand: readonly WandSignal[] };
 export type Seen = { circuit: Circuit; frame: RunFrame | null; running: boolean; events: readonly LessonEvent[]; pico: PicoSeen | null };
 export type LessonPoint = { part?: string; hole?: string };
-export type LessonStep = { id: string; say: string; hint?: string; points?: LessonPoint; done: (seen: Seen) => boolean };
+export type LessonStep = { id: string; say: string; hint?: string; points?: LessonPoint; adds?: true; done: (seen: Seen) => boolean };
 export type BuildGuide = { title: string; intro: string; parts: { what: string; count: number; note?: string }[]; wiring: string[]; meter: string[]; checks: string[]; setup: string[]; code: string; trouble: string[]; notCovered: string[]; safety: string[]; unconfirmed: string[] };
 export type Lesson = { id: string; number: number; title: string; about: string; board: Board; start: Circuit; steps: LessonStep[]; after: string; sources: { title: string; url: string }[]; guide?: BuildGuide };
 export type PadSignal = { kind: "key"; key: number; down: boolean } | { kind: "mute"; on: boolean };
@@ -1964,6 +1964,7 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "bounce",
+        adds: true,
         say: "Real switches chatter: Omron allows 5 ms. Your loop looks every 10 ms, so it never counts one press twice; a faster loop would. Cures: code that ignores changes for 20 ms, as the pad's will, or a capacitor. Fit 0.1 µF from the pin's column, 20, to ground, then press once.",
         hint: "A 0.1 µF capacitor from b20, GP15's column, to b18, a GND pin's. With the 50 to 80 kΩ pull-up, τ is 5 to 8 ms. A contact gap must last about that long to lift the pin past 2 V, where it reads 1.",
         points: { hole: "b20" },
@@ -2004,6 +2005,7 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "switch",
+        adds: true,
         say: "Let the pin steer and the transistor carry: base current lets 75 times or more through the collector. Base to emitter is a diode holding 0.7 V. A firm switch takes a tenth of the 25 mA load: (3.3 - 0.7) / 2.5 mA ≈ 1 kΩ, pin to base. Buzzer: plus to 5 V, minus to the collector.",
         hint: "Buzzer from d30 to d28. A 1 kΩ resistor from b20 to c27. The emitter at column 26 already goes to ground.",
         points: { part: "bz1" },
@@ -2299,7 +2301,7 @@ export const lessons: readonly Lesson[] = [
       {
         id: "bedtime",
         say: "Bedtime wants a low amber: no blue at all, and red, green and blue adding to 76 or less, a tenth of full. Change its look, run it and choose bedtime.",
-        hint: "(40, 12, 0) is a dim amber. After changing the code, tap Restart on the Code tab.",
+        hint: "(40, 12, 0) is a dim amber. After changing the code, tap Restart above it.",
         done: (seen) => inMode(seen, "bedtime") && clean(seen) && allPixels(seen, "px1", (pixel) => total(pixel) > 0 && total(pixel) <= 76 && pixel[2] === 0 && (pixel[0] ?? 0) > (pixel[1] ?? 0)),
       },
       {
@@ -2709,7 +2711,7 @@ export const lessons: readonly Lesson[] = [
       {
         id: "box",
         say: "The room box is a gadget, so you don't write its loop. Its own program brings the link up, asks the hub what's fitted, then runs each part. Load the Room box starter's code, the same files the real box runs, and press Play.",
-        hint: "Tap the circuit's name at the top and pick Room box under Starting set. On its Code tab copy all the code. Then tap the three dots, Lessons, lesson 21, and paste it over the code there. It posts as test-1, the pretend hub's name for it.",
+        hint: "Tap the lesson's name at the top, Ready-made, then Room box. Tap Code and copy all of it. Then tap the name again, Lessons, lesson 21, and paste it over the code there. It posts as test-1, the pretend hub's name for it.",
         done: (seen) => taken(seen, "test-1", ["temp", "humidity", "pressure", "motion", "light"], (readings) => typeof readings.pressure === "number"),
       },
       {
