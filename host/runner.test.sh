@@ -1295,6 +1295,260 @@ ask "$id1" rebuild-api
 run > /dev/null
 check "and pruning old results leaves it" "yes" "$([ -s "$can" ] && echo yes)"
 
+mem="$work/hub/chores/results/memory-use.json"
+disk="$work/hub/chores/results/disk-use.json"
+real_du=$(command -v du)
+mv "$work/bin/docker" "$work/bin/docker.kept"
+cat > "$work/bin/docker" <<'FAKE'
+#!/bin/bash
+echo "$PWD :: $*" >> "$DOCKER_LOG"
+if [ -e "/proc/$$/fd/9" ]; then echo "the runner's lock is open in docker" >> "$DOCKER_LOG.lock"; fi
+if [ -n "${DOCKER_SLEEP:-}" ]; then sleep "$DOCKER_SLEEP"; fi
+case "$*" in
+  "stats --no-stream --format json") cat "$USE_SAYS/stats" ;;
+  "system df --format json") cat "$USE_SAYS/df" ;;
+  *) exit 9 ;;
+esac
+exit "${USE_EXIT:-0}"
+FAKE
+cat > "$work/bin/du" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$*" >> "$USE_SAYS/du.log"
+if [ -n "${DU_SLOW:-}" ] && [[ "${*: -1}" == *"$DU_SLOW" ]]; then
+  if [ -n "${DU_FIRST:-}" ]; then printf '4096\t%s\0' "$DU_FIRST"; fi
+  sleep 8
+fi
+"$REAL_DU" "$@"
+status=$?
+if [ -n "${DU_UNREAD:-}" ] && [[ "$*" == *" $DU_UNREAD"* ]]; then
+  echo "du: cannot read directory '$DU_UNREAD/private': ${DU_WHY:-Permission denied}" >&2
+  exit 1
+fi
+exit "$status"
+FAKE
+chmod +x "$work/bin/docker" "$work/bin/du"
+export USE_SAYS="$work/says" REAL_DU="$real_du"
+
+use_fresh() {
+  fresh
+  rm -rf "$work/says" "$work/house" "$work/docker.log.lock"
+  mkdir -p "$work/says" "$work/house/media/library/movies" "$work/house/media/library/tv" "$work/house/media/downloads/torrents"
+  printf 'HUB_HOME=%s\n' "$work/house" > "$work/hub/.env"
+  printf '%s\n' '{"Name":"api","MemUsage":"101.5MiB / 7.6GiB"}' '{"Name":"kokoro","MemUsage":"1.25GiB / 7.6GiB"}' '{"Name":"caddy","MemUsage":"512KiB / 7.6GiB"}' > "$work/says/stats"
+  printf '%s\n' '{"Active":"2","Reclaimable":"30.12MB (18%)","Size":"163.2MB","TotalCount":"5","Type":"Images"}' '{"Active":"2","Reclaimable":"0B (0%)","Size":"8.192kB","TotalCount":"2","Type":"Containers"}' '{"Active":"0","Reclaimable":"0B","Size":"1.5GB","TotalCount":"0","Type":"Local Volumes"}' '{"Active":"0","Reclaimable":"145.1MB","Size":"299MB","TotalCount":"15","Type":"Build Cache"}' > "$work/says/df"
+}
+
+use_read() {
+  python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+print(eval(sys.argv[2], {"d": d, "f": {one["id"]: one for one in d.get("folders", [])}}))' "$1" "$2" 2>&1
+}
+
+bytes_of() {
+  "$real_du" -x -s -B1 "$@" | tail -n 1 | cut -f 1
+}
+
+fill() {
+  mkdir -p "${1%/*}"
+  head -c "$2" /dev/zero | tr '\0' 'x' > "$1"
+}
+
+use_fresh
+ask "$id1" memory-use
+run > /dev/null
+check "memory-use asks Docker one fixed thing" "$work/hub :: stats --no-stream --format json" "$(cat "$work/docker.log")"
+check "and writes each running app's memory in bytes, biggest first" "[('kokoro', 1342177280), ('api', 106430464), ('caddy', 524288)]" "$(use_read "$mem" '[(a["name"], a["bytes"]) for a in d["apps"]]')"
+check "with when it was measured and nothing else" "['apps', 'at'] True" "$(use_read "$mem" 'sorted(d), len(d["at"]) == 20 and d["at"].endswith("Z")' | tr -d '()' | sed "s/, True/ True/")"
+check "the file is its owner's only" "600" "$(stat -c %a "$mem")"
+check_has "it ends well, inside 30 seconds" '"job":"memory-use","state":"done","exit":0' "$(result "$id1")"
+check_has "which is its limit" '"limitSeconds":30}' "$(result "$id1")"
+check_lacks "and no app's name is in the output" "kokoro" "$(cat "$work/hub/chores/results/$id1.out")"
+check "and Docker isn't handed the runner's lock" "no" "$([ -e "$work/docker.log.lock" ] && echo yes || echo no)"
+
+use_fresh
+printf '%s\n' '{"Name":"good","MemUsage":"2MiB / 7.6GiB"}' '{"Name":"quo\"te","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"new\nline","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"end\n","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"bell\u0007","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"caf\u00e9","MemUsage":"3MiB / 7.6GiB"}' "{\"Name\":\"\$(touch $work/pwned)\",\"MemUsage\":\"3MiB / 7.6GiB\"}" "{\"Name\":\"$(printf 'a%.0s' {1..65})\",\"MemUsage\":\"3MiB / 7.6GiB\"}" '{"Name":"-dash","MemUsage":"3MiB / 7.6GiB"}' '{"Name":["x"],"MemUsage":"3MiB / 7.6GiB"}' '{"Name":"gone","MemUsage":"-- / --"}' '{"Name":"zero","MemUsage":"0B / 0B"}' '{"Name":"decimal","MemUsage":"3MB / 7.6GiB"}' '{"Name":"minus","MemUsage":"-3MiB / 7.6GiB"}' '{"Name":"none"}' '[]' 'not json' > "$work/says/stats"
+ask "$id1" memory-use
+run > /dev/null
+check "names with quotes, control characters or anything else odd are left out, and so is a size that can't be read" "[{'name': 'good', 'bytes': 2097152}]" "$(use_read "$mem" 'd["apps"]')"
+check "and nothing in a name is run" "no" "$([ -e "$work/pwned" ] && echo yes || echo no)"
+
+use_fresh
+for i in $(seq 1 75); do echo "{\"Name\":\"app$i\",\"MemUsage\":\"${i}MiB / 7.6GiB\"}"; done > "$work/says/stats"
+ask "$id1" memory-use
+run > /dev/null
+check "no more than 60 apps are kept, the biggest" "(60, 'app75', 'app16')" "$(use_read "$mem" 'len(d["apps"]), d["apps"][0]["name"], d["apps"][-1]["name"]')"
+
+old_stays() {
+  check "and the last measure stays as it was: $1" "old" "$(cat "$2")"
+  check "with no half-written one: $1" "" "$(ls -A "$work/hub/chores/results" | grep -- '-use.json.tmp')"
+  check_lacks "and the request says it failed: $1" '"exit":0' "$(result "$id1")"
+}
+
+for said in 'not json at all' '{"Name":"api","MemUsage":7}' '{"Name":"api"' '[[[]]]'; do
+  use_fresh
+  echo old > "$mem"
+  printf '%s\n' "$said" > "$work/says/stats"
+  ask "$id1" memory-use
+  run > /dev/null
+  old_stays "$said" "$mem"
+done
+use_fresh
+echo old > "$mem"
+ask "$id1" memory-use
+USE_EXIT=1 run > /dev/null
+old_stays "Docker failed" "$mem"
+
+sed -e 's/^use_stats_most=.*/use_stats_most=1/' -e 's/^use_docker_most=.*/use_docker_most=1/' -e 's/^use_media_most=.*/use_media_most=2/' -e 's/^use_folder_most=.*/use_folder_most=2/' "$script" > "$work/runner-use.sh"
+use_fresh
+echo old > "$mem"
+ask "$id1" memory-use
+SECONDS=0
+DOCKER_SLEEP=20 RUNNER="$work/runner-use.sh" run > /dev/null
+check "a Docker that hangs is given up on" "yes" "$([ "$SECONDS" -lt 8 ] && echo yes || echo "$SECONDS seconds")"
+old_stays "Docker hung" "$mem"
+
+use_fresh
+fill "$work/house/media/library/movies/film.mkv" 900000
+fill "$work/house/media/library/tv/show.mkv" 500000
+fill "$work/house/media/downloads/torrents/waiting.mkv" 300000
+ln "$work/house/media/library/movies/film.mkv" "$work/house/media/downloads/torrents/film.mkv"
+fill "$work/hub/jellyfin/config/a.db" 200000
+fill "$work/hub/jellyfin/cache/b" 100000
+fill "$work/hub/media-stack/config/sonarr/c.db" 70000
+fill "$work/hub/api/data/d.json" 60000
+fill "$work/elsewhere/big" 5000000
+ln -s "$work/elsewhere" "$work/hub/kuma"
+ln -s "$work/elsewhere" "$work/hub/api/data/link"
+ln -s "$work/elsewhere" "$work/hub/media-stack/config/radarr"
+ask "$id1" disk-use
+run > /dev/null
+check "disk-use asks Docker one fixed thing" "$work/hub :: system df --format json" "$(cat "$work/docker.log")"
+check "images are only those a container uses, old images and leftovers what clearing would free, so what builds and images share is counted once" "[133080000, 30120000, 145100000, 1500000000]" "$(use_read "$disk" '[d[k] for k in ("images", "oldImages", "buildLeftovers", "volumes")]')"
+check "a folder that isn't there, or is a link, is left out" "shows films downloads app-hub app-sonarr app-jellyfin" "$(use_read "$disk" '" ".join(f)')"
+check "shows are the show folder" "$(bytes_of "$work/house/media/library/tv")" "$(use_read "$disk" 'f["shows"]["bytes"]')"
+check "films are the rest of the library" "$(($(bytes_of "$work/house/media/library") - $(bytes_of "$work/house/media/library/tv")))" "$(use_read "$disk" 'f["films"]["bytes"]')"
+check "downloads leave out a file that's also in the library" "$(($(bytes_of "$work/house/media/downloads") - $(bytes_of "$work/house/media/library/movies/film.mkv")))" "$(use_read "$disk" 'f["downloads"]["bytes"]')"
+check "an app's folder is all of it" "$(bytes_of "$work/hub/jellyfin")" "$(use_read "$disk" 'f["app-jellyfin"]["bytes"]')"
+check "the hub's own is the rest of its folder, with nothing counted twice and no link followed" "yes" "$(use_read "$disk" 'f["app-hub"]["bytes"]' | awk '{ print ($1 > 60000 && $1 < 160000) ? "yes" : $1 }')"
+check "all of them whole" "[True]" "$(use_read "$disk" 'sorted({one["whole"] for one in f.values()})')"
+check "each du stays on its own disk" "0" "$(grep -vc -- '^-x -s -B1 -0 ' "$work/says/du.log")"
+check "the file is its owner's only" "600" "$(stat -c %a "$disk")"
+check "the hub knows how long each measure may take" '{ "memory-use": 30, "disk-use": 120 }' "$(sed -n 's/^export const useLimitSeconds.* = \({.*}\);$/\1/p' "$here/../api/src/modules/use/jobs.ts")"
+check_has "it has 120 seconds" '"limitSeconds":120}' "$(result "$id1")"
+check "and Docker isn't handed the runner's lock" "no" "$([ -e "$work/docker.log.lock" ] && echo yes || echo no)"
+
+use_fresh
+mkdir -p "$work/hub/kuma" "$work/hub/caddy"
+ask "$id1" disk-use
+DU_UNREAD="$work/hub/caddy" run > /dev/null
+check "a folder with something in it that can't be read says so, and the others don't" "['app-caddy']" "$(use_read "$disk" '[i for i, one in f.items() if not one["whole"]]')"
+ask "$id1" disk-use
+DU_UNREAD="$work/house/media/library/tv" run > /dev/null
+check "in the media too" "['shows']" "$(use_read "$disk" '[i for i, one in f.items() if not one["whole"]]')"
+ask "$id1" disk-use
+DU_UNREAD="$work/hub/caddy" DU_WHY="No such file or directory" run > /dev/null
+check "a file that went while it was being counted doesn't make it a part" "[]" "$(use_read "$disk" '[i for i, one in f.items() if not one["whole"]]')"
+
+use_fresh
+mkdir -p "$work/hub/kuma" "$work/hub/caddy"
+ask "$id1" disk-use
+DU_SLOW="/hub/kuma" RUNNER="$work/runner-use.sh" run > /dev/null
+check "a slow folder is given up on without losing the rest" "shows films downloads app-hub app-caddy" "$(use_read "$disk" '" ".join(f)')"
+check "and the measure says which" "['app-kuma']" "$(use_read "$disk" 'd["missed"]')"
+check_has "and the output says which" "not measured: app-kuma" "$(cat "$work/hub/chores/results/$id1.out")"
+ask "$id1" disk-use
+DU_SLOW="/media/downloads" DU_FIRST="$work/house/media/library/tv" RUNNER="$work/runner-use.sh" run > /dev/null
+check "and so are slow downloads, keeping what was already counted" "shows app-hub app-kuma app-caddy" "$(use_read "$disk" '" ".join(f)')"
+ask "$id1" disk-use
+DOCKER_SLEEP=20 RUNNER="$work/runner-use.sh" run > /dev/null
+check "when Docker hangs the folders are still measured" "(None, None, None, None, True)" "$(use_read "$disk" 'd["images"], d["oldImages"], d["buildLeftovers"], d["volumes"], "films" in f')"
+
+for said in 'not json' '{"Type":"Images","Size":"lots","Reclaimable":"0B"}' '{"Type":"Images","Size":"12GiB","Reclaimable":"0B"}' '{"Type":"Images","Size":"-12GB","Reclaimable":"0B"}' '{"Type":["Images"],"Size":"12GB","Reclaimable":"0B"}' '[]'; do
+  use_fresh
+  printf '%s\n' "$said" > "$work/says/df"
+  ask "$id1" disk-use
+  run > /dev/null
+  check "what Docker says that can't be read is nothing, never a guess: $said" "(None, None, None, None)" "$(use_read "$disk" 'd["images"], d["oldImages"], d["buildLeftovers"], d["volumes"]')"
+done
+
+use_fresh
+echo old > "$disk"
+mv "$work/bin/du" "$work/bin/du.kept"
+printf '#!/bin/bash\nexit 1\n' > "$work/bin/du"
+chmod +x "$work/bin/du"
+ask "$id1" disk-use
+USE_EXIT=1 run > /dev/null
+old_stays "neither Docker nor du answered" "$disk"
+mv -f "$work/bin/du.kept" "$work/bin/du"
+
+use_fresh
+mv "$work/house" "$work/ho[u]se*"
+mv "$work/hub" "$work/hub.kept"
+odd="$work/hub [x]*"
+mv "$work/hub.kept" "$odd"
+fill "$odd/kuma/data/a" 400000
+printf 'HUB_HOME=%s\n' "$work/ho[u]se*" > "$odd/.env"
+ask_odd=$(printf 'disk-use\n' > "$odd/chores/requests/$id1.job"; cd "$work" && PATH="$work/bin:$PATH" HOME="$work/home" HOME_HUB_DIR="$odd" DOCKER_LOG="$work/docker.log" bash "$script" 2>&1)
+check "a folder's name with pattern characters in it is only a name: an app is still counted once" "yes" "$(use_read "$odd/chores/results/disk-use.json" '"yes" if f["app-hub"]["bytes"] < 200000 and f["app-kuma"]["bytes"] >= 400000 and "films" in f else d')"
+rm -rf "$odd" "$work/ho[u]se*"
+
+use_fresh
+other=$(mktemp -d -p /dev/shm 2> /dev/null)
+if [ -n "$other" ] && [ "$(stat -c %d "$other")" != "$(stat -c %d "$work")" ]; then
+  mkdir -p "$other/media/library/movies" "$other/media/downloads"
+  printf 'HUB_HOME=%s\n' "$other" > "$work/hub/.env"
+  ask "$id1" disk-use
+  run > /dev/null
+  check "a folder on another disk isn't part of this one, so it's left out" "app-hub" "$(use_read "$disk" '" ".join(f)')"
+else
+  echo "SKIP: no second disk here to try a folder on another one"
+fi
+[ -z "$other" ] || rm -rf "$other"
+
+for job in memory-use disk-use; do
+  use_fresh
+  printf 'SESSIONS=on\n' > "$work/hub/api/.env"
+  ask "$id1" "$job"
+  run > /dev/null
+  check_has "$job needs CHORES=on, as every job does" "chores are switched off" "$(result "$id1")"
+  check "and measures nothing without it" "" "$(cat "$work/docker.log")$(ls "$work/hub/chores/results" | grep -- '-use.json')"
+done
+for job in 'memory-use x' 'memory-use-api' 'disk-use /etc' 'disk-use;id' 'disk-use-/' 'disk' 'memory'; do
+  use_fresh
+  ask "$id1" "$job"
+  run > /dev/null
+  check_has "\"$job\" isn't a job: neither takes anything" '"state":"refused","why":"that job isn'"'"'t on the runner'"'"'s list"' "$(result "$id1")"
+  check "and touches nothing: $job" "" "$(cat "$work/docker.log")"
+done
+
+use_fresh
+for i in $(seq 1 45); do
+  job=run-tests
+  if [ $((i % 9)) != 0 ]; then job=$([ $((i % 2)) = 0 ] && echo memory-use || echo disk-use); fi
+  one=$(printf '%016x' "$i")
+  printf '{"id":"%s","job":"%s","state":"done"}\n' "$one" "$job" > "$work/hub/chores/results/$one.json"
+  echo out > "$work/hub/chores/results/$one.out"
+  touch -d "@$((1700000000 + i))" "$work/hub/chores/results/$one.json"
+done
+echo '{}' > "$mem"
+echo '{}' > "$disk"
+run > /dev/null
+kept=$(cd "$work/hub/chores/results" && ls | grep -E '^[0-9a-f]{16}\.json$' | sed 's/^0*//; s/\.json$//' | paste -sd ' ')
+check "only the newest result of each measure is kept, so measuring never pushes another job's out" "12 1b 24 2b 2c 2d 9" "$(tr ' ' '\n' <<< "$kept" | LC_ALL=C sort | paste -sd ' ')"
+check "with the output of the others gone too" "7" "$(ls "$work/hub/chores/results" | grep -c '\.out$')"
+check "and what they measured is left" "yes" "$([ -s "$mem" ] && [ -s "$disk" ] && echo yes)"
+
+check "every app whose folder is measured is one docker-compose.yaml runs from that folder" "" "$(python3 -I -c 'import re, sys
+text = open(sys.argv[1]).read().split("\nnetworks:\n", 1)[0]
+parts = dict(re.findall(r"^  ([a-z0-9-]+):\n((?:(?:    .*)?\n)+)", text, re.M))
+for pair in sys.argv[2].split():
+    name, path = pair.split("=")
+    if name not in parts or not re.search(r"(?:- |source: )\./" + re.escape(path) + r"(?:/|:|\n)", parts[name]): print(pair)' "$here/../docker-compose.yaml" "$(sed -n -E 's/^use_apps="(.*)"$/\1/p' "$script")")"
+check "neither measure can change anything: Docker is only asked for stats and system df" '"docker", "stats", "--no-stream", "--format", "json" "docker", "system", "df", "--format", "json"' "$(sed -n '/^memory_use() {/,/^}/p; /^disk_use() {/,/^}/p' "$script" | grep -oE '"docker"(, "[^"]*")*' | paste -sd ' ')"
+rm -f "$work/bin/du"
+mv -f "$work/bin/docker.kept" "$work/bin/docker"
+unset USE_SAYS REAL_DU
+
 mkdir -p "$work/btbin"
 cat > "$work/btbin/bluetoothctl" <<'FAKE'
 #!/bin/bash

@@ -1,17 +1,17 @@
 // @ts-check
+import { made, shape } from "./shapes.js";
 
 /**
  * @typedef {{ name: string, state: "ok" | "warn" | "problem" | "off", detail: string, next: string | null }} Check
  * @typedef {{ code: string, message: string }} Alert
  * @typedef {import("./ring.js").PartState} PartState
- * @typedef {{ checks: Check[] | null, said: string, alerts: Alert[] | "unread" | null, backup: PartState }} HealthSeen
+ * @typedef {{ checks: Check[] | null, said: string, alerts: Alert[] | "unread" | null, backup: PartState, low?: string[] }} HealthSeen
  * @typedef {{ title: string, line: string, mark: "ok" | "look" | "unknown", fine: number, bad: number }} Verdict
  * @typedef {{ used: number, line: number }} Used
  * @typedef {{ name: string, fact: string, problem: boolean, used: Used | null, advice: string | null }} Fault
  */
 
 export const lineAt = /** @type {Readonly<Record<string, number>>} */ ({ Disk: 0.8, Memory: 0.9 });
-const svgSpace = "http://www.w3.org/2000/svg";
 const freePattern = /(\d+(?:\.\d+)?) of (\d+(?:\.\d+)?) (GB|MB) (?:free|available)/;
 
 /**
@@ -64,14 +64,11 @@ export function faultOf(check) {
 }
 
 /**
- * @param {string} name
- * @param {Record<string, string | number>} more
- * @returns {SVGElement}
+ * @param {HealthSeen} seen
+ * @returns {Fault[]}
  */
-function shape(name, more) {
-  const one = document.createElementNS(svgSpace, name);
-  for (const [key, value] of Object.entries(more)) one.setAttribute(key, String(value));
-  return /** @type {SVGElement} */ (one);
+export function faultsLeft(seen) {
+  return badOf(seen.checks).map(faultOf).filter((fault) => fault.used === null || fault.advice !== null || seen.low?.includes(fault.name) !== true);
 }
 
 /**
@@ -97,19 +94,6 @@ export function verdictMark(verdict) {
   if (long > 0) svg.append(shape("circle", { cx: 20, cy: 20, r: 17, transform: "rotate(-90 20 20)", "stroke-dasharray": `${Math.max(4, long).toFixed(1)} ${around.toFixed(1)}`, class: "health-mark-bad" }));
   svg.append(shape("path", { d: verdict.mark === "ok" ? "m13 20.5 5 5 9.5-11" : verdict.mark === "look" ? "M20 12v10M20 27v.5" : "M14 20h12", class: "health-mark-sign" }));
   return svg;
-}
-
-/**
- * @param {string} tag
- * @param {string} name
- * @param {string} [text]
- * @returns {HTMLElement}
- */
-function made(tag, name, text = "") {
-  const one = document.createElement(tag);
-  one.className = name;
-  if (text !== "") one.textContent = text;
-  return one;
 }
 
 /**
@@ -190,7 +174,7 @@ export function drawHealth(parts, seen) {
   parts.mark.replaceChildren(verdictMark(verdict));
   parts.title.textContent = verdict.title;
   parts.line.textContent = verdict.line;
-  drawFaults(parts.faults, badOf(seen.checks).map(faultOf));
+  drawFaults(parts.faults, faultsLeft(seen));
   if (seen.alerts !== null && seen.alerts !== "unread") drawFaults(parts.alerts, alertsLeft(seen).map((alert) => ({ name: "Alert", fact: alert.message, problem: false, used: null, advice: null })));
 }
 

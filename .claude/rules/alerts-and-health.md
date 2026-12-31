@@ -20,6 +20,7 @@ paths:
   - "hub/wall-speed.js"
   - "hub/speed-*.js"
   - "hub/health-card.js"
+  - "hub/room-stack.js"
   - "hub/wall-cards.js"
   - "api/src/modules/kuma/**"
   - "api/src/modules/updates/**"
@@ -78,4 +79,5 @@ paths:
 - `explain.ts` files one request at a time (`filing`): the id reaches the chores through `next`, so a second ask while the first is being filed would swap their ids and take away the facts its job needs. The checks run outside that queue, so a slow one never holds the next ask up.
 - The update watch's check fails when every registry did (`watchWhys.noneRead` in `imagewatch/watch.ts`): the old `checkedAt` stays, it's tried again in half an hour, and each row keeps its own why. One or two failing is still a good check.
 - The phone's Health page (`hub/health-card.js`): `healthVerdict` is one line from the doctor, the alerts and the backups together, and only says "Everything's OK" once all three are read. The doctor's words stay the API's, since the wall and Jarvis use them; the page picks from them in `faultOf` (the disk's and memory's numbers for the bar, and `next` when there is one; a full disk has none, only the fact). An alert that a fault's words already hold isn't listed again (`alertsLeft`). `lineAt` is the doctor's `diskWarnFraction` (`health-card.test.js`).
+- The phone's memory and disk stacks (`hub/room-stack.js`, record @@RECORD:memory-split@@): drawn from `GET /system/use`, with the two plain bars from `GET /system/status` for any side that wasn't measured, so a refusal, an older API or guest mode never leaves a gap or an empty picture. `isUse` refuses the whole answer if any part of it is wrong. Heights are true to size but for a thin one's 2.5 px least, so words carry the numbers. When a stack already shows a low one, a fault with nothing to try isn't listed above it as well (`faultsLeft`). `roomLeft` and `drawRoomLeft` in `health-card.js` are used by nothing now: they stay for one update, since a browser holding the older `app.js` imports them and its page would never start.
 - A time on the phone goes through `londonWhen` (`hub/london.js`) or `"en-GB"` with `Europe/London`: a bare `toLocaleString()` follows the phone's language, which on an American English one gave 12/23/2026, 5:36:49 PM.

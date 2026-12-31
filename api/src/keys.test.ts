@@ -196,7 +196,8 @@ const whoMayUse = {
     GET /stations /stations/board
     POST /stations/show
     GET /steam
-    GET /system/alerts /system/backup /system/doctor /system/features /system/status /system/wifi-reconnects
+    GET /system/alerts /system/backup /system/doctor /system/features /system/status /system/use /system/wifi-reconnects
+    POST /system/use/measure
     GET /talk/:id /talk/:id/voice /talk/answers /talk/status
     GET /teach/latest
     GET /timings

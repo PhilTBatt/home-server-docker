@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { alertsLeft, faultOf, healthVerdict, lineAt, roomLeft } from "./health-card.js";
+import { alertsLeft, faultOf, faultsLeft, healthVerdict, lineAt, roomLeft } from "./health-card.js";
 import { londonWhen } from "./london.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
@@ -42,6 +42,10 @@ test("a full disk is a bar with the doctor's own line on it, the one fact, and n
   assert.deepEqual(faultOf({ ...disk, detail: "Couldn't read the disk." }), { name: "Disk", fact: "Couldn't read the disk.", problem: false, used: null, advice: null });
   assert.equal(faultOf({ name: "Jellyfin", state: "problem", detail: "Didn't answer.", next: "docker compose ps jellyfin." }).advice, "docker compose ps jellyfin.");
   assert.equal(roomLeft({ memoryAvailableMB: 0, memoryTotalMB: 0, diskAvailableGB: 30, diskTotalGB: 231 })[0].used, null, "no size, no bar");
+  assert.deepEqual(faultsLeft({ ...good, checks: [disk], low: ["Disk"] }), [], "the picture below shows it");
+  assert.equal(faultsLeft({ ...good, checks: [disk], low: [] }).length, 1, "nothing below shows it as low");
+  assert.equal(faultsLeft({ ...good, checks: [{ ...disk, detail: "Couldn't read the disk." }], low: ["Disk"] }).length, 1, "it says more than the picture");
+  assert.equal(faultsLeft({ ...good, checks: [{ ...fine, state: "problem", detail: "Memory is low: 200 of 6758 MB available.", next: "docker stats" }], low: ["Memory"] }).length, 1, "its advice is only here");
 });
 
 test("Health says no alerts in its one line, gives an alert a row, and says when they can't be read", async () => {
@@ -60,15 +64,16 @@ test("Health says no alerts in its one line, gives an alert a row, and says when
   assert.deepEqual([page.text("doctor-summary"), rows()], ["Everything's OK", []]);
 });
 
-test("Health's days are the UK's whatever language the phone is in, and its bars go when the server can't be read", async () => {
+test("Health's days are the UK's whatever language the phone is in, and its picture goes when the server can't be read", async () => {
   const at = Date.parse("2026-12-23T17:36:49.000Z");
   assert.deepEqual([londonWhen(at, at + 6 * 86_400_000), londonWhen(at, at + 60_000), londonWhen(at, at + 30 * 86_400_000)], ["23 Dec, 17:36", "today, 17:36", "23 Dec 2026, 17:36"]);
   const page = await openPage({ features: featuresOf("most"), replies: pageReplies(), hash: "#health" });
   assert.equal(page.text("wifi"), "14 reconnects, last 12 Dec, 08:05");
-  assert.equal(page.byId("server-room").querySelectorAll("svg").length, 2);
+  assert.equal(page.byId("server-room").querySelectorAll(".room-rest").length, 2);
+  assert.equal(page.text("server-up"), "Up 4 days");
   page.replies["/api/system/status"] = offline;
   await page.pass(61_000);
-  assert.deepEqual([page.text("server"), page.byId("server-room").hidden], ["Couldn't reach the API.", true]);
+  assert.deepEqual([page.text("server"), page.shown("server"), page.byId("server-room").hidden, page.text("server-up")], ["Memory and disk couldn't be read", true, true, ""]);
   const source = ["app.js", "backup-card.js", "devices-card.js", "updates-card.js", "privacy-card.js"].map((name) => readFileSync(new URL(name, import.meta.url), "utf8"));
   for (const one of source.slice(1)) assert.doesNotMatch(one, /toLocale\w*String\((?:undefined)?[,)]/);
 });

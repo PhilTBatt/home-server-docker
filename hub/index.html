@@ -2464,6 +2464,7 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Health</h1>
+          <span id="server-up" class="health-up"></span>
         </header>
         <div class="health-now">
           <section id="doctor-card">
@@ -2479,16 +2480,16 @@
               <li class="unseen">Loading...</li>
             </ul>
           </section>
+          <section id="status-card" aria-label="Memory and disk">
+            <p id="server" class="row-sub">Loading...</p>
+            <div id="server-room" hidden></div>
+          </section>
         </div>
 
         <div class="rows health-rows">
           <section id="backup-card" class="row">
             <span id="backup-icon" class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
             <div class="health-pair"><h3>Backups</h3><p id="backup" class="row-sub">Loading...</p></div>
-          </section>
-          <section id="status-card" class="row">
-            <span class="door-icon tone-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
-            <div class="health-pair"><h3>Memory and disk</h3><p id="server" class="row-sub">Loading...</p><div id="server-room" class="health-room" hidden></div></div>
           </section>
           <section id="wifi-card" class="row">
             <span class="door-icon tone-muted"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"></path></svg></span>

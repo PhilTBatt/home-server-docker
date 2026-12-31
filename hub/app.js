@@ -32,8 +32,9 @@ import { briefOf, createPlaces } from "./app-places.js";
 import { createTops } from "./app-tops.js";
 import { createTurns } from "./app-turn.js";
 import { createHomeTiles } from "./home-tiles.js";
-import { alertsNotRead, drawHealth, drawRoomLeft, roomLeft } from "./health-card.js";
+import { alertsNotRead, drawHealth } from "./health-card.js";
 import { londonWhen } from "./london.js";
+import { createRoom } from "./room-stack.js";
 import { healthFace, newRing, ringPicture, servicesWords, worstFirst } from "./ring.js";
 import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
@@ -828,6 +829,17 @@ let modeMissed = false;
 let hubMisses = 0;
 const missesGone = 2;
 const healthCards = ["doctor-card", "alerts-card", "backup-card", "status-card"];
+const serverUp = document.getElementById("server-up");
+const room = createRoom({
+  box: byId("server-room"),
+  ask: () => fetchReply("/api/system/use", "Couldn't read what uses it", { signal: within(cardWaitMs) }),
+  measure: (what) => fetchReply("/api/system/use/measure", "Couldn't measure it", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what }), signal: within(cardWaitMs) }),
+  inView: () => !document.hidden && levels.now().page === "health",
+  changed: () => {
+    healthSeen.low = room.low();
+    drawHealth(healthParts, healthSeen);
+  },
+});
 let guestTurns = 0;
 /** @type {number | undefined} */ let modeTimer;
 let counting = false;
@@ -1074,11 +1086,7 @@ function drawDownloads() {
  */
 function formatUptime(seconds) {
   const days = Math.floor(seconds / 86400);
-  if (days === 0) {
-    return formatEta(seconds);
-  }
-  const hours = Math.floor((seconds % 86400) / 3600);
-  return `${days}d ${hours}h`;
+  return days === 0 ? formatEta(seconds) : `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 async function loadDownloads() {
@@ -1123,15 +1131,18 @@ async function loadWifi() {
 async function loadServer() {
   const got = await fetchReply("/api/system/status", "Couldn't load the server status", healthWait());
   if ("text" in got) {
-    serverText.textContent = got.text;
-    drawRoomLeft(byId("server-room"), []);
+    serverText.textContent = "Memory and disk couldn't be read";
+    serverText.hidden = false;
+    if (serverUp !== null) serverUp.textContent = "";
+    room.status(null);
     ringState.diskFree = null;
     showRing();
     return false;
   }
   const status = /** @type {ServerStatus} */ (got.reply);
-  serverText.textContent = `Up ${formatUptime(status.uptimeSeconds)}`;
-  drawRoomLeft(byId("server-room"), roomLeft(status));
+  serverText.hidden = true;
+  if (serverUp !== null) serverUp.textContent = `Up ${formatUptime(status.uptimeSeconds)}`;
+  room.status(status);
   ringState.diskFree = status.diskTotalGB > 0 ? Math.round((status.diskAvailableGB / status.diskTotalGB) * 100) : null;
   showRing();
 }
@@ -2162,6 +2173,7 @@ function guestsChanged() {
   guestTurns += 1;
   inboxCount = null;
   leads.forget();
+  room.forget();
   leadsAt = -leadsEveryMs;
   if (modeSeen === "guest") {
     homeTrain.forget();
@@ -3575,6 +3587,7 @@ function refreshHome() {
   readHeard();
   if (page === "travel" && view === "now" && knownFeatures.trains === true) void homeTrain.load();
   if (page === "workshop" && view === "models") void lookDesign(false);
+  if (page === "health") room.look();
   void loadCards(["mode", ...(pageOf(page)?.views.find((one) => one.id === view)?.cards ?? []), ...(alsoNeeds[page] ?? [])]);
 }
 

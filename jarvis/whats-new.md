@@ -377,6 +377,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-30: The six studios open on a front door now, with your last thing ready to carry on. Inside, Build, Try it and For real are along the top, and a shelf pulls up from the bottom with the parts and what they need.
 - 2026-12-30 HUB: On a tablet or phone showing the wall, Back at the top left goes to the page before and keeps you on the wall.
 - 2026-12-30 DRIVE_MODE: Leave drive mode from anywhere and the wall goes back to what it showed before. On your tablet's copy of the wall there's a Leave drive mode button at the top left.
+- 2026-12-31 HUB: Health on your phone splits the memory and the disk into what's using them. Tap one to open it, then a slab to see inside. It needs CHORES on and the newer runner.
 
 ## Already told
 

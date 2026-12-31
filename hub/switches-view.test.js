@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { useLimitSeconds } from "../api/src/modules/use/jobs.ts";
 import { iconNames } from "./icons.js";
 import { openPage, replied } from "./page-rig.js";
 import { hubDownSays } from "./settings-view.js";
@@ -759,4 +760,8 @@ test("a browser that keeps nothing between pages still opens Switches and takes 
   page.byId("switches-hub").querySelector(".switches-tap").click();
   await page.settle();
   assert.equal(page.text("switches-bar-words"), "1 change waiting. Nothing changes until you apply.");
+});
+
+test("a change behind a measurement always begins before the page stops waiting for it", () => {
+  for (const [job, seconds] of Object.entries(useLimitSeconds)) assert.ok(seconds * 1000 < flipUnpickedMs, job);
 });

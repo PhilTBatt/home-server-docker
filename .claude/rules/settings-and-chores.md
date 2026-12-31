@@ -18,6 +18,7 @@ paths:
   - "api/src/modules/wall/switchboard.ts"
   - "hub/wall-switches.js"
   - "api/src/modules/chores/**"
+  - "api/src/modules/use/**"
   - "chores/results/**"
   - "chores/requests/**"
   - "api/src/modules/sessions/**"
@@ -65,3 +66,4 @@ paths:
 - The nightly tests' hour (`nightly.ts`) can cross midnight: `tick` works from `expectedDay` and the minutes since `NIGHTLY_TESTS_AT`, never from today's date, so a 23:30 start still blocked at 00:30 is saved and told as missed for the evening it was due.
 - A nightly run missed because of a lockdown is saved as `missed` with `missed: null`, and only the alert and the log say it was the lockdown. `hub/nightly-tests.js` refuses the whole view for a reason it doesn't list, so a named one has to go in there first.
 - `latest` in `chores/chores.ts` reads `chores/results` once for all the asks made in the same turn (`finished`, `notBegun`): an ask joins a read only while that read hasn't begun, so a result that lands after someone else's read began is still seen. Never keep the results for longer than that: the runner writes them from outside the API and nothing says when. `chores.test.ts` counts the reads.
+- What uses the memory and the disk (record @@RECORD:memory-split@@): `api/src/modules/use/` and the runner's `memory-use` and `disk-use`. They take nothing from the request but the name and write only `memory-use.json` and `disk-use.json`: never add a path or a word from a request, and never a job here that deletes. `isUseJob` stays out of `choreJobFor`, so `POST /chores/<job>` keeps refusing both. A measurement never waits behind a chore and makes way for one (`stepAside` and the later file time in `chores.ts`). No clock asks for one: only `view`, `measure` and the wall's `apps` do, and the wall's asks for memory only, and only without Beszel. `why` is one for each side, so opening Memory never shows the disk's reason. A press of Measure again always asks, also after an old runner said no (`oldUntil`). `disk-use` stays at 2 minutes at most (`useLimitSeconds`): a switch change can wait behind it, and the Switches page gives up on one after 150 seconds. What wasn't measured is listed in `missed`, and its part says "at least".

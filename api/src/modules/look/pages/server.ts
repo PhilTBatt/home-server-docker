@@ -12,12 +12,14 @@ import type { Status } from "../../system/alerts.js";
 import type { DoctorReport } from "../../system/doctor.js";
 import { clockText, londonNow } from "../../trains/alerts.js";
 import type { UpdatesRead } from "../../updates/types.js";
+import type { MeasuredApp } from "../../use/parts.js";
+import type { AppsUse } from "../../use/use.js";
 import type { CodeCounts } from "../../wall/code-counts.js";
 import { cityStages, type GrowthPage } from "../../wall/growth.js";
 import { milestones, type DecisionRecord } from "../../wall/timeline.js";
 import { healthPage, type HealthPage } from "../../wall/health.js";
 import { seeing } from "../../wall/container-states.js";
-import { appName, appNames, appsBig, appsNow, countWord, downLine, namesOf, toFix, whenShort, type App, type Apps, type RestartWays } from "../apps.js";
+import { appName, appNames, appsBig, appsNow, cityApps, countWord, downLine, namesOf, toFix, whenShort, type App, type Apps, type RestartWays } from "../apps.js";
 import { dateWords, daysBetween } from "../media-words.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone, LookWords } from "../types.js";
@@ -35,6 +37,7 @@ export type ServerParts = {
   since?: (id: string) => string | null;
   answers?: () => InternetAnswer;
   memoryDay?: () => Promise<MemoryHistory | null>;
+  memoryUse?: () => Promise<AppsUse | null>;
   network?: () => Promise<NetworkPage>;
   kinds?: () => Promise<KindCount[] | null>;
   devices?: () => Promise<DevicesPage>;
@@ -287,7 +290,7 @@ export function memorySplit(health: HealthPage, apps: Apps): Split | null {
   const inUse = sized.reduce((sum, app) => sum + app.mb, 0) <= used ? sized : [];
   const top = inUse.slice(0, 3);
   const left = new Map<App["district"], number>();
-  for (const app of inUse.slice(3)) left.set(app.district, (left.get(app.district) ?? 0) + app.mb);
+  for (const app of inUse.slice(3)) if (cityApps.some((node) => node.id === app.id)) left.set(app.district, (left.get(app.district) ?? 0) + app.mb);
   const most = [...left.entries()].sort((a, b) => b[1] - a[1])[0];
   const bands = top.map((app, i) => band(app.name, app.mb, topTones[i]));
   if (most !== undefined) bands.push(band(districtBand[most[0]][top.some((app) => app.district === most[0]) ? 1 : 0], most[1], "media"));
@@ -296,11 +299,18 @@ export function memorySplit(health: HealthPage, apps: Apps): Split | null {
   return { head: `${wholeGb(total)}${gap}GB`, under: "", bands };
 }
 
-export function memoryBody(health: HealthPage, apps: Apps, day: MemoryHistory | null, swap: { usedMB: number; totalMB: number } | null | undefined): LookBody {
+export function withMeasured(apps: Apps, measured: readonly MeasuredApp[]): Apps {
+  const known = apps.all.map((app) => ({ ...app, mb: measured.find((one) => one.id === app.id)?.mb ?? null }));
+  const more = measured.filter((one) => !apps.all.some((app) => app.id === one.id)).map((one): App => ({ ...one, district: "civic", state: "up", cpu: null }));
+  return { ...apps, sees: "ok", all: [...known, ...more] };
+}
+
+export function memoryBody(health: HealthPage, seen: Apps, day: MemoryHistory | null, swap: { usedMB: number; totalMB: number } | null | undefined, use?: AppsUse | null): LookBody {
+  const apps = seen.sees !== "ok" && use?.apps ? withMeasured(seen, use.apps) : seen;
   const split = memorySplit(health, apps);
   if (split === null) return failedBody("the server");
   const hungry = apps.all.reduce<App | null>((best, app) => (app.mb !== null && (best === null || app.mb > (best.mb ?? 0)) ? app : best), null);
-  const sub = apps.sees === "off" ? "The hub needs Beszel’s login to see what’s using it." : apps.sees === "failed" ? "Beszel didn’t answer, so I can’t say what’s using it." : hungry === null ? "" : `${hungry.name} is the hungry one.`;
+  const sub = apps.sees !== "ok" && use != null ? (use.measuring ? "Finding out what’s using it." : "The hub couldn’t see what’s using it just now.") : apps.sees === "off" ? "The hub needs Beszel’s login to see what’s using it." : apps.sees === "failed" ? "Beszel didn’t answer, so I can’t say what’s using it." : hungry === null ? "" : `${hungry.name} is the hungry one.`;
   return bodyOf({
     kick: "Memory",
     big: memoryLine(health) ?? "",
@@ -527,6 +537,7 @@ export function serverLook(parts: ServerParts): LookReader | undefined {
     const health = healthPage(report ?? null, status ?? null, beszel, kuma);
     const apps = appsNow(health, beszel);
     if (apps.sees === "ok") worked.set("apps", now.toISOString());
+    const use = apps.sees === "ok" ? undefined : await read(parts.memoryUse);
     const keep = (id: string, good: boolean, body: () => LookBody, from: string): LookBody => {
       if (!good) return failedBody(from, worked.get(id) ?? null);
       worked.set(id, now.toISOString());
@@ -539,7 +550,7 @@ export function serverLook(parts: ServerParts): LookReader | undefined {
     return page([
       { id: "server", name: "The city", body: cityBody(health, apps, parts, now, worked.get("apps") ?? null) },
       hasDoctor && { id: "health", name: "Health", body: keep("health", report !== null && report !== undefined, () => healthBody(health, apps, report as DoctorReport, updates, parts.answers === undefined ? undefined : parts.answers(), now, parts.backupExpected), "the server") },
-      parts.status !== undefined && { id: "memory", name: "Memory", body: keep("memory", health.memory !== null, () => memoryBody(health, apps, day ?? null, beszel?.host?.swap), "the server") },
+      parts.status !== undefined && { id: "memory", name: "Memory", body: keep("memory", health.memory !== null, () => memoryBody(health, apps, day ?? null, beszel?.host?.swap, use), "the server") },
       net !== null && { id: "network", name: "Network", body: net.network },
       net?.blocked != null && { id: "blocked", name: "What’s blocked", of: "network", body: net.blocked },
       growth !== undefined && { id: "growth", name: "How it was built", body: growth === null ? failedBody("the hub") : growthBody(growth) },
