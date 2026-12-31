@@ -12,7 +12,7 @@ I built it using my own ideas, with AI helping me plan and learn what I needed t
 - Everything runs on one Ubuntu server, from one compose file: `docker-compose.yaml`.
 - Caddy is the front door. Each service has a `.home` name, and AdGuard Home answers DNS on the home network, which is how those names reach Caddy.
 - `hub.home` and `api.home` also answer over HTTPS, using Caddy's own certificate authority. Only devices that have installed Caddy's root certificate trust it, so plain HTTP still works everywhere.
-- Nothing is open to the internet, apart from one read-only page for Claude if you turn it on ("Claude's page", below; it starts off). Away from home, everything goes through Tailscale.
+- Nothing is open to the internet, apart from one page for Claude if you turn it on ("Claude's page", below; it starts off, and only reads unless you also let it leave brain notes). Away from home, everything goes through Tailscale.
 - The API (`api/`) is the centre: one module per capability, and every route except logging in needs a token. It reads from qBittorrent and Jellyfin, watches the server's Wi-Fi reconnect log, can count and add notes in the brain's inbox, and with catch-up on, reads recent commits from GitHub.
 - Every 5 minutes the API checks for problems (low disk or memory, Wi-Fi reconnects, a failed backup) and sends any change to my phone through ntfy. What it last told me is kept in `api/data/alert-codes.json`, so a restart never says the same problem twice and the "all clear" still comes. It also pings Healthchecks.io (the check's address is `HEALTHCHECK_URL` in `api/.env`, a secret), which tells me if the server goes quiet, and sends a daily summary at 08:00. If a ping fails, the API's log says the status and one of Healthchecks' own short answers, never the page that came back or the address. The ping doesn't follow a redirect: an address that answers by sending it elsewhere counts as a failed ping, so the fix is to put the address Healthchecks shows for the check into `HEALTHCHECK_URL` as it is.
 - The phone page (`hub/`, at `hub.home`) is plain JavaScript served by Caddy, which passes `/api/*` on to the API. Wall pages that are redone move to Preact (`hub/src/*.tsx`), built by esbuild into `hub/dist/` (git-ignored) by `bash host/hub-build.sh`, which runs inside the API's own image so the server needs no Node; `bash host/hub-update.sh` runs it after a pull.
@@ -94,19 +94,25 @@ Switching it on, from `~/docker` on the server:
 To switch it off again, change the line to `HANDS=off` (or remove it) and run step 4 again: both `printenv` commands then print `off`, the first `curl` in step 6 prints `0`, and the row goes from the phone. The built files stay in `hub/dist` and do nothing. Switch `HANDS` off before you take `WALL_TOKEN` out: with `HANDS=on` and no wall, the API stops at the first step of starting and its log says `HANDS (in the top-level .env: on needs WALL_TOKEN set in api/.env too)`.
 
 ### Claude's page
-In plain words: with it on, Claude can ask the server how the last patch run went, instead of you pasting it into a chat. It's one page on the internet that answers only Claude, only with your key, and only by reading. It starts off, and nothing about it runs until you turn it on (record 0368).
+In plain words: with it on, Claude can ask the server how the last patch run went, instead of you pasting it into a chat. It's one page on the internet that answers only Claude, only with your key, and only by reading. It starts off, and nothing about it runs until you turn it on (record 0368). Letting it leave a note for the brain is a second switch, off by itself, with a key of its own ("Brain notes from Claude", below).
 
 What Claude can ask for, and nothing else:
-- the last five runs of `bash host/patches.sh apply` or `undo`: everything each printed and how it ended (kept only while the page is on);
+- the last five runs of `bash host/patches.sh apply` or `undo`: a short report of each (whether it worked, what went in or was left out, the tests, how long each part took, the error, whether the server changed and what to do next), and everything it printed if that's asked for (kept only while the page is on);
 - what each failed test of the last one printed;
 - which commit the server is on, how far ahead of GitHub it is, the names of tracked files with changes, and the zips in `patches/`;
-- each container's state and how many error lines it logged in the last hour (the count), with disk, memory and load;
+- each container's state and how many error lines it logged in the last hour (the count), with heat, disk, memory and load, whether the last backup worked, and how the brain's merge is going (how many notes are merged and left, and whether it's running, never a note's name);
+- what's changed since that was last asked, and over the last 7 days: what went in, what broke and what's filling up;
+- which of the hub's answers are slow, over the last 7 days, and what the last three speed checks found;
+- a picture of the wall, only if you turn that on ("A picture of the wall for Claude", below);
+- what the memory and the disk are full of: each container's memory, the size of the films, the downloads, each app's folder and Docker's images, and never a file's name;
+- the last day or week: the hottest it got, the least memory and disk free, how many error lines each container logged, and every start, stop and restart with its time;
+- each gadget that has joined the hub, by what it is (a robot, a game pad): on or off, when it was last heard and which version it runs, and never the name you gave it, its address or its room;
 - which switches the settings files turn on or off, by name, and never any other setting;
-- the last 40 lines that look like errors from one container at a time, from the last hour.
+- the last 40 lines that look like errors from one container at a time, from the last hour, or its kinds of error over the last 7 days, with how many and when each first and last came.
 
 Error lines are the most private thing here. They can hold film, show and torrent names, and words other people wrote. Settings with your phone, address or place in, IP addresses, emails, long codes, and what follows a `?` in an address or a word like `token` are taken out where they look the usual way. It's done by shape, so an unusual one can slip through, and a name in the middle of a sentence isn't noticed. The containers that can be asked about are listed in `errors_of` in `host/look.sh`. The ones that hear or speak, Jarvis, and AdGuard (every name looked up on your network) are never on it, and a new container isn't until it's added.
 
-How it works: `host/look.sh` writes those answers as text files into `look/shown/` (git-ignored), after each patch run and every 5 minutes. The `look` container can read that folder and the hash of its key, both read-only, and nothing else: no settings files, no Docker, no hub token, no way to the hub or the internet. The `look-tunnel` container is a Tailscale machine of its own, which passes one public https address on to it (Tailscale Funnel). It's separate because Funnel on the server itself would take over port 443 on the server's Tailscale address, which is where `hub.home` answers. No port is opened on the router.
+How it works: `host/look.sh` writes those answers as text files into `look/shown/` (git-ignored), after each patch run and every 5 minutes. What it needs to look back a week (the numbers, and the newest line of each kind of error from the containers in `errors_of`) is kept in `look/history/`, which the page can't read, for 8 days at most. The disk is measured every 6 hours while the page is on. The `look` container can read that folder and the hash of its key, both read-only, and nothing else: no settings files, no Docker, no hub token, no way to the hub or the internet. The `look-tunnel` container is a Tailscale machine of its own, which passes one public https address on to it (Tailscale Funnel). It's separate because Funnel on the server itself would take over port 443 on the server's Tailscale address, which is where `hub.home` answers. No port is opened on the router.
 
 What keeps others out: a request is refused before anything is read unless it comes from one of [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) and carries the key. Everyone who uses Claude shares those addresses, so the key is the real lock. Before anything is written it's checked for every secret in the settings files and the saved sign-ins. If one is there, that whole answer is replaced by a line naming the setting. If a file, or a line of one, can't be read to check, everything is held back, and it says which. That catches a secret as it's written in the file, not one that's been encoded or cut up some other way, nor one under 6 characters.
 
@@ -114,10 +120,33 @@ What keeps others out: a request is refused before anything is read unless it co
 |---|---|
 | `bash host/look.sh` | says whether it's on, and if it is, its address, when Claude last asked, how many callers were turned away, and when each answer was written |
 | `bash host/look.sh on` | turns it on, and says what's missing if Tailscale isn't ready |
-| `bash host/look.sh off` | removes both containers and deletes what was shown; it only says "Off" once Docker says they're gone |
+| `bash host/look.sh off` | removes both containers and deletes what was shown and the week it kept; it only says "Off" once Docker says they're gone |
 | `bash host/look.sh key` | makes a new key and stops the old one at once |
+| `bash host/look.sh picture` | says whether Claude can see a picture of the wall |
+| `bash host/look.sh picture on` | lets it, from then on, every 5 minutes |
+| `bash host/look.sh picture off` | stops it and deletes the last picture |
+| `bash host/look.sh notes` | says whether Claude can leave brain notes, how many are waiting and why, and what was turned away |
+| `bash host/look.sh notes on` | lets Claude leave them, and says the second address and where its key is |
+| `bash host/look.sh notes off` | stops it and deletes that key |
+| `bash host/look.sh notes key` | makes a new notes key and stops the old one at once |
 
 The page tells its own log what it's been asked and refused, in one line for each question and at most one a minute for refusals, and `host/look.sh` adds that up in `look/visits.txt`, which the page can't read. "A wrong key" from one of Claude's addresses is someone else's Claude, or yours with an old key. A question you didn't ask for means someone has your key: `bash host/look.sh key`.
+
+#### A picture of the wall for Claude
+With `bash host/look.sh picture on`, Claude can look at what the wall is showing, so you don't have to send a screenshot. It's off until you run that, because the wall can show private things: your calendar, your reminders, your post, where you are (record @@RECORD:more-from-the-page@@).
+
+Every 5 minutes `host/look.sh` asks the hub for one, the hub asks a screen with the wall open, and that page draws itself into a picture and sends it back. Nothing new runs on the server. The newest picture is kept in `look/shown/` and each one replaces the last.
+
+There's never one with a camera's picture, the Wi-Fi code, Jarvis talking or Ask Jarvis on it, nor in guest mode or a lockdown (the one from just before can still be read until the next try, up to 5 minutes later; `picture off` deletes it at once), and his captions are left out of all of them. Claude is told why there's none. It can't be checked for secrets the way words are, so what may not be in one is a list in `hub/wall-picture.js`. The older pages and the robots' 3D part aren't in it, and small details can differ from the TV: the slanted ends of the menu's buttons come out straight.
+
+#### Brain notes from Claude
+With `bash host/look.sh notes on`, a chat can put its brain note straight into `~/hub-memory/inbox`, so you don't have to carry it there. It's off until you run that, and it's the only thing on the page that writes (record @@RECORD:more-from-the-page@@). You still run the merge.
+
+It's a second address on the same page, `/notes`, with its own key, so in Claude it's a second connector. The first key can't open it and the second can't read anything. It has one tool, which takes a title and the text and can only add a new note: it can't read, change or delete one, and it can't say where the note goes.
+
+The page has no way to the brain or the hub. It leaves the note in `look/notes/in/`, the one folder it can write to, and only while notes are on. Within about 5 minutes `host/look.sh` checks the note for every secret in the settings files, as it does what it shows, and hands it to the hub's own `POST /memory/inbox`. That names it by the date, the UK time and the title, like `2026-12-31-1830-a-title.md`, and never writes over another. A note with a secret in it is deleted, and one that comes during a lockdown waits.
+
+A note with characters you couldn't see is refused. At most 45,000 bytes a note (a longer one is refused, never cut), 10 an hour, 10 waiting and 20 a day. It needs `MEMORY_UPLOAD=on` in `api/.env`. A note is words from a chat, which may have read a web page or a file from someone else, so read what a merge is about to file. Someone with the notes key, sending from one of Claude's addresses, could fill your inbox with 20 notes a day, and could read nothing.
 
 Before the first `on`, Tailscale's access controls need the tag it logs in with, and that tag allowed to use Funnel. In its admin page both are under Access controls, Definitions (Tags, then Node attributes). In the policy file they're:
 ```
@@ -641,7 +670,7 @@ Two of the runner's jobs do the measuring. They take nothing from the request bu
 - `memory-use` runs `docker stats --no-stream` and keeps each running container's name and memory in `chores/results/memory-use.json`.
 - `disk-use` runs `docker system df`, then `du` at the lowest priority on the hub's folder, each app's own folder, `media/library` and `media/downloads` under `HUB_HOME`. It keeps a size for each in `chores/results/disk-use.json`, and no file's name. It doesn't follow links or leave the disk the hub is on.
 
-When it measures: only while Health is open on a phone, or the wall is on its Server page without Beszel's login (memory only). Opening Health measures the memory if the last one is over 2 minutes old and the disk if it's over an hour old, and "Measure again" does it sooner. There's no clock behind it. A chore you ask for goes first: a measurement still waiting is dropped, and one that's running is finished before the chore starts. With an older runner the hub tries again after 10 minutes, then less and less often, up to every 6 hours.
+When it measures: only while Health is open on a phone, or the wall is on its Server page without Beszel's login (memory only). Opening Health measures the memory if the last one is over 2 minutes old and the disk if it's over an hour old, and "Measure again" does it sooner. The only clock behind it is Claude's page, which measures for itself while it's on, into `look/use/`. A chore you ask for goes first: a measurement still waiting is dropped, and one that's running is finished before the chore starts. With an older runner the hub tries again after 10 minutes, then less and less often, up to every 6 hours.
 
 What it can and can't tell:
 - `System and the rest` is what's in use and not in any other slab: Linux itself, logs, what containers write inside themselves, and any folder it doesn't look in.

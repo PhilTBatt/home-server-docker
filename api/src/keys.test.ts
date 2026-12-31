@@ -401,7 +401,7 @@ const whoMayUse = {
     GET /train-lines/phone
     GET /voice /voice/clip/:id
     POST /voice/play /voice/use /voice/words /voice/words/play /voice/words/remove
-    POST /wall/speed
+    POST /wall/picture/shot /wall/speed
     GET /widget
     GET /workshop-log/photos/:photo
     POST /workshop-log/:id/brain /workshop-log/:id/photos
@@ -409,6 +409,8 @@ const whoMayUse = {
     DELETE /workshop-log/:id /workshop-log/:id/photos/:photo /workshop-log/notebook/:id /workshop-log/notebook/:id/photos/:photo
   `,
   "hub only": `
+    GET /diagnostics/answers
+    POST /wall/picture
     POST /design/scad
     POST /gadgets/pair/ask /gadgets/pair/claim
   `,
@@ -470,7 +472,7 @@ const alsoOpenTo = {
     GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/maze /wall/pages/:id
     GET /wall/sky /wall/voice/clip /wall/voice/next /wall/wand /wall/weather
     POST /canvas/answer /canvas/pages/keep /wall/opened
-    POST /wall/speed
+    POST /wall/picture/shot /wall/speed
   `,
   "a gadget": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file

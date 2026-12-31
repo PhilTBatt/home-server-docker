@@ -45,6 +45,20 @@ test("told to be still it draws once and stops, and again only when something ch
   assert.equal(frames(), 2, "a change is one picture, with no grains between");
 });
 
+test("it says a picture is settled only once what's up has been drawn, not while the page before is still on the canvas", () => {
+  const { stage, clock } = staged();
+  assert.equal(stage.settled(), false);
+  stage.show(scene());
+  assert.equal(stage.settled(), false, "nothing's drawn yet");
+  clock.pass(3_000);
+  assert.equal(stage.settled(), true);
+  stage.show(scene({ key: "weather" }));
+  clock.pass(50);
+  assert.equal(stage.settled(), false, "it's half way between the two");
+  clock.pass(3_000);
+  assert.equal(stage.settled(), true);
+});
+
 test("hidden it never draws, and draws what's up when it's back", () => {
   const { stage, clock, shown, frames } = staged();
   shown.on = false;

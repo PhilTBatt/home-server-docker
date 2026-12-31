@@ -1393,6 +1393,17 @@ handle() {
   say "request $id: $job ended with exit $status after $seconds seconds (timed out: $timed_out, $bytes bytes of output, the last $output_lines lines kept)"
 }
 
+if [ "${1:-}" = measure ]; then
+  [ $# -eq 3 ] && [ -d "$3" ] && [ ! -L "$3" ] || exit 64
+  results=$3
+  case "$2" in
+    memory-use) memory_use ;;
+    disk-use) disk_use ;;
+    *) exit 64 ;;
+  esac
+  exit
+fi
+
 if [ ! -d "$requests" ] || [ ! -d "$results" ]; then
   say "no $requests or $results folder, so there's nothing to do"
   exit 1

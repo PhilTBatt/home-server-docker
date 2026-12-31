@@ -578,6 +578,8 @@ export function createLookShow(parts) {
     /** @returns {{ page: string, title: string, tab: string, tabs: string[] } | null} */
     lights: () => shown && up !== null && roomLights(up.page) !== null,
     now: () => (up === null || !shown ? null : { page: up.key, title: up.page.title, tab: up.tab.id, tabs: barTabs(up.page).map((tab) => tab.id) }),
+    /** @returns {import("./wall-picture.js").OnShow | null} */
+    pictured: () => (up === null || !shown || last === null ? null : { page: up.key, talking: last.moment === "talk", guest: last.guest, draw: up.tab.body?.draw ?? null }),
     size: [lookWide, lookTall],
     colours: lookColours,
   };

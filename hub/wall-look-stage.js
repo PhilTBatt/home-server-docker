@@ -342,6 +342,7 @@ export function createStage(context, parts, firstStep = 0) {
     spots: () => spots,
     step: () => step,
     changing: () => from !== null,
+    settled: () => scene !== null && from === null && !owed,
     cost: () => cost,
     draw,
   };

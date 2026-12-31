@@ -221,6 +221,8 @@ for (const [label, body] of Object.entries({
   "text that's only spaces": { title: "x", text: "   \n  " },
   "a title over 80 characters": { title: "t".repeat(81), text: "y" },
   "text over 20,000 characters": { title: "x", text: "y".repeat(20_001) },
+  "timed set to a word": { title: "x", text: "y", timed: "please" },
+  "a timed note over 45,000 bytes": { title: "x", text: "é".repeat(22_501), timed: true },
   "a null byte": { title: "x", text: "before\u0000after" },
   "an escape character": { title: "x", text: "\u001b[31mred" },
   "a list instead of a note": [{ title: "x", text: "y" }],
@@ -237,6 +239,26 @@ test("tabs and newlines are fine in a note", async () => {
   const dir = await inboxWith([]);
   const response = await upload(buildApp(dir), { title: "x", text: "a\tb\r\nc\n" });
   assert.equal(response.statusCode, 201);
+});
+
+test("a timed note has the UK time in its name, can be 45,000 bytes, and never takes another's place", async () => {
+  const dir = await inboxWith([]);
+  const text = "é".repeat(22_500);
+  const [first, second] = [await upload(buildApp(dir), { title: "From Claude", text, timed: true }), await upload(buildApp(dir), { title: "From Claude", text: "again", timed: true })];
+  assert.deepEqual([first.statusCode, first.json().saved, second.json().saved], [201, "2026-07-02-0030-from-claude.md", "2026-07-02-0030-from-claude-2.md"]);
+  assert.equal(await readFile(join(dir, "2026-07-02-0030-from-claude.md"), "utf8"), text);
+});
+
+test("a timed note sent again because its answer was lost is still one note, minutes later too", async () => {
+  const dir = await inboxWith([]);
+  const app = Fastify();
+  let at = lateJulyNight;
+  app.register(memory, { prefix: "/memory", features: allOn, inboxDir: dir, now: () => at });
+  const send = () => app.inject({ method: "POST", url: "/memory/inbox", headers: { "save-key": "a".repeat(32) }, payload: { title: "From Claude", text: "once", timed: true } });
+  assert.equal((await send()).json().saved, "2026-07-02-0030-from-claude.md");
+  at = new Date(at.getTime() + 5 * 60_000);
+  assert.equal((await send()).json().saved, "2026-07-02-0030-from-claude.md");
+  assert.deepEqual(await readdir(dir), ["2026-07-02-0030-from-claude.md"]);
 });
 
 test("text of exactly 20,000 characters is allowed", async () => {

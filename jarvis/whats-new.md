@@ -378,6 +378,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-30 HUB: On a tablet or phone showing the wall, Back at the top left goes to the page before and keeps you on the wall.
 - 2026-12-30 DRIVE_MODE: Leave drive mode from anywhere and the wall goes back to what it showed before. On your tablet's copy of the wall there's a Leave drive mode button at the top left.
 - 2026-12-31 HUB: Health on your phone splits the memory and the disk into what's using them. Tap one to open it, then a slab to see inside. It needs CHORES on and the newer runner.
+- 2026-12-31 HUB: Claude's page tells a chat more now: the last patch run, what's using the memory and disk, how the week went, your gadgets, the backup, slow pages and what's changed since it last asked.
+- 2026-12-31 HUB: Claude can also see a picture of the wall, and leave a brain note in your inbox, once you've switched each of those on at the server.
 
 ## Already told
 

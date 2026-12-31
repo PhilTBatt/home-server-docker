@@ -1366,6 +1366,16 @@ check_lacks "and no app's name is in the output" "kokoro" "$(cat "$work/hub/chor
 check "and Docker isn't handed the runner's lock" "no" "$([ -e "$work/docker.log.lock" ] && echo yes || echo no)"
 
 use_fresh
+mkdir "$work/measured"
+measure() {
+  (cd "$work" && PATH="$work/bin:$PATH" HOME="$work/home" HOME_HUB_DIR="$work/hub" DOCKER_LOG="$work/docker.log" bash "$script" measure "$@" > /dev/null 2>&1)
+  echo $?
+}
+check "asked by Claude's page's script, it measures into the folder it's given, with no request and no result" "0|0|600|no|no" "$(measure memory-use "$work/measured")|$(measure disk-use "$work/measured")|$(stat -c %a "$work/measured/memory-use.json" "$work/measured/disk-use.json" | sort -u)|$([ -e "$mem" ] && echo yes || echo no)|$([ -e "$disk" ] && echo yes || echo no)"
+ln -s "$work/measured" "$work/measured-link"
+check "and nothing but those two, or into a link" "64 64 64 64" "$(for one in "rebuild-api $work/measured" "memory-use" "memory-use $work/nowhere" "memory-use $work/measured-link"; do measure $one; done | paste -sd' ')"
+
+use_fresh
 printf '%s\n' '{"Name":"good","MemUsage":"2MiB / 7.6GiB"}' '{"Name":"quo\"te","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"new\nline","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"end\n","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"bell\u0007","MemUsage":"3MiB / 7.6GiB"}' '{"Name":"caf\u00e9","MemUsage":"3MiB / 7.6GiB"}' "{\"Name\":\"\$(touch $work/pwned)\",\"MemUsage\":\"3MiB / 7.6GiB\"}" "{\"Name\":\"$(printf 'a%.0s' {1..65})\",\"MemUsage\":\"3MiB / 7.6GiB\"}" '{"Name":"-dash","MemUsage":"3MiB / 7.6GiB"}' '{"Name":["x"],"MemUsage":"3MiB / 7.6GiB"}' '{"Name":"gone","MemUsage":"-- / --"}' '{"Name":"zero","MemUsage":"0B / 0B"}' '{"Name":"decimal","MemUsage":"3MB / 7.6GiB"}' '{"Name":"minus","MemUsage":"-3MiB / 7.6GiB"}' '{"Name":"none"}' '[]' 'not json' > "$work/says/stats"
 ask "$id1" memory-use
 run > /dev/null

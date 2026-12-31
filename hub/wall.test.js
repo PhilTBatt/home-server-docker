@@ -1122,6 +1122,24 @@ test("with the hub gone while a code's up the screen says so, never goes on prom
   fine(wall);
 });
 
+test("asked for its picture, the wall's own page answers, once, and never with a camera or what's asked of Jarvis up", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const wall = await openWall({ picture: newLook, looks, replies: { "/api/wall/picture/shot": (ask) => (sent.push(ask.body), replied(204, null)) } });
+  await wall.pass(second);
+  assert.deepEqual(sent, []);
+  let n = 0;
+  for (const [page, title, why] of [["drive", "Drive mode", "camera"], ["ask", "Ask Jarvis", "talk"]]) {
+    await wall.see(() => wall.hub.open(page, title));
+    await wall.pass(2 * second);
+    const id = `0a1b2c3${n++}`;
+    await wall.see(() => wall.hub.say({ picture: { id } }));
+    await wall.see(() => wall.hub.say({ picture: { id } }));
+    await wall.settle();
+    assert.deepEqual(sent.splice(0), [{ id, why }], page);
+  }
+});
+
 test("a speed check he starts on his phone runs on the wall's own page: it says it's there, how a press went and its pages, then stops", async () => {
   /** @type {any[]} */
   const sent = [];

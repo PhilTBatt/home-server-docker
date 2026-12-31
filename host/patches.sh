@@ -13,6 +13,13 @@ log="$data/log.jsonl"
 numbers="$data/numbers.tsv"
 failures="$store/.failures"
 last_run="$store/.last-run.txt"
+last_report="$store/.last-report.txt"
+outcome=""
+resumed=no
+pushed=yes
+zips_out=()
+run_began=0
+run_before=""
 writer=""
 finished=no
 on_terminal=no
@@ -37,6 +44,7 @@ say() {
 }
 
 stop() {
+  [ -n "$outcome" ] || outcome=refused
   printf '%s\n' "$*" >&2
   exit 1
 }
@@ -152,6 +160,13 @@ declare -A batch_zip batch_dir batch_chat batch_base batch_base_tree batch_needs
 declare -A patch_file patch_tree patch_data patch_subject
 batches=()
 
+zip_out() {
+  local one
+  say "Left out: $1"
+  for one in "${zips_out[@]}"; do [ "$one" != "$1" ] || return 0; done
+  zips_out+=("$1")
+}
+
 load_batches() {
   batches=()
   batch_zip=()
@@ -183,11 +198,11 @@ load_batches() {
       esac
     done < <(read_zip "$zip" "$work")
     if [ -n "$refused" ] || [ -z "$name" ]; then
-      say "Left out: $(basename "$zip" | cat -v) isn't a batch this script can use (${refused:-it could not be read})."
+      zip_out "$(basename "$zip" | cat -v) isn't a batch this script can use (${refused:-it could not be read})."
       continue
     fi
     if [ -n "${batch_zip[$name]:-}" ]; then
-      say "Left out: $(basename "$zip" | cat -v) has the same name as $(basename "${batch_zip[$name]}" | cat -v), $name. Delete the one you don't want."
+      zip_out "$(basename "$zip" | cat -v) has the same name as $(basename "${batch_zip[$name]}" | cat -v), $name. Delete the one you don't want."
       continue
     fi
     local got
@@ -505,12 +520,42 @@ asked() {
 
 keep_run() {
   [ -f "$root/look/on" ] || return 0
-  rm -f "$last_run.new"
+  rm -f "$last_run.new" "$last_report.new"
+  run_began=$(date +%s)
+  run_before=$(git rev-parse HEAD 2> /dev/null)
   (umask 077 && printf 'patches.sh %s, started %s\n\n' "$doing" "$(now)" > "$last_run.new") 2> /dev/null || return 0
   exec 7>&1 8>&2
   exec > >(trap '' INT HUP TERM; exec tee -a "$last_run.new" 7>&- 8>&- 9>&-) 2>&1
   writer=$!
   trap run_kept EXIT
+}
+
+run_facts() {
+  local name number one
+  printf '%s\t%s\n' did "$doing" exit "$1" finished "$finished" how "$outcome" resumed "$resumed" began "$run_began" ended "$(date +%s)" waited "$waited" before "$run_before" after "$(git rev-parse HEAD 2> /dev/null)" first "$job_first" last "$job_last" data "$job_data" pushed "$pushed"
+  [ ! -f "$state" ] || printf 'unfinished\tyes\n'
+  for name in "${!took[@]}"; do
+    number=${took[$name]}
+    printf 'step\t%s\t%s\t%s\n' "$name" "$number" "$(step_words "$name")"
+  done
+  for one in "${went_in[@]}"; do printf 'in\t%s\n' "$one"; done
+  [ "$doing" != apply ] || for one in "${zips_out[@]}"; do printf 'left\t%s\n' "$one"; done
+  for one in "${left_out[@]}"; do printf 'left\t%s\n' "${one//$'\n'/ }"; done
+  for one in "${built_on[@]}"; do printf 'built\t%s\n' "$one"; done
+  for one in "${fixed[@]}"; do printf 'fixed\tyes\n'; done
+}
+
+keep_report() {
+  local left older
+  rm -f "$last_report.new"
+  if [ -f "$root/host/look-words.py" ]; then
+    (umask 077 && { head -n 1 "$last_run.new"; run_facts "$1" | timeout 30 python3 -I "$root/host/look-words.py" report "$last_run.new" "$failures"; } > "$last_report.new") 2> /dev/null || rm -f "$last_report.new"
+  fi
+  for ((left = 4; left >= 1; left--)); do
+    if [ "$left" -eq 1 ]; then older=$last_report; else older="${last_report%.txt}-$left.txt"; fi
+    [ ! -f "$older" ] || mv -f "$older" "${last_report%.txt}-$((left + 1)).txt"
+  done
+  [ ! -f "$last_report.new" ] || mv -f "$last_report.new" "$last_report"
 }
 
 run_kept() {
@@ -523,6 +568,7 @@ run_kept() {
     sleep 0.1
     left=$((left - 1))
   done
+  keep_report "$went"
   printf '\n%s\n' "$ending" >> "$last_run.new"
   for ((left = 4; left >= 1; left--)); do
     if [ "$left" -eq 1 ]; then older=$last_run; else older="${last_run%.txt}-$left.txt"; fi
@@ -1414,7 +1460,8 @@ finish_live() {
   [ "$interrupted" = no ] || return 1
   if [ "${PATCHES_PUSH:-yes}" = yes ]; then
     say "Pushing to GitHub..."
-    git push --quiet || { step=""; say "The push didn't work. What's in here is right; push it yourself later with: git push"; }
+    pushed=yes
+    git push --quiet || { step=""; pushed=no; say "The push didn't work. What's in here is right; push it yourself later with: git push"; }
   fi
   end_step
   cut_here push
@@ -1508,11 +1555,20 @@ finish_job() {
     home-hub-jarvis start 7>&- 8>&- 9>&- || say "He didn't start: home-hub-jarvis start"
   fi
   if [ "$went" -eq 3 ]; then
+    outcome=saved
     say "Stopped there: these have changes that aren't committed, and the rebuild won't run over them. They're as you left them:"
     unsaved | head -n 10 | cut -c4- | sed 's/^/  /' | cat -v
     say "$(job_words) Commit them or put them back, then carry on from the rebuild: bash host/patches.sh apply"
     return 1
   fi
+  case "$job_did/$went" in
+    apply/0) outcome=in ;;
+    undo/0) outcome=out ;;
+    back/0) outcome="put back" ;;
+    back/2) outcome="back without jarvis" ;;
+    */2) outcome=jarvis ;;
+    *) outcome=half ;;
+  esac
   case "$job_did/$went" in
     apply/2) say "Jarvis didn't restart. The hub has the changes. See why with: home-hub-jarvis attach. To take the batch back out: bash host/patches.sh undo"; result=jarvis ;;
     apply/4) result="rebuild failed"; finished=no ;;
@@ -1554,6 +1610,7 @@ resume() {
   place=$(job_place)
   if [ "$place" = lost ]; then
     say "$(lost_words) Nothing was done."
+    outcome=refused
     exit 1
   fi
   if [ "$place" = waiting ] && [ "$job_did" != back ]; then
@@ -1567,6 +1624,7 @@ resume() {
     job_to="$job_tip"
   fi
   trap 'interrupted=yes' INT
+  resumed=yes
   say "The last run stopped before it had finished. $(job_words) Carrying on from the rebuild."
   if [ "$job_did" = undo ]; then load_times undo; else load_times apply; fi
   plan_again "$job_from" HEAD "$job_did"
@@ -1651,6 +1709,7 @@ try_waiting() {
   done
   tip=$(git -C "$trial" rev-parse HEAD)
   if [ "$tip" = "$before" ]; then
+    outcome="nothing fits"
     say "Nothing can go in:"
     printf '  %s\n' "${left_out[@]}"
     record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"nothing fitted\",\"leftOut\":${#left_out[@]},\"seconds\":$(($(date +%s) - started))}"
@@ -1661,6 +1720,7 @@ try_waiting() {
   changed=$(git diff --name-only --no-renames "$before" "$tip")
   kept_out=$(git diff --name-only --no-renames --diff-filter=A "$before" "$tip" | sed 's|^|./|' | git check-ignore --no-index --stdin 2> /dev/null | head -n 5 | tr '\n' ' ')
   if [ -n "$kept_out" ]; then
+    outcome=ignored
     say "Nothing was changed: these patches add a file that .gitignore keeps out of git, which would write over your own copy of it: $(cat -v <<< "${kept_out% }")"
     record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"adds an ignored file\",\"seconds\":$(($(date +%s) - started))}"
     clean_up
@@ -1683,6 +1743,7 @@ try_waiting() {
   [ -z "${wanted:-}" ] || say "Settings these patches use that aren't in any settings file yet (each stays off until you add it): ${wanted% }"
   if [ -f "$trial/host/settings-check.sh" ]; then
     if ! bash "$trial/host/settings-check.sh" files "$root/api/.env" "$root/jarvis/.env" "$root/ears/.env"; then
+      outcome=setting
       say "A settings file has a line that would stop the hub or Jarvis starting (above), so nothing was changed. Fix it, then run this again."
       record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"bad setting\",\"seconds\":$(($(date +%s) - started))}"
       clean_up
@@ -1759,6 +1820,7 @@ apply() {
     [ -n "$name" ] && [ -n "${batch_why[$name]:-}" ] && [ "$(batch_state "$name")" != applied ] && part_in+=("$name: ${batch_why[$name]}.")
   done
   if [ ${#todo[@]} -eq 0 ] && [ ${#part_in[@]} -eq 0 ]; then
+    outcome=nothing
     say "Nothing is waiting."
     clean_up
     return 0
@@ -1792,6 +1854,7 @@ apply() {
       break
     fi
     if [ "$went" -eq 2 ]; then
+      if [ -n "$undelivered" ]; then outcome=download; else outcome=missing; fi
       if [ -n "$undelivered" ]; then say "A download failed twice: $undelivered never arrived, so not every test could run. No test failed. Nothing was changed. Check the internet and run it again."
       else say "No test failed, but not every test could run, since a package they need isn't here (above). Nothing was changed. Put it back, then run it again."
       fi
@@ -1804,6 +1867,7 @@ apply() {
     for name in "${built_on[@]}"; do last_built="$name"; done
     if [ -z "$last_built" ] || [ ${#went_in[@]} -eq 1 ]; then
       for name in "${went_in[@]}"; do left_kind[$name]="fails a test"; done
+      outcome=tests
       say "A test failed, so nothing was changed. Paste the lines above into a chat."
       where_failures "$failures"
       record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"tests failed\",\"fixTries\":$fix_tries,$(times_taken)\"seconds\":$(($(date +%s) - started))}"
@@ -1841,12 +1905,14 @@ apply() {
     read -r -p "Put these in, rebuild and restart what changed? [y/N] " answer || answer=""
     waited=$((waited + $(date +%s) - asked_at))
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
+      outcome=no
       say "Stopped: nothing was changed."
       clean_up
       return 1
     fi
   fi
   if [ -n "$(unsaved)" ]; then
+    outcome=meanwhile
     say "These changed while this was going and aren't committed, so nothing was put in. They're as you left them:"
     unsaved | head -n 10 | cut -c4- | sed 's/^/  /' | cat -v
     say "Commit them or put them back, then run this again."
@@ -1937,6 +2003,7 @@ undo() {
     forget_early_keys
     read -r -p "Take them out, rebuild and restart what changed? [y/N] " answer || answer=""
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
+      outcome=no
       say "Stopped: nothing was changed."
       return 1
     fi

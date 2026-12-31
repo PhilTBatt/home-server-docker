@@ -25,8 +25,8 @@ export function keyFits(authorization: string | undefined, keyHash: string): boo
   return timingSafeEqual(given, Buffer.from(keyHash, "hex"));
 }
 
-export function judge(knock: Knock, readKeyHash: () => string): Verdict {
-  if (knock.path !== "/mcp") return "nowhere";
+export function judge(knock: Knock, readKeyHash: () => string, path = "/mcp"): Verdict {
+  if (knock.path !== path) return "nowhere";
   if (!fromClaude(knock.from)) return "address";
   return keyFits(knock.authorization, readKeyHash()) ? "in" : "key";
 }

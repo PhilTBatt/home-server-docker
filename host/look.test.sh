@@ -40,10 +40,17 @@ echo "docker $*" >> "$CALLS"
 [ -z "${DOCKER_DOWN:-}" ] || exit 1
 case "$*" in
   "compose --ansi never ps -a "*) printf 'api|running|healthy|0|api\nlook|running||0|look\nkuma|exited||137|kuma\n$(touch x)|running||0|x\nsonarr|<script>|odd|x|sonarr\n' ;;
-  "logs --since 1h -- "*) [ ! -f "$CASE/refused-${*: -1}" ] || { cat "$CASE/refused-${*: -1}"; echo "Error response from daemon: configured logging driver does not support reading"; exit 1; } >&2; if [ -f "$CASE/logs-${*: -1}" ]; then cat "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n'; fi ;;
+  "logs --timestamps --since "*" -- "*)
+    stamped() { awk -v at="$(date -u -d "${LOGGED:-30 seconds ago}" +%Y-%m-%dT%H:%M:%S.123456789Z)" '{ print at " " $0 }' "$@"; }
+    [ ! -f "$CASE/refused-${*: -1}" ] || { stamped "$CASE/refused-${*: -1}"; echo "Error response from daemon: configured logging driver does not support reading"; exit 1; } >&2
+    if [ -f "$CASE/logs-${*: -1}" ]; then stamped "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n' | stamped; fi ;;
+  "inspect "*) cat "$CASE/inspect" 2> /dev/null ;;
+  "exec api node "*wall/picture*) [ ! -f "$CASE/slow-picture" ] || { touch "$CASE/taking"; sleep 2; }; cat "$CASE/picture" 2> /dev/null ;;
+  "exec api node "*) cat "$CASE/gadgets.json" 2> /dev/null ;;
+  "exec -i api node "*) cat > "$CASE/sent-$(date +%s%N)"; cat "$CASE/hub-says" 2> /dev/null ;;
   "logs look") cat "$CASE/look-says" 2> /dev/null ;;
   "compose build look") [ -z "${BUILD_FAILS:-}" ] || { echo "no such image"; exit 1; }; [ -z "${OFF_MEANWHILE:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
-  "compose up -d look look-tunnel" | "compose up -d --force-recreate look look-tunnel") touch "$CASE/up"; rm -f "$CASE/look-says"; [ -z "${OFF_AS_IT_STARTS:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
+  "compose up -d look look-tunnel" | "compose up -d --force-recreate look look-tunnel" | "compose -f docker-compose.yaml -f compose/docker-compose.look-notes.yaml up -d "*"look look-tunnel") [ -z "${UP_FAILS:-}" ] || exit 1; touch "$CASE/up"; rm -f "$CASE/look-says"; [ -z "${OFF_AS_IT_STARTS:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
   "exec look node "*) [ -z "${PAGE_DOWN:-}" ] || exit 1 ;;
   "exec look-tunnel tailscale "*) cat "$CASE/tailscale.json" 2> /dev/null ;;
   "rm -f look-tunnel look") rm -f "$CASE/look-says"; [ -n "${STAYS:-}" ] || rm -f "$CASE/up" ;;
@@ -75,7 +82,11 @@ fresh() {
   calls="$case_dir/calls"
   mkdir -p "$server/host" "$server/api" "$server/google" "$server/patches"
   : > "$calls"
-  cp "$here/look.sh" "$server/host/"
+  cp "$here/look.sh" "$here/look-words.py" "$server/host/"
+  cat > "$server/host/runner.sh" << 'RUNNER'
+echo "runner $*" >> "$CALLS"
+[ ! -f "$CASE/$2.json" ] || cp "$CASE/$2.json" "$3/$2.json"
+RUNNER
   git init -q --bare -b main "$case_dir/origin.git"
   git -C "$server" init -q -b main
   printf 'patches/\nlook/\n.env\ngoogle/\n' > "$server/.gitignore"
@@ -94,7 +105,7 @@ turned_on() {
 }
 
 run() {
-  (cd "$work" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$calls" CASE="$case_dir" LOOK_LOGIN_SECONDS="${LOOK_LOGIN_SECONDS:-1}" bash "$server/host/look.sh" "$@" 2>&1)
+  (cd "$work" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$calls" CASE="$case_dir" LOOK_SYS="$case_dir/sys" LOOK_BACKUP="$case_dir/backup" LOOK_LOGIN_SECONDS="${LOOK_LOGIN_SECONDS:-1}" bash "$server/host/look.sh" "$@" 2>&1)
 }
 
 there() {
@@ -141,7 +152,7 @@ output=$(run key)
 newer=$(cat "$server/look/new-key.txt")
 check "a new key replaces the old one, and isn't printed either" "different|$(printf %s "$newer" | sha256sum | cut -d' ' -f1)|0" "$([ "$newer" = "$key" ] && echo same || echo different)|$(cat "$server/look/key/sha256")|$(grep -cF -- "$newer" <<< "$output")"
 
-check "off stops both and deletes what was shown, and keeps the Tailscale login" "0|Off. Nothing of it is running, and what it was showing is deleted.|no|no|yes" "$(out=$(run off); echo "$?|$out|$(there "$shown")|$(there "$server/look/on")|$(there "$server/look/tunnel")")"
+check "off stops both and deletes what was shown, and keeps the Tailscale login" "0|Off. Nothing of it is running, and what it was showing and had kept is deleted.|no|no|yes" "$(out=$(run off); echo "$?|$out|$(there "$shown")|$(there "$server/look/on")|$(there "$server/look/tunnel")")"
 run on > /dev/null
 output=$(STAYS=yes run off)
 check "off never says off while one is still there" "1|1|0" "$?|$(grep -c 'may still be open to the internet' <<< "$output")|$(grep -c '^Off' <<< "$output")"
@@ -179,7 +190,7 @@ echo stale > "$shown/failed-gone.txt"
 touch "$server/patches/batch-one.zip" "$server/mystery.txt"
 git -C "$server" commit -q --allow-empty -m "42: not on GitHub yet"
 run gather
-check "it writes the run, each failure, the repo, the health, the switches and the error lines of the containers whose lines can be shown, and takes away a failure that's gone" "errors-api.txt errors-kuma.txt errors-sonarr.txt failed-api.txt failed-other-host-some-test-sh.txt health.txt last-run.txt repo.txt switches.txt" "$(ls "$shown" | paste -sd' ')"
+check "it writes the run, each failure, the repo, the health, the switches and the error lines of the containers whose lines can be shown, and takes away a failure that's gone" "changes.txt errors-api.txt errors-kuma.txt errors-sonarr.txt failed-api.txt failed-other-host-some-test-sh.txt gadgets.txt health.txt history-day.txt history-week.txt last-run.txt repo.txt space.txt speed.txt switches.txt week-api.txt week-kuma.txt week-sonarr.txt" "$(ls "$shown" | paste -sd' ')"
 check "the run keeps its words and loses its colours" "patches.sh apply|In: a batch" "$(paste -sd'|' "$shown/last-run.txt")"
 check "and its own time, not the time it was copied" "2026-12-20" "$(date -u -r "$shown/last-run.txt" +%F)"
 repo=$(cat "$shown/repo.txt")
@@ -291,7 +302,7 @@ run gather run
 check_has "a long run is checked before it's cut, so a secret in the part that's cut is still found" "Held back" "$(cat "$shown/last-run.txt")"
 { echo first; seq 1 20000; echo end; } > "$server/patches/.last-run.txt"
 run gather run
-check "a long one with none keeps its end and says so" "(The start was cut off.)|end|yes" "$(head -n 1 "$shown/last-run.txt")|$(tail -n 1 "$shown/last-run.txt")|$([ "$(stat -c %s "$shown/last-run.txt")" -le 60100 ] && echo yes)"
+check "a long one with none keeps both ends and says so between them" "first|1|end|yes" "$(head -n 1 "$shown/last-run.txt")|$(grep -c '^(The middle was cut out.)$' "$shown/last-run.txt")|$(tail -n 1 "$shown/last-run.txt")|$([ "$(stat -c %s "$shown/last-run.txt")" -le 60100 ] && echo yes)"
 mkdir -p "$server/patches/.failures"
 { printf '%s and half a line\n' "${token:10}"; yes 'a line of a failed test' | head -n 3000; } | head -c 60000 > "$server/patches/.failures/api.txt"
 run gather run
@@ -372,7 +383,7 @@ check "once there are none the file goes" "no" "$(there "$shown/errors-api.txt")
 : > "$calls"
 run gather
 check "Docker's own word that it can't read a container's log isn't counted or shown as that container's error" "api: running, healthy, exit 0, 41 errors, 41 lines|40|error 2|error 41" "$(grep -o 'api: .*' "$shown/health.txt")|$(grep -c . "$shown/errors-api.txt")|$(head -n 1 "$shown/errors-api.txt")|$(tail -n 1 "$shown/errors-api.txt")"
-check "each container's log is asked for by its name, without reading every compose file again for each one" "0|4" "$(grep -c 'compose .*logs' "$calls")|$(grep -c '^docker logs --since 1h -- [a-z]*$' "$calls")"
+check "each container's log is asked for by its name, without reading every compose file again for each one" "0|4" "$(grep -c 'compose .*logs' "$calls")|$(grep -cE '^docker logs --timestamps --since [0-9]+ -- [a-z]+$' "$calls")"
 listed=$(sed -n 's/^errors_of="\(.*\)"$/\1/p' "$here/look.sh")
 check "what's heard or said aloud, the names looked up on your network, and the page's own login are never in the lines it can show" "" "$(for one in ears whisper openwakeword piper kokoro jarvis adguard look look-tunnel mcp; do [[ "$listed" != *" $one "* ]] || echo "$one"; done)"
 check "and every one that is, is a service here" "" "$(for one in $listed; do grep -q "^  $one:$" "$here/../docker-compose.yaml" || echo "$one"; done)"
@@ -417,6 +428,345 @@ mkdir -p "$shown"
 echo 'error old' > "$shown/errors-api.txt"
 DOCKER_DOWN=yes run gather
 check "when Docker can't be asked, old error lines go rather than pass for new ones" "no" "$(there "$shown/errors-api.txt")"
+
+history_tests() {
+  local at
+  turned_on
+  mkdir -p "$case_dir/sys/class/thermal/thermal_zone0" "$case_dir/sys/class/thermal/thermal_zone1"
+  echo acpitz > "$case_dir/sys/class/thermal/thermal_zone0/type"; echo 27000 > "$case_dir/sys/class/thermal/thermal_zone0/temp"
+  echo x86_pkg_temp > "$case_dir/sys/class/thermal/thermal_zone1/type"; echo 71000 > "$case_dir/sys/class/thermal/thermal_zone1/temp"
+  app() { printf '%s|%s|%s|%s|%s|%s|%s\n' "$@"; }
+  { app api aaaaaaaaaaaaaaaa 0 2026-12-01T10:00:00.5Z running 0 false; app kuma bbbbbbbbbbbbbbbb 0 2026-12-01T10:00:00.5Z running 0 false; } > "$case_dir/inspect"
+  printf 'error: no reply after 12 ms\nfine\nerror: no reply after 9 ms\nerror: a full disk\n' > "$case_dir/logs-api"
+  echo fine > "$case_dir/logs-kuma"
+  run gather
+  check_has "health has how hot the processor is, not the first sensor it comes to" "Heat: 71 C." "$(cat "$shown/health.txt")"
+  check "lines already counted aren't counted again five minutes on" "3|3" "$(run gather; awk -F'\t' '$2 == "api" { all += $3 } END { print all }' "$server/look/history/errors.tsv")|$(python3 -I -c 'import json, sys; print(sum(one["count"] for one in json.load(open(sys.argv[1]))["kinds"].values()))' "$server/look/history/kinds-api.json")"
+  check_has "the same error with another number in it is put together, with how many there were" "2 times, first " "$(cat "$shown/week-api.txt")"
+  check "one that hears or speaks is counted, and none of its lines are kept" "yes|no" "$(cp "$case_dir/logs-api" "$case_dir/look-says"; echo $(($(date +%s) - 600)) > "$server/look/history/until"; run gather; cut -f2 "$server/look/history/errors.tsv" | grep -q '^look$' && echo yes)|$(there "$server/look/history/kinds-look.json")"
+  check_has "the day is there by the hour" " | 71 | " "$(cat "$shown/history-day.txt")"
+  at=$(date -u -d '-30 seconds' +%Y-%m-%dT%H:%M:%S.5Z)
+  { app api cccccccccccccccc 0 "$at" running 0 false; app kuma bbbbbbbbbbbbbbbb 0 2026-12-01T10:00:00.5Z exited 137 true; } > "$case_dir/inspect"
+  run gather
+  check "what was made again and what stopped are told, and that it ran out of memory" "1|1" "$(grep -c 'api was made again' "$shown/history-week.txt")|$(grep -c 'kuma stopped, exit 137, out of memory' "$shown/history-week.txt")"
+  : > "$calls"
+  run gather
+  check "Docker is only asked for the few facts that hold no setting" "docker inspect --type container --format {{slice .Name 1}}|{{.Id}}|{{.RestartCount}}|{{.State.StartedAt}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}} api look kuma x sonarr" "$(grep '^docker inspect' "$calls")"
+  printf 'error with %s in it\n' "$token" > "$case_dir/logs-api"
+  echo $(($(date +%s) - 600)) > "$server/look/history/until"
+  run gather
+  check_has "a secret in any of the week's lines holds that container's week back whole" "Held back: it holds the value of API_TOKEN" "$(cat "$shown/week-api.txt")"
+  DOCKER_DOWN=yes run gather
+  check "when Docker can't be asked, nothing is said to have been taken away" "0" "$(grep -c 'was taken away' "$shown/history-week.txt")"
+  run off > /dev/null
+  check "off deletes what was kept too" "no|no" "$(there "$server/look/history")|$(there "$server/look/use")"
+}
+history_tests
+
+report_tests() {
+  turned_on
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\n\n#12 0.3 npm progress\nIn: one\n' > "$server/patches/.last-run.txt"
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\nWorked, with %s\n' plain > "$server/patches/.last-report.txt"
+  printf 'patches.sh apply, started 2026-12-30T10:00:00Z\n\nIn: older\n' > "$server/patches/.last-run-2.txt"
+  printf 'patches.sh undo, started 2026-12-29T10:00:00Z\nWrong one\n' > "$server/patches/.last-report-2.txt"
+  run gather run
+  check "a run's report is shown without the line that pairs them, and Docker's progress is left out of the run" "Worked, with plain|0|1" "$(cat "$shown/last-report.txt")|$(grep -c 'npm progress' "$shown/last-run.txt")|$(grep -c "were left out" "$shown/last-run.txt")"
+  check "a report that belongs to another run is never shown as this one's" "no" "$(there "$shown/last-report-2.txt")"
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\nWorked, with %s\n' "$token" > "$server/patches/.last-report.txt"
+  run gather run
+  { sed -n 1p "$server/patches/.last-run.txt"; printf 'Failed\n%s%s\n' "$(printf 'x%.0s' $(seq 380))" "$token"; } > "$server/patches/.last-report.txt"
+  run gather run
+  check "a secret across where a long line is cut is found before it's cut" "0" "$(grep -c 'made-up' "$shown/last-report.txt")"
+  { sed -n 1p "$server/patches/.last-run.txt"; echo 'Failed. The headline'; seq 1 20000; } > "$server/patches/.last-report.txt"
+  run gather run
+  check "a long report keeps its headline" "Failed. The headline|(The end was cut off.)" "$(head -n 1 "$shown/last-report.txt")|$(tail -n 1 "$shown/last-report.txt")"
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\n\nIn: one %s\n' "$token" > "$server/patches/.last-run.txt"
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\nWorked\n' > "$server/patches/.last-report.txt"
+  run gather run
+  check_has "when the run is held back its report is too" "Held back: it holds the value of API_TOKEN" "$(cat "$shown/last-report.txt")"
+  printf 'patches.sh apply, started 2026-12-31T10:00:00Z\n\nIn: one\n' > "$server/patches/.last-run.txt"
+  check_has "a report is checked for secrets like everything else" "Held back: it holds the value of API_TOKEN" "$(cat "$shown/last-report.txt")"
+  rm "$server/patches/.last-report.txt"
+  run gather run
+  check "and it goes when its own is gone" "no" "$(there "$shown/last-report.txt")"
+}
+report_tests
+
+space_tests() {
+  turned_on
+  printf '{"at":"2026-12-31T10:00:00Z","apps":[{"name":"jellyfin","bytes":734003200},{"name":"api","bytes":104857600}]}' > "$case_dir/memory-use.json"
+  printf '{"at":"2026-12-31T06:00:00Z","folders":[{"id":"films","bytes":107374182400,"whole":true},{"id":"app-api","bytes":2097152,"whole":true}],"images":5368709120,"oldImages":2147483648,"buildLeftovers":1073741824,"volumes":0,"missed":[]}' > "$case_dir/disk-use.json"
+  run gather
+  check "what uses the memory and disk is there, biggest first" "  700 MB, jellyfin|  100 MB, api|  100.0 GB, Films" "$(grep -E '^  .*(jellyfin|api$|Films|Docker images)' "$shown/space.txt" | grep -v Docker | paste -sd'|')"
+  check_has "with what could be cleared" "About 3.0 GB of that is old images and build leftovers" "$(cat "$shown/space.txt")"
+  : > "$calls"
+  run gather
+  check "memory is measured each time, and the disk, which takes longer, isn't again so soon" "runner measure memory-use $server/look/use" "$(grep '^runner' "$calls")"
+  touch -d '7 hours ago' "$server/look/use/disk-use.json" "$server/look/use/.disk-tried"
+  : > "$calls"
+  run gather
+  check "after 6 hours it is" "1" "$(grep -c '^runner measure disk-use' "$calls")"
+  rm "$case_dir/disk-use.json" "$server/look/use/disk-use.json"
+  touch -d '7 hours ago' "$server/look/use/.disk-tried"
+  run gather
+  : > "$calls"
+  run gather
+  check "one that couldn't be measured isn't tried again every 5 minutes" "0" "$(grep -c '^runner measure disk-use' "$calls")"
+}
+space_tests
+
+gadget_tests() {
+  local at
+  turned_on
+  at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+  printf '{"gadgets":[{"id":"ab12","kind":"pad","heardAt":"%s","plugged":false,"runs":"0123456789ab","wants":"0123456789ab","board":"Raspberry Pi Pico 2 W","last":"done"},{"id":"cd34","kind":"robot","name":"Made up name","ip":"192.0.2.9","heardAt":null,"plugged":false,"runs":null,"wants":"0123456789ab"}]}' "$at" > "$case_dir/gadgets.json"
+  run gather
+  check_has "each gadget is there by what it is, on or not, with its version" "  Game pad: on now; runs version 0123456789ab, which is the newest" "$(cat "$shown/gadgets.txt")"
+  check "never by the name it was given or an address" "1|0" "$(grep -c '^  Robot: ' "$shown/gadgets.txt")|$(grep -cE 'Made up|192|ab12|cd34' "$shown/gadgets.txt")"
+  printf '{"why":"locked"}' > "$case_dir/gadgets.json"
+  run gather
+  check_has "locked down, it says so and lists none" "The hub is locked down" "$(cat "$shown/gadgets.txt")"
+}
+gadget_tests
+
+notes_tests() {
+  local output key name
+  fresh
+  check "notes can't be turned on while the page is off" "1|no" "$(run notes on > /dev/null; echo "$?|$(there "$server/look/key/notes-sha256")")"
+  turned_on
+  tailscale_says Running "$address" "" '{"funnel":null}'
+  run on > /dev/null
+  check "the page on by itself takes no notes: no key for them, and nothing it can write to" "no|0|Brain notes: Claude can't leave any (switched off)." "$(there "$server/look/key/notes-sha256")|$(grep -c 'look-notes.yaml' "$calls")|$(run notes)"
+  output=$(run notes on)
+  key=$(cat "$server/look/new-notes-key.txt")
+  check_has "turned on, it gives the notes' own address" "https://look.example.ts.net/notes" "$output"
+  check "with its own key, never printed, and only its hash where the page reads" "different|0|$(printf %s "$key" | sha256sum | cut -d' ' -f1)|600" "$([ "$key" = "$(cat "$server/look/new-key.txt")" ] && echo same || echo different)|$(grep -cF -- "$key" <<< "$output")|$(cat "$server/look/key/notes-sha256")|$(stat -c %a "$server/look/new-notes-key.txt")"
+  check "and only then is the page made with the folder it can write to" "1" "$(grep -c 'compose -f docker-compose.yaml -f compose/docker-compose.look-notes.yaml up -d --force-recreate look look-tunnel' "$calls")"
+  name=$(printf 'a%.0s' $(seq 32)).json
+  drop() { printf '{"title":"%s","text":"%s"}' "$1" "$2" > "$server/look/notes/in/${3:-$name}"; }
+  drop "A made up note" "Source: here\\nmore"
+  echo 201 > "$case_dir/hub-says"
+  run gather
+  check "a note goes to the hub, which puts it in the inbox, and is gone from the page's folder" '{"title": "A made up note", "text": "Source: here\nmore", "timed": true}|no' "$(cat "$case_dir"/sent-*)|$(there "$server/look/notes/in/$name")"
+  check_has "and health says it went in" "0 waiting to go into the inbox, 1 put there in the last day." "$(cat "$shown/health.txt")"
+  rm "$case_dir"/sent-*
+  drop "Another" "holds $token"
+  run gather
+  check "a note with one of the server's secrets in it never reaches the inbox and isn't kept" "0|no" "$(find "$case_dir" -name 'sent-*' | wc -l)|$(there "$server/look/notes/in/$name")"
+  check_has "and health says why, without the secret" "Turned away in the last day: 1 it held something that looks like a secret." "$(cat "$shown/health.txt")"
+  drop "A third" "fine"
+  echo '{"a":[' > "$server/google/broken.json"
+  run gather
+  check "one that can't be checked waits" "0|yes" "$(find "$case_dir" -name 'sent-*' | wc -l)|$(there "$server/look/notes/in/$name")"
+  rm "$server/google/broken.json"
+  for said in locked unsure "no answer" 503 409; do
+    echo "$said" > "$case_dir/hub-says"
+    run gather
+    check "with the hub saying $said it waits too" "yes" "$(there "$server/look/notes/in/$name")"
+  done
+  mv "$server/look/notes/.check" "$case_dir/check-kept" 2> /dev/null
+  echo "in the way" > "$server/look/notes/.check"
+  run gather > /dev/null
+  check "nor is a note lost when the check itself can't be made" "yes" "$(there "$server/look/notes/in/$name")"
+  rm "$server/look/notes/.check"
+  echo 404 > "$case_dir/hub-says"
+  run gather
+  check_has "and health says what they're waiting for" "1 waiting to go into the inbox, 1 put there in the last day. They're waiting because note uploads are switched off on the hub (MEMORY_UPLOAD)." "$(cat "$shown/health.txt")"
+  echo 400 > "$case_dir/hub-says"
+  run gather
+  check "one the hub refuses isn't tried for ever" "no" "$(there "$server/look/notes/in/$name")"
+  rm -f "$case_dir"/sent-*
+  echo 201 > "$case_dir/hub-says"
+  drop "Held back: a page couldn't be checked for secrets" text
+  run gather
+  check "a title in the check's own words neither blocks the notes nor loses one" "1|no" "$(find "$case_dir" -name 'sent-*' | wc -l)|$(there "$server/look/notes/in/$name")"
+  rm -f "$case_dir"/sent-*
+  ln -s "$server/api/.env" "$server/look/notes/in/$name"
+  echo '{"title":"x"}' > "$server/look/notes/in/$(printf 'b%.0s' $(seq 32)).json"
+  drop "Odd name" text "../in/odd.json"
+  run gather
+  check "a link, a broken note and any other name are never sent" "0" "$(find "$case_dir" -name 'sent-*' | wc -l)"
+  rm -f "$server/look/notes/in/"*
+  for n in $(seq 20); do echo "$(date +%s) filed"; done > "$server/look/notes/log.txt"
+  drop "Too many" text
+  run gather
+  check "after 20 in a day the next waits" "0|yes" "$(find "$case_dir" -name 'sent-*' | wc -l)|$(there "$server/look/notes/in/$name")"
+  output=$(run notes key)
+  check "a new notes key leaves the page's own key alone" "different|same" "$([ "$(cat "$server/look/new-notes-key.txt")" = "$key" ] && echo same || echo different)|$([ "$(printf %s "$(cat "$server/look/new-key.txt")" | sha256sum | cut -d' ' -f1)" = "$(cat "$server/look/key/sha256")" ] && echo same)"
+  drop "Holds the key" "$(cat "$server/look/new-notes-key.txt")"
+  : > "$server/look/notes/log.txt"
+  run gather
+  check "a note with the notes key itself in it is turned away" "0" "$(find "$case_dir" -name 'sent-*' | wc -l)"
+  drop "Left over" text
+  echo locked > "$case_dir/hub-says"
+  : > "$calls"
+  check "root is refused, whose files the page's own user couldn't write to" "1|1" "$(FAKE_UID=0 run notes off > /dev/null; echo $?)|$(FAKE_UID=0 run notes key > /dev/null; echo $?)"
+  : > "$calls"
+  output=$(run notes off)
+  check "off, its key is gone, the page is made again without the folder, and a note still waiting is kept and named" "no|no|1|0|yes" "$(there "$server/look/key/notes-sha256")|$(there "$server/look/new-notes-key.txt")|$(grep -c '^docker compose up -d --force-recreate look look-tunnel' "$calls")|$(grep -c look-notes.yaml "$calls")|$(there "$server/look/notes/in/$name")"
+  check_has "with what to do about it" "Off. 1 of its notes hadn't gone into the inbox yet." "$output"
+  run gather
+  check "and while it's off nothing is sent" "yes" "$(there "$server/look/notes/in/$name")"
+  output=$(UP_FAILS=yes run notes on)
+  check "if it can't start with notes, they're off again" "1|no" "$?|$(there "$server/look/key/notes-sha256")"
+}
+notes_tests
+
+backup_and_merge_tests() {
+  local held brain
+  turned_on
+  mkdir "$case_dir/backup"
+  run gather
+  check_has "with no backup recorded, health says so" "Last backup: none has been recorded." "$(cat "$shown/health.txt")"
+  echo "$(date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ) ok" > "$case_dir/backup/backup-last-run"
+  run gather
+  check "a backup that worked is told with when" "Last backup: worked, 3 hours ago." "$(grep '^Last backup' "$shown/health.txt" | sed -E 's/ \([^,]*, (.*)\)\./, \1./')"
+  echo "$(date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ) the copy failed" > "$case_dir/backup/backup-last-run"
+  date -u -d '30 hours ago' +%Y-%m-%dT%H:%M:%SZ > "$case_dir/backup/backup-last-success"
+  run gather
+  check "one that didn't is never passed off as one that did" "didn't work|the copy failed|30 hours ago" "$(grep '^Last backup' "$shown/health.txt" | grep -oE "didn't work|the copy failed|30 hours ago" | paste -sd'|')"
+  check "with no brain here, nothing is said of it" "0" "$(grep -c "brain's inbox" "$shown/health.txt")"
+  brain="$home/hub-memory"
+  mkdir -p "$brain/inbox" "$home/merge-log"
+  git init -q -b main "$brain"
+  touch "$brain/inbox/README.md" "$brain/inbox/2026-01-01-a-private-title.md"
+  for one in "Add note: secret-one.md" "Merge note: secret-one.md" "Merge note: secret-two.md"; do git -C "$brain" commit -q --allow-empty -m "$one"; done
+  run gather
+  check_has "how the merge is going is told in numbers" "The brain's inbox: 1 waiting to be merged. No merge is running. Merged in a row up to now: 2," "$(cat "$shown/health.txt")"
+  check "and never by a note's name" "0" "$(grep -rcE 'secret-|private-title' "$shown" | awk -F: '{ n += $2 } END { print n }')"
+  mkdir "$home/trial-brain"
+  run gather
+  check_has "one that stopped part way is told" "No merge is running." "$(grep "The last one it tried didn't finish" "$shown/health.txt")"
+  (exec 9> "$home/merge-log/.lock"; flock -n 9; sleep 20 & echo $! > "$case_dir/holder"; wait) &
+  while [ ! -s "$case_dir/holder" ]; do sleep 0.1; done
+  run gather
+  check "while one runs it says so, and not that it stopped" "1|0" "$(grep -c 'A merge is running' "$shown/health.txt")|$(grep -c "didn't finish" "$shown/health.txt")"
+  held=$(cat "$case_dir/holder")
+  kill "$held"
+  wait
+  check "and it never takes the merge's own lock, which would turn away one just starting" "0" "$(sed -n '/^merging() {/,/^}/p; /^merge_words() {/,/^}/p' "$here/look.sh" | grep -cE 'flock|exec [0-9]')"
+}
+backup_and_merge_tests
+
+picture_tests() {
+  turned_on
+  mkdir "$shown"
+  echo old > "$shown/picture.jpg"
+  run gather
+  check "the wall's picture is off until it's turned on: none is asked for and none is kept" "0|no|no" "$(grep -c 'wall/picture' "$calls")|$(there "$shown/picture.jpg")|$(there "$shown/picture.txt")"
+  check_has "and health says so" "Claude can't see it (switched off)" "$(cat "$shown/health.txt")"
+  output=$(run picture on)
+  check_has "turned on it says what that means" "your calendar too" "$output"
+  check_has "one is asked for" "wall/picture" "$(cat "$calls")"
+  check_has "and with no answer it says there's none" "No picture now: the hub gave no answer." "$(cat "$shown/picture.txt")"
+  check_has "health says it's on" "The wall's picture: switched on" "$(cat "$shown/health.txt")"
+  echo picture > "$shown/picture.jpg"
+  run picture off > /dev/null
+  check "turned off, the last one is deleted there and then" "no|no|no" "$(there "$shown/picture.jpg")|$(there "$shown/picture.txt")|$(there "$server/look/picture-on")"
+  check "anything else is refused" "2" "$(run picture sideways > /dev/null; echo $?)"
+  touch "$server/look/picture-on"
+  { echo '{"page":"home"}'; printf '\xff\xd8\xffx\xff\xd9' | base64 | tr -d '\n'; } > "$case_dir/picture"
+  run gather
+  check "one that comes is kept, with the page's name" "yes|The wall, showing: home." "$(there "$shown/picture.jpg")|$(cat "$shown/picture.txt")"
+  for how in "picture off" off; do
+    touch "$server/look/on" "$server/look/picture-on" "$case_dir/slow-picture"
+    { echo '{"page":"home"}'; printf '\xff\xd8\xffx\xff\xd9' | base64 | tr -d '\n'; } > "$case_dir/picture"
+    rm -f "$case_dir/taking"
+    run gather > /dev/null &
+    tries=100
+    while [ ! -e "$case_dir/taking" ] && [ "$tries" -gt 0 ]; do sleep 0.1; tries=$((tries - 1)); done
+    run $how > /dev/null
+    wait $!
+    check "one being taken as you say $how doesn't stay either" "yes|no|no" "$(there "$case_dir/taking")|$(there "$shown/picture.jpg")|$(there "$server/look/picture-on")"
+  done
+  touch "$server/look/on"
+  rm -f "$case_dir/taking"
+  (exec 9> "$server/look/.lock"; flock 9; touch "$case_dir/taking"; sleep 1.5; mkdir -p "$server/look/history" "$shown"; echo late > "$server/look/history/late"; echo late > "$shown/late.txt") &
+  tries=100
+  while [ ! -e "$case_dir/taking" ] && [ "$tries" -gt 0 ]; do sleep 0.1; tries=$((tries - 1)); done
+  run off > /dev/null
+  wait $!
+  check "off waits for a run that's still writing, so nothing it writes last is left behind" "yes|no|no" "$(there "$case_dir/taking")|$(there "$server/look/history")|$(there "$shown")"
+  rm -f "$server/look/on"
+  run picture on > /dev/null
+  check "it can't be turned on while the page is off" "no" "$(there "$server/look/picture-on")"
+}
+picture_tests
+
+changes_tests() {
+  turned_on
+  echo "Since 2025-12-31T09:00:00Z: asked 3, last get_changes at 2025-12-31T09:30:00Z, refused 0 by address, 0 by key, 0 for another path." > "$case_dir/look-says"
+  run gather
+  check "when Claude last asked what's changed comes from the page's own log, and is kept" "$(date -u -d 2025-12-31T09:30:00Z +%s)" "$(cat "$server/look/history/changes-asked")"
+  rm "$case_dir/look-says"
+  run gather
+  check "and outlives the container being made again" "$(date -u -d 2025-12-31T09:30:00Z +%s)" "$(cat "$server/look/history/changes-asked")"
+  check_has "what's changed is written from then" "Since this was last asked" "$(cat "$shown/changes.txt")"
+}
+changes_tests
+
+asked_for_real() {
+  local port tries=50 name
+  turned_on
+  mkdir -p "$server/look/notes/in"
+  echo x > "$server/look/key/notes-sha256"
+  cat > "$case_dir/hub.mjs" << 'HUB'
+import { createServer } from "node:http";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+const [folder] = process.argv.slice(2);
+const server = createServer((request, response) => {
+  const parts = [];
+  request.on("data", (part) => parts.push(part)).on("end", () => {
+    if (request.headers.authorization !== "Bearer in-the-container") return response.writeHead(401).end();
+    if (request.method === "POST") appendFileSync(`${folder}/posted`, `${request.url} ${request.headers["save-key"]} ${Buffer.concat(parts)}`);
+    const say = (code, body) => response.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (request.url === "/lockdown") return say(200, { locked: readFileSync(`${folder}/locked`, "utf8") === "yes" });
+    if (request.url === "/diagnostics/answers") return say(200, { since: "x", steps: [50], routes: { "GET /wall/look/home": { steps: [6, 0], most: 9 } } });
+    if (request.url === "/diagnostics/speed") return say(200, { running: null, runs: [], titles: {} });
+    if (request.url === "/gadgets") return say(200, { gadgets: [{ id: "ab12", kind: "robot", name: "Made up name", room: "made up room", address: "192.0.2.9", heardAt: new Date().toISOString(), plugged: 0, version: "0123456789ab", update: { runs: "0123456789ab", board: "Pico 2 W" } }] });
+    return say(201, {});
+  });
+});
+server.listen(0, "127.0.0.1", () => writeFileSync(`${folder}/port`, String(server.address().port)));
+HUB
+  printf no > "$case_dir/locked"
+  node "$case_dir/hub.mjs" "$case_dir" &
+  local hub=$!
+  while [ ! -s "$case_dir/port" ] && [ "$tries" -gt 0 ]; do sleep 0.1; tries=$((tries - 1)); done
+  port=$(cat "$case_dir/port")
+  cat > "$case_dir/docker" << 'REAL'
+#!/bin/bash
+[ "$1" = exec ] || exit 1
+shift
+[ "$1" != -i ] || shift
+[ "$1 $2 $3" = "api node -e" ] || exit 1
+code=${4//127.0.0.1:3000/127.0.0.1:$HUB_PORT}
+shift 4
+API_TOKEN=in-the-container exec node -e "$code" "$@"
+REAL
+  chmod +x "$case_dir/docker"
+  mkdir "$case_dir/bin"
+  mv "$case_dir/docker" "$work/bin/docker-real"
+  mv "$work/bin/docker" "$case_dir/docker-fake"
+  mv "$work/bin/docker-real" "$work/bin/docker"
+  export HUB_PORT=$port
+  name=$(printf 'c%.0s' $(seq 32))
+  printf '{"title":"For real","text":"é"}' > "$server/look/notes/in/$name.json"
+  printf yes > "$case_dir/locked"
+  run gather
+  check "run for real against a made-up hub, a note waits while it's locked down" "no|yes" "$(there "$case_dir/posted")|$(there "$server/look/notes/in/$name.json")"
+  printf no > "$case_dir/locked"
+  run gather
+  check "then goes to the inbox alone, with a key that stops it going in twice" "/memory/inbox $name {\"title\": \"For real\", \"text\": \"é\", \"timed\": true}|no" "$(cat "$case_dir/posted")|$(there "$server/look/notes/in/$name.json")"
+  check "and a gadget's name, room and address never leave the container" "1|0" "$(grep -c 'Robot: on now; runs version 0123456789ab, which is the newest' "$shown/gadgets.txt")|$(grep -cE 'Made|made up|192' "$shown/gadgets.txt")"
+  check_has "the hub's own answer times are asked for and told" "GET /wall/look/home: usually within 50 ms" "$(cat "$shown/speed.txt")"
+  check_has "the hub's own speed checks are asked for the same way" "no speed check has been run" "$(cat "$shown/speed.txt")"
+  kill "$hub"
+  mv "$case_dir/docker-fake" "$work/bin/docker"
+}
+if command -v node > /dev/null 2>&1; then asked_for_real
+else echo "Not run: the two questions asked inside the hub's container, as there's no node here to run them with"
+fi
 
 unit="$here/home-hub-look@.service"
 check "the timer's job runs as you, does nothing while it's off, and can write only in look/" "%i|/usr/bin/test -f look/on|strict|read-only|-/home/%i/docker/look|yes" "$(for one in User ExecCondition ProtectSystem ProtectHome ReadWritePaths NoNewPrivileges; do sed -n "s/^$one=//p" "$unit"; done | paste -sd'|')"
