@@ -2895,7 +2895,8 @@ function targets() {
   }
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
-  list.push(...claudePageTargets(), ...roomTargets());
+  list.push(...roomTargets());
+  list.push(...claudePageTargets());
   return lockedTargets(list, state.picture, state.jarvis);
 }
 
