@@ -1,3 +1,19 @@
+(idle_v2.11.4) {
+}
+
+(idle_v2.11.9) {
+	servers {
+		timeouts {
+			read_body_idle 24h
+			write_idle 24h
+		}
+	}
+}
+
+{
+	import idle_{$CADDY_VERSION}
+}
+
 (admin_lan) {
 	@outside_admin not remote_ip 0.0.0.0/0 ::/0
 	respond @outside_admin 403
