@@ -39,7 +39,7 @@ check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
 
-check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HANDS's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HANDS:off}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:off}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HANDS's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HANDS:off}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:on}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
 check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
 check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
 check "no other site names it over http" "1" "$(sites_naming "http://$named")"
@@ -173,16 +173,16 @@ done
 check "Caddy gets HUB_COMPRESS from the top-level .env, off unless it's set" "1" "$(grep -cxF '      HUB_COMPRESS: ${HUB_COMPRESS:-off}' "$repo/docker-compose.yaml")"
 check "and no other service is given it" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /HUB_COMPRESS/ { print name }' "$repo/docker-compose.yaml")"
 check "the hub's https site never sets Cache-Control by itself: no header line names it there" "0" "$(grep -ci 'cache-control' <<< "$secure")"
-check "HUB_FRESH=off, the default, imports a snippet with nothing in it, so the hub's files are cached exactly as before" "1|" "$(grep -cx '(hub_fresh_off) {' "$caddyfile")|$(snippet hub_fresh_off)"
-check "HUB_FRESH=on imports one that tells the browser to ask whether a page, script, style sheet or the manifest has changed before using its copy, and says nothing about pictures, fonts or the map's file" "	@hub_fresh path / *.html *.js *.mjs *.css *.webmanifest
+check "HUB_FRESH=off imports a snippet with nothing in it, so a browser guesses how long its copies are good for" "1|" "$(grep -cx '(hub_fresh_off) {' "$caddyfile")|$(snippet hub_fresh_off)"
+check "HUB_FRESH=on, the default, imports one that tells the browser to ask whether a page, script, style sheet or the manifest has changed before using its copy, and says nothing about pictures, fonts or the map's file" "	@hub_fresh path / *.html *.js *.mjs *.css *.webmanifest
 	header @hub_fresh Cache-Control no-cache" "$(snippet hub_fresh_on)"
 check "the only Cache-Control in the whole file is that one" "1" "$(grep -ci 'cache-control' "$caddyfile")"
-check "the hub's https site imports it once, off unless HUB_FRESH is set, straight after the compression one in the handle that serves the hub's files" "		import hub_fresh_{\$HUB_FRESH:off}|1" "$(grep -A2 -x '	handle {' <<< "$secure" | sed -n 3p)|$(grep -cF 'hub_fresh_' <<< "$secure")"
+check "the hub's https site imports it once, on unless HUB_FRESH is off, straight after the compression one in the handle that serves the hub's files" "		import hub_fresh_{\$HUB_FRESH:on}|1" "$(grep -A2 -x '	handle {' <<< "$secure" | sed -n 3p)|$(grep -cF 'hub_fresh_' <<< "$secure")"
 check "and nothing else in the file imports it, so /api's replies, the API's sites, the sandbox and the admin pages keep their own headers" "1|0" "$(grep -cE '^[[:space:]]*import hub_fresh_' "$caddyfile")|$(grep -A2 -x '	handle_path /api/\* {' <<< "$secure" | grep -c 'hub_fresh')"
 for value in off on; do
-  check "with HUB_FRESH=$value, the import names a snippet the file has" "1" "$(grep -cx "($(sed -n 's/^[[:space:]]*import hub_fresh_{\$HUB_FRESH:off}$/hub_fresh_/p' "$caddyfile")$value) {" "$caddyfile")"
+  check "with HUB_FRESH=$value, the import names a snippet the file has" "1" "$(grep -cx "($(sed -n 's/^[[:space:]]*import hub_fresh_{\$HUB_FRESH:on}$/hub_fresh_/p' "$caddyfile")$value) {" "$caddyfile")"
 done
-check "Caddy gets HUB_FRESH from the top-level .env, off unless it's set" "1" "$(grep -cxF '      HUB_FRESH: ${HUB_FRESH:-off}' "$repo/docker-compose.yaml")"
+check "Caddy gets HUB_FRESH from the top-level .env, on unless it's off" "1" "$(grep -cxF '      HUB_FRESH: ${HUB_FRESH:-on}' "$repo/docker-compose.yaml")"
 check "and no other service is given it" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /HUB_FRESH/ { print name }' "$repo/docker-compose.yaml")"
 if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
   try=$(mktemp -d)
@@ -199,9 +199,9 @@ if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null
     printf 'HUB_HOME=/srv/someone\n%s' "$1" > "$try/.env"
     (cd "$try" && env -u HUB_HOME -u HUB_COMPRESS -u HUB_FRESH docker compose config --format json 2> /dev/null) | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"].get("HUB_FRESH"))'
   }
-  check "compose, with HUB_FRESH not in the top-level .env: Caddy gets off" "off" "$(fresh '')"
-  check "with it empty, the same" "off" "$(fresh $'HUB_FRESH=\n')"
-  check "with it set to on, Caddy gets on" "on" "$(fresh $'HUB_FRESH=on\n')"
+  check "compose, with HUB_FRESH not in the top-level .env: Caddy gets on" "on" "$(fresh '')"
+  check "with it empty, the same" "on" "$(fresh $'HUB_FRESH=\n')"
+  check "with it set to off, Caddy gets off" "off" "$(fresh $'HUB_FRESH=off\n')"
   rm -rf "$try"
 fi
 hands_policy="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://sandbox.home"

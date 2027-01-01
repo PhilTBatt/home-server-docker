@@ -154,7 +154,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 
 	handle {
 		import hub_compress_{$HUB_COMPRESS:off}
-		import hub_fresh_{$HUB_FRESH:off}
+		import hub_fresh_{$HUB_FRESH:on}
 		import hands_{$HANDS:off}
 		import forge_engine
 		import robots_page
