@@ -326,7 +326,8 @@ for words in "clear everything" "all" "--force" "prune"; do
 done
 check "before Docker is asked for anything" "" "$(cat "$DOCKER_LOG")"
 
-check "nothing runs it by itself: no unit, no compose file, no chore, nothing Jarvis or the hub can start, and no other script" "" "$(cd "$real" && git grep -lF 'old-builds' -- host compose docker-compose.yaml chores api/src hub mcp/src jarvis/src ears/src .github .claude/settings.json ':!host/old-builds.sh' ':!host/old-builds.test.sh' ':!host/hub-update.sh')"
+check "nothing runs it by itself: no unit, no compose file, no chore, nothing Jarvis or the hub can start, and no other script" "" "$(cd "$real" && git grep -lF 'old-builds' -- host compose docker-compose.yaml chores api/src hub mcp/src jarvis/src ears/src .github .claude/settings.json ':!host/old-builds.sh' ':!host/old-builds.test.sh' ':!host/hub-update.sh' ':!host/look-words.py')"
+check "and the words for Claude's page only say it's there to run" "1|1" "$(cd "$real" && grep -c 'old-builds' host/look-words.py)|$(cd "$real" && grep -cE '^ +said\.append\(f"[^"]* bash host/old-builds\.sh on the server says what would go, and only clears it when told to\."\)$' host/look-words.py)"
 check "and the update script only says there's nothing to do for it" "1|1" "$(cd "$real" && grep -c 'old-builds' host/hub-update.sh)|$(cd "$real" && grep -cF '[ "$1" = host/old-builds.sh ]; then' host/hub-update.sh)"
 
 echo "$passed passed, $failed failed"

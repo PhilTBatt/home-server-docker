@@ -380,6 +380,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-31 HUB: Health on your phone splits the memory and the disk into what's using them. Tap one to open it, then a slab to see inside. It needs CHORES on and the newer runner.
 - 2026-12-31 HUB: Claude's page tells a chat more now: the last patch run, what's using the memory and disk, how the week went, your gadgets, the backup, slow pages and what's changed since it last asked.
 - 2026-12-31 HUB: Claude can also see a picture of the wall, and leave a brain note in your inbox, once you've switched each of those on at the server.
+- 2027-01-01 HUB: Ask me for a proper picture of the model you've got open, or a film of it turning, and I make it on the server and say when it's ready. Say stop the render if you change your mind.
 
 ## Already told
 
