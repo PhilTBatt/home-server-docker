@@ -35,7 +35,7 @@ function rig(more: { shut?: () => boolean } = {}) {
 
 test("the timings are the ones the record gives, and nothing on the lists can unmute", { timeout: 5_000 }, () => {
   assert.deepEqual([pickUpMs, answerMs, endAnswerMs, mostHoldMs, liveEveryMs, mostWaiting], [2_000, 3_500, 1_500, 30_000, 1_000, 4]);
-  assert.deepEqual([...jarvisWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"]);
+  assert.deepEqual([...jarvisWhats], ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no", "say"]);
   for (const word of [...jarvisWhats, ...jarvisOutcomes, ...deskOutcomes]) assert.doesNotMatch(word, /unmute|listen again|start listening/);
 });
 
@@ -61,6 +61,26 @@ test("a yes or a no is handed on with the id of the question it's for, and one w
     assert.equal(desk.done(ask?.id as string, outcome, null), true);
     assert.equal((await pressed).outcome, outcome);
   }
+});
+
+test("an example is handed on with its words, only to a chat that takes them, and words on anything else go nowhere", { timeout: 5_000 }, async () => {
+  const { desk, pass, settle } = rig();
+  await desk.next(0);
+  for (const [what, words] of [["say", undefined], ["say", ""], ["mute", "What's the time?"]] as const) assert.equal((await desk.ask(what, undefined, undefined, undefined, words)).outcome, "failed", what);
+  const old = desk.next(5_000);
+  await settle();
+  const pressed = desk.ask("say", undefined, undefined, undefined, "What's the time?");
+  await pass(pickUpMs + 1);
+  assert.equal((await pressed).outcome, "not picked up", "a chat from before this never sees it");
+  await pass(5_000);
+  assert.deepEqual(await old, { ask: null, live: null });
+  const asking = desk.next(25_000, { says: true, mic: false });
+  await settle();
+  const again = desk.ask("say", undefined, undefined, undefined, "What's the time?");
+  const { ask } = await asking;
+  assert.deepEqual(ask, { id: ask?.id, what: "say", talk: null, words: "What's the time?" });
+  desk.done(ask?.id as string, "done", null);
+  assert.equal((await again).outcome, "done");
 });
 
 test("a press is handed to Jarvis while he's asking, with only its id and what to do, and his answer comes back once", { timeout: 5_000 }, async () => {

@@ -5,7 +5,7 @@
 /** @typedef {LookWords & { state: "ok" | "empty" | "failed" | "off" | "waiting", tone: string, draw: Record<string, any> | null, flip?: { on: string, off: string, words: LookWords }, credit?: string }} LookBody */
 /** @typedef {{ id: string, name: string, chip?: string, of?: string, body: LookBody | null }} LookTab */
 /** @typedef {{ kind: "look", id: string, title: string, under: string, bar: "tabs" | "toggle" | "steps", at: string, opens: string, guest: boolean, tabs: LookTab[] }} LookPage */
-/** @typedef {{ key: string, box: [number, number, number, number], tab?: string, pick?: string, open?: string }} LookSpot */
+/** @typedef {{ key: string, box: [number, number, number, number], tab?: string, pick?: string, open?: string, say?: { id: string, words: string } }} LookSpot */
 /** @typedef {{ t: number, tab: string, from: string, e: number, a: number, draw: Record<string, any> | null, draws: Record<string, Record<string, any> | null>, body: LookBody, page: LookPage, flip: boolean, pick: string | null, still: boolean, spin: number, look: { yaw: number, pitch: number, zoom: number } | null }} LookFrame */
 /** @typedef {{ cont: 0 | 1 | 2, fits: (tab: string, draw: Record<string, any>) => boolean, paint: (pen: Pen, f: LookFrame) => void, bare?: (pen: Pen, f: LookFrame) => void, spots?: (f: LookFrame) => LookSpot[], rests?: (f: LookFrame) => boolean, left?: () => void, turns?: boolean, zooms?: boolean }} Look */
 /** @typedef {number[]} Point */

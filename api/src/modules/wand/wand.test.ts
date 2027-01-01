@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mailTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
+import { activeMs, createWand, tapClaimMs, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mailTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
 import { resolvePage } from "../wall/pages.js";
 
 test("a move is exactly a whole seq from 0 and x and y from -1 to 1, and nothing else", () => {
@@ -115,6 +115,21 @@ test("gestures are kept 10 seconds and the last 20, given after the seq a screen
   assert.deepEqual(many.tally().gestures, { "hold-start": 30 });
   wand.close();
   many.close();
+});
+
+test("a tap sets off one thing, once, on the first screen to ask, and only while it's new; no other gesture does", () => {
+  const wand = createWand();
+  assert.equal(wand.claimTap(1_000), "no");
+  wand.gesture({ seq: 1, kind: "flick-down" }, 1_000);
+  assert.equal(wand.claimTap(1_001), "no");
+  wand.gesture({ seq: 2, kind: "tap" }, 2_000);
+  assert.deepEqual([wand.claimTap(2_100), wand.claimTap(2_200)], ["yes", "already"], "two screens draw the same tap");
+  assert.equal(wand.claimTap(2_001 + tapClaimMs), "already", "a screen that draws it late too");
+  wand.gesture({ seq: 2, kind: "tap" }, 2_300);
+  assert.equal(wand.claimTap(2_400), "already", "the same tap sent twice is one");
+  wand.gesture({ seq: 3, kind: "tap" }, 9_000);
+  assert.equal(wand.claimTap(9_001 + tapClaimMs), "no", "too late");
+  wand.close();
 });
 
 test("up to 10 gestures a second are taken and more are refused", () => {

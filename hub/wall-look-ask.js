@@ -4,8 +4,8 @@ import { city, fullMoon, outside, trainStop } from "./wall-look-things.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {"outside" | "city" | "print" | "train" | "week" | "moon" | "films" | "game" | "record"} Thing */
-/** @typedef {{ head: string, say: string, thing: Thing | null, open: string | null }} Tile */
-/** @typedef {{ kind: "ask", example: string, grey: boolean, tiles: Tile[] }} Ask */
+/** @typedef {{ head: string, say: string, thing: Thing | null, open: string | null, ask?: string | null }} Tile */
+/** @typedef {{ kind: "ask", example: string, top?: string | null, grey: boolean, tiles: Tile[] }} Ask */
 
 export const mostTiles = 6;
 export const lettersASecond = 16;
@@ -17,9 +17,14 @@ function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** @param {unknown} value @returns {boolean} */
+function isLine(value) {
+  return value === undefined || value === null || (typeof value === "string" && /^[a-z-]{1,32}$/.test(value));
+}
+
 /** @param {Record<string, any>} draw @returns {draw is Ask} */
 export function isAsk(draw) {
-  return draw.kind === "ask" && typeof draw.example === "string" && typeof draw.grey === "boolean" && Array.isArray(draw.tiles) && draw.tiles.length > 0 && draw.tiles.length <= mostTiles && draw.tiles.every((tile) => isObject(tile) && typeof tile.head === "string" && typeof tile.say === "string" && (tile.thing === null || things.includes(tile.thing)) && (tile.open === null || typeof tile.open === "string"));
+  return draw.kind === "ask" && typeof draw.example === "string" && typeof draw.grey === "boolean" && isLine(draw.top) && Array.isArray(draw.tiles) && draw.tiles.length > 0 && draw.tiles.length <= mostTiles && draw.tiles.every((tile) => isObject(tile) && typeof tile.head === "string" && typeof tile.say === "string" && (tile.thing === null || things.includes(tile.thing)) && (tile.open === null || typeof tile.open === "string") && isLine(tile.ask));
 }
 
 /** @param {number} at @returns {[number, number]} */
@@ -142,10 +147,14 @@ export const look = {
   },
   spots(f) {
     const draw = /** @type {Ask} */ (f.draw);
-    return draw.tiles.flatMap((tile, j) => {
-      if (tile.open === null || draw.grey) return [];
+    if (draw.grey) return [];
+    /** @type {import("./wall-look-pen.js").LookSpot[]} */
+    const top = typeof draw.top === "string" ? [{ key: "ask-top", say: { id: draw.top, words: draw.example }, box: [700, 190, 1824, 298] }] : draw.tiles[0].open !== null ? [{ key: "ask-top", open: draw.tiles[0].open, box: [700, 190, 1824, 298] }] : [];
+    return top.concat(draw.tiles.flatMap((tile, j) => {
       const [x, y] = tileAt(j);
-      return [{ key: `ask-${tile.open}`, open: tile.open, box: /** @type {[number, number, number, number]} */ ([x, y, x + 360, y + 264]) }];
-    });
+      const box = /** @type {[number, number, number, number]} */ ([x, y, x + 360, y + 264]);
+      if (tile.open !== null) return [{ key: `ask-${tile.open}`, open: tile.open, box }];
+      return typeof tile.ask === "string" ? [{ key: `ask-${tile.ask}`, say: { id: tile.ask, words: tile.say.replace(/[“”]/g, "") }, box }] : [];
+    }));
   },
 };

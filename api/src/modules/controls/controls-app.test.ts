@@ -3,9 +3,10 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sayRefusals } from "../gadgets/jarvis-moves.js";
 import { fromServer, gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
 import { createReminders } from "../reminders/reminders.js";
-import { controlsGuest, controlsLocked, controlsPhoneOnly, doShape, needsPress, noScreen, notInMenu, pressGone } from "./routes.js";
+import { controlsGuest, controlsLocked, controlsPhoneOnly, doShape, needsPress, noScreen, notInMenu, notSayable, pressGone, saysNeedPress, tooManyAsks } from "./routes.js";
 import { usualOrder } from "./order.js";
 import type { ControlsView } from "./steps.js";
 
@@ -362,4 +363,105 @@ test("a page only passed through isn't one to step back to, and going to another
   assert.equal(await at(), null, "a new place starts again");
   for (const wrong of [{ open: "how", aside: false }, { open: "how", aside: 1 }, { home: true, aside: true }]) assert.equal((await it.ask(wrong)).statusCode, 400);
   await over(it);
+});
+
+async function asking(settings: Record<string, string> = {}, more: Parameters<typeof gadgetsApp>[1] = {}) {
+  const it = await sofa({ WAND: "on", WALL_TOUCH: "on", ...settings }, more);
+  const phrase = (id: string) => ({ id, does: "do it", says: ["do it"], parts: null, room: true, phone: "asks first", typed: "to Claude", when: null, switches: [], hub: [] });
+  assert.equal((await it.app.inject({ method: "POST", url: "/phrases", headers: jarvis, payload: { phrases: [phrase("time"), phrase("server-check")] } })).statusCode, 200);
+  assert.equal((await it.app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_HUB_ACTIONS: "on" } } })).statusCode, 200);
+  const did: string[] = [];
+  let answer = "done";
+  let going = true;
+  const he = (async () => {
+    while (going) {
+      const { ask } = (await it.app.inject({ url: "/gadgets/jarvis/next?says=1&mic=no", headers: jarvis })).json() as { ask: { id: string; what: string; words?: string } | null };
+      if (ask === null) continue;
+      did.push(`${ask.what}: ${ask.words}`);
+      await it.app.inject({ method: "POST", url: `/gadgets/jarvis/${ask.id}/done`, headers: jarvis, payload: { outcome: answer } });
+    }
+  })();
+  await new Promise((done) => setTimeout(done, 20));
+  let n = 0;
+  const tap = (kind = "tap") => it.app.inject({ method: "POST", url: "/wand/gesture", cookies: phone, headers: page, payload: { seq: ++n, kind } });
+  return { ...it, did, tap, answers: (next: string) => void (answer = next), end: async () => { going = false; await he; await it.app.close(); } };
+}
+
+test("an example is done by him in his own words when it's chosen with a controller, once for each press", async () => {
+  const it = await asking();
+  await it.poll();
+  await it.press("a");
+  const done = await it.ask({ press: 1, say: "server-check" });
+  assert.deepEqual([done.statusCode, done.json(), it.did], [200, { ok: true }, ["say: How's the server?"]]);
+  assert.deepEqual((await it.ask({ press: 1, say: "server-check" })).json(), pressGone);
+  await it.press("dpad-left");
+  assert.deepEqual((await it.ask({ press: 2, say: "server-check" })).json(), saysNeedPress, "only choosing it, not a step past it");
+  assert.equal(it.did.length, 1);
+  await it.end();
+});
+
+test("the wall's own token can't ask him by itself: it takes a tap the hub heard from his phone, done once however many screens draw it and however late", async () => {
+  let at = Date.now();
+  const it = await asking({}, { wallNow: () => at });
+  const copy = { cookie: `hub_session=${phone.hub_session}`, ...page };
+  const answer = async (...given: Parameters<typeof it.ask>) => { const got = await it.ask(...given); return [got.statusCode, got.json()]; };
+  const tapped = { say: "server-check", tap: true };
+  assert.deepEqual(await answer({ say: "server-check" }), [403, saysNeedPress]);
+  assert.deepEqual(await answer(tapped), [409, pressGone]);
+  await it.tap("flick-down");
+  assert.deepEqual(await answer(tapped), [409, pressGone]);
+  assert.equal((await it.app.inject({ method: "POST", url: "/wand/gesture", headers: wall, payload: { seq: 50, kind: "tap" } })).statusCode, 401, "nor can it make the tap");
+  await it.tap();
+  assert.deepEqual(await answer({ say: "server-check" }), [403, saysNeedPress], "a click on the TV can't borrow the tap");
+  assert.deepEqual([await answer(tapped), await answer(tapped, copy)], [[200, { ok: true }], [200, { ok: true }]]);
+  at += 5_000;
+  assert.deepEqual(await answer(tapped, copy), [200, { ok: true }], "a phone that lost its connection draws the tap late");
+  assert.deepEqual(it.did, ["say: How's the server?"]);
+  assert.deepEqual(await answer({ say: "the-time" }, copy), [409, notSayable], "a click of its own is still answered for itself");
+  it.answers("muted");
+  await it.tap();
+  assert.deepEqual([await answer(tapped), await answer(tapped, copy)], [[409, { error: sayRefusals.muted }], [409, { error: sayRefusals.muted }]], "both screens say why not");
+  assert.equal(it.did.length, 2);
+  await it.tap();
+  at += 4_000;
+  assert.deepEqual(await answer(tapped, copy), [409, pressGone]);
+  await it.end();
+});
+
+test("a click on a screen he's logged in on asks him, from the hub's own page only, and only so many a minute", async () => {
+  const it = await asking();
+  const mine = { cookie: `hub_session=${phone.hub_session}` };
+  assert.equal((await it.ask({ say: "server-check" }, { ...mine, ...page })).statusCode, 200);
+  for (const from of [{}, { origin: "https://example.test" }, { origin: "https://hub.home", "sec-fetch-site": "cross-site" }] as Record<string, string>[]) assert.equal((await it.ask({ say: "server-check" }, { ...mine, ...from })).statusCode, 403, JSON.stringify(from));
+  assert.deepEqual(it.did, ["say: How's the server?"]);
+  let last = 200;
+  for (let n = 0; n < 200 && last === 200; n++) last = (await it.ask({ say: "server-check" }, { ...mine, ...page })).statusCode;
+  assert.equal(last, 429);
+  assert.deepEqual((await it.ask({ say: "server-check" }, { ...mine, ...page })).json(), tooManyAsks);
+  await it.end();
+});
+
+test("an example that isn't his to do now, a guest's list, him saying no, and a lockdown each say so and nothing is done", async () => {
+  const it = await asking({}, { locked: false });
+  await it.tap();
+  assert.deepEqual([(await it.ask({ say: "film-lights", tap: true })).json(), it.did], [notSayable, []], "no lights here");
+  for (const [outcome, said] of [["muted", sayRefusals.muted], ["busy", sayRefusals.busy]] as const) {
+    it.answers(outcome);
+    await it.tap();
+    const no = await it.ask({ say: "server-check", tap: true });
+    assert.deepEqual([no.statusCode, no.json()], [409, { error: said }]);
+  }
+  it.answers("done");
+  const before = it.did.length;
+  await it.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+  await it.tap();
+  assert.deepEqual((await it.ask({ say: "server-check", tap: true })).json(), notSayable);
+  await it.tap();
+  assert.equal((await it.ask({ say: "the-time", tap: true })).statusCode, 200);
+  assert.deepEqual(it.did.slice(before), ["say: What's the time?"]);
+  await it.tap();
+  await it.lockdown?.lock("phone", new Date());
+  assert.equal((await it.ask({ say: "the-time", tap: true })).statusCode, 423);
+  assert.equal(it.did.length, before + 1);
+  await it.end();
 });

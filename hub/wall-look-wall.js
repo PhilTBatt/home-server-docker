@@ -31,7 +31,7 @@ import { mazePage, mazeUp, showMaze } from "./wall-maze.js";
  *   views: () => unknown,
  *   fetch: (address: string) => Promise<{ status: number, body: unknown }>,
  *   post: (address: string, body: Record<string, unknown>) => void,
- *   goes?: (id: string, aside: boolean) => void, mail?: () => void,
+ *   goes?: (id: string, aside: boolean) => void, mail?: () => void, says?: (id: string) => void,
  *   again: () => void, now: () => number, missing?: () => boolean, held?: () => boolean, menu?: () => boolean, failed?: (page: string, how: "not drawn" | "not read") => void,
  * }} WallLookParts
  */
@@ -118,6 +118,7 @@ export function createWallLook(parts) {
     places: true,
     goes: parts.touching ? (id) => parts.post(pageAskPath, { page: id, by: "wand" }) : parts.goes,
     mail: parts.mail,
+    says: parts.says,
     ...(parts.touching ? { opens: (/** @type {string} */ id) => parts.post(pageAskPath, { page: id, by: "wand" }) } : {}),
   });
   document.addEventListener("visibilitychange", () => {

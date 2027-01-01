@@ -28,16 +28,19 @@ test("the words at the top are marked as an example, type themselves once, and a
   assert.ok(!words.includes("Turn the desk lamp down"));
 });
 
-test("each picture opens its own page when it's touched, and nothing can be touched while he isn't running", () => {
+test("each picture opens its own page when it's touched, each line is his to do by its own name, and nothing can be touched while he isn't running", () => {
   const { spots } = drawn(look, fixtures.full, "ask");
-  assert.deepEqual(spots.map((spot) => spot.open), ["weather", "server", "printer", "train", "calendar", "sky"]);
+  assert.deepEqual(spots.map((spot) => spot.open), ["weather", "weather", "server", "printer", "train", "calendar", "sky"], "the words at the top go where the first picture does");
   assert.ok(spots.every(({ box: [x, y, X, Y] }) => x >= 700 && X <= 1824 && y >= 180 && Y <= 900));
-  assert.deepEqual(drawn(look, fixtures.full, "doit").spots, []);
+  const { spots: jobs } = drawn(look, fixtures.full, "doit");
+  assert.deepEqual(jobs.map((spot) => [spot.key, spot.open, spot.say?.id, spot.say?.words]), [["ask-top", undefined, "light-down", "Turn the desk lamp down"], ["ask-film-lights", undefined, "film-lights", "Film lights, please"], ["ask-quiet-music", undefined, "quiet-music", "Play something quiet"], ["ask-remind-me", undefined, "remind-me", "Remind me at nine to lock up"], ["ask-pause-print", undefined, "pause-print", "Pause the print"], ["ask-restart-app", undefined, "restart-app", "Restart Jellyfin"], ["ask-wall-on-tv", undefined, "wall-on-tv", "Put the wall on the big TV"]]);
+  assert.ok(jobs.every(({ box: [x, y, X, Y] }) => x >= 700 && X <= 1824 && y >= 180 && Y <= 900));
+  assert.deepEqual(drawn(look, fixtures.quiet, "doit").spots, []);
   assert.deepEqual(drawn(look, fixtures.quiet, "ask").spots, []);
 });
 
 test("a drawing it can't read is turned down, and the grey outline says nothing", () => {
   const good = /** @type {any} */ (fixtures.full.tabs[0].body.draw);
-  for (const bad of [{}, { ...good, tiles: [] }, { ...good, tiles: [...good.tiles, good.tiles[0]] }, { ...good, tiles: [{ ...good.tiles[0], thing: "cannon" }] }, { ...good, example: null }, { ...good, tiles: [{ ...good.tiles[0], open: 3 }] }]) assert.equal(look.fits("ask", bad), false);
+  for (const bad of [{}, { ...good, tiles: [] }, { ...good, tiles: [...good.tiles, good.tiles[0]] }, { ...good, tiles: [{ ...good.tiles[0], thing: "cannon" }] }, { ...good, example: null }, { ...good, tiles: [{ ...good.tiles[0], open: 3 }] }, { ...good, top: "Say this" }, { ...good, tiles: [{ ...good.tiles[0], ask: "delete everything" }] }]) assert.equal(look.fits("ask", bad), false);
   assert.deepEqual(drawn(look, fixtures.full, "ask", { a: -1 }).words, []);
 });

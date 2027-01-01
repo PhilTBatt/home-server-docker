@@ -21,7 +21,7 @@ import { buttonFor, buttonLines, canPick, closest, createHeardTwice, firstSpot, 
  *   box: HTMLElement,
  *   targets: () => Target[],
  *   place: () => Place,
- *   words: (target: Target) => { title: string, choose: string, now?: string, page?: string },
+ *   words: (target: Target) => { title: string, choose: string, now?: string, page?: string, say?: string },
  *   tap: (target: Target) => string | null,
  *   more: () => string | null, beside?: (way: 1 | -1) => boolean, driven?: () => boolean, turnsIt?: () => boolean,
  *   tellMore: () => void,
@@ -416,9 +416,10 @@ export function createWallControls(parts) {
     }
     const at = current();
     if (at === null) return;
-    const { now: already } = parts.words(at);
+    const { now: already, say: line } = parts.words(at);
     if (already !== undefined) return say(already);
     put(at);
+    if (line !== undefined) return askHim(line, press);
     const page = parts.tap(at);
     if (page !== null) {
       spot = null;
@@ -480,6 +481,9 @@ export function createWallControls(parts) {
     );
   };
 
+  /** @param {string} id @param {number | null} press */
+  const askHim = (id, press) => askHub({ press, say: id }, "Asking him");
+
   /** @param {MenuDo} what @param {string} title @param {number | null} press */
   const doIt = (what, title, press) => {
     if ("open" in what) {
@@ -498,9 +502,10 @@ export function createWallControls(parts) {
     const at = current();
     if (parts.place().opening) return nothing("still opening", "Still opening");
     if (at === null) return nothing("nothing to choose", "There's nothing to choose on this page");
-    const { now: already } = parts.words(at);
+    const { now: already, say: line } = parts.words(at);
     if (already !== undefined) return say(already);
     put(at);
+    if (line !== undefined) return askHim(line, press);
     const page = parts.tap(at);
     if (page !== null) askHub({ press, open: page }, "Opening");
   };
@@ -926,9 +931,10 @@ export function createWallControls(parts) {
       const spots = inPicture();
       const under = bubbleFor(point, spots.map((one) => one.box), 0);
       if (under === null) return false;
-      const { now: already } = parts.words(spots[under]);
-      const page = already === undefined ? parts.tap(spots[under]) : null;
+      const { now: already, say: line } = parts.words(spots[under]);
+      const page = already === undefined && line === undefined ? parts.tap(spots[under]) : null;
       if (already !== undefined) say(already);
+      else if (line !== undefined) askHim(line, null);
       else if (page !== null) askHub({ press: null, open: page }, placesUp() === null ? "Opening" : "");
       parts.used();
       paint();
@@ -939,6 +945,11 @@ export function createWallControls(parts) {
       const failed = () => parts.places?.refused();
       if (id === "home") askHub({ press: null, home: true }, "", "", undefined, failed);
       else askHub({ press: null, open: id, ...(aside ? { aside: true } : {}) }, "", "", undefined, failed);
+    },
+    /** @param {string} id */
+    asksHim(id) {
+      askHub({ press: null, say: id, tap: true }, "Asking him");
+      paint();
     },
     paint,
     shut,

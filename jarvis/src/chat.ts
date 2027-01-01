@@ -5387,7 +5387,22 @@ export async function runChat(deps: ChatDeps): Promise<void> {
         continue;
       }
       if (input.kind === "gadget button" || input.kind === "gadget note") {
-        await onGadgetButton(input, current.gadgetButtons, { note: (line) => (state.guest ? undefined : (current.interrupt?.(), current.write(`  (${printable(line)})\n`), current.prompt())), guest: () => state.guest || heldForGuest(state), speaking: () => state.speech?.report().stopped === false, hush: () => (state.turn++, hush(current, state)), volume: current.volumes === undefined ? undefined : (word) => onVolumeWord(current, state, word), level: () => (current.volumes === undefined ? null : levelFor(state.volumes, "answers", current.volumes.usual)), levelAfter: current.volumes === undefined ? undefined : ((usual: number) => (word) => levelFor(applyWord(state.volumes, word, usual).volumes, "answers", usual))(current.volumes.usual), say: (say) => sayLine(current, state, { say }), free: () => quiet(state) && state.questions === null && state.lockdownAsked === null && !state.awaitingBack && current.pageMode?.active() !== true, look: current.looking === undefined ? undefined : async (asked) => (current.interrupt?.(), await heardOrNot(current, state, { ok: true, heard: { text: asked, recordedMs: 0, textMs: 0 } }), current.prompt()) });
+        const example = input.kind === "gadget button" && input.what === "say";
+        if (example) {
+          await closeStale(current, state);
+          current = await freshened(base, current, state);
+        }
+        let ended = false;
+        await onGadgetButton(input, current.gadgetButtons, { note: (line) => (state.guest ? undefined : (current.interrupt?.(), current.write(`  (${printable(line)})\n`), current.prompt())), guest: () => state.guest || heldForGuest(state), speaking: () => state.speech?.report().stopped === false, hush: () => (state.turn++, hush(current, state)), volume: current.volumes === undefined ? undefined : (word) => onVolumeWord(current, state, word), level: () => (current.volumes === undefined ? null : levelFor(state.volumes, "answers", current.volumes.usual)), levelAfter: current.volumes === undefined ? undefined : ((usual: number) => (word) => levelFor(applyWord(state.volumes, word, usual).volumes, "answers", usual))(current.volumes.usual), say: (say) => sayLine(current, state, { say }), free: () => quiet(state) && state.questions === null && state.lockdownAsked === null && !state.awaitingBack && current.pageMode?.active() !== true, look: current.looking === undefined ? undefined : async (asked) => (current.interrupt?.(), await heardOrNot(current, state, { ok: true, heard: { text: asked, recordedMs: 0, textMs: 0 } }), current.prompt()), hear: async (words) => {
+          current.interrupt?.();
+          ended = (await heardOrStop(current, state, { ok: true, heard: { text: words, recordedMs: 0, textMs: 0 } })) === "stop";
+        } });
+        if (example) {
+          current = await applySwitch(base, current, state);
+          await pageModeCheck(current, state);
+          if (ended) break;
+          current.prompt();
+        }
         continue;
       }
       if (input.kind === "prints" || input.kind === "prints note") {

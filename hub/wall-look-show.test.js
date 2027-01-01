@@ -176,6 +176,19 @@ test("a thing in the drawing can be picked, put back, open a tab, or on the phon
   assert.deepEqual(phone.opened, ["memory"]);
 });
 
+test("an example on Ask Jarvis is asked of him by its name, never opened or looked closer at", async () => {
+  /** @type {string[]} */
+  const says = [];
+  const example = { cont: 0, fits: () => true, paint: () => undefined, rests: () => true, spots: () => [{ key: "ask-the-time", box: [900, 300, 1000, 400], say: { id: "the-time", words: "What’s the time?" } }] };
+  const one = await shown({ parts: { says: (/** @type {string} */ id) => void says.push(id), pages: { home: async () => ({ look: homeLook }), sky: async () => ({ look: example }) } } });
+  await one.open("sky");
+  await one.settle();
+  assert.deepEqual(one.show.targets().map((spot) => spot.key), ["ask-the-time"]);
+  assert.deepEqual(one.show.words({ kind: "spot", key: "ask-the-time" }), { title: "What’s the time?", choose: "Ask him", say: "the-time" });
+  assert.equal(one.show.tap({ kind: "spot", key: "ask-the-time" }), true);
+  assert.deepEqual([says, one.view().picked, one.opened], [["the-time"], null, []]);
+});
+
 test("left and right go along the tabs and stop at the ends, and never move the workbench", async () => {
   const { show, open, view } = await shown();
   await open("server");

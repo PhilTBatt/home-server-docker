@@ -1,6 +1,6 @@
 import type { PhrasesView } from "../../phrases/phrases.js";
 import type { JarvisSwitchesView } from "../../wall/switchboard.js";
-import { linesFor, mostTiles, said, showTiles, topFor, type AskCan, type AskNames, type AskTab, type HisNeed, type HubNeed, type ShowThing } from "../asks.js";
+import { linesFor, mostTiles, said, showTiles, topFor, wordsOf, type AskCan, type AskNames, type AskTab, type HisNeed, type HubNeed, type ShowThing } from "../asks.js";
 import type { ListedPage } from "../listed.js";
 import { bodyOf, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookState, LookTab, LookTone } from "../types.js";
@@ -18,8 +18,8 @@ export type AskParts = {
   made?: (now: Date) => Promise<AskMade>;
 };
 
-export type AskTile = { head: string; say: string; thing: ShowThing | null; open: string | null };
-export type AskDraw = { kind: "ask"; example: string; grey: boolean; tiles: AskTile[] };
+export type AskTile = { head: string; say: string; thing: ShowThing | null; open: string | null; ask: string | null };
+export type AskDraw = { kind: "ask"; example: string; top: string | null; grey: boolean; tiles: AskTile[] };
 
 export const quietWords = "He isn’t running, so nothing here will work until he’s started.";
 export const soonWords = "He hasn’t told me what he can do yet. It can take five minutes.";
@@ -39,11 +39,11 @@ export function tilesOf(facts: AskFacts): AskTile[] {
   return showTiles
     .filter((tile) => facts.pages.some((page) => page.id === tile.page) && (facts.can.told === null || facts.can.told.has("page")))
     .slice(0, mostTiles)
-    .map((tile) => ({ head: tile.head, say: said(tile.says), thing: tile.thing, open: tile.tab ?? tile.page }));
+    .map((tile) => ({ head: tile.head, say: said(tile.says), thing: tile.thing, open: tile.tab ?? tile.page, ask: null }));
 }
 
-function example(tiles: readonly AskTile[], top: string | null): string {
-  return top ?? (tiles[0]?.say ?? "").replace(/[“”]/g, "");
+function example(tiles: readonly AskTile[], top: { id: string; say: string } | null): { example: string; top: string | null } {
+  return top === null ? { example: (tiles[0]?.say ?? "").replace(/[“”]/g, ""), top: tiles[0]?.ask ?? null } : { example: top.say, top: top.id };
 }
 
 export function askBodies(facts: AskFacts): Record<AskTab, LookBody | null> {
@@ -56,10 +56,10 @@ export function askBodies(facts: AskFacts): Record<AskTab, LookBody | null> {
   const state: LookState = awake ? "ok" : soon ? "waiting" : "off";
   const body = (tab: AskTab, tiles: AskTile[], words: { kick: string; big: string; sub: string; rows: [string, string | null][] }): LookBody | null => {
     if (tiles.length === 0) return null;
-    const draw: AskDraw = { kind: "ask", example: example(tiles, topFor(tab, can)), grey: !awake, tiles };
+    const draw: AskDraw = { kind: "ask", ...example(tiles, topFor(tab, can)), grey: !awake, tiles };
     return awake ? bodyOf({ ...words, tone: tones[tab], draw }) : bodyOf({ kick: words.kick, big: soon ? "Give him a minute" : "He’s not listening just now", sub: soon ? soonWords : quietWords, rows: [], tone: "stone", state, draw });
   };
-  const saying = (tab: AskTab): AskTile[] => linesFor(tab, can).map((line) => ({ head: line.head, say: said(line.say), thing: null, open: null }));
+  const saying = (tab: AskTab): AskTile[] => linesFor(tab, can).map((line) => ({ head: line.head, say: said(line.say), thing: null, open: null, ask: line.id }));
   const waiting = facts.made?.waiting ?? 0;
   const pages = String(facts.pages.length);
   return {
@@ -94,18 +94,26 @@ export function askBodies(facts: AskFacts): Record<AskTab, LookBody | null> {
 
 const none: AskNames = { light: null, tv: null, app: null };
 
+async function canNow(parts: AskParts, now: Date, guest: boolean): Promise<AskCan> {
+  const heard = parts.phrases?.(now);
+  const off = parts.off?.() ?? [];
+  const told = heard === undefined || heard.stale || heard.phrases.length === 0 ? null : new Set(heard.phrases.filter((one) => !one.hub.some((name) => off.includes(name))).map((one) => one.id));
+  const [hub, names] = await Promise.all([within(parts.hub()), within(Promise.resolve(parts.names()))]);
+  const real = names ?? none;
+  const his = hisNeeds(parts.switches(now));
+  for (const need of ["canvas", "pages"] as const) if (hub?.has(need) !== true) his?.delete(need);
+  return { told, his, hub: hub ?? new Set(), names: guest ? { light: real.light === null ? null : "lights", tv: null, app: null } : real, guest };
+}
+
+export async function sayable(parts: AskParts, id: string, now: Date, guest: boolean): Promise<string | null> {
+  return parts.running?.() === false ? null : wordsOf(id, await canNow(parts, now, guest));
+}
+
 export function askLook(parts: AskParts): LookReader {
   return async (ask) => {
-    const heard = parts.phrases?.(ask.now);
-    const off = parts.off?.() ?? [];
-    const told = heard === undefined || heard.stale || heard.phrases.length === 0 ? null : new Set(heard.phrases.filter((one) => !one.hub.some((name) => off.includes(name))).map((one) => one.id));
-    const [hub, names, most, made] = await Promise.all([within(parts.hub()), within(Promise.resolve(parts.names())), ask.guest ? null : within(parts.most?.(ask.now)), ask.guest ? null : within(parts.made?.(ask.now))]);
-    const real = names ?? none;
-    const his = hisNeeds(parts.switches(ask.now));
-    for (const need of ["canvas", "pages"] as const) if (hub?.has(need) !== true) his?.delete(need);
-    const can: AskCan = { told, his, hub: hub ?? new Set(), names: ask.guest ? { light: real.light === null ? null : "lights", tv: null, app: null } : real, guest: ask.guest };
+    const [can, most, made] = await Promise.all([canNow(parts, ask.now, ask.guest), ask.guest ? null : within(parts.most?.(ask.now)), ask.guest ? null : within(parts.made?.(ask.now))]);
     const bodies = askBodies({ can, pages: parts.pages(ask.guest), guestPages: parts.pages(true).length, most, made, restarts: can.hub.has("restart"), ...(parts.running === undefined ? {} : { running: parts.running() }) });
     const tab = (id: AskTab, name: string): LookTab | null => (bodies[id] === null ? null : { id, name, body: bodies[id] });
-    return pageOf({ id: "ask", title: "Ask Jarvis", under: ask.guest ? "Say “Hey Jarvis”, then one of these" : "Say it, or type it on your phone", now: ask.now, guest: ask.guest, tabs: [tab("ask", "Show me"), tab("doit", "Do it"), tab("findout", "Find out"), tab("makeme", "Make me")] });
+    return pageOf({ id: "ask", title: "Ask Jarvis", under: ask.guest ? "Say “Hey Jarvis” and one of these, or tap it" : "Say it, or tap one and watch him do it", now: ask.now, guest: ask.guest, tabs: [tab("ask", "Show me"), tab("doit", "Do it"), tab("findout", "Find out"), tab("makeme", "Make me")] });
   };
 }

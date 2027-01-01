@@ -11,7 +11,7 @@ import { menuOf, type Menu, type MenuParts } from "./menu.js";
 import { createMissed, type Missed } from "./missed.js";
 import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
 import { createTwice, padHereRoutes } from "./pad-here.js";
-import { controlsLocked, controlsPhoneOnly, controlsRoutes, controlsWallOff, noScreen, phoneGadget, type Favourites } from "./routes.js";
+import { controlsLocked, controlsPhoneOnly, controlsRoutes, controlsWallOff, noScreen, phoneGadget, type ControlsRouteParts, type Favourites } from "./routes.js";
 import { byOf, createControls, type By, type Controls, type StepDo, type WallControls } from "./steps.js";
 
 export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
@@ -32,6 +32,7 @@ export type ControlsWiring = {
   tvUp: () => boolean;
   menu: Omit<MenuParts, "order" | "guest">;
   asks?: PadAsks;
+  says: ControlsRouteParts["says"];
   pageThere: (id: string) => boolean;
   favourites: () => Favourites;
   aside?: <T extends { code: number }>(id: string, work: () => Promise<T>) => Promise<T>;
@@ -119,7 +120,7 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
   app.addHook("onReady", async () => {
     await Promise.all([order.load(), missed.load()]);
   });
-  app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, aside: wiring.aside, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
+  app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, aside: wiring.aside, says: wiring.says, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
 
   app.register(padHereRoutes, {
     prefix: wiring.prefix,

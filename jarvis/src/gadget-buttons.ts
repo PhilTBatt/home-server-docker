@@ -5,13 +5,13 @@ import { hubApiUrl } from "./hub-tools.js";
 import { volumeStep, type VolumeWord } from "./volumes.js";
 import { pause } from "./wake.js";
 
-export const buttonWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no"] as const;
+export const buttonWhats = ["talk", "tap", "stop-talking", "mute", "louder", "quieter", "looking", "yes", "no", "say"] as const;
 export type ButtonWhat = (typeof buttonWhats)[number];
 export const buttonOutcomes = ["listening", "sent", "nothing", "already", "muted", "wake off", "no chat", "speaking", "busy", "not ready", "guest", "most", "least", "done", "failed", "late", "refused"] as const;
 export type ButtonOutcome = (typeof buttonOutcomes)[number];
-export type ButtonAsk = { id: string; what: ButtonWhat; talk: string | null; question?: string };
-export type ButtonWord = "stop-talking" | "louder" | "quieter" | "looking";
-export type GadgetEvent = { kind: "gadget button"; id: string; what: ButtonWord; at: number } | { kind: "gadget note"; line: string };
+export type ButtonAsk = { id: string; what: ButtonWhat; talk: string | null; question?: string; words?: string };
+export type ButtonWord = "stop-talking" | "louder" | "quieter" | "looking" | "say";
+export type GadgetEvent = { kind: "gadget button"; id: string; what: ButtonWord; at: number; words?: string } | { kind: "gadget note"; line: string };
 export type ButtonReply = { status: number; fields: Record<string, unknown> };
 export type GadgetButtons = { events: AsyncIterable<GadgetEvent>; done(id: string, outcome: ButtonOutcome, level?: number | null): Promise<boolean>; holding(): string | null; closed: Promise<void> };
 export type ButtonDeps = { ask: (signal: AbortSignal, ms: number) => Promise<ButtonReply>; tell: (id: string, outcome: ButtonOutcome, level: number | null, signal: AbortSignal) => Promise<number>; ears: EarsCall | null; yes?: Pick<ButtonYes, "press">; signal: AbortSignal; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; oldHubMs?: number };
@@ -25,6 +25,7 @@ export const buttonFreshMs = 3_000;
 export const buttonTalkMs = 5_000;
 export const mostHoldMs = 35_000;
 export const buttonIdPattern = /^[0-9a-f]{16}$/;
+export const mostSayChars = 100;
 export const lookingAsk = "What am I looking at?";
 
 export const buttonsOldHubNote = "gadget buttons: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
@@ -48,12 +49,13 @@ export function readButtonReply(fields: Record<string, unknown>): { ask: ButtonA
   if (live !== null && (typeof live !== "string" || !buttonIdPattern.test(live))) return null;
   if (ask === null) return { ask: null, live, talkOn };
   if (typeof ask !== "object" || ask === undefined || Array.isArray(ask)) return null;
-  const { id, what, talk, question } = ask as Record<string, unknown>;
+  const { id, what, talk, question, words } = ask as Record<string, unknown>;
   const known = buttonWhats.find((name) => name === what);
   if (typeof id !== "string" || !buttonIdPattern.test(id) || known === undefined) return null;
   if (talk !== null && talk !== id) return null;
   if ((known === "talk") !== (talk === id)) return null;
   if (known === "yes" || known === "no") return typeof question === "string" && buttonIdPattern.test(question) ? { ask: { id, what: known, talk: null, question }, live, talkOn } : null;
+  if (known === "say") return typeof words === "string" && words.trim() !== "" && words.length <= mostSayChars && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(words) ? { ask: { id, what: known, talk: null, words }, live, talkOn } : null;
   return { ask: { id, what: known, talk: talk === null ? null : id }, live, talkOn };
 }
 
@@ -73,7 +75,7 @@ export function outcomeOfPress(answer: EarsAnswer): ButtonOutcome {
 
 export function askHubForButtons(token: string, mic = true, url = hubApiUrl): ButtonDeps["ask"] {
   return async (signal, ms) => {
-    const response = await fetch(`${url}/gadgets/jarvis/next${mic ? "" : "?mic=no"}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]) });
+    const response = await fetch(`${url}/gadgets/jarvis/next?says=1${mic ? "" : "&mic=no"}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]) });
     const parsed: unknown = await response.json().catch(() => null);
     return { status: response.status, fields: typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} };
   };
@@ -137,10 +139,10 @@ export function watchGadgetButtons(deps: ButtonDeps): GadgetButtons {
   const press = async (ask: ButtonAsk, live: string | null, talkOn: boolean): Promise<void> => {
     const ears = deps.ears;
     if (ask.what === "yes" || ask.what === "no") return deps.yes === undefined || ask.question === undefined ? void (await tell(ask.id, "late")) : deps.yes.press(ask.what, ask.question, async (outcome) => (await tell(ask.id, outcome)) === 200);
-    if (ask.what === "looking") {
+    if (ask.what === "looking" || ask.what === "say") {
       const state = ears === null ? null : await ears("GET", "/state", earsQuickMs).catch(() => null);
       if (state?.state === "muted") return void (await tell(ask.id, "muted"));
-      return queue.push({ kind: "gadget button", id: ask.id, what: ask.what, at: now() });
+      return queue.push({ kind: "gadget button", id: ask.id, what: ask.what, at: now(), ...(ask.words === undefined ? {} : { words: ask.words }) });
     }
     if (ask.what === "stop-talking" || ask.what === "louder" || ask.what === "quieter") return queue.push({ kind: "gadget button", id: ask.id, what: ask.what, at: now() });
     if (ears === null) return void (await tell(ask.id, "no chat"));
@@ -206,7 +208,7 @@ export function watchGadgetButtons(deps: ButtonDeps): GadgetButtons {
   };
 }
 
-export type ButtonChat = { note(line: string): void; guest(): boolean; speaking(): boolean; hush(): Promise<void>; volume?: (word: VolumeWord) => Promise<string>; level(): number | null; levelAfter?: (word: Extract<VolumeWord, { kind: "step" }>) => number | null; say(say: string): Promise<void>; free?: () => boolean; look?: (asked: string) => Promise<void>; now?: () => number };
+export type ButtonChat = { note(line: string): void; guest(): boolean; speaking(): boolean; hush(): Promise<void>; volume?: (word: VolumeWord) => Promise<string>; level(): number | null; levelAfter?: (word: Extract<VolumeWord, { kind: "step" }>) => number | null; say(say: string): Promise<void>; free?: () => boolean; look?: (asked: string) => Promise<void>; hear?: (words: string) => Promise<void>; now?: () => number };
 
 export async function onGadgetButton(event: GadgetEvent, buttons: GadgetButtons | undefined, chat: ButtonChat): Promise<void> {
   if (event.kind === "gadget note") return chat.note(event.line);
@@ -214,6 +216,12 @@ export async function onGadgetButton(event: GadgetEvent, buttons: GadgetButtons 
   if (event.what === "stop-talking") {
     const was = chat.speaking();
     if (await buttons.done(event.id, was ? "done" : "nothing")) await chat.hush();
+    return;
+  }
+  if (event.what === "say") {
+    if (event.words === undefined || chat.hear === undefined) return void (await buttons.done(event.id, "failed"));
+    if (chat.free?.() !== true) return void (await buttons.done(event.id, "busy"));
+    if (await buttons.done(event.id, "done")) await chat.hear(event.words);
     return;
   }
   if (event.what === "looking") {
