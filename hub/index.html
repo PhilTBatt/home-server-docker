@@ -2818,6 +2818,14 @@
           <button class="undo-press" type="button">Undo</button>
         </div>
         <section id="talk-sheet" class="talk-sheet" data-finger aria-label="Talking to Jarvis" hidden>
+          <div class="talk-top">
+            <svg class="face talk-face" width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="face-one" cx="20" cy="20" r="15.5" pathLength="100" stroke-dasharray="62 100"></circle><circle class="face-two" cx="20" cy="20" r="11.5" pathLength="100" stroke-dasharray="34 100"></circle><circle class="face-core" cx="20" cy="20" r="5.5"></circle></svg>
+            <div class="talk-who">
+              <h2>Jarvis</h2>
+              <p id="talk-status" class="small" aria-live="polite"></p>
+            </div>
+            <button id="talk-close" class="round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+          </div>
           <div id="think" class="think" aria-label="Thinking out loud" hidden>
             <p id="think-time" class="think-time"></p>
             <p id="think-line" aria-live="polite"></p>
@@ -2827,8 +2835,6 @@
             <p id="think-note" class="think-note" aria-live="polite"></p>
             <p id="think-safe" class="small"></p>
           </div>
-          <svg class="face talk-face" width="96" height="96" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="face-one" cx="20" cy="20" r="15.5" pathLength="100" stroke-dasharray="62 100"></circle><circle class="face-two" cx="20" cy="20" r="11.5" pathLength="100" stroke-dasharray="34 100"></circle><circle class="face-core" cx="20" cy="20" r="5.5"></circle></svg>
-          <p id="talk-status" class="small" aria-live="polite"></p>
           <p id="talk-heard" class="talk-heard" hidden></p>
           <p id="talk-answer" class="talk-answer" aria-live="polite" hidden></p>
           <p id="talk-asked" class="talk-asked" aria-live="polite" hidden></p>
@@ -2851,21 +2857,28 @@
               <button id="photo-in-ask" class="think-go" type="submit">Ask</button>
             </form>
           </div>
-          <button id="talk-hold" class="talk-hold" type="button" data-finger><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3Z"></path><path d="M6 11.5a6 6 0 0 0 12 0"></path><path d="M12 17.5V21"></path></svg><span>Hold to talk</span></button>
-          <div class="talk-choices talk-buttons">
-            <div id="think-buttons" class="talk-choices think-buttons" hidden></div>
-            <button id="talk-think" type="button" hidden>Think out loud</button>
-            <div id="talk-photo" class="talk-choices" role="group" aria-label="Ask about a photo" hidden>
-              <button id="talk-photo-take" type="button">Take a photo</button>
-              <button id="talk-photo-pick" type="button">Pick one</button>
+          <div class="talk-foot">
+            <div class="talk-choices talk-now">
+              <div id="think-buttons" class="talk-choices think-buttons" hidden></div>
+              <button id="talk-open" type="button" hidden>Open it</button>
+              <button id="talk-play" type="button" hidden>Play again</button>
+            </div>
+            <form id="talk-type" class="talk-type" hidden>
+              <textarea id="talk-type-text" rows="1" placeholder="Type to Jarvis" aria-label="Type to Jarvis" autocomplete="off" enterkeyhint="send"></textarea>
+              <button id="talk-type-send" class="talk-send" type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="m6 11 6-6 6 6"></path></svg></button>
+            </form>
+            <button id="talk-hold" class="talk-hold" type="button" data-finger><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3Z"></path><path d="M6 11.5a6 6 0 0 0 12 0"></path><path d="M12 17.5V21"></path></svg><span>Hold to talk</span></button>
+          </div>
+          <div class="talk-acts">
+            <button id="talk-think" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 16.5a4.4 4.4 0 0 1-.6-8.7 5.5 5.5 0 0 1 10.6 1 3.9 3.9 0 0 1-.6 7.7Z"></path><path d="M8 20.5h.01"></path></svg><span>Think out loud</span></button>
+            <div id="talk-photo" class="talk-photo" role="group" aria-label="Ask about a photo" hidden>
+              <button id="talk-photo-take" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4Z"></path><circle cx="12" cy="13" r="3.2"></circle></svg><span>Take a photo</span></button>
+              <button id="talk-photo-pick" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="m4 16.5 4.5-4.5 6.5 7"></path><path d="M15.5 9.5h.01"></path></svg><span>Pick one</span></button>
             </div>
             <input id="photo-in-take" type="file" accept="image/*" capture="environment" aria-label="Take a photo" hidden>
             <input id="photo-in-pick" type="file" accept="image/*" aria-label="Pick a photo" hidden>
-            <button id="talk-not-me" type="button" hidden>That wasn't me</button>
-            <button id="talk-open" type="button" hidden>Open it</button>
-            <button id="talk-play" type="button" hidden>Play again</button>
-            <button id="talk-recent" type="button" aria-haspopup="dialog" hidden>Recent</button>
-            <button id="talk-close" class="plain" type="button">Close</button>
+            <button id="talk-not-me" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path><path d="M4 4l16 16"></path></svg><span>That wasn't me</span></button>
+            <button id="talk-recent" type="button" aria-haspopup="dialog" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span>Recent</span></button>
           </div>
         </section>
         <section id="robot-sign" class="robot-sign" role="status" aria-label="Jarvis and the robot" hidden>

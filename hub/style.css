@@ -2215,10 +2215,10 @@ dialog::backdrop {
 .talk-sheet {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   max-height: 64vh;
   overflow-y: auto;
-  scroll-padding-bottom: 90px;
+  scroll-padding: 72px 0 150px;
   padding: 14px;
   border-radius: 20px;
   border: 1px solid var(--line);
@@ -2367,7 +2367,7 @@ dialog::backdrop {
 }
 
 .photo-in-form .think-go,
-.talk-buttons .think-go {
+.think-buttons .think-go {
   border-color: var(--mint);
 }
 
@@ -2381,19 +2381,82 @@ dialog::backdrop {
 .talk-sheet.thinks .photo-in,
 .talk-sheet.thinks #talk-photo,
 .talk-sheet.thinks #talk-not-me,
+.talk-sheet.thinks:not(.think-over) .talk-type,
+.talk-sheet:has(.photo-in:not([hidden])) .talk-type,
 .talk-sheet:has(.photo-in:not([hidden])) #talk-think,
 .talk-sheet:has(.photo-in:not([hidden])) #talk-not-me,
 .talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) :is(#talk-think, #talk-photo, #talk-not-me) {
   display: none;
 }
 
-.talk-buttons {
-  flex-wrap: wrap;
+.talk-top {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -14px -14px 0;
+  padding: 14px 14px 0;
+  background: var(--panel);
+}
+
+.talk-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.talk-foot {
   position: sticky;
   bottom: -14px;
-  margin: 0 -14px -14px;
-  padding: 8px 14px 14px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -14px -10px;
+  padding: 6px 14px 10px;
   background: var(--panel);
+}
+
+.talk-now {
+  flex-wrap: wrap;
+}
+
+.talk-now:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.talk-type {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.talk-type[hidden] {
+  display: none;
+}
+
+.talk-type textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 7.5rem;
+  margin: 0;
+  field-sizing: content;
+  resize: none;
+}
+
+.talk-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  gap: 6px;
+}
+
+.talk-photo {
+  display: contents;
+}
+
+.talk-photo[hidden] {
+  display: none;
 }
 
 @media (max-height: 500px) {
@@ -2406,8 +2469,18 @@ dialog::backdrop {
   }
 }
 
-@media (max-height: 300px) {
-  .talk-buttons {
+@media (max-height: 500px) {
+  .talk-type textarea {
+    max-height: 4.5rem;
+  }
+}
+
+@media (max-height: 420px) {
+  .talk-sheet {
+    scroll-padding-bottom: 14px;
+  }
+
+  .talk-foot {
     position: static;
   }
 }
