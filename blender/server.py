@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 PORT = 8080
 SCRATCH = "/scratch"
 BODY_BYTES = 40 * 1024 * 1024
+DRAIN_BYTES = 128 * 1024 * 1024
 OUT_BYTES = {"still": 8 * 1024 * 1024, "turn": 40 * 1024 * 1024}
 FRAMES = {"still": 1, "turn": 72}
 SECONDS = {"still": 6 * 60, "turn": 30 * 60}
@@ -87,7 +88,7 @@ class Maker:
             elif line.startswith("hub refused "):
                 said["refused"] = line[12:]
             elif line:
-                said["log"] = (said["log"] + "\n" + line)[-LOG_BYTES:]
+                said["log"] = (said["log"] + "\n" + line).strip()[-LOG_BYTES:]
 
     def make(self, folder, kind, colour, gone):
         places = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
@@ -179,37 +180,41 @@ class Handler(BaseHTTPRequestHandler):
         wanted = asked(at.query) if at.path == "/render" else None
         length = self.headers.get("content-length", "")
         self.close_connection = True
-        if wanted is None or not re.fullmatch(r"[1-9][0-9]{0,11}", length) or self.headers.get("transfer-encoding") is not None:
+        if not re.fullmatch(r"[1-9][0-9]{0,11}", length) or self.headers.get("transfer-encoding") is not None:
             return self.refuse(400, "bad request")
         size = int(length)
-        if size > BODY_BYTES:
-            return self.refuse(413, "too big")
+        if wanted is None or size > BODY_BYTES:
+            self.take(min(size, DRAIN_BYTES), None)
+            return self.refuse(400, "bad request") if wanted is None else self.refuse(413, "too big")
         kind, colour = wanted
         maker = self.server.maker
         why = maker.begin(kind)
         if why is not None:
             return self.refuse(429 if why == "busy" else 503, why) if self.take(size, None) else None
+        why, out, data = "gone", "", b""
         try:
             with tempfile.TemporaryDirectory(prefix="render-", dir=maker.scratch, ignore_cleanup_errors=True) as folder:
                 with open(os.path.join(folder, "model"), "wb") as file:
-                    if not self.take(size, file):
-                        return None
-                why, out = maker.make(folder, kind, colour, self.gone)
-                if why == "gone":
-                    return None
-                if why is not None:
-                    return self.refuse(422, why, out)
-                self.send_response(200)
-                self.send_header("content-type", FILES[kind][1])
-                self.send_header("content-length", str(os.path.getsize(out)))
-                self.send_header("connection", "close")
-                self.end_headers()
-                with open(out, "rb") as file:
-                    shutil.copyfileobj(file, self.wfile)
+                    whole = self.take(size, file)
+                if whole:
+                    why, out = maker.make(folder, kind, colour, self.gone)
+                if why is None:
+                    with open(out, "rb") as file:
+                        data = file.read()
         except OSError:
-            self.close_connection = True
+            why = "gone"
         finally:
             maker.end()
+        if why == "gone":
+            return None
+        if why is not None:
+            return self.refuse(422, why, out)
+        self.send_response(200)
+        self.send_header("content-type", FILES[kind][1])
+        self.send_header("content-length", str(len(data)))
+        self.send_header("connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
         return None
 
 

@@ -423,6 +423,8 @@ check("and with that missing or odd it doesn't know", [1234, None, None, None, N
 clear()
 head = "POST /render?kind=still HTTP/1.1\r\nhost: blender\r\n"
 check("a model that's too big is refused from its length alone", ("413", False, idle), (answered(f"{head}content-length: {server.BODY_BYTES + 1}\r\n\r\n".encode()), os.path.exists(notes), progress()))
+for query, status in (("kind=still", 413), ("kind=film", 400)):
+    check("one refused before it's read is read first and dropped, so whoever sent it hears why", status, ask("POST", f"/render?{query}", bytes(server.BODY_BYTES + 1))[0])
 check("one with no length, an empty one, or a length that isn't a plain number is refused", ["400"] * 6, [answered(f"{head}{line}\r\n".encode()) for line in ("", "content-length: 0\r\n", "content-length: -5\r\n", "content-length: 1_0\r\n", "content-length: 9999999999999\r\n", "content-length: 5\r\ntransfer-encoding: chunked\r\n")])
 bad = ["", "kind=", "kind=film", "kind=still&kind=turn", "kind=still&colour=", "kind=still&colour=red", "kind=still&colour=FF8800", "kind=still&colour=%23ff8800", "kind=still&colour=ff88001", "kind=still&colour=ff8800%0A", "kind=still&size=9", "kind=still&", "colour=ff8800", "kind=../still"]
 check("an ask that isn't a known kind, or has an odd colour or anything else in it, is refused", [(400, "bad request", "")] * len(bad), [render(query, out=1) for query in bad])
@@ -438,6 +440,8 @@ check("and one that makes an empty file", (422, "render failed", ""), render(out
 server.OUT_BYTES = {"still": 1000, "turn": 2000}
 check("a picture that's bigger than it may be isn't sent, and one that's just as big as it may be is", ((422, "render failed", ""), (200, "image/jpeg", 1000), (200, "video/mp4", 2000), (422, "render failed", "")), (render(out=1001), render(out=1000), render("kind=turn", out=2000), render("kind=turn", out=2001)))
 check("nothing any of those left is in the scratch folder", [], os.listdir(scratch))
+
+check("one that's asked for the moment the last is answered isn't turned away as busy", [200] * 20, [ask("POST", "/render?kind=still", model(out=1))[0] for _ in range(20)])
 
 clear()
 render(helper=True, out=1)
