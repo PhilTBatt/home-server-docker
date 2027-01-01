@@ -17,6 +17,7 @@ export const benchUnread = { error: "Your saved file for that can't be read just
 export const benchWalking = { error: "A walk-through is open on the workbench. Stop that first, then try again" };
 export const benchOwnPage = { error: "Only your phone's own page turns the workbench freely; anything else sends { step }" };
 export const benchNotUp = { error: "The wall isn't showing the workbench, so there's nothing to turn" };
+export const benchFlat = { error: "That's a picture, so it doesn't turn" };
 export const benchNotForJarvis = { error: "A model's names are words from outside the house, so what's on the workbench now goes to the phone and the wall, never to Jarvis's token" };
 export const benchLooksBusy = { error: "Too many turns: at most 30 a second" };
 export const benchAfterWrong = { error: "after must be -1 or a whole number, the rev of the last answer" };
@@ -68,6 +69,8 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
     const asked = readLook(request.body);
     if ("refused" in asked) return reply.code(400).send({ error: asked.refused });
     if (!("step" in asked) && (request.caller !== "login" || !fromOwnPage(request.headers, options.origins, true))) return reply.code(403).send(benchOwnPage);
+    if ("step" in asked && !options.pageUp()) return reply.code(409).send(benchNotUp);
+    if (bench.up() === "picture" && (await bench.view(false)).what === "picture") return reply.code(409).send(benchFlat);
     if ("seq" in asked) {
       const taken = look.turn(asked, now());
       return taken === "busy" ? reply.code(429).send(benchLooksBusy) : taken;
@@ -76,7 +79,6 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
       look.reset();
       return { rev: look.view().rev, kept: true };
     }
-    if (!options.pageUp()) return reply.code(409).send(benchNotUp);
     const plates = (await options.turnModel?.(asked.step)) ?? 0;
     if (asked.step !== "plate") look.step(asked.step);
     return { rev: look.view().rev, kept: true, plates };

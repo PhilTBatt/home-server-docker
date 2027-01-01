@@ -9417,8 +9417,7 @@ video.renders-shown {
   border-color: var(--accent);
 }
 
-.renders-thumb > img,
-.renders-thumb > video {
+.renders-thumb > img {
   display: block;
   width: 100%;
   height: 100%;
@@ -9426,14 +9425,8 @@ video.renders-shown {
 }
 
 .renders-thumb > span {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  padding: 0 5px;
-  border-radius: 6px;
-  background: rgba(5, 7, 11, 0.8);
   color: var(--text);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .mk-add {

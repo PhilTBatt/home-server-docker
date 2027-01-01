@@ -12,7 +12,9 @@ import { binaryStl } from "../modellibrary/fixtures.js";
 import { createModelLibrary } from "../modellibrary/library.js";
 import { createModes } from "../modes/modes.js";
 import { createBlender } from "./blender.js";
-import { noSuchRender, readAsked, rendersAfterShape, rendersBusy, rendersCallers, rendersFinishing, rendersForJarvis, rendersGuest, rendersLocked, rendersNoModel, rendersNoModels, rendersNoRoom, rendersNotRunning, rendersShape, rendersWallRead } from "./routes.js";
+import { benchFlat } from "../bench/routes.js";
+import { failedSays } from "./desk.js";
+import { noSuchRender, readAsked, rendersAfterShape, rendersBusy, rendersCallers, rendersFinishing, rendersForJarvis, rendersGuest, rendersLocked, rendersNoModel, rendersNoModels, rendersNoRoom, rendersNotRunning, rendersShape, rendersStopped, rendersWallRead } from "./routes.js";
 import { rendersBroken } from "./store.js";
 import { standInBlender, until } from "./test-kit.js";
 
@@ -204,4 +206,45 @@ test("a damaged list says so and starts nothing, rather than a picture with nowh
   const { ask, standIn } = await rig(t, { damaged: true });
   for (const reply of [await ask(phone, "GET", "/renders"), await ask(phone, "POST", "/renders", { kind: "still" }), await ask(phone, "DELETE", "/renders/0000ffff")]) assert.deepEqual([reply.statusCode, reply.json()], [500, { error: rendersBroken }]);
   assert.equal(standIn.sent.length, 0);
+});
+
+test("what Jarvis gets back for asking holds the picture's id and its kind, and never the model's title", async (t) => {
+  const { ask, standIn } = await rig(t);
+  standIn.holding = true;
+  const reply = await ask(jarvis, "POST", "/renders", { kind: "turn" });
+  const { job } = (await ask(phone, "GET", "/renders")).json();
+  assert.deepEqual([reply.statusCode, reply.json(), job.title], [202, { job: { id: job.id, kind: "turn" } }, "Example hook"]);
+});
+
+test("one stopped while it's starting is a 409 in plain words, and a file that can't be read is the hub's own fault", async (t) => {
+  const { ask, standIn, modelLibrary } = await rig(t);
+  standIn.slow = true;
+  const asked = ask(phone, "POST", "/renders", { kind: "still" });
+  await until(() => standIn.looks.length > 0, "the container being asked how it is");
+  assert.deepEqual((await ask(jarvis, "DELETE", "/renders/job")).json(), { stopped: true });
+  for (const go of standIn.looks.splice(0)) go();
+  assert.deepEqual([(await asked).statusCode, (await asked).json()], [409, rendersStopped]);
+  standIn.slow = false;
+  modelLibrary.files.stream = async () => Promise.reject(new Error("gone wrong"));
+  const unread = await ask(phone, "POST", "/renders", { kind: "still" });
+  assert.deepEqual([unread.statusCode, unread.json()], [500, { error: failedSays("still", "not read") }]);
+});
+
+test("a picture on the workbench isn't turned, tipped or zoomed by anyone, and says so; a model there still is", async (t) => {
+  const { ask, made } = await rig(t);
+  const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
+  const id = await made("still");
+  assert.equal((await ask(phone, "POST", "/bench/show", { what: "picture", id })).json().wall, "opened");
+  assert.equal(benchFlat.error, "That's a picture, so it doesn't turn", "Jarvis knows it by these words");
+  const before = (await ask(hub, "GET", "/bench")).json().look;
+  for (const [who, payload] of [[jarvis, { step: "left" }], [jarvis, { step: "in" }], [jarvis, { step: "reset" }], [phone, { seq: 1, yaw: 9, pitch: 40, zoom: 2 }], [phone, { reset: true }]] as const) {
+    const reply = await ask(who, "POST", "/bench/look", payload, own);
+    assert.deepEqual([reply.statusCode, reply.json()], [409, benchFlat], JSON.stringify(payload));
+  }
+  assert.deepEqual((await ask(hub, "GET", "/bench")).json().look, before);
+  await ask(phone, "POST", "/bench/show", { what: "model", id: "00000001" });
+  assert.equal((await ask(jarvis, "POST", "/bench/look", { step: "left" })).statusCode, 200);
+  await ask(phone, "POST", "/bench/show", { what: "picture", id });
+  await ask(phone, "DELETE", `/renders/${id}`);
+  assert.equal((await ask(jarvis, "POST", "/bench/look", { step: "left" })).statusCode, 200, "nor is one that's been deleted in the way");
 });

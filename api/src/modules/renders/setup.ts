@@ -20,7 +20,7 @@ export type RendersSetup = Pick<RenderDeskOptions, "modelUp" | "colours" | "show
 export type RenderSet = { store: RenderStore; desk: RenderDesk; personal: PersonalStore };
 
 export function setUpRenders(app: FastifyInstance, options: RendersSetup): RenderSet {
-  const note = (facts: Record<string, string | number>, line: string) => app.log[facts.event === "bad file" || facts.event === "not swept" || facts.event === "not deleted" ? "warn" : "info"]({ renders: facts }, line);
+  const note = (facts: Record<string, string | number>, line: string) => app.log[["bad file", "not read", "not saved", "not swept", "not deleted"].includes(String(facts.event)) ? "warn" : "info"]({ renders: facts }, line);
   const store = createRenderStore({ dir: options.dir, note });
   const blender = options.blender ?? createBlender(options.lab ? { ask: askByFetch((input, init) => fetch(input, init), blenderUrl) } : {});
   const desk = createRenderDesk({

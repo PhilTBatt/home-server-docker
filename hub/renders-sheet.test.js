@@ -64,8 +64,12 @@ test("the newest made of this model is shown, a film in its own player, and a sm
   assert.match(page.text("renders-about"), /^Film · .+ · took 9 min$/);
   assert.deepEqual([page.byId("renders-save").getAttribute("href"), page.byId("renders-save").getAttribute("download")], [`/api/renders/${film.id}/file`, "Cable clip v3.mp4"]);
   const thumbs = () => page.byId("renders-strip").querySelectorAll("button");
-  assert.deepEqual(thumbs().map((/** @type {any} */ one) => [one.getAttribute("aria-pressed"), one.children[0].tagName]), [["true", "VIDEO"], ["false", "IMG"]]);
-  await page.click(thumbs()[1]);
+  assert.deepEqual(thumbs().map((/** @type {any} */ one) => [one.getAttribute("aria-pressed"), one.children[0].tagName]), [["true", "SPAN"], ["false", "IMG"]]);
+  assert.deepEqual([thumbs()[0].textContent, page.byId("renders-strip").querySelectorAll("video").length], ["Film", 0], "the strip fetches no film");
+  const before = thumbs();
+  await page.click(before[1]);
+  assert.ok(thumbs().every((/** @type {any} */ one, /** @type {number} */ at) => one === before[at]), "a tap makes no new ones");
+  assert.deepEqual(thumbs().map((/** @type {any} */ one) => one.getAttribute("aria-pressed")), ["false", "true"]);
   assert.deepEqual([page.shown("renders-film"), page.byId("renders-film").getAttribute("src"), page.byId("renders-picture").getAttribute("src"), page.byId("renders-save").getAttribute("download")], [false, null, `/api/renders/${still.id}/file`, "Cable clip v3.jpg"], "the film stops when it's swapped");
   assert.equal(page.byId("renders-picture").alt, "A Blender picture of Cable clip v3");
   page.byId("renders-picture").dispatchEvent(pageEvent("error"));
@@ -208,4 +212,10 @@ test("On the wall puts up the one that's showing and says what the wall did", as
 
 test("words from a model go in as text only", () => {
   assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|outerHTML/);
+});
+
+test("a failure is read out, and the frame count that changes every few seconds isn't", () => {
+  assert.match(html, /<p id="renders-note" class="small" aria-live="polite" hidden><\/p>/);
+  assert.match(html, /<p id="renders-making-words"><\/p>/);
+  assert.match(html, /<p id="renders-line" class="small" aria-live="polite"><\/p>/);
 });

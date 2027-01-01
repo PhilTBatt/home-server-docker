@@ -12,6 +12,8 @@ export type StandInBlender = {
   refuse: { status: number; error: string; log?: string } | null;
   holding: boolean;
   healthy: boolean;
+  slow: boolean;
+  looks: (() => void)[];
   finish(answer?: { status: number; error: string }): void;
   waiting(): boolean;
   close(): Promise<void>;
@@ -24,7 +26,10 @@ export async function standInBlender(): Promise<StandInBlender> {
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://blender");
     if (request.method === "GET" && url.pathname === "/health") return reply(response, blender.healthy ? 200 : 503, { ok: blender.healthy });
-    if (request.method === "GET" && url.pathname === "/progress") return reply(response, blender.healthy ? 200 : 503, blender.progress);
+    if (request.method === "GET" && url.pathname === "/progress") {
+      const say = () => reply(response, blender.healthy ? 200 : 503, blender.progress);
+      return blender.slow ? void blender.looks.push(say) : say();
+    }
     if (request.method !== "POST" || url.pathname !== "/render") return reply(response, 404, { error: "not found" });
     const pieces: Buffer[] = [];
     request.on("data", (piece: Buffer) => void pieces.push(piece));
@@ -48,6 +53,8 @@ export async function standInBlender(): Promise<StandInBlender> {
     refuse: null,
     holding: false,
     healthy: true,
+    slow: false,
+    looks: [],
     finish(answer) {
       const now = held;
       held = null;
