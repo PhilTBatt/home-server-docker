@@ -9319,6 +9319,123 @@ dialog::backdrop {
   touch-action: none;
 }
 
+.renders-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.renders-box[hidden],
+.renders-start[hidden],
+.renders-making[hidden],
+.renders-shown[hidden],
+.renders-strip[hidden] {
+  display: none;
+}
+
+.renders-box p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.renders-box p:empty {
+  display: none;
+}
+
+.renders-start {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.renders-making {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.renders-making > .email-bar {
+  grid-column: 1 / -1;
+}
+
+#renders-note.is-wrong {
+  color: var(--warm);
+}
+
+.renders-shown {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  background: #05070b;
+}
+
+img.renders-shown {
+  aspect-ratio: 4 / 3;
+}
+
+video.renders-shown {
+  aspect-ratio: 1;
+}
+
+#renders-about {
+  margin: 6px 0 10px;
+}
+
+.sheet #renders-save {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.renders-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.renders-thumb {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #05070b;
+}
+
+.renders-thumb[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.renders-thumb > img,
+.renders-thumb > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.renders-thumb > span {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(5, 7, 11, 0.8);
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
 .mk-add {
   display: flex;
   flex-direction: column;
