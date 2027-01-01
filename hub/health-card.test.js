@@ -8,7 +8,7 @@ import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
 
 /** @type {import("./health-card.js").Check} */
-const disk = { name: "Disk", state: "warn", detail: "30 of 231 GB free, under a fifth.", next: "Free some space before it falls under a tenth, when it becomes an alert. docker system df shows what Docker uses." };
+const disk = { name: "Disk", state: "warn", detail: "30 of 231 GB free, under a fifth.", next: null };
 /** @type {import("./health-card.js").Check} */
 const fine = { name: "Memory", state: "ok", detail: "2.8 of 6.6 GB available.", next: null };
 /** @type {import("./health-card.js").HealthSeen} */
@@ -31,15 +31,15 @@ test("an alert that says what a fault above it already says isn't said twice, an
   assert.deepEqual([healthVerdict(seen).title, healthVerdict(seen).line], ["2 things to look at", "0 fine, 2 alerts"]);
 });
 
-test("a full disk is a bar with the doctor's own line on it, the one fact, and only the tip that isn't obvious", () => {
+test("a full disk is a bar with the doctor's own line on it, the one fact, and no advice", () => {
   const doctor = readFileSync(new URL("../api/src/modules/system/doctor.ts", import.meta.url), "utf8");
   assert.equal(Math.round((1 - lineAt.Disk) * 10) / 10, Number(/export const diskWarnFraction = ([\d.]+);/.exec(doctor)?.[1]));
-  assert.ok(doctor.includes(String(disk.next)), "the doctor's words, as they are");
+  assert.doesNotMatch(doctor, /docker system df/);
   const fault = faultOf(disk);
-  assert.deepEqual([fault.fact, fault.advice, Math.round(Number(fault.used?.used) * 100)], ["30 of 231 GB free", "docker system df shows what Docker uses.", 87]);
+  assert.deepEqual([fault.fact, fault.advice, Math.round(Number(fault.used?.used) * 100)], ["30 of 231 GB free", null, 87]);
   assert.equal(faultOf({ ...disk, state: "problem", detail: "Disk is low: 8 of 231 GB free." }).fact, "8 of 231 GB free");
   assert.equal(Math.round(Number(faultOf({ ...fine, state: "problem", detail: "Memory is low: 200 of 6758 MB available." }).used?.used) * 100), 97);
-  assert.deepEqual(faultOf({ ...disk, detail: "Couldn't read the disk." }), { name: "Disk", fact: "Couldn't read the disk.", problem: false, used: null, advice: "docker system df shows what Docker uses." });
+  assert.deepEqual(faultOf({ ...disk, detail: "Couldn't read the disk." }), { name: "Disk", fact: "Couldn't read the disk.", problem: false, used: null, advice: null });
   assert.equal(faultOf({ name: "Jellyfin", state: "problem", detail: "Didn't answer.", next: "docker compose ps jellyfin." }).advice, "docker compose ps jellyfin.");
   assert.equal(roomLeft({ memoryAvailableMB: 0, memoryTotalMB: 0, diskAvailableGB: 30, diskTotalGB: 231 })[0].used, null, "no size, no bar");
 });

@@ -13,7 +13,6 @@
 export const lineAt = /** @type {Readonly<Record<string, number>>} */ ({ Disk: 0.8, Memory: 0.9 });
 const svgSpace = "http://www.w3.org/2000/svg";
 const freePattern = /(\d+(?:\.\d+)?) of (\d+(?:\.\d+)?) (GB|MB) (?:free|available)/;
-const obvious = /^Free some space [^.]*\.\s*/;
 
 /**
  * @param {Check[] | null} checks
@@ -61,8 +60,7 @@ export function faultOf(check) {
   const free = line === undefined ? null : freePattern.exec(check.detail);
   const share = free === null ? Number.NaN : 1 - Number(free[1]) / Number(free[2]);
   const used = Number.isFinite(share) ? { used: Math.min(1, Math.max(0, share)), line } : null;
-  const advice = (check.name === "Disk" ? check.next?.replace(obvious, "") : check.next) ?? "";
-  return { name: check.name, fact: free === null || used === null ? check.detail : `${free[1]} of ${free[2]} ${free[3]} free`, problem: check.state === "problem", used, advice: advice === "" ? null : advice };
+  return { name: check.name, fact: free === null || used === null ? check.detail : `${free[1]} of ${free[2]} ${free[3]} free`, problem: check.state === "problem", used, advice: check.next === "" ? null : check.next };
 }
 
 /**
