@@ -46,8 +46,9 @@ export const notKnown = { now: "What it's doing isn't known just now.", more: ""
 export const usualRoom = { floor: "#8f7c68", walls: "#c3c7d1", ceiling: "#eeece7" };
 
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
-const neverLive = ["speaker", "lamp", "door", "rug"];
+const neverLive = ["speaker", "lamp", "door", "rug", "bed", "sofa", "chair", "plant"];
 const named = ["box", "screen"];
+const furnitureFor = /\b(?:tv|telly|television|server|printer)[ -]+(?:stand|unit|table|shelf|shelves|cabinet|drawers?|cupboard|desk|rack)s?\b/i;
 const furniture = /\b(?:stand|unit|table|shelf|shelves|cabinet|drawers?|cupboard|desk)\b/i;
 /** @type {[LiveKind, RegExp][]} */
 const liveWordsIn = [["tv", /\b(?:tv|telly|television)\b/i], ["server", /\bserver\b/i], ["printer", /\bprinter\b/i]];
@@ -161,6 +162,15 @@ export function readWallLooks(value) {
 }
 
 /**
+ * @param {Record<string, string> | undefined} colours
+ * @param {string} item
+ * @returns {string | null}
+ */
+export function colourOf(colours, item) {
+  return colours !== undefined && Object.hasOwn(colours, item) ? colours[item] : null;
+}
+
+/**
  * @param {RoomLooks} looks
  * @param {string} layout
  * @param {string} item
@@ -181,7 +191,7 @@ export function liveOf(item, items = []) {
   if (item.kind === "window") return "window";
   if (neverLive.includes(item.kind)) return null;
   if (item.name.trim() === "") return item.kind === "screen" && items.filter((one) => one.kind === "screen").length === 1 ? "tv" : null;
-  if (!named.includes(item.kind) && furniture.test(item.name)) return null;
+  if ((named.includes(item.kind) ? furnitureFor : furniture).test(item.name)) return null;
   return liveWordsIn.find(([, words]) => words.test(item.name))?.[0] ?? null;
 }
 
@@ -190,7 +200,7 @@ export function liveOf(item, items = []) {
  * @returns {string}
  */
 export function shapeOf(item) {
-  if (!named.includes(item.kind)) return item.kind;
+  if (!named.includes(item.kind) || furnitureFor.test(item.name)) return item.kind;
   return shapesIn.find(([, words]) => words.test(item.name))?.[0] ?? item.kind;
 }
 

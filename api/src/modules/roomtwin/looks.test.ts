@@ -183,3 +183,27 @@ test("a room that couldn't be saved in either file is left out of both", async (
     assert.deepEqual(await saved(), { v: 1, room: { ...room, floor: "#000000" }, layouts: {} }, half);
   }
 });
+
+test("a new thing with an old one's id doesn't take its colour, in a layout that's saved or a draft that's replaced", async () => {
+  const { twin, fails, saved } = await stand();
+  await twin.add(layout("Now"), "app");
+  await twin.add(layout("Draft"), "ai");
+  for (const id of [first, second]) await twin.looks({ layout: id, item: "shelf1", colour: "#ff0000" });
+  await twin.save(first, layout("Now", ["desk1"]));
+  await twin.save(first, layout("Now"));
+  await twin.add({ ...layout("Draft", ["desk1"]), replace: second }, "ai");
+  await twin.add({ ...layout("Draft"), replace: second }, "ai");
+  assert.deepEqual([(await twin.page(false)).looks.layouts, (await saved()).layouts], [{}, {}]);
+  await twin.looks({ layout: first, item: "shelf1", colour: "#ff0000" });
+  fails.on = "room-looks.json";
+  assert.equal(await twin.save(first, layout("Now", ["desk1"])), "ok", "colours that can't be saved don't hold up the layout");
+});
+
+test("a room file sent twice by the browser is put in once", async () => {
+  const { twin, layouts } = await stand();
+  const body = file([sent("One"), sent("Two")], { current: 1 });
+  assert.deepEqual(await twin.bring(body, "0a1b2c3d"), { result: "ok", id: "0a1b2c3d", free: 6 });
+  assert.deepEqual(await twin.bring(body, "0a1b2c3d"), { result: "ok", id: "0a1b2c3d", free: 6 });
+  assert.equal(await layouts(), 2);
+  assert.equal((await twin.page(false)).current, "0a1b2c3d");
+});

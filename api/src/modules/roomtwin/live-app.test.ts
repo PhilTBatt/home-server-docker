@@ -41,14 +41,15 @@ async function stand(settings: Record<string, string> = on, locked?: boolean) {
   return { ...made, clock, asked, live, open, draw, send };
 }
 
-test("the live room asks nothing new of Spotify or the doctor, and shows the wall's page on the TV only once a screen has drawn it lately", async () => {
+test("the live room asks nothing new of Spotify, has the doctor look when nobody has lately, and shows the wall's page on the TV only once a screen has drawn it lately", async () => {
   const it = await stand();
   const before = await it.live();
   assert.deepEqual(before.tv, { state: "on", title: "", under: "" });
-  assert.deepEqual(before.server, { state: "good", words: "No alerts" });
+  assert.deepEqual(before.server, { state: "unknown", words: "No alerts, but not checked lately" });
+  assert.deepEqual((await it.live()).server, { state: "warn", words: "Backup needs a look" }, "with no wall on");
   assert.deepEqual(before.printer, { state: "unknown", percent: null, words: "Waiting for its settings" });
   assert.deepEqual([before.guest, before.sky?.words, before.sky?.stars], [false, "Night", true]);
-  assert.deepEqual([it.asked.playing, it.asked.doctor], [0, 0]);
+  assert.deepEqual([it.asked.playing, it.asked.doctor], [0, 1]);
   await it.draw({ headers: hub });
   await it.draw({ headers: jarvis });
   assert.equal((await it.live()).tv?.title, "", "the hub's token and Jarvis's aren't a screen");

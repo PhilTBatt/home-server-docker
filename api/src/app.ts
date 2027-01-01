@@ -242,7 +242,7 @@ import { createHouseMap, type HouseMap } from "./modules/housemap/housemap.js";
 import { houseMapRoutes } from "./modules/housemap/routes.js";
 import { houseMapStore } from "./modules/housemap/privacy.js";
 import { createRoomGadgets } from "./modules/roomtwin/gadgets.js";
-import { createRoomLive, remembered } from "./modules/roomtwin/live.js";
+import { askedAgain, createRoomLive, doctorAgainMs, remembered } from "./modules/roomtwin/live.js";
 import { createRoomTwin, type RoomTwin } from "./modules/roomtwin/roomtwin.js";
 import { roomTwinRoutes } from "./modules/roomtwin/routes.js";
 import { mapPage } from "./modules/wall/map-page.js";
@@ -882,7 +882,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       return { title: page === null ? "Home" : titleOfPlace(page.id), drawnAt: wallDrawn.at };
     },
     playing: playingSeen?.last,
-    doctor: () => doctorSeen?.last()?.value ?? null,
+    doctor: doctorSeen === undefined ? undefined : askedAgain(doctorSeen, doctorAgainMs, options.wallNow),
     problems: shown.problems,
     printer: options.config.printer === undefined ? undefined : () => (printerSet.parts as PrinterParts).watch.facts(),
   }, { now: options.wallNow, log: (facts, line) => app.log.warn({ roomTwin: facts }, line) });

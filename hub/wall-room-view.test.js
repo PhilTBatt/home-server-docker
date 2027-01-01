@@ -125,6 +125,7 @@ test("the views file draws into a box the plain code leaves alone, lets the grap
   assert.match(source, /export function forgetRoomTwin\(box: HTMLElement\): void/);
   assert.match(source, /createRoomScene\(canvas, \{ pixelRatio: 1 \}\)/, "one pixel per pixel on the projector");
   assert.match(source, /scene\.dispose\(\)/);
+  assert.match(source, /\(view\.live \?\? \[\]\)\.map/, "a wall left open from before the live rows still draws the room");
   assert.match(source, /catch \{\n    scenes\.set\(box, "failed"\);/);
   const scene = readFileSync(new URL("./src/room-scene.ts", import.meta.url), "utf8");
   assert.doesNotMatch(scene, /setAnimationLoop|setInterval/, "it draws only when something changes, never in a loop");

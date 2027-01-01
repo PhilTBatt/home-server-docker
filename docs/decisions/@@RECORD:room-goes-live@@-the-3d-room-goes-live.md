@@ -13,7 +13,7 @@ Record 0170 made a 3D room for trying layouts, with plain boxes that never chang
 - **Colours in `room-twin.json`**: the same again, so they have their own file, as the gadgets' places do.
 - **Asking the TVs more often, or taking a picture of the screen**: it could wake them, and the hub still couldn't see another input. It shows the hub's own wall page, which it knows, and says "not known" for the rest.
 - **The real room as an example in the repo**: no, it's public. The room goes in from a file on Phil's phone, and the repo has a made-up one.
-- **A switch of its own**: no. It reads only what the hub already holds, behind `ROOM_TWIN` and `WALL_ROOM_TWIN`.
+- **A switch of its own**: no. It reads what the hub already holds, and has the doctor look as the wall does, behind `ROOM_TWIN` and `WALL_ROOM_TWIN`.
 
 ## Decision
 The TV, server, printer and window in the 3D room show how the real ones are, picked out by kind and name, from what the hub already knows. Colours have their own file, and a whole room can be put in from a file that is never in the repo.

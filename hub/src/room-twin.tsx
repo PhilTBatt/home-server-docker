@@ -1,13 +1,14 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomColours, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomColours, type RoomSize, type RoomTwinPage, type SceneSky } from "../room-twin.js";
 import { roomSizeWords } from "../room-file.js";
 import { dropPlace, isPastWalls, sceneGadgets, type RoomGadget } from "../room-gadgets.js";
-import { liveOf, makeLiveSays, shapeOf, usualRoom, withColour, type RoomLive, type RoomLooks } from "../room-live.js";
+import { colourOf, liveOf, makeLiveSays, shapeOf, usualRoom, withColour, type RoomLive, type RoomLooks } from "../room-live.js";
 import { AddGadget, GadgetChips, GadgetPanel, useGadgets } from "./room/gadget-panel.js";
 import { ColourField, Fold } from "./room/fields.js";
 import { FilePanel } from "./room/file-panel.js";
 import { LiveChips, LiveNow, useLive } from "./room/live-panel.js";
+import { keyUntilSaved, saveAnswered, saveKeyHeader } from "../save-key.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
 import { defaults } from "./room-shapes.js";
@@ -22,11 +23,11 @@ const noLooks: RoomLooks = { room: null, layouts: {} };
 
 type Status = { text: string; bad: boolean };
 
-async function ask(method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; json: unknown }> {
+async function ask(method: string, path: string, body?: unknown, key?: string): Promise<{ ok: boolean; status: number; json: unknown }> {
   const end = new AbortController();
   const timer = window.setTimeout(() => end.abort(), askMostMs);
   try {
-    const response = await fetch(`/api/room-twin${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: method === "PUT", signal: end.signal });
+    const response = await fetch(`/api/room-twin${path}`, { method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: method === "PUT", signal: end.signal });
     const json = await response.json().catch(() => null);
     return { ok: response.ok, status: response.status, json };
   } finally {
@@ -69,7 +70,7 @@ function Field({ label, value, least, most, onSave }: { label: string; value: nu
   );
 }
 
-function Stage({ room, layout, gadgets, picked, guest, live, looks, onPick, onMove, onCarry, onMoved }: { room: RoomSize; layout: Layout; gadgets: RoomGadget[]; picked: string | null; guest: boolean; live: RoomLive | null; looks: RoomLooks; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onCarry: (gadget: RoomGadget, spotAt: (height: number) => { x: number; y: number } | null) => void; onMoved: (key: string) => void }) {
+function Stage({ room, layout, gadgets, picked, guest, live, sky, looks, onPick, onMove, onCarry, onMoved }: { room: RoomSize; layout: Layout; gadgets: RoomGadget[]; picked: string | null; guest: boolean; live: RoomLive | null; sky: SceneSky | null; looks: RoomLooks; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onCarry: (gadget: RoomGadget, spotAt: (height: number) => { x: number; y: number } | null) => void; onMoved: (key: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<RoomScene | null>(null);
@@ -101,7 +102,7 @@ function Stage({ room, layout, gadgets, picked, guest, live, looks, onPick, onMo
     };
   }, []);
 
-  const drawn = { ...sceneOf(room, layout, { picked, guest, live, looks: looks.room, colours: looks.layouts[layout.id] }), gadgets: sceneGadgets(gadgets, picked) };
+  const drawn = { ...sceneOf(room, layout, { picked, guest, live, sky, looks: looks.room, colours: looks.layouts[layout.id] }), gadgets: sceneGadgets(gadgets, picked) };
   useEffect(() => {
     scene.current?.draw(drawn);
   }, [JSON.stringify(drawn)]);
@@ -357,7 +358,7 @@ function App() {
   saver.current ??= createLayoutSaver({ put: (layout) => ask("PUT", `/layouts/${layout.id}`, layoutBody(layout)).catch(() => null), say: (text, bad) => setStatus({ text, bad }), saved: (id) => loadNow.current(id) });
   const saves = saver.current;
   const kit = useGadgets(ask);
-  const { live, says: liveSays } = useLive(ask);
+  const { live, sky, says: liveSays } = useLive(ask);
 
   const load = async (keep: string | null = chosen) => {
     window.clearTimeout(again.current);
@@ -430,9 +431,10 @@ function App() {
     });
   };
 
-  const act = async (method: string, path: string, body: unknown, done: string, keep?: string | null): Promise<boolean> => {
+  const act = async (method: string, path: string, body: unknown, done: string, keep?: string | null, once?: string): Promise<boolean> => {
     if (!(await saves.flush())) return false;
-    const reply = await ask(method, path, body).catch(() => null);
+    const reply = await ask(method, path, body, once === undefined ? undefined : keyUntilSaved(once)).catch(() => null);
+    if (once !== undefined && reply !== null && reply.status < 500) saveAnswered(once);
     if (reply === null || !reply.ok) {
       setStatus({ text: reply === null ? "The hub couldn't be reached." : errorOf(reply.json, "That didn't work."), bad: true });
       return false;
@@ -452,7 +454,7 @@ function App() {
   const free = layout === null ? [] : unplaced(page, layout);
 
   const measure = <RoomForm room={room} onSave={(size) => void act("PUT", "/room", size, `Saved: ${metres(size.width)} by ${metres(size.depth)}.`)} />;
-  const fromFile = <FilePanel page={page} onPut={(file, says) => act("POST", "/import", file, `Put in: ${says}.`, null)} />;
+  const fromFile = <FilePanel page={page} onPut={(file, says) => act("POST", "/import", file, `Put in: ${says}.`, null, JSON.stringify(file))} />;
   const said = (
     <p class={`rp-status${status.bad ? " rp-bad" : ""}`} aria-live="polite">
       {status.text}
@@ -524,6 +526,7 @@ function App() {
             picked={picked}
             guest={page.guest}
             live={live}
+            sky={sky}
             looks={looks}
             onPick={setPicked}
             onMove={(key, x, y) => {
@@ -563,13 +566,12 @@ function App() {
               items={layout.items}
               room={room}
               live={live}
-              colour={looks.layouts[layout.id]?.[pickedItem.id] ?? null}
+              colour={colourOf(looks.layouts[layout.id], pickedItem.id)}
               onPaint={(colour) => paint({ layout: layout.id, item: pickedItem.id, colour }, (now) => withColour(now, layout.id, pickedItem.id, colour))}
               onChange={(item) => change({ ...layout, items: layout.items.map((one) => (one.id === item.id ? { ...item, outside: false } : one)) })}
               onTurn={() => change({ ...layout, items: layout.items.map((one) => (one.id === pickedItem.id ? { ...turned(one, room), outside: false } : one)) })}
               onRemove={() => {
                 setPicked(null);
-                setLooks((now) => withColour(now, layout.id, pickedItem.id, null));
                 change(without(layout, `item-${pickedItem.id}`), true);
               }}
             />
@@ -601,7 +603,7 @@ function App() {
                 type="button"
                 disabled={layout.items.length >= mostItems}
                 onClick={() => {
-                  const item = newItem(adding, room, layout.items);
+                  const item = newItem(adding, room, layout.items, Object.keys(looks.layouts[layout.id] ?? {}));
                   setPicked(`item-${item.id}`);
                   change({ ...layout, items: [...layout.items, { ...item, outside: false }] }, true);
                 }}

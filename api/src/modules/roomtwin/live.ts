@@ -34,6 +34,7 @@ export const wallLatelyMs = 90_000;
 export const playingLatelyMs = 60_000;
 export const tvSeenMs = 3 * 60 * 60_000;
 export const doctorLatelyMs = 10 * 60_000;
+export const doctorAgainMs = 5 * 60_000;
 
 const skies: readonly (readonly [alt: number, top: string, bottom: string])[] = [
   [-18, "#050a1e", "#0b1430"],
@@ -112,7 +113,8 @@ export async function serverLook(sources: Pick<LiveSources, "doctor" | "problems
   }
   if (sources.problems === undefined) return null;
   const problems = await sources.problems();
-  return problems.length === 0 ? { state: "good", words: "No alerts" } : { state: "warn", words: said(problems[0].message, mostLiveWords) };
+  if (problems.length === 0) return sources.doctor === undefined ? { state: "good", words: "No alerts" } : { state: "unknown", words: "No alerts, but not checked lately" };
+  return { state: "warn", words: said(problems[0].message, mostLiveWords) };
 }
 
 const notLiveWords: Record<NotLiveKind, string> = { settings: "Waiting for its settings", "access code": "Access code refused", certificate: "Its certificate has changed", first: "Not trusted yet", "not the printer": "Something else answered", note: "Its certificate note can't be read", locked: "Locked down", unreachable: "Not answering", connecting: "Connecting" };
@@ -162,6 +164,21 @@ export function createRoomLive(sources: LiveSources, options: { now?: () => numb
       ]);
       return { guest, at: new Date(at).toISOString(), sky, tv, server, printer: printing };
     },
+  };
+}
+
+export function askedAgain<Value>(seen: { read: () => Promise<Value>; last: () => { value: Value; at: number } | null }, everyMs: number, now: () => number = Date.now): () => Value | null {
+  let asking = false;
+  return () => {
+    const last = seen.last();
+    if (!asking && (last === null || now() - last.at >= everyMs)) {
+      asking = true;
+      void seen.read().then(
+        () => (asking = false),
+        () => (asking = false),
+      );
+    }
+    return last?.value ?? null;
   };
 }
 

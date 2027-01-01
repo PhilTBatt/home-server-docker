@@ -1,6 +1,6 @@
 // @ts-check
 import { gadgetWallLines, readGadgetList, sceneGadgets } from "./room-gadgets.js";
-import { liveOf, liveRows, readLooks, readRoomLive, readWallLooks, sceneLive, sceneSky, shapeOf } from "./room-live.js";
+import { liveOf, liveRows, readLooks, readRoomLive, readWallLooks, sceneLive, sceneSky, shapeOf, colourOf } from "./room-live.js";
 
 export const itemKinds = ["bed", "desk", "sofa", "chair", "table", "shelf", "wardrobe", "drawers", "tv-stand", "rug", "lamp", "plant", "speaker", "screen", "door", "window", "box"];
 export const kindWords = { bed: "Bed", desk: "Desk", sofa: "Sofa", chair: "Chair", table: "Table", shelf: "Shelf", wardrobe: "Wardrobe", drawers: "Drawers", "tv-stand": "TV stand", rug: "Rug", lamp: "Lamp", plant: "Plant", speaker: "Speaker", screen: "Screen", door: "Door", window: "Window", box: "Box" };
@@ -242,21 +242,23 @@ export function keepInside(item, room) {
 
 /**
  * @param {Item[]} items
+ * @param {string[]} [taken]
  * @returns {string}
  */
-export function freeId(items) {
-  for (let n = 1; ; n++) if (!items.some((item) => item.id === `i${n}`)) return `i${n}`;
+export function freeId(items, taken = []) {
+  for (let n = 1; ; n++) if (!taken.includes(`i${n}`) && !items.some((item) => item.id === `i${n}`)) return `i${n}`;
 }
 
 /**
  * @param {string} kind
  * @param {RoomSize} room
  * @param {Item[]} items
+ * @param {string[]} [taken]
  * @returns {Item}
  */
-export function newItem(kind, room, items) {
+export function newItem(kind, room, items, taken = []) {
   const size = itemSizes[kind] ?? itemSizes.box;
-  return keepInside({ id: freeId(items), kind: itemKinds.includes(kind) ? kind : "box", name: "", x: Math.round(room.width / 2), y: Math.round(room.depth / 2), z: size.z, width: size.width, depth: size.depth, height: size.height, turn: 0 }, room);
+  return keepInside({ id: freeId(items, taken), kind: itemKinds.includes(kind) ? kind : "box", name: "", x: Math.round(room.width / 2), y: Math.round(room.depth / 2), z: size.z, width: size.width, depth: size.depth, height: size.height, turn: 0 }, room);
 }
 
 /**
@@ -382,20 +384,20 @@ function pointOf(hit) {
 /**
  * @param {RoomSize} room
  * @param {Layout} layout
- * @param {{ picked?: string | null, guest?: boolean, live?: import("./room-live.js").RoomLive | null, looks?: RoomColours | null, colours?: Record<string, string> }} [options]
+ * @param {{ picked?: string | null, guest?: boolean, live?: import("./room-live.js").RoomLive | null, sky?: SceneSky | null, looks?: RoomColours | null, colours?: Record<string, string> }} [options]
  * @returns {SceneView}
  */
 export function sceneOf(room, layout, options = {}) {
   const picked = options.picked ?? null;
   const boxes = layout.items.map((item) => {
     const { across, along } = footprint(item);
-    return { key: `item-${item.id}`, x: item.x, y: item.y, z: item.z, across, along, height: item.height, tone: itemTones[item.kind] ?? "metal", label: itemLabel(item), picked: picked === `item-${item.id}`, outside: item.outside, shape: shapeOf(item), turn: item.turn, width: item.width, depth: item.depth, colour: options.colours?.[item.id] ?? null, live: sceneLive(liveOf(item, layout.items), options.live) };
+    return { key: `item-${item.id}`, x: item.x, y: item.y, z: item.z, across, along, height: item.height, tone: itemTones[item.kind] ?? "metal", label: itemLabel(item), picked: picked === `item-${item.id}`, outside: item.outside, shape: shapeOf(item), turn: item.turn, width: item.width, depth: item.depth, colour: colourOf(options.colours, item.id), live: sceneLive(liveOf(item, layout.items), options.live) };
   });
   /** @type {SceneDot[]} */
   const dots = layout.devices.map((device) => ({ key: `device-${device.id}`, x: device.x, y: device.y, z: device.z, state: options.guest === true || device.online === null ? "unknown" : device.online ? "on" : "off", label: options.guest === true && device.kind !== null ? (/** @type {Record<string, string>} */ (deviceWords)[device.kind] ?? "Device") : deviceLabel(device), picked: picked === `device-${device.id}` }));
   const projector = layout.projector === null ? null : { key: "projector", x: layout.projector.x, y: layout.projector.y, z: layout.projector.z, aim: layout.projector.aim, tilt: layout.projector.tilt, picked: picked === "projector" };
   const beam = layout.beam === null ? null : { lens: /** @type {Point} */ ([layout.beam.lens.x, layout.beam.lens.y, layout.beam.lens.z]), corners: layout.beam.corners.map(pointOf), fits: layout.beam.fits, parts: layout.beam.parts.map((part) => ({ kind: part.kind, corners: part.corners.map(pointOf) })) };
-  return { room, boxes, dots, projector, beam, looks: options.looks ?? null, sky: sceneSky(options.live) };
+  return { room, boxes, dots, projector, beam, looks: options.looks ?? null, sky: sceneSky(options.live) ?? options.sky ?? null };
 }
 
 /**

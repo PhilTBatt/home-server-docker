@@ -38,6 +38,7 @@ test("the room page is read strictly: a known shape, or nothing", () => {
 test("every kind has a size, new items start in the middle with a free id, and turning swaps the footprint and keeps it inside", () => {
   for (const kind of itemKinds) assert.ok(itemSizes[kind] !== undefined, kind);
   assert.equal(freeId([{ ...layout.items[0], id: "i1" }, { ...layout.items[0], id: "i3" }]), "i2");
+  assert.equal(newItem("bed", room, layout.items, ["i2", "i3"]).id, "i4", "one whose colour is still kept isn't used again");
   assert.deepEqual(newItem("bed", room, layout.items), { id: "i2", kind: "bed", name: "", x: 200, y: 250, z: 0, width: 140, depth: 200, height: 50, turn: 0 });
   assert.equal(newItem("piano", room, []).kind, "box");
   const window = newItem("window", room, []);

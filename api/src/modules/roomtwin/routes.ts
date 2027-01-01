@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { gadgetUnknown, gadgetsGuest, gadgetsLocked } from "../gadgets/routes.js";
 import { gadgetIdPattern } from "../gadgets/gadgets.js";
 import { roomGadgetsBroken, roomGadgetsCouldNotRead, type PlaceResult, type RoomGadgets } from "./gadgets.js";
@@ -94,7 +95,9 @@ export const roomTwinRoutes: FastifyPluginAsync<{ roomTwin?: RoomTwin; gadgets?:
     if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
     if (options.locked?.() === true) return reply.code(423).send(roomLocked);
     if (options.guest()) return reply.code(409).send(roomGuest);
-    const [code, body] = bringAnswer(await options.roomTwin.bring(request.body));
+    const own = saveIdOf(request, 8);
+    if (own === null) return reply.code(400).send(saveKeyBad);
+    const [code, body] = bringAnswer(await options.roomTwin.bring(request.body, own));
     return reply.code(code).send(body);
   });
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Facts } from "../printer/view.js";
 import type { DoctorReport } from "../system/doctor.js";
-import { createRoomLive, doctorLatelyMs, playingLatelyMs, printerLook, remembered, said, serverLook, skyLook, tvLook, tvSeenMs, wallLatelyMs, type LiveSources, type TvSeen } from "./live.js";
+import { askedAgain, createRoomLive, doctorLatelyMs, playingLatelyMs, printerLook, remembered, said, serverLook, skyLook, tvLook, tvSeenMs, wallLatelyMs, type LiveSources, type TvSeen } from "./live.js";
 
 const now = Date.parse("2026-12-29T18:00:00.000Z");
 const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -73,9 +73,10 @@ test("the server goes by the doctor's last report while it's fresh, and by the a
   assert.deepEqual(await look(report("ok")), { state: "good", words: "All good" });
   assert.deepEqual(await look(report("warn")), { state: "warn", words: "Backup needs a look" });
   assert.deepEqual(await look(report("problem")), { state: "bad", words: "Backup needs a look" });
-  assert.deepEqual(await look(report("problem", ago(doctorLatelyMs + 1))), { state: "good", words: "No alerts" });
-  assert.deepEqual(await look(report("problem", "never")), { state: "good", words: "No alerts" });
+  assert.deepEqual(await look(report("problem", ago(doctorLatelyMs + 1))), { state: "unknown", words: "No alerts, but not checked lately" });
+  assert.deepEqual(await look(report("problem", "never")), { state: "unknown", words: "No alerts, but not checked lately" });
   assert.deepEqual(await look(null, [`Disk is low\u202e: ${"x".repeat(80)}`]), { state: "warn", words: `Disk is low: ${"x".repeat(46)}…` });
+  assert.deepEqual(await serverLook({ problems: async () => [] }, now), { state: "good", words: "No alerts" }, "a hub with no doctor goes by its alerts");
   assert.equal(await serverLook({}, now), null);
 });
 
@@ -129,4 +130,21 @@ test("the last answer is remembered without asking again, and a failure leaves t
   fails = true;
   await assert.rejects(one.read);
   assert.deepEqual(one.last(), { value: 10, at: 1 });
+});
+
+test("the doctor is asked again in the background once its last look is old, one at a time, and a failed look is tried again", async () => {
+  const clock = { at: 0 };
+  const asked: { done: (value: string) => void; failed: (why: Error) => void }[] = [];
+  const last = askedAgain(remembered(() => new Promise<string>((done, failed) => asked.push({ done, failed })), () => clock.at), 1000, () => clock.at);
+  const settled = () => new Promise((done) => setImmediate(done));
+  assert.deepEqual([last(), last(), asked.length], [null, null, 1]);
+  asked[0].failed(new Error("away"));
+  await settled();
+  assert.deepEqual([last(), asked.length], [null, 2]);
+  asked[1].done("well");
+  await settled();
+  clock.at = 999;
+  assert.deepEqual([last(), asked.length], ["well", 2]);
+  clock.at = 1000;
+  assert.deepEqual([last(), last(), asked.length], ["well", "well", 3]);
 });

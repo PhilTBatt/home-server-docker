@@ -19,6 +19,8 @@ const none = { ...full, room: null, current: null, shown: null, layouts: [], cou
 const hub = { page: none, live: on, liveStatus: 200, looksStatus: 200 };
 /** @type {{ method: string, path: string, body: any }[]} */
 const asks = [];
+/** @type {{ hold: Promise<void> | null, key: string | null }} */
+const sent = { hold: null, key: null };
 /** @type {import("./room-twin.js").SceneView[]} */
 const drawn = [];
 /** @type {(() => void)[]} */
@@ -34,6 +36,8 @@ Object.assign(globalThis, {
     const method = init.method ?? "GET";
     asks.push({ method, path, body: init.body === undefined ? null : JSON.parse(String(init.body)) });
     const answer = (/** @type {number} */ status, /** @type {unknown} */ json) => ({ ok: status < 300, status, json: async () => json });
+    if (path === "/live" && sent.hold !== null) await sent.hold;
+    if (path === "/import") sent.key = new Headers(init.headers).get("save-key");
     if (path === "/live") return answer(hub.liveStatus, hub.live);
     if (path === "/gadgets") return answer(404, {});
     if (path === "/looks") return answer(hub.looksStatus, hub.looksStatus < 300 ? { ok: true } : { error: "The colours couldn't be saved" });
@@ -87,6 +91,7 @@ test("a good file shows what's in it, goes only when asked, and its room is then
   assert.equal(asks.some((one) => one.path === "/import"), false);
   await tap("Put it in");
   assert.deepEqual(asks.find((one) => one.path === "/import"), { method: "POST", path: "/import", body: file });
+  assert.match(sent.key ?? "", /^[0-9a-f]{32}$/);
   assert.match(words(), /Put in: 1 layout, 4\.2 by 3\.6 m\./);
   assert.ok(app.find((one) => one.localName === "canvas"));
 });
@@ -112,7 +117,7 @@ test("the same answer again draws nothing, and one that can't be read is never s
   assert.ok(words().includes(liveUnread));
   assert.doesNotMatch(words(), /on, Weather/);
   assert.deepEqual(drawn.at(-1)?.boxes[0].live, { is: "tv", state: "unknown", title: "", under: "" });
-  assert.equal(drawn.at(-1)?.sky, null);
+  assert.equal(drawn.at(-1)?.sky?.stars, true, "one missed read at night isn't daylight");
   hub.liveStatus = 200;
   await look();
   assert.match(words(), /on, Weather/);
@@ -121,6 +126,21 @@ test("the same answer again draws nothing, and one that can't be read is never s
   await look();
   assert.equal(asks.length, asked, "nothing's asked while the page is out of sight");
   Object.assign(document, { hidden: false });
+});
+
+test("a read that hangs isn't dropped for a newer one, so when it fails the page says so", async () => {
+  let fail = () => {};
+  sent.hold = new Promise((_, no) => (fail = () => no(new Error("timed out"))));
+  const asked = asks.length;
+  await look();
+  await look();
+  assert.equal(asks.slice(asked).filter((one) => one.path === "/live").length, 1);
+  fail();
+  await wait();
+  assert.ok(words().includes(liveUnread));
+  sent.hold = null;
+  await look();
+  assert.match(words(), /on, Weather/);
 });
 
 test("a colour is drawn at once and saved by itself, and one the hub refuses goes back", async () => {

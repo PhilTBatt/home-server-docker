@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
-import { hasSource, isColour, liveEveryMs, liveKinds, liveOf, liveRows, liveUnread, liveWords, makeLiveSays, notLive, readLooks, readRoomLive, readWallLooks, roomDoors, roomDoorTitles, sceneLive, sceneSky, shapeOf, usualRoom, withColour } from "./room-live.js";
+import { colourOf, hasSource, isColour, liveEveryMs, liveKinds, liveOf, liveRows, liveUnread, liveWords, makeLiveSays, notLive, readLooks, readRoomLive, readWallLooks, roomDoors, roomDoorTitles, sceneLive, sceneSky, shapeOf, usualRoom, withColour } from "./room-live.js";
 import { itemKinds, newItem, readRoomTwinPage, readRoomWallPage, roomWallView, sceneOf } from "./room-twin.js";
 import { pageOf, routeFrom } from "./sections.js";
 
@@ -57,7 +57,7 @@ test("colours that aren't colours are dropped and the room still shows", () => {
 });
 
 test("a thing is live by its kind and its name, and never by half a word", () => {
-  const cases = [["window", "", "window"], ["window", "TV window", "window"], ["screen", "TV", "tv"], ["box", "the telly", "tv"], ["desk", "Television", "tv"], ["box", "Server", "server"], ["box", "My printer", "printer"], ["box", "Serverless", null], ["box", "", null], ["bed", "", null], ["screen", "Projector screen", null], ["tv-stand", "TV stand", null], ["table", "Printer table", null], ["box", "Printer and drawers", "printer"], ["speaker", "TV speaker", null], ["lamp", "Server", null], ["door", "TV", null], ["rug", "Printer", null]];
+  const cases = [["window", "", "window"], ["window", "TV window", "window"], ["screen", "TV", "tv"], ["box", "the telly", "tv"], ["desk", "Television", "tv"], ["box", "Server", "server"], ["box", "My printer", "printer"], ["box", "Serverless", null], ["box", "", null], ["bed", "", null], ["screen", "Projector screen", null], ["tv-stand", "TV stand", null], ["table", "Printer table", null], ["box", "Printer and drawers", "printer"], ["speaker", "TV speaker", null], ["lamp", "Server", null], ["door", "TV", null], ["rug", "Printer", null], ["box", "TV stand", null], ["box", "Server shelf", null], ["screen", "Printer table", null], ["bed", "TV bed", null], ["sofa", "TV sofa", null], ["chair", "Server chair", null], ["plant", "Server plant", null]];
   for (const [kind, name, want] of cases) assert.equal(liveOf(item(String(kind), String(name))), want, `${kind} ${name}`);
   const only = item("screen");
   assert.equal(liveOf(only, [only, item("bed")]), "tv", "a lone screen with no name");
@@ -177,4 +177,9 @@ test("the usual colours are the ones the room is drawn in, and the room's page l
   const made = await build({ entryPoints: [new URL("./src/room-shapes.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent" });
   const { defaults } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
   for (const kind of itemKinds) assert.ok(isColour(defaults[kind]), kind);
+});
+
+test("a box that holds the TV keeps its own shape, and an id that's a word JavaScript objects have has no colour till it's given one", () => {
+  assert.deepEqual([shapeOf(item("box", "TV stand")), shapeOf(item("box", "Printer and drawers"))], ["box", "printer"]);
+  assert.deepEqual([colourOf({}, "constructor"), colourOf(undefined, "i1"), colourOf({ i1: "#112233" }, "i1")], [null, null, "#112233"]);
 });

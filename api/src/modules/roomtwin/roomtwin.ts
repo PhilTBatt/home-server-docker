@@ -43,7 +43,7 @@ export type RoomTwin = {
   makeCurrent(body: unknown): Promise<SaveResult>;
   show(body: unknown): Promise<SaveResult>;
   looks(body: unknown): Promise<LooksResult>;
-  bring(body: unknown): Promise<BringResult>;
+  bring(body: unknown, own?: string): Promise<BringResult>;
 };
 export type RoomTwinOptions = {
   file?: string;
@@ -188,6 +188,13 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
     return done;
   };
 
+  const forget = async (layouts: readonly Layout[]): Promise<void> => {
+    const looks = await looksNow();
+    const kept = looksFor(looks, layouts);
+    const count = (one: RoomLooks) => Object.values(one.layouts).reduce((sum, items) => sum + 1 + Object.keys(items).length, 0);
+    if (count(kept) !== count(looks)) await paint.write(kept);
+  };
+
   const freshId = (taken: readonly string[]): string => {
     let id = newId();
     while (taken.includes(id)) id = newId();
@@ -236,6 +243,7 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
           if (old.by !== "ai" || map.current === old.id) return { result: "not yours", id: null };
           const layouts = map.layouts.map((layout) => (layout.id === old.id ? { id: old.id, by, ...read } : layout));
           const result = await write({ ...map, layouts }, { event: "replaced", by, items: read.items.length }, "a layout was saved in the 3D room");
+          if (result === "ok") await forget(layouts);
           return { result, id: result === "ok" ? old.id : null };
         }
         if (typeof body === "object" && body !== null && "replace" in body) return { result: "bad", id: null };
@@ -261,7 +269,9 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
         const read = readLayoutBody(body);
         if (read === null) return "bad";
         const layouts = map.layouts.map((layout) => (layout.id === id ? { id, by: layout.by, ...read } : layout));
-        return write({ ...map, layouts }, { event: "saved", items: read.items.length, devices: read.devices.length }, "a layout was saved in the 3D room");
+        const result = await write({ ...map, layouts }, { event: "saved", items: read.items.length, devices: read.devices.length }, "a layout was saved in the 3D room");
+        if (result === "ok") await forget(layouts);
+        return result;
       });
     },
     remove(id) {
@@ -271,8 +281,7 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
         if (map.current === id) return "current";
         const layouts = map.layouts.filter((layout) => layout.id !== id);
         const result = await write({ ...map, layouts, shown: map.shown === id ? map.current : map.shown }, { event: "removed", layouts: layouts.length }, "a layout was deleted from the 3D room");
-        const looks = await looksNow();
-        if (result === "ok" && Object.hasOwn(looks.layouts, id)) await paint.write(looksFor(looks, layouts));
+        if (result === "ok") await forget(layouts);
         return result;
       });
     },
@@ -309,17 +318,18 @@ export function createRoomTwin(options: RoomTwinOptions): RoomTwin {
         return "ok";
       });
     },
-    bring(body) {
+    bring(body, own) {
       return serial(async (): Promise<BringResult> => {
         const map = await loaded();
         const read = readRoomImport(body);
         const free = mostLayouts - map.layouts.length;
         if (read === null) return { result: "bad", id: null, free };
+        if (own !== undefined && map.layouts.some((layout) => layout.id === own)) return { result: "ok", id: own, free };
         if (read.layouts.length > free) return { result: "full", id: null, free };
         const added: Layout[] = [];
         const colours: RoomLooks["layouts"] = {};
-        for (const { colours: one, ...layout } of read.layouts) {
-          const id = freshId([...map.layouts, ...added].map((other) => other.id));
+        for (const [at, { colours: one, ...layout }] of read.layouts.entries()) {
+          const id = own !== undefined && at === read.current ? own : freshId([...(own === undefined ? [] : [{ id: own }]), ...map.layouts, ...added].map((other) => other.id));
           added.push({ id, by: "app", ...layout });
           colours[id] = one;
         }

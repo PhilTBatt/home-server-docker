@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { hasSource, liveEveryMs, liveOf, liveOldMs, liveUnread, liveWords, readRoomLive, roomDoors, type LiveKind, type RoomLive } from "../../room-live.js";
-import { itemLabel, type Item } from "../../room-twin.js";
+import { hasSource, liveEveryMs, liveOf, liveOldMs, liveUnread, liveWords, readRoomLive, roomDoors, sceneSky, type LiveKind, type RoomLive } from "../../room-live.js";
+import { itemLabel, type Item, type SceneSky } from "../../room-twin.js";
 import type { Ask } from "./gadget-panel.js";
 
-export function useLive(ask: Ask): { live: RoomLive | null; says: string } {
+export function useLive(ask: Ask): { live: RoomLive | null; sky: SceneSky | null; says: string } {
+  const [sky, setSky] = useState<SceneSky | null>(null);
   const [live, setLive] = useState<RoomLive | null>(null);
   const [says, setSays] = useState("");
-  const asked = useRef(0);
+  const asking = useRef(false);
   const readAt = useRef(0);
   const read = useRef<() => Promise<void>>(async () => undefined);
 
   read.current = async () => {
     if (Date.now() - readAt.current > liveOldMs) setLive(null);
-    const turn = ++asked.current;
+    if (asking.current) return;
+    asking.current = true;
     const reply = await ask("GET", "/live").catch(() => null);
-    if (turn !== asked.current) return;
+    asking.current = false;
     const found = reply?.ok === true ? readRoomLive(reply.json) : null;
-    if (found !== null) readAt.current = Date.now();
+    if (found !== null) {
+      readAt.current = Date.now();
+      setSky(sceneSky(found));
+    }
     setLive(found);
     setSays(found === null && reply?.status !== 404 ? liveUnread : "");
   };
@@ -34,7 +39,7 @@ export function useLive(ask: Ask): { live: RoomLive | null; says: string } {
     };
   }, []);
 
-  return { live, says };
+  return { live, sky, says };
 }
 
 export function LiveChips({ items, live, picked, onPick }: { items: Item[]; live: RoomLive | null; picked: string | null; onPick: (key: string | null) => void }) {
