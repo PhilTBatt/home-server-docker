@@ -1232,7 +1232,7 @@ $work/hub :: compose --ansi never ps --status running -q $service" "$(cat "$work
   check_has "and says so" "\"job\":\"restart-$service\",\"state\":\"done\",\"exit\":0" "$(result "$id1")"
   check_has "with 4 minutes at most" '"limitSeconds":240}' "$(result "$id1")"
 done
-for service in api caddy adguard jarvis ears whisper openwakeword kokoro piper mcp openscad; do
+for service in api caddy adguard jarvis ears whisper openwakeword kokoro piper mcp openscad blender; do
   fresh
   ask "$id1" "restart-$service"
   output=$(run)

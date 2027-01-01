@@ -153,7 +153,7 @@ change docs/patches.md '`host/settings-check.sh`' '`host/settings-checker.sh`'
 check_has "a doc that names a file that's gone" "wrong docs: docs/patches.md names a file that isn't there: host/settings-checker.sh" "$(fit)"
 restore docs/patches.md
 
-for one in api mcp jarvis ears openscad robots look; do
+for one in api mcp jarvis ears openscad blender robots look; do
   python3 -I - "$copy/docker-compose.yaml" "$one" << 'PY'
 import sys
 path, name = sys.argv[1:3]

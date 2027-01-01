@@ -31,7 +31,7 @@ if [ "$clear" = yes ] && [ -d patches ]; then
   [ ! -e patches/.state ] || stop "The last run of bash host/patches.sh stopped part way, and finishing it may need what this would clear. Nothing was cleared. Run bash host/patches.sh to see where it got to."
 fi
 
-parts="api mcp ears jarvis openscad robots"
+parts="api mcp ears jarvis openscad blender robots"
 
 undo_goes_to() {
   local from to words after

@@ -1415,6 +1415,44 @@ change openscad/server.mjs
 output=$(DOCKER_FAIL="compose build openscad" ANSWERS='y\n' update)
 check "if the designer's image can't be built, it stops there and the running one is left" "1|docker compose build openscad" "$?|$(docker_log)"
 
+blender_repos() {
+  fresh_repos
+  mkdir -p "$work/laptop/blender"
+  echo one > "$work/laptop/blender/server.py"
+  echo one > "$work/laptop/blender/Dockerfile"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "Blender"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+}
+
+blender_repos
+change blender/server.py
+output=$(ANSWERS='y\n' update)
+check "a change to Blender's script builds its image and starts the new one, and leaves the API alone" "0|docker compose build blender
+docker compose up -d blender" "$?|$(docker_log)"
+check "its build is a step with a name of its own, so how long it takes is kept apart" "blender-image
+start" "$(cd "$work/server" && bash host/hub-update.sh --steps HEAD~1 HEAD)"
+
+blender_repos
+change blender/server.py
+output=$(update < /dev/null)
+check "Blender runs in a container the compose file starts, so its change is asked about, and with no one to answer nothing runs" "1|" "$?|$(docker_log)"
+
+blender_repos
+change blender/server.py docker-compose.yaml api/src/server.ts
+ANSWERS='y\n' update > /dev/null
+check "with the compose file and the API changed too, as when it first arrives, Blender is built before anything running is touched and started with the rest" "docker compose build api
+docker compose build blender
+docker compose up -d
+docker compose up -d blender
+docker compose up -d --wait api" "$(docker_log)"
+
+blender_repos
+change blender/server.py
+output=$(DOCKER_FAIL="compose build blender" ANSWERS='y\n' update)
+check "if Blender's image can't be built, it stops there and the running one is left" "1|docker compose build blender" "$?|$(docker_log)"
+
 evolver_repos() {
   fresh_repos
   mkdir -p "$work/laptop/robots/src"
