@@ -380,6 +380,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-31 HUB: Health on your phone splits the memory and the disk into what's using them. Tap one to open it, then a slab to see inside. It needs CHORES on and the newer runner.
 - 2026-12-31 HUB: Claude's page tells a chat more now: the last patch run, what's using the memory and disk, how the week went, your gadgets, the backup, slow pages and what's changed since it last asked.
 - 2026-12-31 HUB: Claude can also see a picture of the wall, and leave a brain note in your inbox, once you've switched each of those on at the server.
+- 2027-01-01 ROOM_TWIN: Your room in 3D is live. The TV shows what the wall's on, the server goes red when it's struggling, and it gets dark when it's dark outside. Tap one to open it. It's on your phone under House, then Around the house.
 
 ## Already told
 

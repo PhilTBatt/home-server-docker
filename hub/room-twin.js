@@ -1,5 +1,6 @@
 // @ts-check
 import { gadgetWallLines, readGadgetList, sceneGadgets } from "./room-gadgets.js";
+import { liveOf, liveRows, readLooks, readRoomLive, readWallLooks, sceneLive, sceneSky, shapeOf } from "./room-live.js";
 
 export const itemKinds = ["bed", "desk", "sofa", "chair", "table", "shelf", "wardrobe", "drawers", "tv-stand", "rug", "lamp", "plant", "speaker", "screen", "door", "window", "box"];
 export const kindWords = { bed: "Bed", desk: "Desk", sofa: "Sofa", chair: "Chair", table: "Table", shelf: "Shelf", wardrobe: "Wardrobe", drawers: "Drawers", "tv-stand": "TV stand", rug: "Rug", lamp: "Lamp", plant: "Plant", speaker: "Speaker", screen: "Screen", door: "Door", window: "Window", box: "Box" };
@@ -55,15 +56,18 @@ const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u20
  * @typedef {{ lens: { x: number, y: number, z: number }, centre: Hit, corners: Hit[], distance: number, width: number, height: number, surface: string, landsOn: string[], fits: boolean, parts: PartBeam[] }} Beam
  * @typedef {{ id: string, name: string, by: "app" | "ai", current: boolean, shown: boolean, items: ItemView[], devices: PlacedView[], projector: Projector | null, beam: Beam | null, beamWhy: string | null }} Layout
  * @typedef {{ id: string, name: string, kind: string, online: boolean | null }} Waiting
- * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, current: string | null, shown: string | null, layouts: Layout[], devices: { state: "off" | "ok" | "stale" | "failed", list: Waiting[] }, counts: { layouts: number, drafts: number } }} RoomTwinPage
- * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, layout: Layout | null, layouts: number, devices: "off" | "ok" | "stale" | "failed", gadgets?: import("./room-gadgets.js").RoomGadget[] }} RoomWallPage
- * @typedef {{ key: string, x: number, y: number, z: number, across: number, along: number, height: number, tone: string, label: string, picked: boolean, outside: boolean }} SceneBox
+ * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, current: string | null, shown: string | null, layouts: Layout[], devices: { state: "off" | "ok" | "stale" | "failed", list: Waiting[] }, counts: { layouts: number, drafts: number }, looks?: import("./room-live.js").RoomLooks }} RoomTwinPage
+ * @typedef {{ kind: "room", guest: boolean, room: RoomSize | null, layout: Layout | null, layouts: number, devices: "off" | "ok" | "stale" | "failed", gadgets?: import("./room-gadgets.js").RoomGadget[], live?: import("./room-live.js").RoomLive | null, looks?: import("./room-live.js").WallLooks }} RoomWallPage
+ * @typedef {{ key: string, x: number, y: number, z: number, across: number, along: number, height: number, tone: string, label: string, picked: boolean, outside: boolean, shape?: string, turn?: Turn, width?: number, depth?: number, colour?: string | null, live?: SceneLive | null }} SceneBox
+ * @typedef {{ is: "window" } | { is: "tv", state: "on" | "off" | "unknown", title: string, under: string } | { is: "server", state: "good" | "warn" | "bad" | "unknown" } | { is: "printer", state: "printing" | "idle" | "paused" | "problem" | "off" | "unknown", percent: number | null }} SceneLive
+ * @typedef {{ floor: string, walls: string, ceiling: string }} RoomColours
+ * @typedef {{ light: number, top: string, bottom: string, stars: boolean }} SceneSky
  * @typedef {{ key: string, x: number, y: number, z: number, state: "on" | "off" | "unknown", label: string, picked: boolean }} SceneDot
  * @typedef {{ key: string, x: number, y: number, z: number, aim: number, tilt: number, picked: boolean }} SceneProjector
  * @typedef {[number, number, number]} Point
  * @typedef {{ lens: Point, corners: Point[], fits: boolean, parts: { kind: string, corners: Point[] }[] }} SceneBeam
- * @typedef {{ room: RoomSize, boxes: SceneBox[], dots: SceneDot[], projector: SceneProjector | null, beam: SceneBeam | null, gadgets?: import("./room-gadgets.js").SceneGadget[] }} SceneView
- * @typedef {{ title: string, layout: string, lines: string[], scene: SceneView | null, empty: string, guest: string, note: string }} RoomWallView
+ * @typedef {{ room: RoomSize, boxes: SceneBox[], dots: SceneDot[], projector: SceneProjector | null, beam: SceneBeam | null, gadgets?: import("./room-gadgets.js").SceneGadget[], looks?: RoomColours | null, sky?: SceneSky | null }} SceneView
+ * @typedef {{ title: string, layout: string, live: import("./room-live.js").LiveRow[], lines: string[], scene: SceneView | null, empty: string, guest: string, note: string }} RoomWallView
  */
 
 /**
@@ -97,7 +101,7 @@ function isName(value, most) {
  * @param {unknown} value
  * @returns {value is RoomSize}
  */
-function isRoom(value) {
+export function isRoom(value) {
   return isObject(value) && isNumber(value.width, 100, 2000) && isNumber(value.depth, 100, 2000) && isNumber(value.height, 180, 500);
 }
 
@@ -105,7 +109,7 @@ function isRoom(value) {
  * @param {unknown} value
  * @returns {value is ItemView}
  */
-function isItem(value) {
+export function isItem(value) {
   if (!isObject(value) || typeof value.id !== "string" || !/^[a-z0-9]{1,12}$/.test(value.id) || !itemKinds.includes(String(value.kind)) || !isName(value.name, 24)) return false;
   if (!isNumber(value.x, 0, 2000) || !isNumber(value.y, 0, 2000) || !isNumber(value.z, 0, 400) || !isNumber(value.width, 1, 500) || !isNumber(value.depth, 1, 500) || !isNumber(value.height, 1, 500)) return false;
   return [0, 90, 180, 270].includes(Number(value.turn)) && typeof value.outside === "boolean";
@@ -186,7 +190,7 @@ export function readRoomTwinPage(value) {
   const devices = value.devices;
   if (!isObject(devices) || !["off", "ok", "stale", "failed"].includes(String(devices.state)) || !Array.isArray(devices.list) || devices.list.length > 60) return null;
   const list = devices.list.filter((one) => isObject(one) && typeof one.id === "string" && /^[0-9a-f]{12}$/.test(one.id) && isName(one.name, 32) && Object.hasOwn(deviceWords, String(one.kind)) && (one.online === null || typeof one.online === "boolean"));
-  return /** @type {RoomTwinPage} */ ({ kind: "room", guest: value.guest, room: value.room, current: value.current, shown: value.shown, layouts: value.layouts, devices: { state: devices.state, list }, counts: { layouts: value.layouts.length, drafts: value.layouts.filter((layout) => layout.id !== value.current).length } });
+  return /** @type {RoomTwinPage} */ ({ kind: "room", guest: value.guest, room: value.room, current: value.current, shown: value.shown, layouts: value.layouts, devices: { state: devices.state, list }, counts: { layouts: value.layouts.length, drafts: value.layouts.filter((layout) => layout.id !== value.current).length }, ...(value.looks === undefined ? {} : { looks: readLooks(value.looks) }) });
 }
 
 /**
@@ -196,7 +200,7 @@ export function readRoomTwinPage(value) {
 export function readRoomWallPage(value) {
   if (!isObject(value) || value.kind !== "room" || typeof value.guest !== "boolean" || !(value.room === null || isRoom(value.room))) return null;
   if (!(value.layout === null || isLayout(value.layout)) || !isNumber(value.layouts, 0, mostLayouts) || !["off", "ok", "stale", "failed"].includes(String(value.devices))) return null;
-  return /** @type {RoomWallPage} */ ({ kind: "room", guest: value.guest, room: value.room, layout: value.layout, layouts: value.layouts, devices: value.devices, ...(value.gadgets === undefined ? {} : { gadgets: readGadgetList(value.gadgets) ?? [] }) });
+  return /** @type {RoomWallPage} */ ({ kind: "room", guest: value.guest, room: value.room, layout: value.layout, layouts: value.layouts, devices: value.devices, ...(value.gadgets === undefined ? {} : { gadgets: readGadgetList(value.gadgets) ?? [] }), ...(value.live === undefined ? {} : { live: readRoomLive(value.live) }), ...(value.looks === undefined ? {} : { looks: readWallLooks(value.looks) }) });
 }
 
 /**
@@ -378,20 +382,20 @@ function pointOf(hit) {
 /**
  * @param {RoomSize} room
  * @param {Layout} layout
- * @param {{ picked?: string | null, guest?: boolean }} [options]
+ * @param {{ picked?: string | null, guest?: boolean, live?: import("./room-live.js").RoomLive | null, looks?: RoomColours | null, colours?: Record<string, string> }} [options]
  * @returns {SceneView}
  */
 export function sceneOf(room, layout, options = {}) {
   const picked = options.picked ?? null;
   const boxes = layout.items.map((item) => {
     const { across, along } = footprint(item);
-    return { key: `item-${item.id}`, x: item.x, y: item.y, z: item.z, across, along, height: item.height, tone: itemTones[item.kind] ?? "metal", label: itemLabel(item), picked: picked === `item-${item.id}`, outside: item.outside };
+    return { key: `item-${item.id}`, x: item.x, y: item.y, z: item.z, across, along, height: item.height, tone: itemTones[item.kind] ?? "metal", label: itemLabel(item), picked: picked === `item-${item.id}`, outside: item.outside, shape: shapeOf(item), turn: item.turn, width: item.width, depth: item.depth, colour: options.colours?.[item.id] ?? null, live: sceneLive(liveOf(item, layout.items), options.live) };
   });
   /** @type {SceneDot[]} */
   const dots = layout.devices.map((device) => ({ key: `device-${device.id}`, x: device.x, y: device.y, z: device.z, state: options.guest === true || device.online === null ? "unknown" : device.online ? "on" : "off", label: options.guest === true && device.kind !== null ? (/** @type {Record<string, string>} */ (deviceWords)[device.kind] ?? "Device") : deviceLabel(device), picked: picked === `device-${device.id}` }));
   const projector = layout.projector === null ? null : { key: "projector", x: layout.projector.x, y: layout.projector.y, z: layout.projector.z, aim: layout.projector.aim, tilt: layout.projector.tilt, picked: picked === "projector" };
   const beam = layout.beam === null ? null : { lens: /** @type {Point} */ ([layout.beam.lens.x, layout.beam.lens.y, layout.beam.lens.z]), corners: layout.beam.corners.map(pointOf), fits: layout.beam.fits, parts: layout.beam.parts.map((part) => ({ kind: part.kind, corners: part.corners.map(pointOf) })) };
-  return { room, boxes, dots, projector, beam };
+  return { room, boxes, dots, projector, beam, looks: options.looks ?? null, sky: sceneSky(options.live) };
 }
 
 /**
@@ -422,7 +426,7 @@ export function roomWallView(page, options) {
   const layout = page.layout;
   const title = page.room === null ? "No room yet" : `${metres(page.room.width)} by ${metres(page.room.depth)}, ${metres(page.room.height)} high`;
   if (page.room === null || layout === null) {
-    return { title, layout: "", lines: [], scene: null, empty: page.room === null ? "Set the room's size in the hub app's Room in 3D page to build it." : page.layouts > 0 ? "Pick a layout to show in the hub app's Room in 3D page." : "Add a layout in the hub app's Room in 3D page to fill the room.", guest: guest ? "Guest mode" : "", note: roomNote };
+    return { title, layout: "", live: [], lines: [], scene: null, empty: page.room === null ? "Set the room's size in the hub app's Room in 3D page to build it." : page.layouts > 0 ? "Pick a layout to show in the hub app's Room in 3D page." : "Add a layout in the hub app's Room in 3D page to fill the room.", guest: guest ? "Guest mode" : "", note: roomNote };
   }
   const lines = beamLines(layout, page.room).slice(0, 4);
   const placed = layout.devices.length;
@@ -435,8 +439,9 @@ export function roomWallView(page, options) {
   const outside = layout.items.filter((item) => item.outside).length;
   if (outside > 0) lines.push(`${outside} item${outside === 1 ? " pokes" : "s poke"} past a wall.`);
   const which = layout.current ? "How the room is now" : layout.by === "ai" ? "Suggested by Jarvis or Claude" : "A draft layout";
-  const scene = sceneOf(page.room, layout, { guest });
-  return { title, layout: `${which}: ${layout.name}`, lines, scene: gadgets.length === 0 ? scene : { ...scene, gadgets: sceneGadgets(gadgets) }, empty: "", guest: guest ? "Guest mode" : "", note: roomNote };
+  const live = !guest ? page.live : page.live === undefined || page.live === null ? undefined : { ...page.live, guest: true, tv: null, server: null, printer: null };
+  const scene = sceneOf(page.room, layout, { guest, live, looks: page.looks?.room ?? null, colours: page.looks?.items });
+  return { title, layout: `${which}: ${layout.name}`, live: live === undefined ? [] : liveRows(layout.items, live), lines, scene: gadgets.length === 0 ? scene : { ...scene, gadgets: sceneGadgets(gadgets) }, empty: "", guest: guest ? "Guest mode" : "", note: roomNote };
 }
 
 /**

@@ -3,6 +3,7 @@ import { gadgetIdPattern, mostGadgets } from "../gadgets/gadgets.js";
 export type RoomTwinSettings = { on: true };
 
 export const defaultRoomTwinFile = "/data/room-twin.json";
+export const roomLooksName = "room-looks.json";
 export const defaultRoomGadgetsFile = "/data/room-gadgets.json";
 export const itemKinds = ["bed", "desk", "sofa", "chair", "table", "shelf", "wardrobe", "drawers", "tv-stand", "rug", "lamp", "plant", "speaker", "screen", "door", "window", "box"] as const;
 export type ItemKind = (typeof itemKinds)[number];
@@ -57,7 +58,7 @@ function isBetween(value: unknown, least: number, most: number): value is number
   return typeof value === "number" && Number.isFinite(value) && value >= least && value <= most;
 }
 
-function fieldsOf(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
+export function fieldsOf(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const fields = value as Record<string, unknown>;
   if (Object.keys(fields).some((key) => !keys.includes(key))) return null;
@@ -66,6 +67,10 @@ function fieldsOf(value: unknown, keys: readonly string[]): Record<string, unkno
 
 export function isLayoutId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}$/.test(value);
+}
+
+export function isItemId(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9]{1,12}$/.test(value);
 }
 
 export function tidyName(text: string, most: number): string {
@@ -90,7 +95,7 @@ export function readItem(value: unknown): Item | null {
   const fields = fieldsOf(value, ["id", "kind", "name", "x", "y", "z", "width", "depth", "height", "turn"]);
   if (fields === null) return null;
   const { id, kind, name, x, y, z, width, depth, height, turn } = fields;
-  if (typeof id !== "string" || !/^[a-z0-9]{1,12}$/.test(id)) return null;
+  if (!isItemId(id)) return null;
   if (typeof kind !== "string" || !(itemKinds as readonly string[]).includes(kind)) return null;
   if (typeof name !== "string" || name.length > 200) return null;
   if (!isWhole(x, 0, largestRoom) || !isWhole(y, 0, largestRoom) || !isWhole(z, 0, mostRaise)) return null;

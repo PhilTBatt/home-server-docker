@@ -78,6 +78,7 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `house-map.json`: the house map's rooms (names you typed and their squares) and each placed device's id and square, mode 600. Never an address.
 - `room-twin.json`: the room in 3D: its size, up to 8 layouts of furniture, placed device ids and the projector, with your names for things (`ROOM_TWIN`, record 0170), mode 600. Never an address or a device's own name.
 - `room-gadgets.json`: where each gadget is in the 3D room: its id and x, y, z in centimetres, the same in every layout (`ROOM_TWIN`), mode 600. Never a gadget's name or a reading.
+- `room-looks.json`: the colours you gave the 3D room: its floor, walls and ceiling, and each thing you coloured under its layout's id and its own (`ROOM_TWIN`), mode 600. Never a name, a size or where anything is.
 - `xbox/budget.json` and `xbox/kept.json`: the hour's call budget, and the XUID and any wait (`XBOX`, record 0138), mode 600 in a 700 folder.
 - `playtime/sessions.json`: a year of play sessions, mode 600.
 - `commute.json`: office-day journeys for commute stats: day, way, train times, platform, how long the ride took, minutes late and lost, and yes or no for the change, 400 days, mode 600. Never a station.

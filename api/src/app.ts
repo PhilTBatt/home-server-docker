@@ -242,6 +242,7 @@ import { createHouseMap, type HouseMap } from "./modules/housemap/housemap.js";
 import { houseMapRoutes } from "./modules/housemap/routes.js";
 import { houseMapStore } from "./modules/housemap/privacy.js";
 import { createRoomGadgets } from "./modules/roomtwin/gadgets.js";
+import { createRoomLive, remembered } from "./modules/roomtwin/live.js";
 import { createRoomTwin, type RoomTwin } from "./modules/roomtwin/roomtwin.js";
 import { roomTwinRoutes } from "./modules/roomtwin/routes.js";
 import { mapPage } from "./modules/wall/map-page.js";
@@ -778,6 +779,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     ...(officeDays === undefined ? {} : { officeDay: (now: Date) => officeDays.officeToday(now), weather: options.config.forecast.on ? () => forecastReader?.read().summary ?? null : undefined }),
     ...options.wallSources,
   };
+  const playingSeen = shown.playing === undefined ? undefined : remembered(shown.playing, options.wallNow);
+  const doctorSeen = shown.doctor === undefined ? undefined : remembered(shown.doctor, options.wallNow);
+  if (playingSeen !== undefined) shown.playing = playingSeen.read;
+  if (doctorSeen !== undefined) shown.doctor = doctorSeen.read;
   const skyReader = features.wall && options.config.wall.sky !== undefined ? (options.sky ?? createSky(options.config.wall.sky)) : undefined;
   const spaceStation = features.wall && options.config.wall.sky !== undefined ? (options.spaceStation ?? createSpaceStation(options.config.wall.sky, { log: (facts, words) => app.log.info({ spaceStation: facts }, words) })) : undefined;
   const picture = keptPicture(withBinsCard(withTeachCard(() => withLeavePage(withLeave(withArrivals(buildPicture(shown, { speaking: options.config.wall.speaking, remote: options.config.wall.remote, wand: features.wall && options.config.wall.wand, weatherTop: options.config.forecast.on ? options.config.wall.weatherTop : "off", standby: options.config.wall.standby, music: options.config.wall.music, bigTimer: features.reminders && options.config.wall.bigTimer === true, trainAlerts: features.trainAlerts ? options.config.trainAlerts : null, modeLooks: features.modes && options.config.wall.modeLooks === true, lowPower: options.config.wall.lowPower === true, screens: pictureScreens(options.config.screens), cityStandby: options.config.wall.cityStandby === true, shapedOrbit: options.config.wall.shapedOrbit === true, voice: features.wall && options.config.wall.voice === true, musicBars: features.wall && options.config.wall.music && options.config.wall.musicBars === true, jarvisDrives: options.config.jarvisDrives?.on === true, sky: skyReader !== undefined, surfaces: options.config.wall.surfaces === true, cast: features.wall && options.config.wall.cast === true, sparks: options.config.achievements?.on === true, backupStaleDays: options.config.backupExpected?.staleDays, touch: features.wall && options.config.wall.wand && options.config.wall.touch === true, hands: features.wall && options.config.wall.wand && options.config.wall.hands === true, glow: features.wall ? options.config.wall.glow : undefined, glowStates: features.wall && options.config.wall.glowStates === true, look: options.config.wall.look }, new Date()), homeSeen), leaveNudge), leaveNudge, options.config.leave), teaching), binsReader), undefined, undefined, () => wallMode?.() ?? null);
@@ -865,7 +870,23 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const roomTwin = options.config.roomTwin?.on === true ? (options.roomTwin ?? createRoomTwin({ file: options.roomTwinFile, devices: devicesTracker === undefined ? undefined : { page: (guest) => devicesTracker.page(guest, devicesNetwork) }, log: (facts, line) => app.log.info({ roomTwin: facts }, line) })) : undefined;
   const roomGadgets = roomTwin === undefined ? undefined : createRoomGadgets({ file: options.roomGadgetsFile, live: gadgetSet.live, readable: () => gadgetSet.gadgets.whole?.() !== false, boards: sensorsKept === undefined ? undefined : () => sensorsKept.sensors.view(options.gadgets?.now?.() ?? new Date()), log: (facts, line) => app.log.info({ roomTwin: facts }, line) });
   if (roomGadgets !== undefined) gadgetSet.gadgets.watch((id) => void roomGadgets.forget(id));
-  app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin, gadgets: roomGadgets, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
+  const wallDrawn: { at: number | null } = { at: null };
+  const roomSky = skyReader ?? (roomTwin !== undefined && options.config.forecast.on ? createSky(options.config.forecast) : undefined);
+  const roomLive = roomTwin === undefined ? undefined : createRoomLive({
+    sky: roomSky === undefined ? undefined : () => roomSky.page(),
+    weather: options.config.forecast.on ? () => weatherTop(forecastReader?.read() ?? null, false).sky : undefined,
+    tvs: features.projector ? () => (options.tvs ?? []).map((tv) => tv.remote.status()) : undefined,
+    projector: features.projector && options.projector !== undefined ? () => (options.projector as Projector).status() : undefined,
+    wall: !features.wall ? undefined : () => {
+      const { page } = desk.view(options.wallNow?.() ?? Date.now());
+      return { title: page === null ? "Home" : titleOfPlace(page.id), drawnAt: wallDrawn.at };
+    },
+    playing: playingSeen?.last,
+    doctor: () => doctorSeen?.last()?.value ?? null,
+    problems: shown.problems,
+    printer: options.config.printer === undefined ? undefined : () => (printerSet.parts as PrinterParts).watch.facts(),
+  }, { now: options.wallNow, log: (facts, line) => app.log.warn({ roomTwin: facts }, line) });
+  app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin, live: roomLive, gadgets: roomGadgets, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const steamSettings = options.config.steam;
   const steamReader = steamSettings?.on === true ? (options.steam ?? createSteam(steamSettings, { log: (facts) => app.log.info({ steam: facts }, "read steam") })) : undefined;
   app.register(steam, { prefix: "/steam", steam: steamReader });
@@ -1076,7 +1097,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     devices: devicesTracker === undefined ? undefined : async () => devicesTracker.page(guestNow(), devicesNetwork),
     explorer: explorerReader === undefined ? undefined : async () => explorerReader.page(guestNow()),
     house: houseMap === undefined ? undefined : async () => houseMap.page(guestNow()),
-    room: roomTwin === undefined || options.config.wall.roomTwin !== true ? undefined : async () => ({ ...(await roomTwin.wallPage(guestNow())), gadgets: (await roomGadgets?.placed(guestNow() || lockdownStore?.locked() === true).catch(() => [])) ?? [] }),
+    room: roomTwin === undefined || options.config.wall.roomTwin !== true ? undefined : async () => ({ ...(await roomTwin.wallPage(guestNow())), gadgets: (await roomGadgets?.placed(guestNow() || lockdownStore?.locked() === true).catch(() => [])) ?? [], live: (await roomLive?.read({ guest: guestNow(), locked: lockdownStore?.locked() === true })) ?? null }),
     projects: projectsReader === undefined || projectsNext === undefined || projectPages === undefined ? undefined : async () => {
       const read = projectsReader.read();
       const at = new Date();
@@ -1393,7 +1414,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   tvSet.looking(jarvisMoves);
   gadgetSet.screen(controllerScreen({ shown: tvSet.shown, muted: () => desk.view(Date.now()).muted === true, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true }));
   gadgetSet.follow(followScreen({ shown: tvSet.shown, controls: controlsSet.controls, pressedAt: gadgetSet.pressedAt, playing: spotifyParts === undefined ? undefined : () => (musicNow as MusicReader).playing(), jarvis: () => desk.view(Date.now()), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, wallNow: options.wallNow, now: options.gadgets?.now }));
-  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), stationsPicked: stationBoards === undefined ? undefined : async () => (await favouritesNow(stationBoards, stationFavourites, ownStations)).list.length, tabAt: (page) => wallLook.opensAt(page), picksTab: (page) => wallLook.has(page), dealPick, oldBench: () => oldBenchPages[bench.up()], handed: gadgetSet.wall, pad: tvSet.view, trail, controls: controlsSet.wall, speed: speedChecks.relay, pictureAsked: pictureAsk.relay, ...(options.config.wall.look === "new" ? { menuPages: () => lookListed(guestNow()).groups.flatMap((group) => group.pages.map((page) => page.id)) } : {}) });
+  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, pictureDrawn: (at) => void (wallDrawn.at = at), events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), stationsPicked: stationBoards === undefined ? undefined : async () => (await favouritesNow(stationBoards, stationFavourites, ownStations)).list.length, tabAt: (page) => wallLook.opensAt(page), picksTab: (page) => wallLook.has(page), dealPick, oldBench: () => oldBenchPages[bench.up()], handed: gadgetSet.wall, pad: tvSet.view, trail, controls: controlsSet.wall, speed: speedChecks.relay, pictureAsked: pictureAsk.relay, ...(options.config.wall.look === "new" ? { menuPages: () => lookListed(guestNow()).groups.flatMap((group) => group.pages.map((page) => page.id)) } : {}) });
   phoneWatch.onChange(() => desk.stir());
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pageFavourites = setUpPageFavourites(app, { prefix: "/wall/favourites", on: features.wall, favourites: options.pageFavourites, file: options.pageFavouritesFile, parts: pageDetails, privatePages: options.config.wall.privatePages, mode: () => wallMode?.() ?? null, binned: binnedPage, desk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });

@@ -36,6 +36,7 @@ import { plainWords } from "./modules/email/head.js";
 import { tidyLines } from "./modules/email/html.js";
 import { cellPattern, linePattern, paraPattern } from "./modules/canvas/format.js";
 import { cutWhole, lineBreaks, unseenCharacters } from "./unseen.js";
+import { said as liveWords } from "./modules/roomtwin/live.js";
 
 const strip = (text: string) => text.replace(unseenCharacters, "");
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
@@ -125,6 +126,7 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["an email's sender, subject and snippet", (text) => plainWords(text, 120)],
     ["an email's own words", (text) => tidyLines(text)],
     ["a library model's title, author, licence and file name", (text) => libraryWords(text, 80)],
+    ["what's live in the 3D room", (text) => liveWords(text, 60)],
     ["what a photo of old parts says, its labels included", (text) => boxText(text, 120)],
   ];
   for (const [name, read] of readers) {

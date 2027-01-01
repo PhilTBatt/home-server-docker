@@ -15,6 +15,14 @@ export function RoomPanel({ view }: { view: RoomWallView }) {
       <aside class="rt-side">
         {view.layout === "" ? null : <span class="rt-layout">{view.layout}</span>}
         <span class="rt-size">{view.title}</span>
+        {view.live.map((row) => (
+          <p key={row.kind} class={`rt-live rt-is-${row.tone}${row.page === null ? "" : " rt-opens"}`} data-rt-page={row.page ?? undefined}>
+            <span class="rt-bead" aria-hidden="true"></span>
+            <span class="rt-live-words">
+              {row.name}: {row.words}
+            </span>
+          </p>
+        ))}
         {view.lines.map((line, i) => (
           <p key={`line-${i}`} class="rt-line">
             {line}

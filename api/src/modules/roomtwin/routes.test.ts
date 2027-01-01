@@ -1,24 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { roomTwinBroken, roomTwinCouldNotRead, type RoomTwin, type RoomTwinPage, type SaveResult } from "./roomtwin.js";
+import { roomTwinBroken, roomTwinCouldNotRead, type BringResult, type LooksResult, type RoomTwin, type RoomTwinPage, type SaveResult } from "./roomtwin.js";
 import type { Caller } from "../../caller.js";
-import { draftsOnly, roomTwinDamaged, roomTwinNotRead, roomTwinRoutes } from "./routes.js";
+import { importHelp } from "./import.js";
+import type { RoomLive } from "./live.js";
+import { looksHelp, roomLooksBroken, roomLooksCouldNotRead } from "./looks.js";
+import { draftsOnly, noItem, noLayout, roomGuest, roomLocked, roomLooksDamaged, roomLooksNotRead, roomTwinDamaged, roomTwinNotRead, roomTwinRoutes } from "./routes.js";
 import { layoutHelp, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
 
-const empty: RoomTwinPage = { kind: "room", guest: false, room: null, current: null, shown: null, layouts: [], devices: { state: "off", list: [] }, counts: { layouts: 0, drafts: 0 } };
+const empty: RoomTwinPage = { kind: "room", guest: false, room: null, current: null, shown: null, layouts: [], devices: { state: "off", list: [] }, counts: { layouts: 0, drafts: 0 }, looks: { room: null, layouts: {} } };
 
-function fake(result: SaveResult = "ok") {
+function fake(result: SaveResult = "ok", painted: LooksResult = "ok", brought: BringResult = { result: "ok", id: "0a1b2c3d", free: 7 }) {
   const asked: unknown[] = [];
   const twin: RoomTwin = {
     page: async (guest) => (asked.push(["page", guest]), { ...empty, guest }),
-    wallPage: async (guest) => (asked.push(["wall", guest]), { kind: "room", guest, room: null, layout: null, layouts: 0, devices: "off" }),
+    wallPage: async (guest) => (asked.push(["wall", guest]), { kind: "room", guest, room: null, layout: null, layouts: 0, devices: "off", looks: { room: null, items: {} } }),
     room: async (body) => (asked.push(["room", body]), result),
     add: async (body, by) => (asked.push(["add", body, by]), { result, id: result === "ok" ? "0a1b2c3d" : null }),
     save: async (id, body) => (asked.push(["save", id, body]), result),
     remove: async (id) => (asked.push(["remove", id]), result),
     makeCurrent: async (body) => (asked.push(["current", body]), result),
     show: async (body) => (asked.push(["shown", body]), result),
+    looks: async (body) => (asked.push(["looks", body]), painted),
+    bring: async (body) => (asked.push(["bring", body]), brought),
   };
   return { asked, twin };
 }
@@ -38,7 +43,7 @@ test("GET /room-twin gives the page, as a guest in guest mode, never cached", as
 test("every room twin route is a 404 that says how to switch it on while ROOM_TWIN is off", async () => {
   const app = Fastify();
   app.register(roomTwinRoutes, { prefix: "/room-twin", guest: () => false });
-  for (const [method, url] of [["GET", "/room-twin"], ["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["POST", "/room-twin/drafts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"]] as const) {
+  for (const [method, url] of [["GET", "/room-twin"], ["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["POST", "/room-twin/drafts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"], ["GET", "/room-twin/live"], ["PUT", "/room-twin/looks"], ["POST", "/room-twin/import"]] as const) {
     const reply = await app.inject({ method, url, payload: method === "GET" ? undefined : {} });
     assert.deepEqual([reply.statusCode, reply.json()], [404, roomTwinOff], `${method} ${url}`);
   }
@@ -78,7 +83,7 @@ test("the room, saving, deleting, current and shown pass the body on and answer 
 });
 
 test("Jarvis's own token reads the room and saves drafts, and nothing else: only the app sets the size, adds, changes, deletes, picks or shows a layout", async () => {
-  const changes = [["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"]] as const;
+  const changes = [["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"], ["PUT", "/room-twin/looks"], ["POST", "/room-twin/import"]] as const;
   for (const caller of ["jarvis", "login", "hub"] as Caller[]) {
     const { asked, twin } = fake();
     const app = Fastify();
@@ -113,4 +118,64 @@ test("a damaged 3D room file is said to be damaged and where it is, and anything
   }
   assert.equal(roomTwinDamaged.damaged, true);
   assert.match(roomTwinDamaged.error, /api\/data\/room-twin\.json/);
+});
+
+test("GET /room-twin/live is read as a guest in guest mode, never cached, and refused in a lockdown before anything is read", async () => {
+  const asked: unknown[] = [];
+  const now = { guest: false, locked: false };
+  const nothing: RoomLive = { guest: false, at: "2026-12-29T12:00:00.000Z", sky: null, tv: null, server: null, printer: null };
+  const app = Fastify();
+  app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: fake().twin, live: { read: async (shut) => (asked.push(shut), { ...nothing, guest: shut.guest }) }, guest: () => now.guest, locked: () => now.locked });
+  const reply = await app.inject({ url: "/room-twin/live" });
+  assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, nothing, "no-store"]);
+  now.guest = true;
+  assert.equal((await app.inject({ url: "/room-twin/live" })).json().guest, true);
+  now.locked = true;
+  const shut = await app.inject({ url: "/room-twin/live" });
+  assert.deepEqual([shut.statusCode, shut.json()], [423, roomLocked]);
+  assert.deepEqual(asked, [{ guest: false, locked: false }, { guest: true, locked: false }]);
+});
+
+test("the room's colours pass the body on and answer in fixed words, and damaged colours are said to be damaged and where they are", async () => {
+  for (const [result, code, body] of [["ok", 200, { ok: true }], ["bad", 400, { error: looksHelp }], ["unknown", 404, noLayout], ["no item", 404, noItem], ["not saved", 500, { error: "The 3D room's colours couldn't be saved" }]] as const) {
+    const { asked, twin } = fake("ok", result);
+    const app = Fastify();
+    app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: twin, guest: () => false });
+    const reply = await app.inject({ method: "PUT", url: "/room-twin/looks", payload: { room: null } });
+    assert.deepEqual([reply.statusCode, reply.json(), asked], [code, body, [["looks", { room: null }]]], result);
+  }
+  for (const [wrong, body] of [[roomLooksBroken, roomLooksDamaged], [roomLooksCouldNotRead, roomLooksNotRead]] as const) {
+    const app = Fastify();
+    const rejects = async () => Promise.reject(new Error(wrong));
+    app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: { ...fake().twin, looks: rejects, bring: rejects }, guest: () => false });
+    for (const [method, url] of [["PUT", "/room-twin/looks"], ["POST", "/room-twin/import"]] as const) {
+      const reply = await app.inject({ method, url, payload: {} });
+      assert.deepEqual([reply.statusCode, reply.json()], [500, body], url);
+    }
+  }
+  assert.match(roomLooksDamaged.error, /api\/data\/room-looks\.json/);
+});
+
+test("a room is brought in with the current layout's id, says how many spaces are free when it doesn't fit, and never for a guest or in a lockdown", async () => {
+  const now = { guest: false, locked: false };
+  const stand = (brought: BringResult) => {
+    const { asked, twin } = fake("ok", "ok", brought);
+    const app = Fastify();
+    app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: twin, guest: () => now.guest, locked: () => now.locked });
+    return { asked, send: async () => (({ statusCode, json }) => [statusCode, json()])(await app.inject({ method: "POST", url: "/room-twin/import", payload: { v: 1 } })) };
+  };
+  const good = stand({ result: "ok", id: "0a1b2c3d", free: 5 });
+  assert.deepEqual(await good.send(), [200, { ok: true, id: "0a1b2c3d" }]);
+  assert.deepEqual(good.asked, [["bring", { v: 1 }]]);
+  assert.deepEqual(await stand({ result: "bad", id: null, free: 8 }).send(), [400, { error: importHelp }]);
+  const [code, body] = await stand({ result: "full", id: null, free: 2 }).send();
+  assert.deepEqual([code, (body as { free: number }).free], [409, 2]);
+  assert.match((body as { error: string }).error, /space for 2 more/);
+  assert.match(((await stand({ result: "full", id: null, free: 0 }).send())[1] as { error: string }).error, /space for no more/);
+  assert.equal((await stand({ result: "not saved", id: null, free: 8 }).send())[0], 500);
+  now.guest = true;
+  assert.deepEqual(await good.send(), [409, roomGuest]);
+  now.locked = true;
+  assert.deepEqual(await good.send(), [423, roomLocked]);
+  assert.equal(good.asked.length, 1);
 });

@@ -100,7 +100,8 @@ test("the beam is said in plain words: its size, where it lands, how far, what i
 
 test("the scene has a box per item with its turned footprint, a dot per device lit by whether it's on, the projector and the beam's corners", () => {
   const scene = sceneOf(room, { ...layout, items: [{ ...layout.items[0], turn: 90 }] }, { picked: "item-i1" });
-  assert.deepEqual(scene.boxes, [{ key: "item-i1", x: 200, y: 100, z: 0, across: 70, along: 140, height: 75, tone: "wood", label: "Desk", picked: true, outside: false }]);
+  assert.deepEqual(scene.boxes, [{ key: "item-i1", x: 200, y: 100, z: 0, across: 70, along: 140, height: 75, tone: "wood", label: "Desk", picked: true, outside: false, shape: "desk", turn: 90, width: 140, depth: 70, colour: null, live: null }]);
+  assert.deepEqual([scene.looks, scene.sky], [null, null]);
   assert.deepEqual(scene.dots, [{ key: "device-0123456789ab", x: 200, y: 100, z: 75, state: "on", label: "Example TV", picked: false }]);
   assert.deepEqual(scene.projector, { key: "projector", x: 200, y: 400, z: 120, aim: 0, tilt: 0, picked: false });
   assert.deepEqual(scene.beam?.lens, [200, 400, 120]);
@@ -379,7 +380,7 @@ test("too many changes at once, or one that took too long, is sent again, and a 
 test("the 3D room's page sends what's waiting before it switches, adds, copies or goes, asks before it deletes, and never reads over a change", () => {
   const source = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
   assert.match(source, /if \(saves\.waiting\(\)\) return;\n    const id = openingLayout/);
-  assert.match(source, /const act = async [^\n]*\n    if \(!\(await saves\.flush\(\)\)\) return;/);
+  assert.match(source, /const act = async [^\n]*\n    if \(!\(await saves\.flush\(\)\)\) return false;/);
   assert.match(source, /void saves\.flush\(\)\.then\(\(went\) => \{/);
   for (const [event, does] of [["visibilitychange", "hidden"], ["pagehide", "sendNow"], ["online", "sendNow"], ["beforeunload", "leaving"]]) {
     assert.ok(source.includes(`.addEventListener("${event}", ${does});`), event);
@@ -396,7 +397,7 @@ test("the 3D room's page sends what's waiting before it switches, adds, copies o
   assert.match(source, /const leaving = [^\n]*\n      if \(!saves\.lost\(\)\) return;/, "the browser asks before a change that couldn't be saved goes");
   assert.match(source, /if \(!window\.confirm\(`Delete \$\{layout\.name\}\?/);
   assert.equal(source.match(/putDown\(\);/g)?.length, 3, "a drag ended by a lift, a second finger or the browser is saved");
-  assert.match(source, /<button type="button" disabled=\{room === null \|\|/, "no layout before there's a room to draw it in");
+  assert.match(source, /if \(room === null\) \{\n {4}return \([\s\S]*\{measure\}[\s\S]*newLayoutName\(page\)/, "no layout before there's a room to draw it in");
 });
 
 test("an empty room says it's yours and what to do, a number that can't be is said beside its box, and trouble stays in view", () => {
@@ -454,7 +455,7 @@ test("each change starts the wait again, a miss isn't tried twice at once, and o
 test("a gadget let go is saved by itself and never in the layout, one save at a time, and one that fails goes back to where the hub has it", () => {
   const page = readFileSync(new URL("./src/room-twin.tsx", import.meta.url), "utf8");
   assert.match(page, /onMoved=\{\(key\) => \(key\.startsWith\("gadget-"\) \? kit\.drop\(\) : latest\.current !== null && change\(latest\.current\)\)\}/);
-  assert.match(page, /\}, \[room, layout, JSON\.stringify\(drawn\), picked, guest\]\);/, "the room is drawn again only when something in it changed, not at every read");
+  assert.match(page, /scene\.current\?\.draw\(drawn\);\n {2}\}, \[JSON\.stringify\(drawn\)\]\);/, "the room is drawn again only when something in it changed, not at every read");
   assert.ok(page.indexOf("{kit.says}") < page.indexOf("<Stage\n"), "trouble with a gadget is said above the picture, in sight");
   const kit = readFileSync(new URL("./src/room/gadget-panel.tsx", import.meta.url), "utf8");
   assert.match(kit, /line\.current = line\.current\.then\(async \(\) => \{/);
