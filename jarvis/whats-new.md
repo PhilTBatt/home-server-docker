@@ -372,6 +372,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-30 HUB: Pick an example on the wall's Ask Jarvis page, with the Nunchuk, a click or your phone's copy of the wall, and I do it there and then, out loud.
 - 2026-12-30 TALK: Open my box on your phone and you can type to me as well as talk. I answer in words and stay quiet, unless you press Play.
 - 2026-12-30 HUB: Once your Nunchuk has its update, it leaves your phone's home screen alone and works only the hub. There's a tick for it on Gadgets, if you want it to work your whole phone again.
+- 2026-12-30: Electronics lessons run on the wall now. Say take me to electronics lesson 3 step 5, and the lights come on, the current moves, and I do the step while you watch.
 
 ## Already told
 

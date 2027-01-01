@@ -36,6 +36,10 @@ const boardsFile = new URL("./src/circuits/lesson-boards.json", import.meta.url)
 const stepsFile = new URL("../api/src/modules/guides/lesson-steps.json", import.meta.url);
 /** @type {Record<string, any[]>} */
 const boardsAt = {};
+const showsFile = new URL("./src/circuits/lesson-shows.json", import.meta.url);
+const shownVerbs = ["play", "edit", "code", "press", "tap", "mend", "dial", "hub", "ask", "mode", "motion", "go"];
+/** @type {Record<string, any[][]>} */
+const showsAt = {};
 
 /** @param {any} circuit */
 function wiring(circuit) {
@@ -311,6 +315,25 @@ function bench(lesson, extra = {}) {
     },
   };
   return api;
+}
+
+/**
+ * @param {ReturnType<typeof bench>} r
+ * @param {any[]} told
+ * @returns {ReturnType<typeof bench>}
+ */
+function telling(r, told) {
+  return new Proxy(r, {
+    get(from, name) {
+      const value = /** @type {any} */ (from)[name];
+      if (typeof value !== "function" || name === "seen") return value;
+      return (/** @type {any[]} */ ...given) => {
+        assert.ok(shownVerbs.includes(String(name)), `the wall can't do ${String(name)}`);
+        told.push([name, ...structuredClone(given)]);
+        return value(...given);
+      };
+    },
+  });
 }
 
 const sin = (/** @type {number} */ angle) => Math.sin((angle * Math.PI) / 180);
@@ -1338,10 +1361,13 @@ for (const lesson of course.lessons) {
     assert.ok(idle.state.reached <= 1, `the untouched start reached step ${idle.state.reached}`);
     const r = bench(lesson, solutions[lesson.id].extra);
     boardsAt[lesson.id] = [];
+    showsAt[lesson.id] = [];
     solutions[lesson.id].steps.forEach((act, index) => {
       boardsAt[lesson.id].push(r.seen().circuit);
       assert.equal(r.state.reached, index, `before step ${lesson.steps[index].id}`);
-      act(r);
+      const told = /** @type {any[]} */ ([]);
+      showsAt[lesson.id].push(told);
+      act(telling(r, told));
       assert.equal(r.state.reached, index + 1, `after step ${lesson.steps[index].id}: ${JSON.stringify(r.state.error)} ${JSON.stringify(r.state.text.slice(-300))}`);
     });
     assert.equal(course.stepNow(lesson, r.seen(), lesson.steps.length), lesson.steps.length);
@@ -1360,7 +1386,7 @@ function placeIn(list, one) {
   return found >= 0 ? found : list.push(one) - 1;
 }
 
-test("the kept board for every step is the one doing the lesson leaves there, for the studio and for the wall", () => {
+test("the kept board for every step is the one doing the lesson leaves there, for the studio and for the wall, and what the wall does at each step is what doing it took", () => {
   /** @type {string[]} */
   const codes = [];
   /** @type {Record<string, { at: number[], boards: any[] }>} */
@@ -1383,7 +1409,10 @@ test("the kept board for every step is the one doing the lesson leaves there, fo
       boards: bare,
     };
   });
-  const files = [[boardsFile, { codes, lessons: kept }], [stepsFile, steps]];
+  /** @type {string[]} */
+  const written = [];
+  const shows = course.lessons.map((/** @type {any} */ lesson) => ({ id: lesson.id, steps: showsAt[lesson.id].map((told) => told.map(([verb, ...given]) => (verb === "code" ? [verb, placeIn(written, given[0])] : [verb, ...given]))) }));
+  const files = [[boardsFile, { codes, lessons: kept }], [stepsFile, steps], [showsFile, { codes: written, lessons: shows }]];
   for (const [file, made] of /** @type {[URL, unknown][]} */ (files)) {
     if (process.env.LESSON_BOARDS === "write") writeFileSync(file, `${JSON.stringify(made)}\n`);
     assert.deepEqual(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null, JSON.parse(JSON.stringify(made)), `${file.pathname} is out of date: run LESSON_BOARDS=write node --test circuits-lessons.test.js in hub/`);

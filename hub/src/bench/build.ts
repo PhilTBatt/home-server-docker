@@ -72,6 +72,11 @@ export function buildOf(draw: { thing: string; build?: unknown }): Build | null 
   return read.get(build) ?? null;
 }
 
+export function nothingToBuild(draw: { thing: string; build?: unknown }): boolean {
+  const build = buildOf(draw);
+  return build === null || (build.kind === "words" && build.need === null && build.mark === null && build.live === null && build.note === null && build.saw === null);
+}
+
 function isBuild(build: Record<string, unknown>): boolean {
   if (!(stepKinds as readonly unknown[]).includes(build.kind)) return false;
   return (build.need === null || isNeed(build.need)) && (build.mark === null || isMark(build.mark)) && (build.live === null || isLive(build.live)) && (build.saw === null || isSaw(build.saw)) && (build.note === null || (typeof build.note === "string" && Object.hasOwn(noteWords, build.note)));

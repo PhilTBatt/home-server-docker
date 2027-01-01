@@ -44,7 +44,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | lockdown, privacy | `privacy-and-lockdown.md` |
 | opens | `hub-pages.md` |
 | voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
-| circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
+| circuits, guides, bench | `circuits.md`, `lesson-show.md`, then `docs/circuits.md` |
 | benchcam (Build with Jarvis), benchlight | `benchcam.md`, `bench-light.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (Design studio) | `forge.md`, then `docs/forge.md` |

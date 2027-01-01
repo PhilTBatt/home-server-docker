@@ -396,12 +396,17 @@ The Pico on the board is a real RP2040 simulation (`rp2040js` 1.4.3, MIT) runnin
 
 ## Opening a lesson at a step
 
-Say "show me lesson 3 step 4" and Jarvis opens it there. Most steps start from what the step before left on the board, so a jump needs that board ready. The lessons' own test already does every lesson from start to finish, so it keeps the circuit as each step begins and checks that the two files made from those still match:
+Say "show me lesson 3 step 4" and Jarvis opens it there. Most steps start from what the step before left on the board, so a jump needs that board ready. The lessons' own test already does every lesson from start to finish, so it keeps the circuit as each step begins, and what it did to finish it, and checks that the three files made from those still match:
 
 - `hub/src/circuits/lesson-boards.json`: each board with its program, which the studio loads only when a step is asked for by its address, `circuits.html#lesson/3/4`.
 - `api/src/modules/guides/lesson-steps.json`: each step's words and its board without the program, for the wall.
+- `hub/src/circuits/lesson-shows.json`: what the lesson's test did to finish each step (the wires moved, the buttons pressed, the program written), which the wall does again.
 
-In the room the step goes on the wall's workbench as a walk-through, so "next step", "go back", "go to step two" and "stop the lesson" all work. It is a drawing with the words beside it: it doesn't run, and it can't tell when a step is done. On the phone it is the real studio, so it runs and each step ticks itself off. Opening a step on the phone never touches his own circuit. It replaces how far he'd got in that one lesson, unless he was on that step already, and a lesson he jumped into isn't ticked as finished.
+In the room the step goes on the wall's workbench as a walk-through, so "next step", "go back", "go to step two" and "stop the lesson" all work.
+
+It runs there, in the workbench's own see-through drawing. The wall's browser works out the circuit with the studio's own engine, and a lesson with a Pico runs its real program on the studio's simulated Pico. The board starts as the step does, for a few seconds. Then the wall does the step by itself, saying each thing along the top as it does it: a wire about to go is marked first, a new part is ringed, and a new program is put on the Pico. LEDs glow, current moves along the wires, strips light in their own colours, a small screen's picture is shown large and what the Pico last printed is under the line. A step that ends with something done by hand, like pressing a button, goes on doing it. A step that leaves something wrong, like a burnt-out LED, says what's wrong. Ask to be shown a wire or a part and it lights up without the step starting over. After ten minutes it pauses, and saying the step again starts it afresh. It stops as soon as another page or step is up. The parts, before step one, are a still drawing. So is a step the wall can't load, which it tries again after a few seconds, or one the bench camera has something to say about.
+
+It shows the step being done rather than waiting for him to do it, so it can't tell whether he has done it himself. On the phone it is the real studio, where he does each step and it ticks itself off. Opening a step on the phone never touches his own circuit. It replaces how far he'd got in that one lesson, unless he was on that step already, and a lesson he jumped into isn't ticked as finished.
 
 In guest mode Jarvis doesn't open one, as with any walk-through. One already on the wall stays, and the studio on the phone still opens lessons by hand.
 
