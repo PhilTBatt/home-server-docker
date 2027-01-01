@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { cantDoLine, cantDoSub, cantDoWords, isCantDoList } from "./cantdo-card.js";
+import { buildAsks, cantDoLine, cantDoSub, cantDoWords, isCantDoList } from "./cantdo-card.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { guestCards, pages } from "./sections.js";
@@ -16,6 +16,12 @@ const hostile = '<img src=x onerror="alert(1)">';
  */
 async function cantDoPage(more = {}) {
   return openPage({ hash: "#jarvis", features: { phoneInbox: true }, replies: { ...pageReplies(), ...more } });
+}
+
+/** @param {any} page */
+async function putOn(page) {
+  await page.click(page.byId("cantdo-list").querySelectorAll("button")[0]);
+  await page.click(page.byId("cantdo-list").querySelectorAll("button")[1]);
 }
 
 test("the hub's list is taken as it is, and anything odd in it is refused whole", () => {
@@ -61,7 +67,13 @@ test("the page shows the lines as plain text, and Build this puts one on the bui
   const buttons = page.byId("cantdo-list").querySelectorAll("button");
   assert.deepEqual(buttons.map((one) => one.getAttribute("aria-label")), [`Build this: ${hostile}`], "a line already on the build list has no button");
   const reads = page.asked("/api/cant-do");
+  const now = () => page.byId("cantdo-list").querySelectorAll("button");
   await page.click(buttons[0]);
+  assert.deepEqual([page.asks.filter((one) => one.method === "POST").length, now().map((one) => one.textContent), page.byId("cantdo-list").querySelector(".cantdo-ask").querySelector("p").textContent], [0, ["Cancel", "Add to list"], buildAsks], "one press only asks");
+  await page.click(now()[0]);
+  assert.deepEqual([page.asks.filter((one) => one.method === "POST").length, now().map((one) => one.textContent)], [0, ["Build this"]], "Cancel puts it back");
+  await page.click(now()[0]);
+  await page.click(now()[1]);
   assert.deepEqual(page.asks.filter((one) => one.method === "POST").map((one) => [one.path, one.body]), [["/api/cant-do/build", { asked: hostile }]]);
   assert.equal(page.text("cantdo-status"), `On the build list: ${hostile}.`);
   assert.equal(page.asked("/api/cant-do"), reads + 1);
@@ -69,11 +81,11 @@ test("the page shows the lines as plain text, and Build this puts one on the bui
 
 test("a full build list, one already on it, a failed read and a hub that's away each say so", async () => {
   const full = await cantDoPage({ "POST /api/cant-do/build": () => replied(409, { error: "There are 30 things asked for already" }) });
-  await full.click(full.byId("cantdo-list").querySelectorAll("button")[0]);
+  await putOn(full);
   assert.equal(full.text("cantdo-status"), "Couldn't put it on the build list: There are 30 things asked for already.");
   assert.equal(/** @type {any} */ (full.byId("cantdo-list").querySelectorAll("button")[0]).disabled, false);
   const already = await cantDoPage({ "POST /api/cant-do/build": () => replied(200, { added: false, words: first.asked, built: "2026-12-19" }) });
-  await already.click(already.byId("cantdo-list").querySelectorAll("button")[0]);
+  await putOn(already);
   assert.equal(already.text("cantdo-status"), "That's on the build list already.");
   const odd = await cantDoPage({ "/api/cant-do": { lines: [{ asked: "x" }] } });
   assert.match(odd.text("cantdo-status"), /wasn't what this page expected/);
@@ -93,11 +105,10 @@ test("a thing that couldn't be put on the build list says why where it can be se
   const { offline, openPage, replied } = await import("./page-rig.js");
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.open("jarvis/inbox");
-  const build = () => page.byId("cantdo-list").querySelector("button");
   for (const [reply, says] of /** @type {[any, RegExp][]} */ ([[() => replied(500, { error: "the disk's full" }), /the disk's full/], [offline, /Couldn't reach the API/]])) {
     page.replies["POST /api/cant-do/build"] = reply;
     page.page.scrolledInto = null;
-    await page.click(build());
+    await putOn(page);
     assert.match(page.text("cantdo-status"), says);
     assert.equal(page.page.scrolledInto?.id, "cantdo-status");
   }

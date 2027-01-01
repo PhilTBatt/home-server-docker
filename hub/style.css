@@ -697,6 +697,27 @@ details details {
   display: none;
 }
 
+.cantdo-asking {
+  flex-wrap: wrap;
+}
+
+.cantdo-ask {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cantdo-ask > p {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.cantdo-ask > button {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
 .row > button {
   flex: 0 0 auto;
   padding: 0 12px;

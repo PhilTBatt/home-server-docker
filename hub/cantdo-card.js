@@ -140,6 +140,23 @@ function errorText(reply, status) {
 
 /** @type {Set<string>} */
 const going = new Set();
+/** @type {string | null} */
+let asking = null;
+/** @type {CantDoList | null} */
+let last = null;
+
+export const buildAsks = "Put this on the build list? A chat with Claude picks it up later. Nothing gets built or changed now.";
+
+/**
+ * @param {string | null} asked
+ * @param {string} focus
+ */
+function ask(asked, focus) {
+  asking = asked;
+  part("cantdo-status").textContent = "";
+  if (last !== null) showList(last);
+  /** @type {HTMLElement | undefined} */ ([...part("cantdo-list").querySelectorAll("button")].find((one) => one.dataset.asked === focus))?.focus();
+}
 
 /**
  * @param {CantDoLine} line
@@ -150,6 +167,7 @@ async function build(line, button) {
   button.disabled = true;
   going.add(line.asked);
   status.textContent = "";
+  asking = null;
   try {
     const response = await fetch("/api/cant-do/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ asked: line.asked }) });
     /** @type {unknown} */
@@ -171,6 +189,7 @@ async function build(line, button) {
  * @param {CantDoList} list
  */
 function showList(list) {
+  last = list;
   const rows = list.lines.map((line) => {
     const shown = cantDoLine(line);
     const row = document.createElement("li");
@@ -185,16 +204,35 @@ function showList(list) {
     note.textContent = shown.note;
     words.append(what, note);
     row.append(words);
-    if (shown.button !== null) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "plain";
-      button.textContent = shown.button;
-      button.setAttribute("aria-label", `${shown.button}: ${shown.what}`);
-      button.disabled = going.has(line.asked);
-      button.addEventListener("click", () => void build(line, button));
-      row.append(button);
+    if (shown.button === null) return row;
+    /**
+     * @param {string} name
+     * @param {string} label
+     * @param {(button: HTMLButtonElement) => void} press
+     */
+    const button = (name, label, press) => {
+      const one = document.createElement("button");
+      one.type = "button";
+      one.className = "plain";
+      one.textContent = name;
+      one.setAttribute("aria-label", label);
+      one.disabled = going.has(line.asked);
+      one.dataset.asked = line.asked;
+      one.addEventListener("click", () => press(one));
+      return one;
+    };
+    if (asking !== line.asked) {
+      row.append(button(shown.button, `${shown.button}: ${shown.what}`, () => ask(line.asked, line.asked)));
+      return row;
     }
+    row.classList.add("cantdo-asking");
+    const box = document.createElement("div");
+    box.className = "cantdo-ask";
+    const question = document.createElement("p");
+    question.className = "small";
+    question.textContent = buildAsks;
+    box.append(question, button("Cancel", `Cancel: ${shown.what}`, () => ask(null, line.asked)), button("Add to list", `Add to list: ${shown.what}`, (one) => void build(line, one)));
+    row.append(box);
     return row;
   });
   part("cantdo-list").replaceChildren(...rows);
