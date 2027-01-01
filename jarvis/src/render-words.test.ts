@@ -7,7 +7,7 @@ import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 import { modelWordIn } from "./model-words.js";
 import { phrases } from "./phrases.js";
 import { freeAfterOutside, idsOf, wayOfId } from "./phrase-ways.js";
-import { onRenderWord, renderBusySay, renderDoes, renderFailedSay, renderFilmSay, renderFilmWords, renderGuestSay, renderLockedSay, renderNoModelSay, renderNoRoomSay, renderNothingSay, renderOffSay, renderPictureSay, renderPictureWords, renderStopFailedSay, renderStoppedSay, renderStopWords, renderWordIn, type RenderWord } from "./render-words.js";
+import { onRenderWord, renderBusySay, renderDoes, renderFailedSay, renderFilmSay, renderFilmWords, renderFinishingSay, renderGuestSay, renderLockedSay, renderNoModelSay, renderNoRoomSay, renderNothingSay, renderOffSay, renderPictureSay, renderPictureWords, renderStopFailedSay, renderStoppedSay, renderStopWords, renderWordIn, type RenderWord } from "./render-words.js";
 import { openHouse } from "./stand-in-house.js";
 import { hubsPages } from "./stand-in-pages.js";
 
@@ -47,11 +47,11 @@ test("a picture, a turning film and stopping one are his, and nothing else he li
 });
 
 test("words that could be about anything are only his while a model's up, so they're marked as unsure", () => {
-  for (const [said, kind] of [["make a picture of it", "picture"], ["make me a proper picture of that", "picture"], ["render it", "picture"], ["make a film of it turning", "turn"], ["make a spinning film of that", "turn"], ["stop the picture", "stop"], ["stop making the film", "stop"]] as const) assert.deepEqual(renderWordIn(said), { kind, sure: false }, said);
+  for (const [said, kind] of [["make a picture of it", "picture"], ["make me a proper picture of that", "picture"], ["render it", "picture"], ["make a film of it turning", "turn"], ["make a spinning film of that", "turn"], ["stop the picture", "stop"], ["stop the film", "stop"], ["cancel the film", "stop"]] as const) assert.deepEqual(renderWordIn(said), { kind, sure: false }, said);
 });
 
 test("photos, films to watch, explainers, pictures on the wall and drawing are left alone", () => {
-  for (const said of ["take a picture of the model", "take a picture", "show me a picture of the model", "put a picture of the model on the wall", "make a picture of a dog", "make me a picture", "make a film about how a ratchet works", "make a film of how the model works", "make a film of it", "make an explainer of the model", "make an animation of the model", "make a film of my design", "put a film on", "stop the film", "pause the film", "stop the video", "stop the slideshow", "stop the blender", "stop", "make a picture of the model train", "make a model of the picture", "don't make a picture of the model", "I made a picture of the model", "should I make a picture of the model", "what's a render", "film the model turning"]) assert.equal(renderWordIn(said), null, said);
+  for (const said of ["take a picture of the model", "take a picture", "show me a picture of the model", "put a picture of the model on the wall", "make a picture of a dog", "make me a picture", "make a film about how a ratchet works", "make a film of how the model works", "make a film of it", "make an explainer of the model", "make an animation of the model", "make a film of my design", "put a film on", "pause the film", "stop the video", "stop the slideshow", "stop the blender", "stop", "make a picture of the model train", "make a model of the picture", "don't make a picture of the model", "I made a picture of the model", "should I make a picture of the model", "what's a render", "film the model turning", "stop making the model", "cancel making the model"]) assert.equal(renderWordIn(said), null, said);
 });
 
 test("he sends only the kind, and what the hub says back becomes his own fixed words", async () => {
@@ -61,12 +61,12 @@ test("he sends only the kind, and what the hub says back becomes his own fixed w
   assert.deepEqual([await ask(picture), await ask(film)], [renderPictureSay, renderFilmSay]);
   assert.deepEqual(hub.asked, [{ method: "POST", url: "/renders", body: { kind: "still" }, auth: "Bearer token" }, { method: "POST", url: "/renders", body: { kind: "turn" }, auth: "Bearer token" }]);
   for (const [status, error, say] of [
-    [404, "There's no model to make a picture of", renderNoModelSay],
-    [409, "One is being made already", renderBusySay],
-    [409, "The hub's in guest mode", renderGuestSay],
-    [423, "The hub's locked down", renderLockedSay],
-    [503, "The server hasn't the memory for it just now", renderNoRoomSay],
-    [503, "no room", renderNoRoomSay],
+    [404, "There's no model in the library to make a picture of", renderNoModelSay],
+    [409, "A picture is already being made: one at a time", renderBusySay],
+    [409, "The picture maker is still finishing with the last one. Try again in a moment", renderFinishingSay],
+    [409, "The hub's in guest mode, so no picture is made or shown until that's off", renderGuestSay],
+    [423, "The hub's locked down, so no picture is made or shown until that's undone", renderLockedSay],
+    [503, "The server's short of memory just now, so the picture wasn't started. Try again in a bit", renderNoRoomSay],
     [503, "The picture maker isn't running", renderOffSay],
     [500, "oops", failed(renderFailedSay, hubErrorWhy)],
   ] as const) {
@@ -146,6 +146,30 @@ test("in the room and from the phone the whole chat does it, and someone else's 
   }
 });
 
+test("talk about a model, a photo or a film, and stopping a model being designed, never start or stop a render", async () => {
+  const house = await openHouse({ pages: await hubsPages() });
+  try {
+    for (const said of ["Still making the model", "I made a blender film", "Create a model using the photo", "I want to make a model with this photo", "Make a good model for a photo", "Blender still good", "It's still the model", "Still love the model", "Like the model in the photo", "Make a model like the picture", "It's making a picture of the model", "Finished the blender render", "Blender picture finished", "Blender picture finished?", "Good picture of the model", "Spin the model while making a clip", "Turn the model in the film round", "Loop the blender film", "Stop making the model", "Cancel making the model", "Stop doing the model", "Forget making that model", "Stop making a model", "Bin the blender picture"]) {
+      const turn = await house.say(said);
+      assert.deepEqual([turn.asks.filter((one) => one.path.startsWith("/renders")), turn.claude.length], [[], 1], said);
+    }
+  } finally {
+    await house.end();
+  }
+});
+
+test("a picture and a film are asked for and stopped the same ways", async () => {
+  const house = await openHouse({ pages: await hubsPages() });
+  const asked = async (said: string) => (await house.say(said)).asks.filter((one) => one.path.startsWith("/renders")).map((one) => [one.method, one.path, one.body]);
+  try {
+    for (const [said, kind] of [["Make a picture of the model", "still"], ["Make a blender picture", "still"], ["Knock up a picture of the model for us", "still"], ["Make a film of the model turning", "turn"], ["Make a blender film", "turn"], ["Make a film of the model turning slowly", "turn"]] as const) assert.deepEqual(await asked(said), [["POST", "/renders", { kind }]], said);
+    for (const said of ["Stop the render", "Kill the render"]) assert.deepEqual(await asked(said), [["DELETE", "/renders/job", null]], said);
+    for (const what of ["picture", "film", "video"]) for (const said of [`Stop the ${what === "video" ? "film" : what}`, `Stop making the ${what}`, `Cancel making the ${what}`, `Stop making the ${what} of the model`, `Stop the ${what} of the model`, `Cancel the ${what} of the model`, `Forget making the ${what}`, `Stop the blender ${what}`]) assert.deepEqual(await asked(said), [["DELETE", "/renders/job", null]], said);
+  } finally {
+    await house.end();
+  }
+});
+
 test("guests get no pictures and the hub isn't asked", async () => {
   const house = await openHouse({ pages: await hubsPages() });
   try {
@@ -159,6 +183,6 @@ test("guests get no pictures and the hub isn't asked", async () => {
 });
 
 test("what he says keeps his manner, and the phone's question says what will be made", () => {
-  for (const say of [renderBusySay, renderFilmSay, renderGuestSay, renderLockedSay, renderNoModelSay, renderNoRoomSay, renderNothingSay, renderOffSay, renderPictureSay, renderStoppedSay]) assert.doesNotMatch(say, /!|sorry|apolog|\bsir\b/i, say);
+  for (const say of [renderBusySay, renderFinishingSay, renderFilmSay, renderGuestSay, renderLockedSay, renderNoModelSay, renderNoRoomSay, renderNothingSay, renderOffSay, renderPictureSay, renderStoppedSay]) assert.doesNotMatch(say, /!|sorry|apolog|\bsir\b/i, say);
   assert.equal(new Set([picture, film, stop].map(renderDoes)).size, 3);
 });

@@ -14,8 +14,12 @@ const print = "print|prints|printer|printing";
 const dogs = "dogs?|pups|mutts|hounds";
 const show = "slideshow|slide show|slides|show|pages";
 const page = "page|pages|one|this|that|it";
-const modelTalk = /\b(?:show|see|look|put|send|take|took|taken|find|where|delete|print|his|her|their|stop|open|move|got|new model|car|nice|lovely|phone|role|next)\b(?! (?:me|us) making)|\bhow\b|^(?:the|that|this|a) /;
-const filming = "blender render rendering realistic real looking proper properly nice good decent fancy posh high quality quick short little slowly slow round around of in with using whole 3d made makes making create creating generate generating produce knock whip whipped do doing love like finished photo model bench workbench wall screen please new big loop looping while as it is";
+const modelTalk = /\b(?:show|see|look|put|send|take|took|taken|find|where|delete|print|his|her|their|stop|open|move|got|new model|car|nice|lovely|phone|role|next)\b(?! (?:me|us) making)|\bhow\b|^(?:the|that|this|a) |^(?:i|we) (?!(?:do )?(?:want|need|would like|would love|fancy|can have|could do with)\b)|^(?:it|he|she|they|you) |\b(?:i|we) (?:want|need|would like|would love|have) to\b/;
+const filming = "blender render rendering realistic real looking proper properly nice good decent fancy posh high quality quick short little slowly slow round around of in with using whole 3d make create creating generate generating produce knock whip do photo model bench workbench wall screen please new big loop looping as up pitcher";
+const aPicture = "(?:a|an|another|1)(?: [a-z0-9]+){0,5}";
+const ofModel = "(?: [a-z]+){0,2} of (?:the |my |that |this |our )+(?:3d |whole )?model\\b";
+const stopping = "stop|stopping|cancel|scrap|abandon|call off|forget|kill|pack in|halt|end|quit";
+const notStopping = /\b(?:do not|never|when|if|once|until) |\bstop (?:the|a|at|by) (?:bus|car)\b|\b(?:i|we) (?:need|want|have|had|got|ought) to\b/;
 const unseen = "(?:(?: a bit| a little| more)? (?:because )?i can not (?:really |even )?(?:see|read)(?: (?:it|that|this|a thing|anything|much|properly|well|what i am doing))?)?";
 
 const light = (words: string): string => (/^(?:light|lamp|led|strip|bulb)$/.test(words) ? (words === "light" || words === "bulb" ? "lights" : words) : words);
@@ -242,12 +246,13 @@ export const asks: readonly Ask[] = [
   { id: "pieces-this", asks: true, never: /\bback together\b/, has: ["(?:putting|put|go|goes|fit|fits|build|get)", "(?:it|this|this thing|these|these bits|these pieces|this model|this 1|the thing|all these pieces|the model)(?: all)?", "together"], may: "how do i help thing put go me take walk through see bits pieces show all this model does hand right way best", to: "help me put it together" },
   { id: "pieces-this", asks: true, never: /\bback\b/, has: ["help|hand|how", "(?:build|building) (?:it|this|this thing|these) up|(?:assemble|assembling) (?:it|this|this thing|these)"], may: "do i give with me right all", to: "help me put it together" },
 
-  { id: "render-stop", never: /\b(?:do not|never|when|if|once|until) |\bstop (?:the|a|at|by) (?:bus|car)\b/, has: ["stop|stopping|cancel|scrap|abandon|call off|bin|forget|kill|pack in|halt|end|quit", "blender|render|rendering|renders|making|doing", "picture|image|photo|film|video|render|rendering|model"], may: "making doing blender rendering of off now up on turning model anymore any more please changed mind need bother", to: ([, how, what]) => (how === "making" || how === "doing" ? (/^(?:film|video)$/.test(what) ? "stop making the film" : "stop making the picture") : "stop the render") },
-  { id: "render-film", never: modelTalk, has: ["turning|spinning|rotating|going round|blender|turn|spin|rotate|spins|turns|rotates", "film|video|movie|clip|animation|footage", "model"], may: filming, to: "make a film of the model turning" },
-  { id: "render-film", never: modelTalk, has: ["blender", "film|video|movie|clip|animation"], may: filming, to: "make a blender film" },
-  { id: "render-picture", never: modelTalk, has: ["picture|image|photo|render|still|shot", "model"], may: filming, to: "make a picture of the model" },
-  { id: "render-picture", never: modelTalk, has: ["blender", "picture|image|photo|render|still|shot"], may: filming, to: "make a blender picture" },
-  { id: "render-picture", never: modelTalk, has: ["render|rendering", "model"], may: filming, to: "render the model" },
+  { id: "render-stop", never: notStopping, has: [stopping, "(?:blender )?(?:render|rendering|renders)|blender (?:picture|image|photo|film|video|clip|animation)"], may: "making doing rendering of off now up on turning model anymore any more please changed mind bother picture film video", to: "stop the render" },
+  { id: "render-stop", never: notStopping, has: [stopping, "making|doing", "picture|image|photo|film|video"], may: "of off now up on turning model anymore any more please changed mind bother", to: ([, , what]) => (/^(?:film|video)$/.test(what) ? "stop making the film" : "stop making the picture") },
+  { id: "render-film", never: modelTalk, needs: new RegExp(`\\b${aPicture} (?:film|video|movie|clip|animation)${ofModel}`), has: ["film|video|movie|clip|animation", "model"], may: `${filming} turning spinning rotating going turn spin rotate spins turns rotates`, to: "make a film of the model turning" },
+  { id: "render-film", never: modelTalk, needs: new RegExp(`\\b${aPicture} blender(?: [a-z]+)? (?:film|video|movie|clip|animation)\\b`), has: ["blender", "film|video|movie|clip|animation"], may: filming, to: "make a blender film" },
+  { id: "render-picture", never: modelTalk, needs: new RegExp(`\\b${aPicture} (?:picture|image|photo|render|shot)${ofModel}`), has: ["picture|image|photo|render|shot", "model"], may: `${filming} made`, to: "make a picture of the model" },
+  { id: "render-picture", never: modelTalk, needs: new RegExp(`\\b${aPicture} blender(?: [a-z]+)? (?:picture|pitcher|image|photo|render|shot)\\b`), has: ["blender", "picture|pitcher|image|photo|render|shot"], may: filming, to: "make a blender picture" },
+  { id: "render-picture", never: modelTalk, needs: /\brender (?:the |my |that |this |our )(?:3d |whole )?model\b|^(?:get|have) (?:the |my |that |this |our )(?:3d |whole )?model rendered\b/, has: ["render|rendered", "model"], may: `${filming} get you to`, to: "render the model" },
   { id: "model-turn", has: ["turn|spin|rotate|it", "round|around|other side|back of it|180"], may: "it model the for me turn show see to all way", to: "turn it round" },
   { id: "model-turn", has: ["turn|spin|rotate|go|it", "left|right"], may: "it model to the round a", to: ([, way]) => `turn it ${way}` },
   { id: "model-turn", has: ["tip|tilt|angle|lean", "up|down|forward|back"], may: "it model a touch turn", to: ([, way]) => `tip it ${way === "up" || way === "back" ? "up" : "down"}` },

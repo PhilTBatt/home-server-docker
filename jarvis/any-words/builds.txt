@@ -1588,6 +1588,21 @@ Go on then, render the model.
 - I'll make a picture of the model tomorrow.
 - He's rendering the wall at the back of the house.
 - Should I make a picture of the model or not bother?
+- Still making the model.
+- Create a model using the photo.
+- I want to make a model with this photo.
+- Make a good model for a photo.
+- Blender still good.
+- It's still the model.
+- Still love the model.
+- Like the model in the photo.
+- Make a model like the picture.
+- It's making a picture of the model.
+- Finished the blender render.
+- Blender picture finished.
+- Blender picture finished?
+- Good picture of the model.
+- Still doing the model.
 
 # render-film
 = make a film of the model turning
@@ -1647,6 +1662,11 @@ I'd like a Blender film, please.
 - The blender's on, I can't hear the film.
 - Turn the film off.
 - We should make a film one day.
+- I made a blender film.
+- Spin the model while making a clip.
+- Turn the model in the film round.
+- Loop the blender film.
+- I'm making a film of the model.
 
 # render-stop
 = stop making the picture
@@ -1679,6 +1699,13 @@ Can you cancel the Blender picture?
 Cancel that Blender picture, please.
 I'd like to cancel the Blender picture.
 Call off the Blender picture.
+= stop making the film
+Stop making the film.
+Stop making the film of the model.
+Cancel making the video.
+Stop making the video of the model.
+Stop the film of the model.
+Cancel the picture of the model.
 = stop the blender film
 Stop the Blender film.
 Stop that Blender film.
@@ -1709,3 +1736,10 @@ Right, stop the render.
 - The picture's gone on the telly.
 - Will the render stop by itself?
 - They cancelled the film.
+- Stop making the model.
+- Cancel making the model.
+- Stop doing the model.
+- Forget making that model.
+- Stop making a model.
+- Bin the blender picture.
+- I need to stop making that video.
