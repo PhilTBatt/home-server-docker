@@ -15,12 +15,12 @@ export const plainColour = "#8c97a3";
 
 export type RenderBy = "phone" | "jarvis" | "hub";
 export type Closed = "guest" | "locked";
-export type RenderFailure = BlenderFailure | "not saved" | Closed;
+export type RenderFailure = BlenderFailure | "not read" | "not saved" | Closed;
 export type RenderJob = { id: string; model: string; title: string; kind: RenderKind; by: RenderBy; started: string; done: number; of: number };
 export type RenderFailed = { model: string; title: string; kind: RenderKind; says: string; at: string };
 export type RenderNews = { seq: number; ended: "made" | "failed"; says: string };
 export type RendersView = { running: boolean; job: RenderJob | null; failed: RenderFailed | null; renders: RenderRecord[] };
-export type Asked = { job: RenderJob } | { refused: "making" | "no model" | "no models" | RenderFailure; kind: RenderKind };
+export type Asked = { job: RenderJob } | { refused: "making" | "stopped" | "no model" | "no models" | RenderFailure; kind: RenderKind };
 export type RendersNews = { seq: number; quiet: boolean; news: RenderNews[] };
 export type RendersNote = (facts: Record<string, string | number>, line: string) => void;
 export type RenderDesk = {
@@ -59,6 +59,7 @@ export const failedBecause: Readonly<Record<RenderFailure, string>> = {
   "too slow": "it was taking too long, so it was stopped",
   "render failed": "Blender couldn't draw it",
   "cut off": "the picture maker stopped half way",
+  "not read": "the model's file couldn't be read",
   "not saved": "it was made, but the hub couldn't save it",
   guest: "guests arrived, so it was stopped",
   locked: "the hub was locked down, so it was stopped",
@@ -82,6 +83,7 @@ export function failedSays(kind: RenderKind, why: RenderFailure, title?: string)
 }
 
 type Work = { job: RenderJob; model: LibraryModel; stopper: AbortController; began: number; asking: boolean; refused: RenderFailure | null };
+type Starting = { model: string | null; off: "stopped" | "no model" | Closed | null };
 type Ended = "made" | "stopped" | RenderFailure;
 
 export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
@@ -89,7 +91,7 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
   const clock = options.now ?? (() => Date.now());
   const closed = () => options.closed?.() ?? null;
   let work: Work | null = null;
-  let starting = false;
+  let starting: Starting | null = null;
   let failed: (RenderFailed & { ms: number }) | null = null;
   let seq = Math.floor(clock() / 1000);
   let news: (RenderNews & { model: string })[] = [];
@@ -135,13 +137,32 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
     if (shown !== null) return shown;
     return (await library.list()).sort((a, b) => b.added.localeCompare(a.added))[0] ?? null;
   };
-  const run = async (mine: Work): Promise<void> => {
-    const { job, model } = mine;
-    const on = () => work === mine && closed() === null;
+  const troubled = (mine: Work, event: "not read" | "not saved", error: unknown) => {
+    if (work !== mine) return;
+    options.note?.({ event, job: mine.job.id, model: mine.model.id, code: String((error as NodeJS.ErrnoException | null)?.code ?? "none") }, event === "not read" ? "a model couldn't be read for Blender" : "a Blender picture couldn't be kept");
+    end(mine, event);
+  };
+  const callOff = (why: NonNullable<Starting["off"]>): boolean => {
+    if (starting === null || starting.off !== null) return false;
+    starting.off = why;
+    return true;
+  };
+  const read = async (mine: Work) => {
     try {
       const colours = await options.colours?.().catch(() => null);
-      const found = colours?.get(model.id) ?? plainColour;
-      const body = await modelBody(library, model);
+      return { found: colours?.get(mine.model.id) ?? plainColour, body: await modelBody(library, mine.model) };
+    } catch (error) {
+      troubled(mine, "not read", error);
+      return null;
+    }
+  };
+  const run = async (mine: Work): Promise<void> => {
+    const { job, model } = mine;
+    const given = await read(mine);
+    if (given === null) return;
+    const { found, body } = given;
+    const on = () => work === mine && closed() === null;
+    try {
       if ("failed" in body) return void end(mine, body.failed);
       if (!on()) {
         if (!Buffer.isBuffer(body.data)) body.data.destroy();
@@ -155,8 +176,8 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
       if (on()) return void end(mine, "made", record);
       await store.remove(record.id);
       sweep();
-    } catch {
-      end(mine, "not saved");
+    } catch (error) {
+      troubled(mine, "not saved", error);
     }
   };
   const shown = (job: RenderJob): RenderJob => ({ ...job });
@@ -169,20 +190,25 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
   const dropFor = (model: string | null) => {
     const its = (id: string) => model === null || id === model;
     if (work !== null && its(work.model.id)) end(work, "stopped");
+    if (model === null) callOff("stopped");
+    else if (starting?.model === model) callOff("no model");
     if (failed !== null && its(failed.model)) failed = null;
     news = news.filter((one) => !its(one.model));
   };
 
   return {
     async ask({ kind, model: wanted }, by) {
-      if (work !== null || starting) return { refused: "making", kind };
-      starting = true;
+      if (work !== null || starting !== null) return { refused: "making", kind };
+      const begun: Starting = { model: null, off: null };
+      starting = begun;
       let mine: Work;
       try {
         const model = await pick(wanted);
         if (model === null) return { refused: wanted === null ? "no models" : "no model", kind };
+        begun.model = model.id;
         await store.list();
         const now = await blender.progress();
+        if (begun.off !== null) return { refused: begun.off, kind };
         if (now === null) return { refused: "not running", kind };
         if (now.busy) return { refused: "busy", kind };
         const why = closed();
@@ -195,7 +221,7 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
         sweeping = setInterval(sweep, options.sweepMs ?? sweepMs);
         sweeping.unref();
       } finally {
-        starting = false;
+        starting = null;
       }
       options.note?.({ event: "asked", job: mine.job.id, model: mine.model.id, kind, by }, "a Blender picture was asked for");
       const asked = mine;
@@ -211,8 +237,9 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
       });
       return asked.refused === null ? { job: shown(asked.job) } : { refused: asked.refused, kind };
     },
-    stop: () => work !== null && end(work, "stopped"),
+    stop: () => (work === null ? callOff("stopped") : end(work, "stopped")),
     shut(why) {
+      callOff(why);
       if (work !== null) end(work, why);
     },
     async view() {
@@ -234,6 +261,7 @@ export function createRenderDesk(options: RenderDeskOptions): RenderDesk {
       await store.forget();
     },
     close() {
+      callOff("stopped");
       if (work !== null) end(work, "stopped");
     },
   };

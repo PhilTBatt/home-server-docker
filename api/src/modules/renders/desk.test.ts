@@ -44,6 +44,7 @@ test("a picture asked for goes to Blender in its filament's colour, is followed 
   tick(5_000);
   assert.equal((await desk.view()).job?.done, 30);
   assert.deepEqual(await desk.ask({ kind: "still", model: null }, "jarvis"), { refused: "making", kind: "still" });
+  await until(() => standIn.waiting(), "the model arriving");
   standIn.finish();
   await idle();
   const view = await desk.view();
@@ -94,6 +95,7 @@ test("one Jarvis was asked for is told once in order, and put on the wall when i
   assert.deepEqual(before, { seq: Math.floor(now() / 1000), quiet: false, news: [] });
   standIn.holding = true;
   await desk.ask(still, "jarvis");
+  await until(() => standIn.waiting(), "the model arriving");
   standIn.finish();
   await idle();
   const [made] = (await desk.view()).renders;
@@ -113,6 +115,7 @@ test("a failure is shown for a day and goes when another is asked for", async (t
   standIn.holding = true;
   const fail = async () => {
     await desk.ask(still, "phone");
+    await until(() => standIn.waiting(), "the model arriving");
     standIn.finish({ status: 422, error: "render failed" });
     await idle();
   };
@@ -190,4 +193,44 @@ test("one from a downloaded model keeps its title on the phone and out of what J
   await desk.ask(still, "jarvis");
   await idle();
   assert.deepEqual([(await desk.view()).renders[0]?.title, desk.news(0).news[0]?.says], ["Say something rude", "The picture of that model is ready."]);
+});
+
+test("a model whose file can't be read says that, and only one that was made and not kept says it couldn't be saved; the log has why", async (t) => {
+  const { desk, library, store, standIn, state, still } = await rig(t, { settleMs: 5_000 });
+  const full = Object.assign(new Error("no space"), { code: "ENOSPC" });
+  const { stream } = library.files;
+  library.files.stream = async () => Promise.reject(full);
+  assert.deepEqual(await desk.ask(still, "jarvis"), { refused: "not read", kind: "still" });
+  assert.equal(standIn.sent.length, 0);
+  library.files.stream = stream;
+  store.add = async () => Promise.reject(full);
+  assert.deepEqual(await desk.ask(still, "jarvis"), { refused: "not saved", kind: "still" });
+  assert.equal(standIn.sent.length, 1);
+  assert.deepEqual(state.notes.filter((one) => "code" in one), ["not read", "not saved"].map((event) => ({ event, job: "0000beef", model: "00000001", code: "ENOSPC" })));
+  assert.equal(failedSays("still", "not read"), "The picture couldn't be made: the model's file couldn't be read.");
+});
+
+test("one that's still starting can be stopped, shut out or lose its model, and then never begins", async (t) => {
+  const { desk, library, standIn, hook, still } = await rig(t);
+  const other = await library.add(binaryStl(8), "other.stl", { origin: "own" });
+  const during = async (run: () => unknown, model = hook.id) => {
+    const asked = desk.ask({ kind: "turn", model }, "phone");
+    await until(() => standIn.looks.length > 0, "the container being asked how it is");
+    await run();
+    for (const go of standIn.looks.splice(0)) go();
+    return asked;
+  };
+  standIn.slow = true;
+  const stops: boolean[] = [];
+  assert.deepEqual(await during(() => stops.push(desk.stop(), desk.stop())), { refused: "stopped", kind: "turn" });
+  assert.deepEqual(stops, [true, false]);
+  assert.deepEqual(await during(() => desk.shut("locked")), { refused: "locked", kind: "turn" });
+  assert.deepEqual(await during(() => desk.forget()), { refused: "stopped", kind: "turn" });
+  assert.deepEqual(await during(() => desk.close()), { refused: "stopped", kind: "turn" });
+  assert.deepEqual(await during(() => library.remove(hook.id)), { refused: "no model", kind: "turn" });
+  assert.equal(standIn.sent.length, 0);
+  assert.ok("job" in (await during(() => desk.gone("0000ffff"), other.id)), "another model going is nothing to it");
+  standIn.slow = false;
+  await until(async () => (await desk.view()).job === null, "the film ending");
+  assert.deepEqual([desk.stop(), "job" in (await desk.ask(still, "phone"))], [false, true]);
 });

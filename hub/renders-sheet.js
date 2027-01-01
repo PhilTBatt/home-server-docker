@@ -175,24 +175,16 @@ function thumb(render) {
   button.type = "button";
   button.className = "renders-thumb";
   button.setAttribute("aria-label", aboutWords(render));
-  button.setAttribute("aria-pressed", String(render.id === picked));
-  const shown = /** @type {any} */ (document.createElement(render.kind === "turn" ? "video" : "img"));
-  if (render.kind === "turn") {
-    shown.muted = true;
-    shown.preload = "metadata";
-    shown.tabIndex = -1;
-    shown.setAttribute("playsinline", "");
-    shown.setAttribute("aria-hidden", "true");
-  } else {
-    shown.alt = "";
-    shown.loading = "lazy";
-  }
-  shown.src = fileOf(render.id);
-  button.append(shown);
   if (render.kind === "turn") {
     const name = document.createElement("span");
     name.textContent = "Film";
     button.append(name);
+  } else {
+    const shown = document.createElement("img");
+    shown.alt = "";
+    shown.loading = "lazy";
+    shown.src = fileOf(render.id);
+    button.append(shown);
   }
   button.addEventListener("click", () => {
     picked = render.id;
@@ -228,11 +220,13 @@ function drawKept() {
   }
   const list = part("renders-strip");
   list.hidden = renders.length < 2;
-  const key = renders.length < 2 ? "" : `${picked} ${renders.map((one) => one.id).join(" ")}`;
-  if (key === strip) return;
+  const key = renders.length < 2 ? "" : renders.map((one) => one.id).join(" ");
+  const press = () => list.querySelectorAll("button").forEach((button, at) => button.setAttribute("aria-pressed", String(renders[at]?.id === picked)));
+  if (key === strip) return press();
   const had = list.contains(document.activeElement);
   strip = key;
   list.replaceChildren(...(key === "" ? [] : renders.map(thumb)));
+  press();
   if (had) list.querySelector('[aria-pressed="true"]')?.focus();
 }
 
@@ -248,7 +242,8 @@ function draw() {
   const failed = failedWords(reply, model.id);
   const note = job !== null ? "" : failed !== "" ? failed : !reply.running ? notRunningWords : mine().length === 0 ? noPicturesWords : "";
   const words = part("renders-note");
-  words.textContent = failed !== "" && !reply.running && job === null ? `${failed} ${notRunningWords}` : note;
+  const told = failed !== "" && !reply.running && job === null ? `${failed} ${notRunningWords}` : note;
+  if (words.textContent !== told) words.textContent = told;
   words.hidden = note === "";
   words.classList.toggle("is-wrong", failed !== "" && job === null);
   part("renders-making").hidden = job === null;

@@ -48,8 +48,11 @@ function drop(): void {
   shown = next = since = null;
   ready = asked = false;
   share = 0;
-  if (was !== null && isFilm(was)) was.pause();
   was?.removeAttribute("src");
+  if (was !== null && isFilm(was)) {
+    was.pause();
+    was.load();
+  }
 }
 
 export function leavePicture(): void {

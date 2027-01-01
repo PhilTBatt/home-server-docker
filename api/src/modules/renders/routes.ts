@@ -12,6 +12,7 @@ export const rendersLocked = { error: "The hub's locked down, so no picture is m
 export const rendersGuest = { error: "The hub's in guest mode, so no picture is made or shown until that's off" };
 export const rendersShape = { error: `Send { kind, model }: kind is one of ${renderKinds.join(", ")}, and model a library model's id, or left out for the one on the workbench` };
 export const rendersBusy = { error: "A picture is already being made: one at a time" };
+export const rendersStopped = { error: "That was stopped before it began" };
 export const rendersFinishing = { error: "The picture maker is still finishing with the last one. Try again in a moment" };
 export const rendersNoModel = { error: "The library has no model with that id" };
 export const rendersNoModels = { error: "There's no model in the library to make a picture of" };
@@ -64,10 +65,11 @@ export const rendersRoutes: FastifyPluginAsync<RendersRouteOptions> = async (app
   const refused = (reply: FastifyReply, { refused: why, kind }: Extract<Asked, { refused: unknown }>) => {
     if (why === "guest" || why === "locked") return closed(reply, why);
     if (why === "making") return reply.code(409).send(rendersBusy);
+    if (why === "stopped") return reply.code(409).send(rendersStopped);
     if (why === "busy") return reply.code(409).send(rendersFinishing);
     if (why === "no model" || why === "no models") return reply.code(404).send(why === "no model" ? rendersNoModel : rendersNoModels);
     if (why === "no room" || why === "not running") return reply.code(503).send(why === "no room" ? rendersNoRoom : rendersNotRunning);
-    return reply.code(why === "not saved" ? 500 : 422).send({ error: failedSays(kind, why) });
+    return reply.code(why === "not saved" || why === "not read" ? 500 : 422).send({ error: failedSays(kind, why) });
   };
 
   app.get("/", quiet, async (_request, reply) => {
@@ -81,7 +83,8 @@ export const rendersRoutes: FastifyPluginAsync<RendersRouteOptions> = async (app
     if (asking === null) return reply.code(400).send(rendersShape);
     const by: RenderBy = request.caller === "jarvis" ? "jarvis" : request.caller === "login" ? "phone" : "hub";
     const asked = await desk.ask(asking, by);
-    return "refused" in asked ? refused(reply, asked) : reply.code(202).send(asked);
+    if ("refused" in asked) return refused(reply, asked);
+    return reply.code(202).send(by === "jarvis" ? { job: { id: asked.job.id, kind: asked.job.kind } } : asked);
   });
 
   app.delete("/job", async () => ({ stopped: desk.stop() }));

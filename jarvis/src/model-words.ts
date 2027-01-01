@@ -24,6 +24,7 @@ export const modelOnePlateSay = "It only has the one plate.";
 export const modelFailedSay = "I couldn't reach the model on the wall.";
 export const modelShowFailedSay = "I couldn't put that model on the wall.";
 export const modelGuestSay = "The hub's in guest mode, so your models stay hidden.";
+export const modelFlatSay = "That's a picture, so it doesn't turn.";
 export const modelNotOnListSay = printNotFoundSay;
 export const modelSeveralSay = "More than one thing on the print list matches that. Say a little more of it.";
 export const modelNoLinkSay = "That one has no model linked to it yet.";
@@ -72,6 +73,7 @@ export async function onModelWord(token: string | null, word: ModelWord, signal:
   try {
     if (word.kind === "step") {
       const { status, fields } = await hubAsk("/bench/look", { method: "POST", headers: sending, body: JSON.stringify({ step: word.step }) }, signal, url);
+      if (status === 409 && typeof fields.error === "string" && /^That's a picture\b/.test(fields.error)) return { say: modelFlatSay };
       if (status === 409 && !guest(status, fields)) return null;
       if (guest(status, fields)) return { say: modelGuestSay };
       if (status !== 200) return { say: failed(modelFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

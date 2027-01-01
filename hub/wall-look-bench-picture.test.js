@@ -32,7 +32,7 @@ function onStage() {
     const on = {};
     /** @type {any} */
     const shown = { src: "", naturalWidth: 1280, naturalHeight: 960, videoWidth: 640, videoHeight: 640, paused: true, frames: [], addEventListener: (/** @type {string} */ name, /** @type {() => void} */ run) => void (on[name] = run), removeAttribute: () => void (shown.src = ""), on };
-    if (film) Object.assign(shown, { play: async () => void (shown.paused = false), pause: () => void (shown.paused = true), load: () => undefined, requestVideoFrameCallback: (/** @type {() => void} */ run) => void shown.frames.push(run) });
+    if (film) Object.assign(shown, { play: async () => void (shown.paused = false), pause: () => void (shown.paused = true), load: () => void shown.loads.push(shown.src), loads: [], requestVideoFrameCallback: (/** @type {() => void} */ run) => void shown.frames.push(run) });
     fetched.push(shown);
     return shown;
   };
@@ -132,7 +132,7 @@ test("it's let go when something else is on the bench, when the page shuts and f
   rig.clock.pass(1_000);
   rig.show(pageOf("0000be15", false));
   rig.clock.pass(200);
-  assert.deepEqual([rig.fetched[0].paused, rig.fetched[0].src, rig.fetched[1].src], [true, "", "/api/renders/0000be15/file"]);
+  assert.deepEqual([rig.fetched[0].paused, rig.fetched[0].loads, rig.fetched[0].src, rig.fetched[1].src], [true, [""], "", "/api/renders/0000be15/file"]);
   rig.show(model);
   rig.clock.pass(200);
   assert.equal(rig.fetched[1].src, "");
