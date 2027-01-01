@@ -3,7 +3,13 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
+import { buildApp } from "../../app.js";
+import { readConfig } from "../../config.js";
+import { sessionsOn, testSessions } from "../auth/test-phone.js";
+import { fewest, gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
+import { createGadgets } from "../gadgets/gadgets.js";
+import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
+import { createModes } from "../modes/modes.js";
 import { importKind } from "./import.js";
 import type { RoomLive } from "./live.js";
 import { draftsOnly, roomGuest, roomLocked } from "./routes.js";
@@ -19,21 +25,35 @@ async function stand(settings: Record<string, string> = on, locked?: boolean) {
   const asked = { playing: 0, doctor: 0, tv: 0 };
   const status = () => (asked.tv++, { paired: true, pairedAt: null, busy: null, on: true, onSeenAt: new Date(clock.at).toISOString(), problem: null });
   const playing = { active: true, playing: true, item: { kind: "track" as const, name: "Example Song", by: ["Example Band"], album: null, uri: "spotify:track:made-up", durationMs: 200_000 }, progressMs: 1000, device: null, shuffle: null, repeat: null, context: null };
-  const made = await gadgetsApp(settings, {
+  const dir = await mkdtemp(join(tmpdir(), "room-live-"));
+  const config = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(locked === undefined ? {} : { LOCKDOWN: "on" }) });
+  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  const lockdown = locked === undefined ? undefined : createLockdown({ file: lockdownPath(dir) });
+  await lockdown?.load();
+  if (locked === true) await lockdown?.lock("phone", new Date());
+  const gadgets = createGadgets({ file: join(dir, "gadgets.json") });
+  await gadgets.load();
+  const app = await buildApp({
+    logger: false,
+    loginSessions: testSessions(),
+    config,
+    modes,
+    lockdown,
+    gadgets: { gadgets, file: join(dir, "gadgets.json"), buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json"), waitMs: 60 },
+    roomTwinFile: join(dir, "room-twin.json"),
+    roomGadgetsFile: join(dir, "room-gadgets.json"),
     wallNow: () => clock.at,
-    ...(locked === undefined ? {} : { locked }),
-    parts: {
-      printerDir: await mkdtemp(join(tmpdir(), "room-live-")),
-      tvs: [{ id: "example-tv", name: "Example TV", remote: { status } as never }],
-      sky: { page: () => ({ sunAlt: -30, stars: [], lines: [] }), summary: () => ({ sunAlt: -30 }) } as never,
-      wallSources: {
-        playing: async () => (asked.playing++, playing),
-        doctor: async () => (asked.doctor++, { state: "warn", summary: "", checkedAt: new Date(clock.at).toISOString(), checks: [{ name: "Backup", state: "warn", detail: "", next: null }] }),
-        problems: async () => [],
-        backup: async () => ({ lastRun: null }) as never,
-      },
+    printerDir: dir,
+    tvs: [{ id: "example-tv", name: "Example TV", remote: { status } as never }],
+    sky: { page: () => ({ sunAlt: -30, stars: [], lines: [] }), summary: () => ({ sunAlt: -30 }) } as never,
+    wallSources: {
+      playing: async () => (asked.playing++, playing),
+      doctor: async () => (asked.doctor++, { state: "warn", summary: "", checkedAt: new Date(clock.at).toISOString(), checks: [{ name: "Backup", state: "warn", detail: "", next: null }] }),
+      problems: async () => [],
+      backup: async () => ({ lastRun: null }) as never,
     },
   });
+  const made = { app, modes, lockdown, dir, gadgets };
   const live = async (who: object = tap) => (await made.app.inject({ url: "/room-twin/live", ...who })).json() as RoomLive;
   const open = (name: string) => made.app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: name, by: "words" } });
   const draw = (who: object = { headers: wall }) => made.app.inject({ url: "/wall", ...who });
