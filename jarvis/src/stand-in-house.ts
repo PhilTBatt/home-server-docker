@@ -39,6 +39,7 @@ import { createLoosely } from "./loose.js";
 import type { Loosely } from "./loose-type.js";
 import { createStopMoving, stopRoutes } from "./stopping.js";
 import { idsOf, isSetPhrase } from "./phrase-ways.js";
+import { onRenderWord } from "./render-words.js";
 import { onPieceWord } from "./piece-words.js";
 import { pinWords } from "./pin-words.js";
 import { onPrintWord } from "./print-list.js";
@@ -217,6 +218,9 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "POST /design/say") return json(designSaid(String(body.request)));
     if (path.startsWith("/design/")) return json({ id: "0123456789abcdef", state: "working", words: "Designing that now." }, 202);
     if (at === "POST /bench/look") return hub.page?.id === "bench" ? json({ ok: true, step: body.step }) : json({ error: "The workbench isn't open" }, 409);
+    if (at === "GET /bench") return json({ error: "A model is on the workbench" }, 403);
+    if (at === "POST /renders") return json({ job: { id: "aaaa000b" } }, 202);
+    if (at === "DELETE /renders/job") return json({ stopped: true });
     if (path.startsWith("/model-library")) return json({ ok: true, name: "octopus" });
     if (path.startsWith("/guides/lesson-")) return json({ title: "Breadboards", steps: [{ say: "one" }, { say: "two" }, { say: "three" }, { say: "four" }, { say: "five" }, { say: "six" }] });
     if (at === "POST /guides/open") return (hub.walk = 1), json({ say: "First, put the board down.", open: { key: 1, guide: "room" } }, 201);
@@ -351,6 +355,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     printList: (word, one) => onPrintWord(token, word, one),
     modelPage: (word, one) => onModelWord(token, word, one),
     pieces: (word, one) => onPieceWord(token, word, one),
+    renders: (word, one) => onRenderWord(token, word, one),
     buildWalk: walk,
     bench,
     printer: (word, one) => onPrinterWord(token, word, one, clock()),

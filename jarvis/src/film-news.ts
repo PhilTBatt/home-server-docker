@@ -9,7 +9,9 @@ import { pause } from "./wake.js";
 export type FilmEnded = { seq: number; ended: "made" | "failed"; says: string };
 export type FilmEvent = { kind: "films" } | { kind: "films note"; line: string };
 export type FilmTake = { got: FilmEnded[]; quiet: boolean };
-export type FilmNews = { events: AsyncIterable<FilmEvent>; take(): FilmTake; atHand(): boolean };
+export type EndedNews<Event> = { events: AsyncIterable<Event>; take(): FilmTake; atHand(): boolean };
+export type FilmNews = EndedNews<FilmEvent>;
+export type Told<Event> = { ready: Event; note: (line: string) => Event; said: (ended: FilmEnded["ended"], says: unknown) => string; unreachable: (why: string) => string; back: string };
 export type FilmNewsReply = { status: number; fields: Record<string, unknown> };
 export type FilmsHeard = { read(): Promise<number | null>; save(seq: number): Promise<void> };
 export type FilmNewsDeps = { ask: (after: number, signal: AbortSignal) => Promise<FilmNewsReply>; signal: AbortSignal; heard?: FilmsHeard; made?: () => void; pollMs?: number; nudgeMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> };
@@ -38,7 +40,7 @@ export function filmSaid(ended: FilmEnded["ended"], says: unknown): string {
   return (ended === "made" ? madeSays : failedSays).test(says) ? says : usual;
 }
 
-export function filmsOf(fields: Record<string, unknown>): { seq: number; quiet: boolean; atHand: boolean; news: FilmEnded[] } | null {
+export function filmsOf(fields: Record<string, unknown>, said: Told<unknown>["said"] = filmSaid): { seq: number; quiet: boolean; atHand: boolean; news: FilmEnded[] } | null {
   const { seq, quiet, news, atHand } = fields;
   if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 0 || typeof quiet !== "boolean" || !Array.isArray(news)) return null;
   const read: FilmEnded[] = [];
@@ -46,7 +48,7 @@ export function filmsOf(fields: Record<string, unknown>): { seq: number; quiet: 
     if (typeof one !== "object" || one === null) return null;
     const { seq: id, ended, says } = one as Record<string, unknown>;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1 || (ended !== "made" && ended !== "failed")) return null;
-    read.push({ seq: id, ended, says: filmSaid(ended, says) });
+    read.push({ seq: id, ended, says: said(ended, says) });
   }
   return { seq, quiet, atHand: atHand === true, news: read };
 }
@@ -56,11 +58,15 @@ export function askHubForFilmNews(token: string, url = hubApiUrl): FilmNewsDeps[
 }
 
 export function watchFilmNews(deps: FilmNewsDeps): FilmNews {
+  return watchEnded<FilmEvent>(deps, { ready: { kind: "films" }, note: (line) => ({ kind: "films note", line }), said: filmSaid, unreachable: filmsUnreachableNote, back: filmsBackNote });
+}
+
+export function watchEnded<Event>(deps: FilmNewsDeps, told: Told<Event>): EndedNews<Event> {
   const wait = deps.wait ?? pause;
   let waiting: FilmEnded[] = [];
   let quietNow = false;
   let atHand = false;
-  async function* events(): AsyncGenerator<FilmEvent> {
+  async function* events(): AsyncGenerator<Event> {
     let after = (await deps.heard?.read().catch(() => null)) ?? null;
     let failing: string | null = null;
     let off = false;
@@ -71,19 +77,19 @@ export function watchFilmNews(deps: FilmNewsDeps): FilmNews {
         reply = await deps.ask(after ?? 0, deps.signal);
       } catch (error) {
         if (deps.signal.aborted) return;
-        why = filmsUnreachableNote(reasonOf(error));
+        why = told.unreachable(reasonOf(error));
       }
       atHand = false;
       if (reply !== null) {
-        const read = reply.status === 200 ? filmsOf(reply.fields) : null;
+        const read = reply.status === 200 ? filmsOf(reply.fields, told.said) : null;
         off = reply.status === 404 || reply.status === 423;
         if (off) {
-          if (failing !== null) yield { kind: "films note", line: filmsBackNote };
+          if (failing !== null) yield told.note(told.back);
           failing = null;
           waiting = [];
-        } else if (read === null) why = filmsUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
+        } else if (read === null) why = told.unreachable(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
-          if (failing !== null) yield { kind: "films note", line: filmsBackNote };
+          if (failing !== null) yield told.note(told.back);
           failing = null;
           const was: number | null = after;
           const fresh = was === null ? [] : read.news.filter((one) => one.seq > was);
@@ -94,16 +100,16 @@ export function watchFilmNews(deps: FilmNewsDeps): FilmNews {
           if (fresh.length > 0) {
             waiting = [...waiting, ...fresh].slice(-filmsKept);
             if (fresh.some((one) => one.ended === "made")) deps.made?.();
-            yield { kind: "films" };
+            yield told.ready;
           }
         }
       }
-      if (why !== null && why !== failing && !off) yield { kind: "films note", line: why };
+      if (why !== null && why !== failing && !off) yield told.note(why);
       if (why !== null && !off) failing = why;
       const nudgeMs = deps.nudgeMs ?? filmNudgeMs;
       for (let waited = 0; waited < (deps.pollMs ?? filmPollMs) && !deps.signal.aborted; waited += nudgeMs) {
         await wait(nudgeMs, deps.signal).catch(() => {});
-        if (waiting.length > 0 && !deps.signal.aborted) yield { kind: "films" };
+        if (waiting.length > 0 && !deps.signal.aborted) yield told.ready;
       }
     }
   }
