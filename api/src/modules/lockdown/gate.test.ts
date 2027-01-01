@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WallPicture } from "../wall/picture.js";
-import { gatedFetch, localHost, lockedOutWhy, lockedPicture, LockedOut, whileOpen, withLockdown } from "./gate.js";
+import { gatedFetch, localHost, lockedOutWhy, lockedPicture, LockedOut, wallLockedOut, whileOpen, withLockdown } from "./gate.js";
 
 test("home network names and addresses count as local; everything else is outside", () => {
   for (const host of ["qbittorrent", "jellyfin", "api", "hub.home", "beszel.home", "printer.local", "localhost", "127.0.0.1", "10.0.0.5", "172.16.0.1", "172.31.255.255", "192.168.1.40", "169.254.1.1", "100.64.0.7", "100.127.1.1", "[::1]", "fd12:3456::1", "fe80::1", "::ffff:192.168.1.2", "HUB.HOME", "hub.home.", "home"]) assert.equal(localHost(host), true, host);
   for (const host of ["ntfy.sh", "api.github.com", "api.spotify.com", "www.googleapis.com", "api.xbl.io", "api.tailscale.com", "8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "2001:4860::8888", "::ffff:8.8.8.8", "evil.home.example.com", "", "a b"]) assert.equal(localHost(host), false, host);
+});
+
+test("an address that only shares half of a home range is outside, and so is an address with a home one inside it", () => {
+  for (const host of ["8.168.1.1", "172.15.255.255", "172.8.8.8", "8.16.0.1", "8.31.0.1", "169.253.1.1", "169.255.1.1", "8.254.1.1", "100.63.255.255", "100.8.8.8", "8.64.0.1", "8.127.0.1", "192.167.1.1", "11.0.0.1", "126.0.0.1", "128.0.0.1"]) assert.equal(localHost(host), false, host);
+  for (const host of ["2001:db8:fd12::1", "2001:db8:fc00::1", "2001:db8:fe80::1", "fec0::1", "fe00::1", "::2", "1::ffff:192.168.1.2", "::ffff:8.168.1.1", "::ffff:100.8.8.8"]) assert.equal(localHost(host), false, host);
+  for (const host of ["172.16.0.0", "172.31.0.1", "100.64.0.0", "100.127.255.255", "fc00::1", "fe90::1", "febf::1", "::ffff:10.0.0.1"]) assert.equal(localHost(host), true, host);
 });
 
 function counted() {
@@ -35,6 +41,17 @@ test("while open every request goes as before; while locked only the home networ
   shut = false;
   await gated("https://api.spotify.com/v1/me/player");
   assert.equal(asked.at(-1), "https://api.spotify.com/v1/me/player", "undone, it goes again");
+});
+
+test("a listed address that can't be read opens nothing, and the refusals say the hub is locked down", async () => {
+  const { asked, inner } = counted();
+  const gated = gatedFetch(inner, () => true, ["not an address", "https://ntfy.sh"]);
+  await assert.rejects(gated("https://api.github.com/x"), LockedOut);
+  await assert.rejects(gated("not an address"), LockedOut);
+  await gated("https://ntfy.sh/topic");
+  assert.deepEqual(asked, ["https://ntfy.sh/topic"]);
+  assert.match(lockedOutWhy, /locked down/);
+  assert.match(wallLockedOut.error, /locked down/);
 });
 
 test("whileOpen skips a poller's turn while locked", () => {
@@ -80,6 +97,7 @@ test("a locked picture keeps the clock, the mode and low power, and nothing else
   assert.deepEqual(lockedPicture(picture), { at: picture.at, clock: "21:00", day: "Monday 30 November", phase: "daytime", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, wand: false, weatherTop: "off", standby: 20, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null, lowPower: true, lockdown: true });
   assert.equal("lowPower" in lockedPicture({ ...picture, lowPower: undefined }), false);
   assert.equal(lockedPicture({ ...picture, look: "new" }).look, "new", "a locked wall keeps the look it has");
+  assert.equal(lockedPicture({ ...picture, glow: "dim" }).glow, "dim", "a locked wall keeps its glow");
 });
 
 test("withLockdown changes the picture only while locked", async () => {
