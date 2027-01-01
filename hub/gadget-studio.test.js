@@ -179,7 +179,7 @@ const window = Object.assign(screenEvents, stage, { setTimeout: later(0), clearT
 Object.assign(globalThis, { gadgetStage: { ...stage, window } });
 
 const bundle = await build({
-  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio, fileName } from "./src/gadget/ui/studio.tsx"; export { drawerWords, PartsPanel } from "./src/gadget/ui/panels.tsx"; export { createHub } from "./src/gadget/api.ts"; export { shortcutPad } from "./src/gadget/ready.ts"; export { createEngine } from "./src/forge/engine.ts"; export { readDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
+  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio, fileName, studioStart } from "./src/gadget/ui/studio.tsx"; export { drawerWords, PartsPanel } from "./src/gadget/ui/panels.tsx"; export { createHub } from "./src/gadget/api.ts"; export { shortcutPad, freshNamed } from "./src/gadget/ready.ts"; export { createEngine } from "./src/forge/engine.ts"; export { readDesign } from "./src/forge/model.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
   banner: { js: `const { ${[...Object.keys(stage), "window"].join(", ")} } = globalThis.gadgetStage;` },
   bundle: true,
   format: "esm",
@@ -187,7 +187,7 @@ const bundle = await build({
   logLevel: "silent",
   absWorkingDir: new URL(".", import.meta.url).pathname,
 });
-const { render, h, options, Studio, fileName, drawerWords, PartsPanel, createHub, shortcutPad, createEngine, readDesign } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+const { render, h, options, Studio, fileName, studioStart, drawerWords, PartsPanel, createHub, shortcutPad, freshNamed, createEngine, readDesign } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
 options.requestAnimationFrame = (/** @type {() => void} */ work) => void Promise.resolve().then(work);
 const engine = createEngine(await manifold());
 const at = "2026-12-28T10:00:00.000Z";
@@ -271,10 +271,12 @@ function house(saved = {}) {
   return one;
 }
 
+/** @type {any[]} */
+const painted = [];
 /** @type {any} */
 let view = null;
 const makeView = () => {
-  view = { shown: [], pulls: [], chosen: null, hit: null, stopped: false, show: (/** @type {any} */ next) => view.shown.push(next), pull: (/** @type {number} */ by) => view.pulls.push(by), look() {}, choose: (/** @type {any} */ id) => (view.chosen = id), tapped: () => view.hit, resize() {}, stop: () => (view.stopped = true) };
+  view = { shown: [], pulls: [], chosen: null, hit: null, stopped: false, show: (/** @type {any} */ next) => view.shown.push(next), pull: (/** @type {number} */ by) => view.pulls.push(by), look() {}, ring() {}, choose: (/** @type {any} */ id) => (view.chosen = id), tapped: () => view.hit, resize() {}, stop: () => (view.stopped = true) };
   return view;
 };
 /** @param {any} home @param {any} [more] */
@@ -284,7 +286,7 @@ async function opened(home, more = {}) {
   timers.clear();
   still = true;
   const root = new Thing("main");
-  render(h(Studio, { open: null, makeView, ...home.props, ...more }), root);
+  render(h(Studio, { open: null, makeView, studios: [], painter: { paint: (/** @type {any} */ scene) => (painted.push(scene), null), stop() {} }, ...home.props, ...more }), root);
   await pass(50);
   /** @param {string} words */
   const button = (words) => {
@@ -303,6 +305,19 @@ async function opened(home, more = {}) {
       one.fire("click");
       await pass(100);
     },
+    async open(/** @type {string} */ words) {
+      const found = root.all((one) => one.localName === "button" && String(one.attributes.class ?? one.className ?? "").includes("gt-step-button") && one.textContent.includes(words));
+      assert.equal(found.length, 1, `one step called "${words}"`);
+      if (found[0].attributes["aria-expanded"] === "true") return;
+      found[0].fire("click");
+      await pass(100);
+      assert.equal(found[0].attributes["aria-expanded"], "true");
+    },
+    async add(/** @type {string} */ words) {
+      if (root.all((one) => one.attributes["aria-label"] === "All the parts").length > 0) await this.tap("All the parts");
+      await this.tap("Add a part");
+      await this.tap(words);
+    },
     async type(/** @type {number} */ which, /** @type {string} */ words) {
       const field = root.all((one) => one.localName === "input" && one.attributes.type !== "range" && one.type !== "range")[which];
       field.value = words;
@@ -312,6 +327,7 @@ async function opened(home, more = {}) {
     async done() {
       render(null, root);
       await quiet();
+      await pass(20);
     },
   };
 }
@@ -320,16 +336,21 @@ const saveMs = 1000;
 test("the shortcut pad opens as the finished thing in 3D at the measured sizes, and nothing is saved until it's changed", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
+  await page.tap("Ready-made");
   assert.equal(view.shown.length, 1);
   assert.deepEqual(Object.keys(view.shown[0].made.laid.ids), ["oled", "keypad"]);
   assert.equal(view.shown[0].base.id, "base");
   assert.equal(view.shown[0].lid.id, "lid");
-  assert.match(page.says(), /70 × 78 mm/);
-  assert.match(page.says(), /28 × 22 mm/);
+  for (const [part, size] of [["Keypad", /70 × 78 mm/], ["Small screen", /28 × 22 mm/]]) {
+    await page.tap(String(part));
+    assert.match(page.says(), /** @type {RegExp} */ (size));
+    await page.tap("All the parts");
+  }
   await pass(saveMs * 3);
   assert.equal(home.gadgets.size, 0);
-  await page.tap("Pull it open");
+  await page.tap("Try it");
+  assert.equal(view.pulls.at(-1), 0);
+  await page.tap("Open it up");
   assert.equal(view.pulls.at(-1), 1);
   assert.ok(page.has("Close it up"));
   await page.done();
@@ -339,29 +360,31 @@ test("the shortcut pad opens as the finished thing in 3D at the measured sizes, 
 test("the ready robot opens on the shelf's word, with a print for each of its pieces and its own steps", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Two-wheeled robot");
+  await page.tap("Robot");
   const [one] = view.shown;
   assert.deepEqual(one.others.map((/** @type {any} */ each) => each.id).sort(), ["holder", "skid"]);
-  assert.match(page.says(), /Wheels, motors and battery boxes/);
+  assert.match(page.says(), /Wheels and motors/);
   view.hit = "wheels";
   const canvas = page.root.all((each) => each.localName === "canvas")[0];
   canvas.fire("pointerdown", { pointerId: 1, clientX: 50, clientY: 50 });
   canvas.fire("pointerup", { pointerId: 1, clientX: 50, clientY: 50 });
   await pass(60);
+  assert.match(page.says(), /Wheels, motors and battery boxes/);
   assert.match(page.says(), /the body follows/);
   assert.match(page.says(), /for the motor's sizes only/);
-  await page.tap("Close");
-  await page.tap("Print");
+  await page.tap("All the parts");
+  await page.tap("For real");
+  await page.open("Print the body");
   assert.doesNotMatch(page.says(), /lid that clicks on/);
   await page.tap("Get the body");
   await page.tap("Get the lid and skid");
   await page.tap("Get the phone holder");
   assert.deepEqual(home.given.map((/** @type {any} */ each) => each.name), ["two-wheeled-robot-body.3mf", "two-wheeled-robot-lid-and-skid.3mf", "two-wheeled-robot-phone-holder.3mf"]);
-  await page.tap("Build");
+  await page.open("What you need");
   assert.match(page.says(), /2 × FS90R turning motors/);
   assert.doesNotMatch(page.says(), /Hobby servo/);
   assert.match(page.says(), /First go, with its wheels in the air/);
-  await page.tap("Film");
+  await page.tap("Try it");
   await page.tap("Make the film");
   assert.equal(home.films[0].name, "Two-wheeled robot");
   await page.done();
@@ -370,7 +393,7 @@ test("the ready robot opens on the shelf's word, with a print for each of its pi
 test("changing a size saves it, redraws the case around it, and undo puts both back", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
+  await page.tap("Ready-made");
   const before = view.shown[0].made.shell.outside;
   view.hit = "keypad";
   const canvas = page.root.all((one) => one.localName === "canvas")[0];
@@ -384,7 +407,7 @@ test("changing a size saves it, redraws the case around it, and undo puts both b
   await pass(saveMs);
   assert.equal([...home.gadgets.values()][0].gadget.sizes.keypad.wide, 90);
   assert.ok(view.shown.at(-1).made.shell.outside[0] > before[0]);
-  await page.tap("Close");
+  await page.tap("All the parts");
   await page.tap("Undo");
   await pass(saveMs);
   assert.equal([...home.gadgets.values()][0].gadget.sizes.keypad.wide, 70);
@@ -395,7 +418,7 @@ test("changing a size saves it, redraws the case around it, and undo puts both b
 
 test("a drag turns the gadget and never counts as a tap on a part", async () => {
   const page = await opened(house());
-  await page.tap("Shortcut pad");
+  await page.tap("Ready-made");
   view.hit = "oled";
   const canvas = page.root.all((one) => one.localName === "canvas")[0];
   canvas.fire("pointerdown", { pointerId: 1, clientX: 50, clientY: 50 });
@@ -409,7 +432,7 @@ test("a drag turns the gadget and never counts as a tap on a part", async () => 
 test("a new gadget starts from its parts, keeps the sizes already measured, and is saved straight away", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("New gadget");
+  await page.tap("Empty");
   assert.equal(page.button("Make it").disabled, true);
   await page.tap("Second dial");
   assert.match(page.says(), /A second dial needs a first one/);
@@ -427,20 +450,23 @@ test("a new gadget starts from its parts, keeps the sizes already measured, and 
 test("the print files, the build steps, the film and both other studios all come from the one gadget", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
-  await page.tap("Print");
+  await page.tap("Ready-made");
+  await page.tap("For real");
+  await page.open("Print the case");
   await page.tap("Get the print file");
   assert.equal(home.given[0].name, "shortcut-pad.3mf");
   await page.tap("Open it in the Design studio");
   const [design] = [...home.designs.values()];
   assert.equal(home.went.at(-1), `forge.html?open=${design.id}`);
-  await page.tap("Build");
+  await page.tap("Try it");
   await page.tap("Open its circuit");
   const [circuit] = [...home.circuits.values()];
   assert.equal(home.went.at(-1), `circuits.html?open=${circuit.id}`);
+  await page.tap("For real");
+  await page.open("Wire it up");
   await page.tap("Wire it step by step");
   assert.equal(JSON.stringify(home.built[0].circuit), JSON.stringify(circuit.circuit), "the steps are for the circuit that's drawn");
-  await page.tap("Film");
+  await page.tap("Try it");
   await page.tap("Make the film");
   assert.equal(home.films[0].name, "Shortcut pad");
   assert.equal(home.went.at(-1), "explainer.html?open=000000f1");
@@ -452,8 +478,8 @@ test("the print files, the build steps, the film and both other studios all come
 test("a circuit that was changed by hand in its own studio is never written over", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
-  await page.tap("Build");
+  await page.tap("Ready-made");
+  await page.tap("Try it");
   await page.tap("Open its circuit");
   const [first] = [...home.circuits.values()];
   Object.assign(first, { rev: 2, circuit: { mine: true } });
@@ -469,7 +495,7 @@ test("when guests come the gadget is put away, with the list and the drawer's ma
   const home = house({ "000000a1": deskBox });
   const page = await opened(home);
   await page.tap("Desk box");
-  await page.tap("Keypad");
+  await page.add("Keypad");
   home.guest = true;
   await pass(10_100);
   assert.match(page.says(), /Guest mode is on/);
@@ -497,8 +523,7 @@ test("a gadget changed on another screen isn't written over: mine can be kept as
   const home = house({ "000000a1": deskBox });
   const page = await opened(home, { open: "000000a1" });
   Object.assign(home.gadgets.get("000000a1"), { rev: 5, gadget: { ...deskBox, parts: ["dial"] } });
-  await page.tap("Keypad");
-  await page.tap("Close");
+  await page.add("Keypad");
   await pass(saveMs);
   assert.match(page.says(), /changed on another screen/);
   assert.deepEqual(home.gadgets.get("000000a1").gadget.parts, ["dial"]);
@@ -512,8 +537,7 @@ test("if the other one can't be fetched mine stays, says so and can still be kep
   const home = house({ "000000a1": deskBox });
   const page = await opened(home, { open: "000000a1" });
   Object.assign(home.gadgets.get("000000a1"), { rev: 5, gadget: { ...deskBox, parts: ["dial"] } });
-  await page.tap("Keypad");
-  await page.tap("Close");
+  await page.add("Keypad");
   await pass(saveMs);
   home.away = true;
   await page.tap("Open the other one");
@@ -522,8 +546,7 @@ test("if the other one can't be fetched mine stays, says so and can still be kep
   home.away = false;
   await page.tap("Save mine as a new one");
   assert.deepEqual([...home.gadgets.values()][1].gadget.parts, ["keypad", "oled"]);
-  await page.tap("Dial");
-  await page.tap("Close");
+  await page.add("Dial");
   await pass(saveMs);
   assert.deepEqual([...home.gadgets.values()][1].gadget.parts, ["keypad", "oled", "dial"], "and it goes on saving");
   Object.assign([...home.gadgets.values()][1], { rev: 9, gadget: { ...deskBox, name: "Theirs", parts: ["light"] } });
@@ -539,9 +562,9 @@ test("a change made while logged out, or with no room left, saves by itself once
   for (const wrong of ["out", "full"]) {
     const home = house();
     const page = await opened(home);
-    await page.tap("Shortcut pad");
+    await page.tap("Ready-made");
     home[wrong] = true;
-    await page.tap("Dial");
+    await page.add("Dial");
     await pass(saveMs);
     assert.equal(home.gadgets.size, 0);
     home[wrong] = false;
@@ -554,16 +577,19 @@ test("a change made while logged out, or with no room left, saves by itself once
 test("undo keeps the copies in the other studios, so opening them again makes no second one", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
-  await page.tap("Dial");
-  await page.tap("Close");
-  await page.tap("Build");
+  await page.tap("Ready-made");
+  await page.add("Dial");
+  await page.tap("Try it");
   await page.tap("Open its circuit");
-  await page.tap("Print");
-  await page.tap("Open it in the Design studio");
-  await page.tap("Undo");
+  await page.tap("For real");
+  await page.open("Print the case");
   await page.tap("Open it in the Design studio");
   await page.tap("Build");
+  await page.tap("Undo");
+  await page.tap("For real");
+  await page.open("Print the case");
+  await page.tap("Open it in the Design studio");
+  await page.tap("Try it");
   await page.tap("Open its circuit");
   assert.deepEqual([home.circuits.size, home.designs.size], [1, 1]);
   assert.equal([...home.circuits.values()][0].circuit.parts.some((/** @type {any} */ one) => one.kind === "dial"), false);
@@ -573,8 +599,9 @@ test("undo keeps the copies in the other studios, so opening them again makes no
 test("a design the hub hands back in another order still counts as the same one", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
-  await page.tap("Print");
+  await page.tap("Ready-made");
+  await page.tap("For real");
+  await page.open("Print the case");
   await page.tap("Open it in the Design studio");
   const [design] = [...home.designs.values()];
   design.design = readDesign(design.design).design;
@@ -588,10 +615,10 @@ test("a design the hub hands back in another order still counts as the same one"
 test("leaving with a change that isn't saved is asked about, and with everything saved it isn't", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
+  await page.tap("Ready-made");
   assert.equal(screenEvents.fire("beforeunload"), false);
   home.away = true;
-  await page.tap("Dial");
+  await page.add("Dial");
   assert.equal(screenEvents.fire("beforeunload"), true);
   home.away = false;
   await pass(8000);
@@ -599,10 +626,12 @@ test("leaving with a change that isn't saved is asked about, and with everything
   await page.done();
 });
 
-test("Build says which way round the screen is wired, that lid parts go on leads and how many, and to put the program on before the power", async () => {
+test("For real says which way round the screen is wired, that lid parts go on leads and how many, and to put the program on before the power", async () => {
   const page = await opened(house());
-  await page.tap("Shortcut pad");
-  await page.tap("Build");
+  await page.tap("Ready-made");
+  await page.tap("For real");
+  await page.open("What you need");
+  await page.open("Wire it up");
   assert.match(page.says(), /first pin says VCC/);
   assert.match(page.says(), /4 × leads with a socket at one end and a pin at the other, for the small screen/);
   assert.match(page.says(), /8 × leads with a pin at both ends, for the keypad's ribbon/);
@@ -614,9 +643,9 @@ test("Build says which way round the screen is wired, that lid parts go on leads
 test("while the hub's away the page says so and saves once it's back", async () => {
   const home = house();
   const page = await opened(home);
-  await page.tap("Shortcut pad");
+  await page.tap("Ready-made");
   home.away = true;
-  await page.tap("Dial");
+  await page.add("Dial");
   await pass(saveMs);
   assert.match(page.says(), /can't be reached/);
   home.away = false;
@@ -628,7 +657,7 @@ test("while the hub's away the page says so and saves once it's back", async () 
 test("binning asks first, and takes only this gadget", async () => {
   const home = house({ "000000a1": deskBox, "000000a2": shortcutPad });
   const page = await opened(home, { open: "000000a1" });
-  await page.tap("More");
+  await page.tap("Desk box");
   await page.tap("Bin it");
   assert.equal(home.gadgets.size, 2);
   await page.tap("Bin it");
@@ -652,8 +681,183 @@ test("a small servo in the drawer isn't taken for the robot's turning motors, an
   assert.equal(drawerWords("keypad", drawer), "In your drawer.");
 });
 
-test("a robot that could nose over says so on Parts, and one that couldn't doesn't", () => {
-  const told = (/** @type {boolean} */ tippy) => JSON.stringify(PartsPanel({ gadget: { ...shortcutPad, parts: ["wheels"], sizes: {} }, made: { shell: { robot: { tippy } }, laid: { circuit: { board: "half" } } }, drawer: null, onPart() {}, onAdd() {}, onBoard() {} }), (key, value) => (key.startsWith("__") ? undefined : value));
-  assert.match(told(true), /nose over when it stops/);
-  assert.doesNotMatch(told(false), /nose over/);
+test("a robot that could nose over says so with its parts, and one that couldn't doesn't", async () => {
+  const told = async (/** @type {boolean} */ tippy) => {
+    const root = new Thing("main");
+    render(h(PartsPanel, { gadget: { ...shortcutPad, parts: ["wheels"], sizes: {} }, made: { shell: { robot: { tippy } } }, pictures: { thumbs: { kept: () => null, want: () => () => {}, stop() {} }, rev: 0 }, onPart() {}, onAdd() {} }), root);
+    await quiet();
+    const words = root.textContent;
+    render(null, root);
+    return words;
+  };
+  assert.match(await told(true), /nose over when it stops/);
+  assert.doesNotMatch(await told(false), /nose over/);
+});
+
+const tabOn = (/** @type {any} */ page) => page.root.all((/** @type {any} */ one) => one.attributes.role === "tab" && one.attributes["aria-selected"] === "true")[0]?.textContent;
+const atDoor = (/** @type {any} */ page) => page.root.all((/** @type {any} */ one) => String(one.attributes.class ?? one.className ?? "").split(" ").includes("stu-door")).length === 1;
+
+test("a plain open is the front door, with carry on for the newest, a ready one, a robot, an empty one and his own", async () => {
+  const page = await opened(house({ "000000a1": deskBox, "000000a2": shortcutPad }));
+  assert.ok(atDoor(page));
+  for (const one of ["Carry on with Desk box", "Build", "Try it", "For real", "Ready-made", "Robot", "Empty", "Desk box", "Shortcut pad"]) page.button(one);
+  assert.equal(view?.stopped ?? true, true, "and nothing is drawn on a stage yet");
+  await page.tap("For real");
+  assert.ok(!atDoor(page));
+  assert.equal(tabOn(page), "For real");
+  assert.match(page.says(), /4 steps/);
+  await page.done();
+});
+
+test("with nothing saved the door says so and still has all three ways to start", async () => {
+  const page = await opened(house());
+  assert.match(page.says(), /Nothing of yours yet/);
+  assert.equal(page.root.all((/** @type {any} */ one) => (one.attributes["aria-label"] ?? "").startsWith("Carry on")).length, 0);
+  for (const one of ["Ready-made", "Robot", "Empty"]) page.button(one);
+  await page.done();
+});
+
+test("a guest's door has no names, no pictures and no lists, and says why", async () => {
+  const home = house({ "000000a1": deskBox });
+  home.guest = true;
+  painted.length = 0;
+  const page = await opened(home);
+  await pass(500);
+  assert.match(page.says(), /Guest mode is on/);
+  assert.doesNotMatch(page.says(), /Desk box|drawer|Yours/);
+  assert.equal(painted.length, 0);
+  assert.ok(!home.asked.some((/** @type {string} */ one) => one.includes("000000a1")));
+  await page.done();
+});
+
+test("a link to one goes straight inside, on the tab it asks for, and one that's gone lands on the door with why", async () => {
+  assert.deepEqual(studioStart("?open=000000a1", "#try"), { open: "000000a1", start: { inside: true, tab: "try", moved: false } });
+  assert.deepEqual(studioStart("?open=nonsense", ""), { open: null, start: { inside: false, tab: "build", moved: false } });
+  assert.equal(studioStart("?from=app", "").start.inside, false);
+  const home = house({ "000000a1": deskBox });
+  const page = await opened(home, studioStart("?open=000000a1", "#try"));
+  assert.ok(!atDoor(page));
+  assert.equal(tabOn(page), "Try it");
+  await page.done();
+  const lost = await opened(home, studioStart("?open=000000ff", ""));
+  assert.ok(atDoor(lost));
+  assert.match(lost.root.all((/** @type {any} */ one) => one.attributes.role === "alert").map((/** @type {any} */ one) => one.textContent).join(), /no saved gadget/);
+  await lost.done();
+});
+
+test("Back shuts a part, then goes to the door, and carrying on is on the tab he left", async () => {
+  const page = await opened(house({ "000000a1": deskBox }));
+  await page.tap("Carry on with Desk box");
+  await page.tap("Small screen");
+  assert.match(page.says(), /What for/);
+  past.back();
+  await pass(100);
+  assert.doesNotMatch(page.says(), /What for/);
+  assert.ok(!atDoor(page));
+  await page.tap("Try it");
+  past.back();
+  await pass(100);
+  assert.ok(atDoor(page));
+  await page.tap("Carry on with Desk box");
+  assert.equal(tabOn(page), "Try it");
+  await page.done();
+});
+
+test("the shelf counts the parts, and a part says what it's for, where it goes, what it needs and whether he has one", async () => {
+  const page = await opened(house());
+  await page.tap("Ready-made");
+  assert.match(page.says(), /4 parts, \d to get/);
+  await page.tap("Keypad");
+  for (const words of [/What for/, /Goes/, /Needs/, /In your drawer\./]) assert.match(page.says(), words);
+  await page.tap("All the parts");
+  await page.tap("The case");
+  await page.tap("See the print");
+  assert.equal(tabOn(page), "For real");
+  assert.ok(page.root.all((/** @type {any} */ one) => one.attributes["aria-expanded"] === "true" && one.textContent.includes("Print the case")).length === 1, "with that step open");
+  await page.done();
+});
+
+test("looking at the breadboard opens the lid, leaving it shuts it again, and the stage is never made twice", async () => {
+  let made = 0;
+  const page = await opened(house(), { makeView: () => ((made += 1), makeView()) });
+  await page.tap("Ready-made");
+  await page.tap("Pico and breadboard");
+  await pass(1000);
+  assert.equal(view.pulls.at(-1), 1);
+  assert.equal(view.chosen, "board");
+  await page.tap("All the parts");
+  await pass(1000);
+  assert.equal(view.pulls.at(-1), 0);
+  for (const tab of ["Try it", "For real", "Build"]) await page.tap(tab);
+  assert.equal(made, 1);
+  await page.done();
+});
+
+test("Try it is honest that nothing runs there, and leaves the filament sum to the print step", async () => {
+  const home = house();
+  home.props.forge.check = async () => ({ kind: "checked", checks: [{ id: "a", group: "print", answer: "problem", say: "Too thin to print.", parts: [], at: null }, { id: "b", group: "cost", answer: "unknown", say: "Roughly 81 g.", parts: [], at: null }], ms: 1 });
+  const page = await opened(home);
+  await page.tap("Ready-made");
+  await page.tap("Try it");
+  assert.match(page.says(), /can't be run here/);
+  assert.match(page.says(), /Too thin to print/);
+  assert.doesNotMatch(page.says(), /81 g/);
+  await page.tap("For real");
+  await page.open("Print the case");
+  assert.match(page.says(), /Too thin to print/);
+  assert.match(page.says(), /81 g/);
+  await page.done();
+});
+
+test("a second ready-made one gets a name of its own", () => {
+  assert.equal(freshNamed(shortcutPad, []).name, "Shortcut pad");
+  assert.equal(freshNamed(shortcutPad, ["Shortcut pad", "Shortcut pad 2"]).name, "Shortcut pad 3");
+});
+
+test("a part opens at its top however far down the list was, the list is where he left it, and See the print puts the focus on its step", async () => {
+  const page = await opened(house());
+  await page.tap("Ready-made");
+  const rest = page.root.all((/** @type {any} */ one) => String(one.attributes.class ?? one.className ?? "").split(" ").includes("stu-rest"))[0];
+  const work = page.root.all((/** @type {any} */ one) => String(one.attributes.class ?? one.className ?? "").split(" ").includes("stu-work"))[0];
+  work.querySelector = (/** @type {string} */ name) => (name === ".stu-rest" ? rest : null);
+  rest.scrollTop = 140;
+  await page.tap("Keypad");
+  assert.equal(rest.scrollTop, 0);
+  rest.scrollTop = 90;
+  await page.tap("All the parts");
+  assert.equal(rest.scrollTop, 140);
+  await page.tap("Add a part");
+  assert.equal(rest.scrollTop, 0);
+  rest.scrollTop = 200;
+  await page.tap("Dial");
+  assert.equal(rest.scrollTop, 0, "one just added is read from its top");
+  await page.tap("All the parts");
+  await page.tap("The case");
+  /** @type {string[]} */
+  const did = [];
+  const { focus, scrollIntoView } = Thing.prototype;
+  Thing.prototype.focus = function () {
+    did.push(`focus ${this.textContent}`);
+  };
+  Thing.prototype.scrollIntoView = function () {
+    did.push(`shown ${this.textContent.slice(0, 20)}`);
+  };
+  await page.tap("See the print");
+  Object.assign(Thing.prototype, { focus, scrollIntoView });
+  assert.ok(did.some((one) => one.startsWith("focus 3Print the case")), did.join("; "));
+  assert.ok(did.some((one) => one.startsWith("shown 3Print the case")), did.join("; "));
+  await page.done();
+});
+
+test("undoing a part that's open goes back to the list, so the next Back is the door", async () => {
+  const page = await opened(house());
+  await page.tap("Ready-made");
+  await page.add("Dial");
+  assert.match(page.says(), /What for/);
+  await page.tap("Undo");
+  assert.doesNotMatch(page.says(), /What for/);
+  past.back();
+  await pass(100);
+  assert.ok(atDoor(page));
+  await page.done();
 });

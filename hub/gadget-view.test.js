@@ -196,3 +196,96 @@ test("a robot's first picture has more than its phone in it, and pulled open its
   assert.ok(Math.sin((robotLooks.open.yaw * Math.PI) / 180) > 0, "seen from behind, where that box is");
   view.stop();
 });
+
+test("a resize draws again at once, a part that's picked is ringed where it's drawn, and a picture of one part leaves the rest out", () => {
+  let renders = 0;
+  /** @type {any} */
+  let world = null;
+  /** @type {number[][]} */
+  const sizes = [];
+  const view = createGadgetView(/** @type {any} */ ({}), () => ({ setPixelRatio() {}, setClearColor() {}, setSize: (/** @type {number} */ wide, /** @type {number} */ tall) => sizes.push([wide, tall]), render: (/** @type {any} */ scene) => ((world = scene), (renders += 1)), dispose() {}, forceContextLoss() {} }));
+  view.resize(400, 300, 1);
+  view.show(shown());
+  view.look(homeLook);
+  draw();
+  const before = renders;
+  view.resize(400, 200, 1);
+  assert.equal(renders, before + 1, "with no frame between, so it never blinks");
+  /** @type {any} */
+  const ring = { hidden: true, style: {} };
+  view.ring(ring);
+  assert.equal(ring.hidden, true);
+  view.choose("oled");
+  draw();
+  assert.equal(ring.hidden, false);
+  const [left, top, wide, tall] = ["left", "top", "width", "height"].map((name) => Number.parseFloat(ring.style[name]));
+  assert.ok(left > 0 && top > 0 && left + wide < 400 && top + tall < 200, JSON.stringify(ring.style));
+  view.choose("case");
+  draw();
+  assert.equal(ring.hidden, true, "the case is the whole picture, so it isn't ringed");
+  assert.equal(view.snap(shown(), "keypad", 320, 240), true);
+  assert.deepEqual(sizes.at(-1), [320, 240]);
+  const seen = new Set();
+  world.traverse((/** @type {any} */ one) => one.geometry !== undefined && one.visible && seen.add(one.userData.part));
+  assert.deepEqual([...seen], ["keypad"]);
+  assert.equal(view.snap(shown(), null, 320, 240), true);
+  view.stop();
+});
+
+test("each part has a picture of its own, and every kind of gadget has one", async () => {
+  const { sceneOfPart, sceneOfGadget, createPainter } = await bundled("./src/gadget/pictures.ts");
+  const { partIds } = await bundled("./src/gadget/format.ts");
+  for (const id of partIds) {
+    const scene = sceneOfPart(id);
+    assert.equal(scene?.only, id);
+    assert.ok(scene.shown.made.laid !== undefined, id);
+  }
+  const forge = async (/** @type {any} */ design) => {
+    const built = engine.build(design);
+    const parts = built.parts.map((/** @type {any} */ one) => engine.draw(one));
+    built.free();
+    return { kind: "drawn", parts };
+  };
+  for (const one of [shortcutPad, robot]) assert.equal((await sceneOfGadget(one, forge))?.only, null);
+  assert.equal(await sceneOfGadget(shortcutPad, async () => ({ kind: "failed", words: "no" })), null, "no shape, no picture");
+  let views = 0;
+  let stopped = 0;
+  /** @type {any[]} */
+  const snapped = [];
+  const painter = createPainter(() => ((views += 1), { snap: (/** @type {any[]} */ ...all) => (snapped.push(all.slice(1)), true), stop: () => (stopped += 1) }));
+  const room = { wide: 320, tall: 240, canvas: () => ({ getContext: () => null }) };
+  const scene = sceneOfPart("oled");
+  assert.ok(painter.paint(scene, room) !== null && painter.paint({ ...scene, only: null, far: true }, room) !== null);
+  painter.stop();
+  assert.deepEqual([views, stopped, snapped], [1, 1, [["oled", 320, 240, undefined], [null, 320, 240, 0.5]]], "one hidden view draws them all");
+});
+
+test("the lid slides open for everyone listening, a pull stops the slide, and with less motion it jumps", async () => {
+  const { createLid } = await bundled("./src/gadget/lid.ts");
+  const lid = createLid();
+  /** @type {number[]} */
+  const told = [];
+  const stop = lid.hear((/** @type {number} */ open) => told.push(open));
+  const run = (/** @type {number} */ now) => {
+    const due = [...frames.values()];
+    frames.clear();
+    for (const work of due) /** @type {any} */ (work)(now);
+  };
+  frames.clear();
+  lid.slide(1);
+  for (const now of [0, 300, 800]) run(now);
+  assert.ok(told[0] === 0 && told[1] > 0.2 && told[1] < 0.8 && told[2] === 1, told.join());
+  assert.equal(frames.size, 0);
+  lid.slide(0);
+  lid.set(0.4);
+  assert.deepEqual([lid.open(), frames.size], [0.4, 0]);
+  lid.set(7);
+  assert.equal(lid.open(), 1);
+  /** @type {any} */ (globalThis).window.matchMedia = () => ({ matches: true });
+  lid.slide(0);
+  assert.deepEqual([lid.open(), frames.size], [0, 0]);
+  const count = told.length;
+  stop();
+  lid.set(1);
+  assert.equal(told.length, count);
+});

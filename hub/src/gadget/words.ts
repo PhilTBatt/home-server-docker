@@ -1,4 +1,4 @@
-import { partNames, unmeasured, type Gadget, type PartId } from "./format.js";
+import { partNames, sizeOf, unmeasured, type Gadget, type PartId } from "./format.js";
 import { programsFor } from "./layout.js";
 import type { Lead } from "./made.js";
 import { guessedOf } from "./ready.js";
@@ -6,6 +6,34 @@ import { guessedOf } from "./ready.js";
 export type Note = { id: string; say: string };
 
 export const isRobot = (gadget: Pick<Gadget, "parts">): boolean => gadget.parts.includes("wheels");
+
+export type Facts = { does: string; sits: string; needs: string };
+
+export const tileNames: Readonly<Record<PartId, string>> = { ...partNames, wheels: "Wheels and motors", phone: "Phone" };
+
+const underLid = "Four leads, and a dab of hot glue to hold it.";
+const hole = (mm: number): string => `${/^(?:8|11)(?:\.|$)/.test(String(mm)) ? "an" : "a"} ${mm} mm hole`;
+const dialHole = (gadget: Pick<Gadget, "sizes">, id: PartId): string => `Four leads and ${hole(sizeOf(gadget, id, "hole"))}. Its own nut holds it.`;
+
+export function partFacts(gadget: Pick<Gadget, "sizes">, id: PartId): Facts {
+  if (id === "keypad") return { does: "Sixteen keys on one flat sheet.", sits: "Stuck on top of the lid by its own backing.", needs: "Eight leads, and a slot in the lid for its ribbon." };
+  if (id === "oled") return { does: "Shows a few words at a time.", sits: "Under the lid, behind a window.", needs: underLid };
+  if (id === "dial") return { does: "Turn it, press it or hold it down.", sits: "Under the lid, with its shaft up through a round hole.", needs: dialHole(gadget, id) };
+  if (id === "dialtwo") return { does: "A second one to turn, press or hold.", sits: "Under the lid, with its shaft up through a round hole.", needs: `${dialHole(gadget, id)} The first of its little switches has to be on.` };
+  if (id === "air") return { does: "Tells how warm and how damp the air is.", sits: "Under the lid, behind a row of slots.", needs: underLid };
+  if (id === "light") return { does: "Tells how bright the room is.", sits: "Under the lid, behind a round hole.", needs: underLid };
+  if (id === "door") return { does: "Knows whether a door is open.", sits: "On the door itself. Only its two wires come in, through the side of the case.", needs: `Two wires, and ${hole(sizeOf(gadget, id, "cable"))} in the side.` };
+  if (id === "wheels") return { does: "Drives it along and powers it.", sits: "The motors go in the sides, the two battery boxes inside.", needs: "Two small screws for each motor, and one for each wheel." };
+  return { does: "The robot's eyes.", sits: "On its side in a holder on the lid, its back camera facing forwards.", needs: "Four M3 screws for the holder, and two cable ties or elastic bands." };
+}
+
+export function boardFacts(gadget: Pick<Gadget, "parts">): Facts {
+  return {
+    does: "The Pico runs the program and talks to the hub over Wi-Fi. The breadboard holds the wires with nothing soldered, so it can all be pulled apart again.",
+    sits: isRobot(gadget) ? "In the middle of the body, with the Pico's USB socket to the robot's right." : "In the bottom, between the stops, with the Pico's USB socket at the gap.",
+    needs: isRobot(gadget) ? "Nothing to hold it. Its lead comes out in a loop you can pull." : "Nothing to hold it. The gap in the side takes its USB lead.",
+  };
+}
 
 const padParts = ["keypad", "dial", "dialtwo", "oled"];
 
@@ -137,7 +165,7 @@ export function wiringNotes(gadget: Pick<Gadget, "parts" | "first">): Note[] {
   const onLid = gadget.parts.filter((id) => id !== "door").map((id) => partNames[id].toLowerCase());
   const [first, other] = gadget.first === "vcc" ? ["VCC", "GND"] : ["GND", "VCC"];
   return [
-    ...(gadget.parts.includes("oled") ? [{ id: "first", say: `This is wired for a small screen whose first pin says ${first}. Read the letters on yours before any power goes in. If ${other} comes first, tap the screen and change it here, or the power goes in backwards.` }] : []),
+    ...(gadget.parts.includes("oled") ? [{ id: "first", say: `This is wired for a small screen whose first pin says ${first}. Read the letters on yours before any power goes in. If ${other} comes first, change it on the Build tab, under Small screen, or the power goes in backwards.` }] : []),
     ...(onLid.length === 0 ? [] : [{ id: "leads", say: `The steps show the ${listed(onLid)} pushed straight into the breadboard, but here the lid holds ${onLid.length === 1 ? "it" : "them"}. Run a lead from each pin to the hole shown instead.` }]),
     { id: "power", say: "The steps end with power. Stop before that one and do step 2 first, which puts the program on." },
   ];

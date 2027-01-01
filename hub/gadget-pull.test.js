@@ -12,7 +12,7 @@ const { kindFor, fittedFor, notesFor, guessWords, isRobot, robotNeeds, wiringNot
 const { placed } = await bundled("./src/gadget/copies.ts");
 const { partIds, measures } = await bundled("./src/gadget/format.ts");
 const { caseRules, boards } = await bundled("./src/gadget/case.ts");
-const { readMm } = await bundled("./src/gadget/ui/sheets.tsx");
+const { readMm } = await bundled("./src/gadget/ui/part.tsx");
 
 const { circuitFor, motorIds } = await bundled("./src/gadget/layout.ts");
 const { picoPins } = await bundled("./src/circuits/model.ts");
