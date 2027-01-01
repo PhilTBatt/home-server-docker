@@ -16,7 +16,6 @@ const history = await bundled("./src/studio/history.ts");
 const autosave = await bundled("./src/studio/autosave.ts");
 const leaving = await bundled("./src/studio/leaving.ts");
 const saved = await bundled("./src/studio/saved.tsx");
-const menu = await bundled("./src/studio/menu.ts");
 const lessons = await bundled("./src/studio/lessons.tsx");
 
 /** @param {number} n */
@@ -212,12 +211,6 @@ test("saved things list most recently changed first, a tie or an odd date keepin
   ];
   assert.deepEqual(saved.savedOrder(list).map((/** @type {any} */ one) => one.id), ["new", "tie", "mid", "old", "odd"]);
   assert.deepEqual(list[0].id, "odd", "the list itself is left alone");
-});
-
-test("the menu's arrow keys go round, and Home and End jump", () => {
-  assert.equal(menu.menuMove(0, -1, "ArrowDown"), null);
-  assert.deepEqual(["ArrowDown", "ArrowUp", "Home", "End", "a"].map((key) => menu.menuMove(4, -1, key)), [0, 3, 0, 3, null]);
-  assert.deepEqual([menu.menuMove(4, 3, "ArrowDown"), menu.menuMove(4, 0, "ArrowUp")], [0, 3]);
 });
 
 test("a guide's ticks are kept per studio and per guide, and read back strictly", () => {

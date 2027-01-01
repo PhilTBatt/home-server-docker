@@ -12,7 +12,7 @@ An explanation is a plain file, never code. The same file always makes the same 
 2. **Get the design.** A ready-made one by name (`"from": { "ready": "planetary" }`: `lock`, `escapement`, `planetary`, `spanner`, `valve`, `gears`, `rack`, `hinge`, `slider`, `crank`, `cam`, `ratchet`, `omni-wheel`, `rover`, `rover-wheel-rollers`, `rover-wheel-hub`, `rover-wheel-cap`, `rover-motor-plates`, `rover-body`, `rover-deck`, `rover-top`, `rover-trim`, `rover-phone-holder`), or a whole design in the Design studio's format (`"from": { "design": { ... } }`, `docs/forge.md`). Then look at it: `node hub/explainer-check.mjs --parts escapement` (or a film's file) says what its parts and joints are called, the box each part fills, what drives it, where that takes everything and where anything jumps. `--design escapement` gives the whole design, to change and put in the film. Everything below names them.
 3. **Write the moments,** each with one idea, one thing moving and one or two short sentences. Then what each one shows.
 4. **Check it:** `node hub/explainer-check.mjs film.json --keep film.kept.json`. It says what's wrong in a sentence, works every run out from the shapes, and points at what would look wrong: labels that cross or cover each other, a camera that swings too fast, a spring squashed past solid, parts that go through each other, a label on something that's hidden, something lit that can't be seen. Aim for "nothing looks wrong", which isn't the same as good: look at it as well. It also says how far each joint went and the most it moved in one step: a wheel that went round ten times when you wanted once is only seen there. `--again` works them out afresh, after the design or the engine has changed. The kept file only saves the checker working them out next time. A pasted film doesn't bring it along: the phone works the moves out itself when the film's opened, which can take half a minute for a machine with a lot of steps.
-5. **Look at it.** `--stills <folder>` on the same command draws a plain picture of how every moment ends up, six to a sheet, and says which is which and what the numbered labels are. It needs no browser. Is everything that's named in plain sight, and does the picture show what the words say? `--still bite@0.5` draws one moment large, half-way through and without the numbers. Then open Explainers on the phone or the laptop, Make one, then Paste one that's already written, at the bottom, and watch it with the sound off. Can you still follow it? Copy its file, in the ⋯ menu, gives any film's file back: a first go is a good thing to start from.
+5. **Look at it.** `--stills <folder>` on the same command draws a plain picture of how every moment ends up, six to a sheet, and says which is which and what the numbered labels are. It needs no browser. Is everything that's named in plain sight, and does the picture show what the words say? `--still bite@0.5` draws one moment large, half-way through and without the numbers. Then open Explainers on the phone or the laptop, tap Make one, then Paste one that's already written, and watch it with the sound off. Can you still follow it? Copy its file, in the menu under the film's name, gives any film's file back: a first go is a good thing to start from.
 
 Claude Code does all five from one line, with the `explainer` skill (`.claude/skills/explainer/`): "make an explainer of how a door handle works", or "explain the design I've got open".
 
@@ -73,7 +73,7 @@ When there's no design to start from, it goes whole in the film's `from`. `hub/e
 | `faces` | sides of parts that show a picture, like a screen |
 | `runs` | the machine's moves by name |
 | `moments` | the film |
-| `notes`, `sources` | what's simplified or made up, a sentence each, and where the facts are from, as `{ "title", "url" }`. Shown under More |
+| `notes`, `sources` | what's simplified or made up, a sentence each, and where the facts are from, as `{ "title", "url" }`. Shown on Watch, under the film |
 
 Everything is in millimetres, z up, in the design's own coordinates, as `--parts` gives them.
 
@@ -153,21 +153,30 @@ From the ready-made pair of gears and the sentence "a small gear turning a big o
 
 ## Watching
 
-Tap a film in Explainers. Play, pause, drag along the bar (it has a mark at each step), or go a step at a time: paused, a step shows how that moment ends up, and Play starts it from its beginning. Drag the picture to look round, pinch to come closer, and let go to carry on. The words are under the picture, never on it, and can be turned off. Full screen fills a laptop or a TV; the arrow keys step and the space bar plays.
+Explainers opens on its front door: the film to carry on with, the ready-made ones by what they're about, Make one, and Yours. An address that names a film goes straight to it. Which film you left, and where in it, is only remembered while the page is open. After that Carry on is the film of yours that changed last.
+
+A film has three tabs over it, and what goes with each is in the shelf underneath. Pull the shelf up for more, or tap its handle to fold it away.
+
+- **Watch** is the film. Under it are what it's about, what to watch next, every step with its words, what's simplified and where the facts are from.
+- **How it works** is the thing itself, stopped, a step at a time. Slide the bar to work it by hand, or play one step. Turn back to Watch and the film is where your hand left it. The list lights the parts that are in the step, and tapping one goes to the step that shows it.
+- **Make one** is a new film, or changes to the one that's open if it's yours.
+
+On Watch: play, pause, drag along the bar (it has a gap at each step), or go a step at a time: paused, a step shows how that moment ends up, and Play starts it from its beginning. Drag the picture to look round, pinch to come closer, and let go to carry on. The words are under the picture, never on it, and can be turned off. Full screen, in the corner of the picture, fills a laptop or a TV; the arrow keys step and the space bar plays.
 
 With movement turned down in the phone's settings, a film is a row of still pictures that change as the words finish.
 
 - **Two ways to draw.** The light one is a phone's: one pass, small shadows. The full one has finer shadows. A film starts with whichever suits the device and moves down a step when frames take longer than 24 ms, or back up after a while of quick ones (`pacer` in `screen.ts`). Stand still and it draws the picture again six times over, with soft light and a lens. A video uses eight, and four where it's technical and holding still.
-- **It draws only when something changes.** Paused, hidden or on the list of films, nothing runs.
+- **It draws only when something changes.** Paused, hidden or on the front door, nothing runs. The pictures of your own films are drawn one at a time, as they come into sight, and thrown away when the page closes.
 
 ## Yours
 
 **Make one** takes a design from the Design studio, a ready-made machine or a model from the library, and makes a first go: round it, apart, each part by name, together, and running. It's saved as yours straight away.
 
 - **How it comes apart is tried, not guessed.** Each part is slid out in a straight line on the real solids, and only a way that touches nothing is used (`planApart`). What can't come out like that stays together, and the film says which.
-- **Change it** (in the ... menu): the words, how long, real or technical, the order, copies, and where it's seen from: turn the picture with a finger, then See it from here. Undo and Redo go back 100 steps. Everything else is in the file: see above.
+- **Changing it** is the Make one tab: the words, how long, real or technical, the order, copies, and where it's seen from: turn the picture with a finger, then See it from here. Undo and Redo go back 100 steps. Everything else is in the file: see above.
 - **A model file is only shapes.** A print plate has its pieces laid out flat, so its film names each piece and says that how they fit isn't in the file. It never guesses.
-- **Make a copy to change** does the same for a built-in film.
+- **Make a copy to change**, on the same tab, does it for a built-in film.
+- **Its name, a video, its file and the bin** are in the menu under the film's name.
 
 Saved films are kept on the server in `api/data/explainer.json`: 30 at most, each with its whole design in it, so changing the design afterwards doesn't change the film. Two devices can't write over each other: the second save is told what's there now. Guests can watch the built-in films and see none of yours, a lockdown closes yours to everyone, and Forget on "What the hub knows about me" removes them all.
 
@@ -176,8 +185,8 @@ Saved films are kept on the server in `api/data/explainer.json`: 30 at most, eac
 With `EXPLAINER_FILMS=on` (README, Explainers), say or type "make me a film about how a door handle works", or use the box in Explainers. He makes it the way this page says to: he looks up how the thing really works, draws the design, writes the moments, has it checked, looks at the stills and mends it, a few goes at most. What he can't get right he says so about, and nothing's saved.
 
 - **What he keeps to that a film of yours needn't:** no web addresses, no code, nothing that talks as him or as anybody else, nothing that tells anybody to do something outside the film, and his sources by the name of the site only. One that breaks a rule is refused whole.
-- **He says what he guessed.** It's under About this film, in the ... menu, with what he simplified. A film he made can still be wrong and look sure of itself.
-- **"Make it slower", "the second bit's wrong"** make a new film from the last one you opened, or the last one he made. So does Ask Jarvis to change it, in the ... menu. The one you had is never written over.
+- **He says what he guessed.** It's on Watch, under How sure it is, with what he simplified. A film he made can still be wrong and look sure of itself.
+- **"Make it slower", "the second bit's wrong"** make a new film from the last one you opened, or the last one he made. So does Ask Jarvis to change it, in the menu under the film's name. The one you had is never written over.
 - **He doesn't read it out until you've opened it.** After that it's a film like any other.
 
 ## Jarvis's voice
@@ -188,7 +197,7 @@ With `JARVIS_VOICE` off, or on Piper, Kokoro isn't running, so there's no voice 
 
 ## Saving it as a video
 
-..., Save it as a video. It's made on the device, a frame at a time, at 1080p and 30 frames a second, so a slow laptop takes longer and the film is just as smooth. It has the words underneath if they're on, and Jarvis's voice if it's there. Nothing is sent anywhere: the film is a file on that device.
+Save it as a video is in the menu under the film's name. It's made on the device, a frame at a time, at 1080p and 30 frames a second, so a slow laptop takes longer and the film is just as smooth. It has the words underneath if they're on, and Jarvis's voice if it's there. Nothing is sent anywhere: the film is a file on that device.
 
 It uses the browser's own `VideoEncoder` ([WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)) and a small MP4 writer of our own (`mp4.ts`), so there's no new package. It only works over https, which `hub.home` is.
 

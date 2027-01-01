@@ -218,6 +218,7 @@ test("the parts drawer's gaps are even, the log's Show lines up, and the wake-up
 test("with bigger text a countdown's name keeps its words whole, and the lessons button grows instead of cutting its own", () => {
   assert.match(ruleOf("#countdowns-list > .row"), /flex-wrap: wrap;/);
   assert.match(ruleOf("#countdowns-list .row-words"), /flex-basis: 8rem;/);
-  const circuits = readFileSync(new URL("./circuits.css", import.meta.url), "utf8");
-  assert.match(ruleOf("\n.cs-welcome-main", circuits), /flex: none;/);
+  const shape = readFileSync(new URL("./studio-shape.css", import.meta.url), "utf8");
+  assert.match(ruleOf("\n.stu-card", shape), /min-height: 44px;/);
+  assert.doesNotMatch(ruleOf("\n.stu-card", shape), /(?:^|\s)(?:max-)?height: /, "Lessons is a card on the front door");
 });

@@ -1,12 +1,12 @@
 ---
 name: pc-studio
-description: Helps Phil with the PC build open in his PC studio through the hub's get_pc_build and change_pc_build tools - reads the build, its checks, power and Turn it on run, changes it with checked edits he can undo ("add 32 gig of memory"), answers "will this fit?" and "why won't it turn on?" from the studio's own checks, and says what's still needed. Use when Phil asks about the build on his phone's PC studio bench, wants a part added, fitted, plugged in or marked bought, or asks why it won't fit or start. Not for putting together the best PC for a budget from the deal watcher's listings (the pc-build skill), judging one listing, or working on the PC studio's own code.
+description: Helps Phil with the PC build open in his PC studio through the hub's get_pc_build and change_pc_build tools - reads the build, its checks, power and Turn on run, changes it with checked edits he can undo ("add 32 gig of memory"), answers "will this fit?" and "why won't it turn on?" from the studio's own checks, and says what's still needed. Use when Phil asks about the build on his phone's PC studio bench, wants a part added, fitted, plugged in or marked bought, or asks why it won't fit or start. Not for putting together the best PC for a budget from the deal watcher's listings (the pc-build skill), judging one listing, or working on the PC studio's own code.
 ---
 
 # Phil's PC studio
 
-The studio is on his phone: a bench with a case, a board and parts he fits and plugs in, a checker, power figures and a "Turn it on" run. Two hub tools reach the build he has open there:
-- `get_pc_build` reads it: `open` (id, name, rev, parts, plugs, standoffs, budget and spent in pence), `checks` (one per rule that applies, each `fits`, `no` or `unknown`), `power`, `boot` (the Turn it on run, when the hub gives it) and `needed` (parts still marked need, kinds the build lacks, and the budget left). `open` is null when nothing is open.
+The studio is on his phone: a bench with a case, a board and parts he fits and plugs in, a checker, power figures and a "Turn on" run. Two hub tools reach the build he has open there:
+- `get_pc_build` reads it: `open` (id, name, rev, parts, plugs, standoffs, budget and spent in pence), `checks` (one per rule that applies, each `fits`, `no` or `unknown`), `power`, `boot` (the Turn on run, when the hub gives it) and `needed` (parts still marked need, kinds the build lacks, and the budget left). `open` is null when nothing is open.
 - `change_pc_build` changes it with 1 to 8 checked edits, done in order, all or none. Claude Code stops for Phil's yes before every call. The change reaches his phone within a few seconds as one step that Undo takes back.
 
 `parts.md` beside this file has every kind's facts, the places and sockets, the plug kinds, the edits and the rules. Read it before your first change in a session. `docs/pc.md` is the studio's full notes.
@@ -37,7 +37,7 @@ The studio is on his phone: a bench with a case, a board and parts he fits and p
 
 ## 3. Questions
 - **"Will this fit?"** Give the `no` checks first, each with its `say`, then the `unknown` ones with their `lookUp`, then how many fit. Name the parts by their ids and kinds, not only their names.
-- **"Why won't it turn on?"** Answer from `boot`: the stage it `stopped` at, what he'd see, why and the fix, with its sources, then any stage that `warns` or is `unknown`. If `stopped` is null, say the run gets through and what's left to check for real (the debug lights, reseating). Without `boot`, answer from the checks (`power`, `power-plugs`, `memory-slots`, `bios`, `display`) and tell him the Turn it on tab on the phone walks through it. Never guess a cause the run or checks don't give.
+- **"Why won't it turn on?"** Answer from `boot`: the stage it `stopped` at, what he'd see, why and the fix, with its sources, then any stage that `warns` or is `unknown`. If `stopped` is null, say the run gets through and what's left to check for real (the debug lights, reseating). Without `boot`, answer from the checks (`power`, `power-plugs`, `memory-slots`, `bios`, `display`) and tell him Turn on, on the Try it tab on the phone, walks through it. Never guess a cause the run or checks don't give.
 - **"What's the cheapest thing left?"** Section 4.
 - **Power:** from `power`: each part's watts and whether it's from its facts or typical (with the source), the total, the supply and the spare (`headroom`, a fraction). The studio wants 20% spare.
 

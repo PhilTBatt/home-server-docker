@@ -6,7 +6,7 @@ Everything in it is a simulation, and says so. The motors are held to real hobby
 
 ## Where it is
 - **Phone**: Workshop, Studios, then Robots. `robots.html?from=app&open=<id>` opens one saved robot. If that one's gone, the studio says so and which robot it's showing instead. Its back arrow goes to the Studios page.
-- **Wall**: "show me the robots" opens Robot evolution, with a run's robots learning to walk and its family tree a tab away. The studio's ⋯ menu has Watch runs on the TV and Drive it on the TV. Both are under "On the TV" below.
+- **Wall**: "show me the robots" opens Robot evolution, with a run's robots learning to walk and its family tree a tab away. The menu under the robot's name has Watch runs on the TV and Drive it on the TV. Both are under "On the TV" below.
 - **Jarvis and Claude Code**: `get_robot`, `get_robot_run`, `start_robot_run`, `stop_robot_run`, and for Jarvis `show_robot_run`.
 
 ## A robot
@@ -37,10 +37,19 @@ From each part's own sheet, opened on 24 Dec 2026. The page links every one unde
 
 A simulated servo gets 70% of its stall torque and a turning motor 90%, and never moves faster than its sheet says. Why is in the decision record "How a simulated servo is kept no stronger than a real one": the physics engine's own limit let motors pull harder than they were set to.
 
+## Finding your way round
+
+A plain open shows the front door: your last robot to carry on with, Ready-made (the starters), Challenges, Empty (one plate) and your others. An address with `?open=` or a hash goes straight inside. With guests here the door has only the three ways in, a robot of yours that was open is put away behind the door, and the parts drawer, scores, server runs and TV buttons aren't shown.
+
+Inside there are three tabs over one picture of the robot, and a shelf you pull up or fold away. The robot's name opens your others, All your robots (rename, copy, bin), New robot, Drive it on the TV, Watch runs on the TV and Add to a project. Back goes up one step at a time: a part, the list, the front door, the app.
+
 ## The tabs
-- **Build**: tap a part, then a pad on it, to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press Play to drop it under gravity (Stop puts it back where it began, in the middle of the picture), drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's. A part that would reach more than 600 mm from the middle isn't added, because the hub can't keep a robot that big.
+
+**Build**, **Try it** (Brain, Evolve and Challenges, with Play and how far and how long above them) and **For real**. Leaving Try it stops what's playing; a run in Evolve goes on.
+
+- **Build**: the parts and motors with a picture and how many of each. The strip counts what there is to print, and what there is to get once your parts drawer has been read (one that only might be in it is never called missing). Tap a part for what it's for, its pins, whether you have it and its sizes, then a + on the robot to add another there; mirrored parts are added in pairs. Set a joint's range, a part's size, a weight. Press Play in Try it to drop it under gravity (Stop puts it back where it began, in the middle of the picture), drive each motor by hand with a slider, slow it down, leave a trail. Undo, redo, autosave and the saved list are the shared studio's. A part that would reach more than 600 mm from the middle isn't added, because the hub can't keep a robot that big.
 - **Brain**: a pattern (one wave a motor), a net, or MicroPython that runs on the Circuit studio's simulated Pico with the robot's servos and sensors as its pins, every one that has a pin: each tilt sensor answers for itself, at its own address, and each distance sensor on its own Trig and Echo. An older program gets a note above it saying what to change: a servo's ends used to be 1000 and 2000 µs, so asking for 30 degrees now gives 15; a distance sensor used to be a voltage, which now always reads 0; and a TT motor used to have one pin. It's spotted by the old numbers in the text, so sums you wrote your own way can be missed. Your program is never changed for you. A net fits the sensors and motors it learnt with, so a new sensor, another motor or a different number of cells empties it, and so does picking another kind of brain. The page says so when it had learnt something, and one Undo brings it back.
-- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page, and carry on while you use the studio's other tabs but end if you close it or go elsewhere; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it on the ground its run was for (the stairs, the shoves, the weight, the mark), stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, a line is binned only after it asks, and two lines' bests can race. A run that couldn't be started leaves nothing behind, and one that couldn't be carried on is left as it was. Taking a robot from a line says when its body changes as well as its brain.
+- **Evolve**: breed the brain (and the body's proportions, if ticked) towards a goal. A few generations run in the page, and carry on while you use the studio's other tabs or its front door but end if you close it or go elsewhere; a long run goes to the server. The family tree shows every robot that beat its branch's best. Tap one to replay it on the ground its run was for (the stairs, the shoves, the weight, the mark), stop its branch, split a new branch from it, or fork it into a new line with a different goal. Lines are named and kept, a line is binned only after it asks, and two lines' bests can race. A run that couldn't be started leaves nothing behind, and one that couldn't be carried on is left as it was. Taking a robot from a line says when its body changes as well as its brain.
 - **Challenges**: seven, each with its rules and a board of your tries and the evolver's. The two over a metre are judged up to the line and no further. The highest step is the one it's standing on at the end. (Scores from before 25 Dec stay as they were given: a metre's joules then counted all 15 seconds.) The top three can go to the print list. A design's strength is an estimate with a range, from PLA's sheet figures, and says what it leaves out.
 - **For real**: the parts list, the printed parts sent to the model library as STL, the wiring as a pin table and as a circuit, the brain as MicroPython, how to put it together and centre the servos, what the simulator leaves out, what to try when it walks worse than on screen, and how to keep it safe.
 
@@ -54,14 +63,14 @@ A simulated servo gets 70% of its stall torque and a turning motor 90%, and neve
 - **Leaving the page** sends the last change at once, and the save carries on without the page. The browser asks first only when that can't be counted on: the hub's away, you're logged out, the file's damaged, or the robot's over 60 KB.
 
 ### When the hub can't be reached
-Every answer the studio gets from the hub says whether it's there (`reach` in `hub/src/robots/api.ts`). When it isn't, a line under the play buttons says so, and says that you can keep building and it saves by itself once the hub's back. When your login has run out the line has a Log in button. The same line is at the top of any sheet that covers the page. It goes by itself: the studio asks again every five seconds, and saves what was waiting at once.
+Every answer the studio gets from the hub says whether it's there (`reach` in `hub/src/robots/api.ts`). When it isn't, a line at the top of the picture says so, and says that you can keep building and it saves by itself once the hub's back. When your login has run out the line has a Log in button. The same line is at the top of any sheet that covers the page. It goes by itself: the studio asks again every five seconds, and saves what was waiting at once.
 - What couldn't be read is said where it would have been: the saved robots, the server's lines, the scores and what's on the TV. None of them says there's nothing there unless the hub said so.
 - A studio opened while the hub was starting again shows your robot when it's back.
 - Green words are for what was done. A refusal or a fault is in the warning colour.
 - A question the hub never answers is given up on after ten seconds (half a minute for a save or a whole run, 80 seconds for a try at a challenge, two minutes for a model file on its way to or from the library).
 
 ### Goals
-Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy, explore a room. Each is a score worked out from one simulated run, or from four, one in each room, for exploring (`hub/src/robots/goals.ts`), and the Evolve tab says in words what the score is.
+Go far, go fast, climb a step, stay up when pushed, turn to a target, carry a weight, use the least energy, explore a room. Each is a score worked out from one simulated run, or from four, one in each room, for exploring (`hub/src/robots/goals.ts`), and Evolve says in words what the score is.
 
 ### Exploring a room
 The robot gets 45 seconds in each of four rooms, 2.4 by 1.8 metres, with a bed, tables on legs, a sofa or half walls in the way (`rooms.ts`). Every brain is tried in all four, so it can't learn one by heart.
@@ -109,7 +118,7 @@ Robot evolution's first tab walks the best robot each time a better one was foun
 - At most 12 are shown (fewer for big nets): the first, the last and the ones that got better by most.
 
 ### Driving one
-**Drive it on the TV** is in the studio's ⋯ menu and on Brain. The robot stands on the wall, and your game controller drives it.
+**Drive it on the TV** is in the menu under the robot's name. The robot stands on the wall, and your game controller drives it.
 - **Wheels**: the left stick mixes forward and turning.
 - **Omni wheels**: the left stick moves it any way without turning, and the right one turns it.
 - **Legs**: the stick sets how strongly its own brain's beat runs. Turning isn't simply one side weakened, because that turned only some robots: the evolver tries the robot at different strides first (56 to 160 of them, three seconds each, 3 to 8 seconds of waiting here) and keeps the ones that go ahead, back, left and right best. The wall says "Working out how it steers" while it does, and the robot can already be driven by its plain beat. If the evolver can't answer (it's down, or a run's waiting while Jarvis talks) it's asked again every ten seconds.

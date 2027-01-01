@@ -1,6 +1,6 @@
 # A case for the controller's clip-on
 
-A box for two Picos and a small screen that sits on top of an Xbox Wireless Controller (model 1914, the one with a USB-C socket). It's in the Design studio: tap the design's name at the top, then **Controller clip-on case** under Cases to print. The design is `clipOn` in `hub/src/forge/cases.ts`.
+A box for two Picos and a small screen that sits on top of an Xbox Wireless Controller (model 1914, the one with a USB-C socket). It's in the Design studio: tap **Ready-made**, then **Controller clip-on case** under Cases to print. The design is `clipOn` in `hub/src/forge/cases.ts`.
 
 **It's untried.** Nobody has printed it, there's no printer yet, and nobody has held it against a real controller, screen or Pico. The shapes have been checked against each other in the studio's own engine. That says the parts fit each other, not that they fit your things.
 
@@ -35,12 +35,12 @@ Four parts, all flat on the bed with no supports, 223 by 188 by 34 mm laid out t
 - **The clips slide along the box**, so where they go isn't a size. Put each one where your controller has room.
 - **Only the clips depend on the controller.** If it's measured wrong, that's one small part to print again, not the box.
 - **Not a strap.** One round the middle would cross the USB-C socket and the Xbox button. In Microsoft's picture there's no strip down the front that's clear all the way.
-- **Nothing sits on a button.** The controller's lead goes out under the box, between the clips. The box leans 20 degrees towards you so you can read the screen (`tilt_degrees`: degrees, though the Sizes sheet says mm after every number).
+- **Nothing sits on a button.** The controller's lead goes out under the box, between the clips. The box leans 20 degrees towards you so you can read the screen (`tilt_degrees`: degrees, though the list of sizes says mm after every number).
 - **Turned upside down or shaken, it can slide off.** Sticky-backed hook-and-loop tape inside the long jaws, in place of foam, should stop that. Put its thickness in `pad_thick`.
 - The clips have to come off to change the controller's batteries.
 
 ## The sizes to measure
-Type each into **Sizes** (⋯, or Open Sizes under More) and the rest follows. The range is what this shape stands up to: each was tried at both ends in the engine. Outside it, the design needs changing, not only the number.
+Type each into the list on **For real** and the rest follows. The range is what this shape stands up to: each was tried at both ends in the engine. Outside it, the design needs changing, not only the number.
 
 | Name | What to measure, and how | My guess, mm | Range |
 |---|---|---|---|

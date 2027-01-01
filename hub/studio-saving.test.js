@@ -7,7 +7,7 @@ import { classed, kept, tap, Thing, wait } from "./pc-rig.js";
 
 const made = await build({
   stdin: {
-    contents: ["circuits", "pc", "forge"].map((one) => `export { Studio as ${one} } from "./src/${one}/ui/studio.tsx"; export { createHub as ${one}Hub, damaged as ${one}Damaged } from "./src/${one}/api.ts"; export * as ${one}Store from "./src/${one}/store.ts";`).join("\n") + 'export { emptyCircuit } from "./src/circuits/model.ts"; export { starters } from "./src/pc/starters.ts"; export { emptyDesign } from "./src/forge/model.ts"; export { render, h } from "preact";',
+    contents: ["circuits", "pc", "forge"].map((one) => `export { Studio as ${one} } from "./src/${one}/ui/studio.tsx"; export { createHub as ${one}Hub, damaged as ${one}Damaged } from "./src/${one}/api.ts"; export * as ${one}Store from "./src/${one}/store.ts";`).join("\n") + 'export { emptyCircuit } from "./src/circuits/model.ts"; export { starters } from "./src/pc/starters.ts"; export { emptyDesign } from "./src/forge/model.ts"; export { newPartOps } from "./src/forge/makers.ts"; export { render, h } from "preact";',
     resolveDir: new URL(".", import.meta.url).pathname,
     loader: "ts",
   },
@@ -30,7 +30,7 @@ const listens = {
 };
 Object.assign(document, listens);
 Object.assign(window, listens, { setTimeout: (/** @type {() => void} */ work, /** @type {number} */ ms = 0) => setTimeout(work, ms / 10), setInterval: (/** @type {() => unknown} */ work, /** @type {number} */ ms) => often.push({ work, ms }), clearInterval: (/** @type {number} */ id) => void (often[id - 1] = { work: () => undefined, ms: 0 }) });
-Object.assign(globalThis, { Worker: class { postMessage() {} terminate() {} addEventListener() {} } });
+Object.assign(globalThis, { ResizeObserver: class { observe() {} disconnect() {} }, Worker: class { postMessage() {} terminate() {} addEventListener() {} } });
 /** @param {string} type @param {any} [target] */
 function happens(type, target = null) {
   let stopped = false;
@@ -55,9 +55,14 @@ const holding = [{ id: "bench", name: "Bench", render: (/** @type {any} */ props
 const coding = lib.starters[0].build;
 /** @type {Record<string, any>} */
 const studios = {
-  circuits: { p: "cs", key: "cs-unsaved", url: "/api/circuits", list: "circuits", what: "circuit", file: "circuits.json", extra: { lessons: [] }, counts: { parts: 0, wires: 0 }, props: { views: holding }, blank: lib.emptyCircuit, edit: (/** @type {number} */ k) => hands.apply((/** @type {any} */ state) => lib.circuitsStore.place(state, "resistor", `a${3 + 6 * k}`)), marks: (/** @type {any} */ one) => one.parts.length },
-  pc: { p: "pc", key: "pc-unsaved", url: "/api/pc", list: "builds", what: "build", file: "pc.json", extra: {}, counts: { parts: 0, plugs: 0 }, props: { views: holding }, blank: () => structuredClone(coding), edit: (/** @type {number} */ k) => hands.edit((/** @type {any} */ state) => lib.pcStore.setHave(state.build.parts.length === 0 ? { ...state, build: coding } : state, coding.parts[k].id, "owned", null)), marks: (/** @type {any} */ one) => one.parts.filter((/** @type {any} */ part) => part.have === "owned").length },
-  forge: { p: "fg", key: "fg-unsaved", url: "/api/forge/designs", list: "designs", what: "design", file: "forge.json", extra: {}, counts: { parts: 0, joints: 0 }, props: { forge: { build: () => new Promise(() => {}), check: async () => ({ kind: "checked", checks: [] }), stop() {} } }, blank: lib.emptyDesign, edit: (/** @type {number} */ k, /** @type {any} */ root) => tap(root, (one) => one.attributes["data-maker"] === ["box", "cylinder", "sphere"][k]), marks: (/** @type {any} */ one) => one.parts.length },
+  circuits: { p: "cs", key: "cs-unsaved", url: "/api/circuits", list: "circuits", what: "circuit", file: "circuits.json", extra: { lessons: [] }, counts: { parts: 0, wires: 0 }, props: { views: holding, start: { inside: true, tab: "build", moved: false } }, names: { called: "stu-title-words", status: "stu-status" }, blank: lib.emptyCircuit, edit: (/** @type {number} */ k) => hands.apply((/** @type {any} */ state) => lib.circuitsStore.place(state, "resistor", `a${3 + 6 * k}`)), marks: (/** @type {any} */ one) => one.parts.length },
+  pc: { p: "pc", key: "pc-unsaved", url: "/api/pc", list: "builds", what: "build", file: "pc.json", extra: {}, counts: { parts: 0, plugs: 0 }, props: { stage: holding[0].render }, names: { called: "stu-title-words", status: "stu-status" }, blank: () => structuredClone(coding), edit: (/** @type {number} */ k) => hands.edit((/** @type {any} */ state) => lib.pcStore.setHave(state.build.parts.length === 0 ? { ...state, build: coding } : state, coding.parts[k].id, "owned", null)), marks: (/** @type {any} */ one) => one.parts.filter((/** @type {any} */ part) => part.have === "owned").length },
+  forge: { p: "fg", key: "fg-unsaved", url: "/api/forge/designs", list: "designs", what: "design", file: "forge.json", extra: {}, counts: { parts: 0, joints: 0 }, props: { forge: { build: () => new Promise(() => {}), check: async () => ({ kind: "checked", checks: [] }), stop() {} }, start: { inside: true, tab: "build", moved: false }, panels: [{ id: "hands", use: (/** @type {any} */ props) => ((hands = props), null) }] }, names: { called: "stu-title-words", status: "stu-status" }, blank: lib.emptyDesign, edit: (/** @type {number} */ k, /** @type {any} */ root) => {
+    const kind = ["box", "cylinder", "sphere"][k];
+    const tile = root.find((/** @type {any} */ one) => one.attributes["data-maker"] === kind);
+    if (tile !== null) tile.fire("click");
+    else hands.apply(lib.newPartOps(hands.design, kind, {}).ops);
+  }, marks: (/** @type {any} */ one) => one.parts.length },
 };
 
 /** @param {string} name */
@@ -132,12 +137,19 @@ async function page(name, hub, props = {}) {
   return root;
 }
 const text = (/** @type {Thing} */ root, /** @type {string} */ name) => root.find(classed(name))?.textContent ?? null;
-const see = (/** @type {string} */ name, /** @type {Thing} */ root) => ({ called: text(root, `${studios[name].p}-name-only`), status: text(root, `${studios[name].p}-status`), line: text(root, `${studios[name].p}-line-bad`), say: text(root, `${studios[name].p}-line-say`) });
+const see = (/** @type {string} */ name, /** @type {Thing} */ root) => ({ called: text(root, studios[name].names?.called ?? `${studios[name].p}-name-only`), status: text(root, studios[name].names?.status ?? `${studios[name].p}-status`), line: text(root, `${studios[name].p}-line-bad`), say: text(root, `${studios[name].p}-line-say`) });
 const at = (/** @type {string} */ name, /** @type {Thing} */ root, /** @type {string} */ words) => until(() => see(name, root).status === words, `saying ${words}`);
 const keptBy = (/** @type {string} */ name) => JSON.parse(kept.get(studios[name].key) ?? "null");
 const button = (/** @type {string} */ words) => (/** @type {Thing} */ one) => one.nodeName === "button" && (one.textContent === words || one.attributes["aria-label"] === words);
 /** @param {string} name @param {Thing} root */
 async function sheet(name, root) {
+  const saved = /** @type {Record<string, string>} */ ({ circuits: "Saved circuits", pc: "Your builds", forge: "Saved designs" })[name];
+  if (saved !== undefined) {
+    tap(root, classed("stu-title-button"));
+    await wait(20);
+    tap(root, button(saved));
+    return wait(20);
+  }
   tap(root, classed(`${studios[name].p}-name`));
   await wait(20);
 }
@@ -154,6 +166,11 @@ async function rename(name, root, to) {
 }
 /** @param {string} name @param {Thing} root */
 async function startNew(name, root) {
+  if (name === "pc") {
+    tap(root, classed("stu-title-button"));
+    await wait(20);
+    return tap(root, button("New build"));
+  }
   await sheet(name, root);
   tap(/** @type {Thing} */ (root.find(classed(`${studios[name].p}-sheet`))), (one) => classed(`${studios[name].p}-tall`)(one) && !one.textContent.startsWith("Lessons"));
 }
@@ -406,9 +423,9 @@ test("Build it for real waits for every change to be saved, and never says it co
   await until(() => hub.asked.some((/** @type {string} */ line) => /^PUT .*\d{8}$/.test(line)), "the first save going");
   s.edit(1, root);
   await wait(20);
-  tap(root, (one) => /^More/.test(String(one.attributes["aria-label"] ?? "")));
+  tap(root, button("For real"));
   await wait(20);
-  tap(root, (one) => one.attributes.role === "menuitem" && /^Build/.test(one.textContent));
+  tap(root, button("Build it step by step"));
   await wait(20);
   hub.hold = null;
   hub.release();
@@ -446,9 +463,24 @@ test("with guests here an Undo or a Redo in the PC studio says what it did witho
   mode = "guest";
   happens("visibilitychange");
   await wait(30);
-  assert.doesNotMatch(see("pc", root).say ?? "", /£|\d{3}/, "what's already up goes too");
+  assert.doesNotMatch(root.textContent, /£|\d{4}|First tower/, "what's already up goes too, with his build");
+  assert.deepEqual([root.find(button("Redo")), root.find(classed("stu-door")) !== null], [null, true]);
+  tap(root, (one) => one.nodeName === "button" && /^Ready-made/.test(one.textContent));
+  await wait(20);
+  tap(root, button("Open a copy of Coding PC"));
+  await until(() => root.find(button("Undo")) !== null, "a guest's own copy open");
+  hands.apply([{ op: "budget", pence: 123400 }]);
+  await wait(20);
+  hands.apply([{ op: "have", id: coding.parts[0].id, have: "owned", paid: 4550 }]);
+  await wait(20);
+  assert.match(await press("Undo"), new RegExp(`^Undid: marked ${coding.parts[0].id} as \\w+$`));
+  assert.equal(await press("Undo"), "Undid: set the budget");
   assert.equal(await press("Redo"), "Redid: set the budget");
   assert.match(await press("Redo"), new RegExp(`^Redid: marked ${coding.parts[0].id} as \\w+$`));
+  mode = "normal";
+  happens("visibilitychange");
+  await wait(30);
+  assert.match(await press("Undo"), /£45\.50/);
 });
 
 test("the Circuit studio asks for his list less and less often while the hub's away", async (t) => {
@@ -475,8 +507,7 @@ each("the Saved sheet never promises that a new one saves while the file's damag
   const hub = hubFor(name);
   const card = async () => {
     const root = await page(name, hub);
-    tap(root, classed(`${s.p}-name`));
-    await wait(20);
+    await sheet(name, root);
     return root.find(classed(`${s.p}-sheet`))?.textContent ?? "";
   };
   assert.match(await card(), /Open now · saves on its first change/);
@@ -758,7 +789,8 @@ each("starting a new one saves everything first: a change made while the last wa
   assert.deepEqual([hub.saves(), see(name, root).called], [before + 1, "Night light"]);
   hub.down = false;
   hub.hold = /^PUT .*\d{8}$/;
-  tap(/** @type {Thing} */ (root.find(classed(`${s.p}-sheet`))), button("Close"));
+  const over = root.find(classed(`${s.p}-sheet`));
+  if (over !== null) tap(over, button("Close"));
   await startNew(name, root);
   await wait(10);
   s.edit(1, root);
@@ -1179,7 +1211,7 @@ test("the PC studio asks again for which lessons he's finished when the hub can'
   });
   kept.clear();
   const root = await page("pc", hubFor("pc"));
-  tap(root, button("More"));
+  tap(root, classed("stu-title-button"));
   await wait(10);
   tap(root, button("Lessons"));
   await wait(20);

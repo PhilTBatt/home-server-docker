@@ -7,7 +7,7 @@ const folder = new URL("./src/studio/", import.meta.url);
 const files = new Map(readdirSync(folder).filter((name) => /\.tsx?$/.test(name)).map((name) => [name, readFileSync(new URL(name, folder), "utf8")]));
 
 test("the shared studio files are all there and lean on nothing of either studio's", () => {
-  assert.deepEqual([...files.keys()].sort(), ["autosave.ts", "back.ts", "guests.ts", "history.ts", "icons.tsx", "keys.ts", "leaving.ts", "lessons.tsx", "menu.ts", "nunchuk.ts", "photo-door.ts", "saved.tsx", "sheet.tsx"]);
+  assert.deepEqual([...files.keys()].sort(), ["autosave.ts", "back.ts", "front.tsx", "guests.ts", "history.ts", "icons.tsx", "keys.ts", "leaving.ts", "lessons.tsx", "nunchuk.ts", "photo-door.ts", "place.ts", "saved.tsx", "shape.ts", "sheet.tsx", "shelf.tsx", "strip.tsx", "tabs.tsx", "thumb.tsx", "title.tsx"]);
   for (const [name, text] of files) {
     for (const [, from] of text.matchAll(/from "([^"]+)"/g)) assert.match(from, /^(?:preact(?:\/hooks)?|\.\/[a-z-]+\.js)$/, `${name} imports ${from}`);
   }
@@ -34,4 +34,16 @@ test("their buttons are real buttons with a type, icon-only ones are named, and 
   }
   assert.match(files.get("sheet.tsx") ?? "", /export function Sheet\(props: SheetProps\) \{\s*useBack\(true, props\.onClose\);/);
   assert.match(files.get("lessons.tsx") ?? "", /target="_blank" rel="noopener noreferrer"/);
+});
+
+test("the shape's pieces all draw with the one prefix of studio-shape.css, no older piece does, and nothing of theirs is kept on the device or asked of the hub", () => {
+  const pieces = ["front.tsx", "shelf.tsx", "strip.tsx", "tabs.tsx", "thumb.tsx", "title.tsx"];
+  assert.match(files.get("shape.ts") ?? "", /^export const p = "stu";\n/);
+  for (const [name, text] of files) {
+    assert.equal(/import \{ p\b[^}]*\} from "\.\/shape\.js";/.test(text), pieces.includes(name), name);
+    if (!pieces.includes(name) && name !== "place.ts" && name !== "shape.ts") continue;
+    assert.doesNotMatch(text, /localStorage|sessionStorage|indexedDB|caches|document\.cookie|\bfetch\(|\/api\//, name);
+    assert.doesNotMatch(text, /\bprefix=\{(?!p\})|\bprefix="/, `${name} passes on its own prefix only`);
+    assert.doesNotMatch(text, /\u2014/, name);
+  }
 });
