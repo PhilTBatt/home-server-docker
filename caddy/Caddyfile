@@ -167,6 +167,11 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		@tiny_holder path /tiny.html /wall.html
 		header @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "
 		root * /srv/hub
+		@part_gone {
+			path_regexp ^/dist/chunk-[A-Z0-9]+\.js$
+			not file
+		}
+		redir @part_gone /old-page.js
 		@small {
 			path_regexp ^/[A-Za-z0-9_.-]+\.(js|css)$
 			file {
