@@ -1525,3 +1525,187 @@ Cable clip model on the wall, please.
 - Don't show me the hook, I've seen it.
 - Is there a newer model of this printer?
 - She used to be a model, you know.
+
+# render-picture
+= make a picture of the model
+Make a picture of the model, please.
+Can you make a picture of the model?
+Make me a picture of the model.
+Make us a picture of that model, mate.
+Make me a proper picture of that model.
+Make a nice picture of the model on the workbench.
+I want a picture of the model.
+I'd like a realistic picture of the model.
+Could you do me a picture of the model?
+Get me a proper picture of my model.
+Make a, um, a picture of the model.
+Travis, make a picture of the model.
+Any chance of a picture of the model?
+Make a realistic image of the model.
+Do a good photo of the model, will you?
+Knock up a picture of the model for us.
+Make a bloody picture of the model.
+Can we have a picture of the model made?
+Create a high quality picture of the model.
+Right, that's finished, make a picture of the model.
+It's looking good now. Make me a picture of the model.
+make a a picture of the model
+= make a blender picture of the model
+Make a Blender picture of the model.
+Do a Blender picture of the model, please.
+Make me a Blender render of the model.
+Can you make a picture of the model in Blender?
+Generate a Blender image of the model.
+Hey Jarvis, make a Blender picture of that model.
+= make a blender picture
+Make a Blender picture.
+Make me a Blender picture, cheers.
+Do us a Blender picture.
+I want a Blender picture.
+Could you do a Blender render?
+Make me a proper Blender picture, mate.
+Make a blender pitcher.
+= render the model
+Render the model, please.
+Can you render the model?
+Render that model for me.
+Render my model in Blender.
+Do a render of the model.
+Get the model rendered.
+I'd like you to render the model.
+Go on then, render the model.
+- Show me the model.
+- I saw a lovely picture of the model in the magazine.
+- Don't make a picture of the model.
+- Put the blender on, we're having smoothies.
+- Where's the blender gone?
+- Make a picture of the dog in a hat.
+- Did you get a picture of the model?
+- Sam, take a picture of me by the car.
+- The model in that picture looks freezing.
+- Draw me a picture, Nan.
+- That picture of the model turned out well.
+- I'll make a picture of the model tomorrow.
+- He's rendering the wall at the back of the house.
+- Should I make a picture of the model or not bother?
+
+# render-film
+= make a film of the model turning
+Make a film of the model turning, please.
+Can you make a film of the model turning?
+Make me a film of the model turning round.
+Make a film of that model spinning.
+Make a video of the model turning.
+Make us a little film of the model spinning round.
+I want a film of the model turning.
+I'd like a video of my model spinning.
+Could you do a short film of the model turning?
+Do me a clip of the model turning round.
+Make a, er, a film of the model turning.
+Travis, make a film of the model turning.
+Make a bloody film of the model turning.
+Any chance of a film of the model turning?
+Create an animation of the model rotating.
+Get me a video of the model rotating.
+Knock up a quick film of the model turning, mate.
+Right, it's done, make a film of the model turning.
+Make a film of the model turning slowly.
+make a film of the the model turning
+Hey Jarvis, make a film of the model spinning round.
+= make a turning film of the model
+Make a turning film of the model.
+Make me a spinning film of the model.
+Make a spinning video of my model, please.
+Do a turning film of that model.
+Can you make a turning video of the model?
+= make a blender film of the model
+Make a Blender film of the model.
+Make me a Blender video of the model.
+Do a Blender animation of the model turning.
+Could you make a Blender film of that model, please?
+= make a film of the model
+Make a film of the model.
+Make me a film of the model, pal.
+Make a short film of the model.
+Make a video of the model, please.
+Can you do a film of the model?
+I want a video of the model.
+= make a blender film
+Make a Blender film.
+Do me a Blender film.
+Make a Blender video, cheers.
+I'd like a Blender film, please.
+- Stick a film on, Jarvis.
+- Make me a film about how a door handle works.
+- I watched a film about a model last night.
+- Don't make a film of the model.
+- The model kept turning round in that film.
+- Who's the model in that film?
+- She's making a film with her class.
+- What's a good film for tonight?
+- Did the film of the model come out all right?
+- The blender's on, I can't hear the film.
+- Turn the film off.
+- We should make a film one day.
+
+# render-stop
+= stop making the picture
+Stop making the picture, please.
+Can you stop making the picture?
+Stop making that picture.
+Stop doing the picture.
+Stop making the picture, mate.
+Um, stop making the picture.
+Travis, stop making the picture.
+Stop making the bloody picture.
+Stop stop making the picture.
+I want you to stop making the picture.
+Wrong one, stop making the picture.
+Could you stop making that picture, please?
+Stop making the picture now.
+Stop making the picture of the model.
+= stop the blender picture
+Stop the Blender picture.
+Stop that Blender picture.
+Can you stop the Blender picture?
+Stop the Blender render, please.
+Stop making the Blender picture.
+Stop doing the Blender picture.
+Scrap the Blender picture.
+= cancel the blender picture
+Cancel the Blender picture.
+Cancel the Blender picture, cheers.
+Can you cancel the Blender picture?
+Cancel that Blender picture, please.
+I'd like to cancel the Blender picture.
+Call off the Blender picture.
+= stop the blender film
+Stop the Blender film.
+Stop that Blender film.
+Stop making the Blender film.
+Cancel the Blender film.
+Stop the Blender video.
+Can you cancel the Blender film, please?
+Hey Jarvis, stop the Blender film.
+= stop the render
+Stop the render.
+Stop that render.
+Cancel the render.
+Can you stop the render, please?
+Stop rendering.
+Stop rendering the model.
+Kill the render, mate.
+Stop rendering that.
+Right, stop the render.
+- Don't stop the render.
+- Stop the blender, it's done.
+- Stop making that noise, Alex.
+- Stop making a mess, Sam.
+- I had to stop the film halfway through.
+- When will the picture stop flickering?
+- He stopped rendering the wall when it rained.
+- Why did you stop making the picture?
+- I can't picture it.
+- The picture's gone on the telly.
+- Will the render stop by itself?
+- They cancelled the film.
