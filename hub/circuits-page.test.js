@@ -67,7 +67,10 @@ test("the board takes touches itself, controls can't be selected, and the page f
   const body = (selector) => rules.find((rule) => rule.selectors.includes(selector))?.body ?? "";
   assert.match(body(".cs-board"), /touch-action: none;/);
   assert.match(body(".cs-board"), /user-select: none;/);
-  assert.match(body(".cs-studio"), /height: 100dvh;/);
+  assert.match(body(".cs-studio"), /height: 100%;/, "as tall as the page it's in, which can start below the phone's clock, not as the whole screen");
+  assert.doesNotMatch(body(".cs-studio"), /\d[sld]?vh/);
+  assert.match(body(".cs-sheet-full"), /height: 100%;/, "and so is a sheet that fills it");
+  assert.doesNotMatch(body(".cs-sheet-full"), /\d[sld]?vh/);
   const shape = readFileSync(new URL("./studio-shape.css", import.meta.url), "utf8");
   for (const [name, sides] of /** @type {const} */ ([["stu-work", ["top", "right", "left"]], ["stu-door", ["top", "right", "bottom", "left"]]])) for (const side of sides) assert.match(new RegExp(`^\\.${name} \\{([^}]*)\\}`, "m").exec(shape)?.[1] ?? "", new RegExp(`env\\(safe-area-inset-${side}, 0px\\)`), `${name} ${side}`);
   for (const selector of [".cs-round", ".cs-chip", ".cs-pill", ".cs-unit", ".cs-action", ".cs-swatch"]) {

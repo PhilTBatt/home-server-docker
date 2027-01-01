@@ -137,8 +137,7 @@
 }
 
 .pc-sheet-full {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   max-height: none;
   border-radius: 0;
 }
@@ -593,8 +592,7 @@
 
 .pc-studio {
   position: relative;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
 }
 
 .pc-door {

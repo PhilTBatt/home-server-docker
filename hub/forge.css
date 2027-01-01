@@ -19,8 +19,7 @@
 
 .fg-studio {
   position: relative;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
 }
 
 .fg-icon {
@@ -839,8 +838,7 @@
 }
 
 .fg-sheet-full {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   max-height: none;
   border-radius: 0;
 }

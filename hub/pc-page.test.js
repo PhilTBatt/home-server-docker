@@ -71,7 +71,10 @@ test("everything tapped is at least 44 px, the bench takes touches itself in one
   assert.match(body(".pc-bench"), /touch-action: none;/);
   assert.match(body(".pc-pan"), /will-change: transform;/);
   assert.equal(allRules.filter((rule) => /will-change/.test(rule.body)).length, 1, "one will-change layer");
-  assert.match(body(".pc-studio"), /height: 100dvh;/);
+  assert.match(body(".pc-studio"), /height: 100%;/, "as tall as the page it's in, which can start below the phone's clock, not as the whole screen");
+  assert.doesNotMatch(body(".pc-studio"), /\d[sld]?vh/);
+  assert.match(body(".pc-sheet-full"), /height: 100%;/, "and so is a sheet that fills it");
+  assert.doesNotMatch(body(".pc-sheet-full"), /\d[sld]?vh/);
   for (const name of [".stu-work", ".stu-door"]) assert.match(shapeCss.slice(shapeCss.indexOf(`\n${name} {`)), /^[^}]*env\(safe-area-inset-top, 0px\)/, name);
   const shelf = readFileSync(new URL("./src/studio/shelf.tsx", import.meta.url), "utf8");
   assert.match(shelf, /wideWhen = "[^"]*\(orientation: landscape\) and \(min-width: 640px\) and \(max-height: 540px\)"/, "sideways the shelf goes to the side, so the bench keeps its height");

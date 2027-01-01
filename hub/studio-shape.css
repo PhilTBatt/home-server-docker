@@ -554,7 +554,7 @@
   right: 0;
   display: grid;
   gap: 12px;
-  max-height: calc(100dvh - 72px);
+  max-height: calc(100dvh - 128px);
   padding: 4px 12px 12px;
   overflow: auto;
   overscroll-behavior: contain;
