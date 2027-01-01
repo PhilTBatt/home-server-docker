@@ -86,21 +86,34 @@ test("if Jarvis's part breaks in the middle of a go, his go ends, the hub stays 
 });
 
 test("while drive mode's on a pad's own presses come before a clip-on's of the same controller, and not a moment longer", async (t) => {
+  let at = 1_000_000;
   const app = Fastify();
   t.after(() => app.close());
   const studio = { join: () => {}, stop: () => {}, look: () => {} } as unknown as DriveModeSetUp["studio"];
   const padFirst: (() => boolean)[] = [];
   let first: (press: { gadget: { kind: string }; button: string }) => unknown = () => undefined;
   const gadgets = { gadgets: {}, takeOver: (given: typeof first, on: () => boolean) => void ((first = given), padFirst.push(on)) } as unknown as DriveModeSetUp["gadgets"];
-  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, ...unheld });
+  const session = setUpDriveMode(app, { prefix: "/drive", on: true, kept: { load: async () => usualSetup, save: async () => {} }, logs: createLogStore({ folder: "/nowhere" }), films: noFilms, races: noRaces, now: () => at, origins: [], guest: () => false, locked: () => false, held: () => false, gadgets, studio, ...unheld });
   await app.ready();
   const seen = [padFirst.map((on) => on())];
   session.start("real");
   seen.push(padFirst.map((on) => on()));
   const claims = (kind: string) => ["a", "lb", "menu", "x", "dpad-up"].map((button) => first({ gadget: { kind }, button }));
   assert.deepEqual([claims("clipon"), claims("pad"), claims("shortcuts")], [[{}, {}, {}, null, null], [{}, {}, {}, null, null], [null, null, null, null, null]], "a clip-on's of the buttons that drive are taken too");
-  assert.deepEqual(first({ gadget: { kind: "clipon" }, button: "b" }), { press: { move: "close" } });
+  assert.deepEqual(first({ gadget: { kind: "clipon" }, button: "b" }), {}, "the hub takes the page off the wall itself, so B does nothing more there");
   assert.equal(session.isOn(), false, "and its B leaves, as the pad's does");
+  const b = (kind: string) => first({ gadget: { kind }, button: "b" });
+  session.start("real");
+  session.stop();
+  at += 5000;
+  assert.equal(b("pad"), null, "a B long after the one that left is the wall's");
+  session.start("real");
+  for (const [n, buttons] of [[1, 0], [2, 16]]) session.sticks("pad-1", "Pad", { v: 1, boot: "9f3a1c2e", n, kind: "pad", go: false, drive: 0, slide: 0, spin: 0, buttons });
+  assert.equal(session.isOn(), false);
+  at += 1200;
+  assert.deepEqual([b("clipon"), b("shortcuts")], [{}, null], "the same B heard again by a slow clip-on");
+  at += 400;
+  assert.equal(b("clipon"), null, "and the next one is the wall's again");
   session.start("real");
   session.stop();
   seen.push(padFirst.map((on) => on()));

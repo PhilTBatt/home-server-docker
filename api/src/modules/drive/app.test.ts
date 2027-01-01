@@ -400,8 +400,77 @@ test("a pad service from before this can't drive, since it says a held trigger w
   await padSticks([0, 0, 0, 0, 0, 0]);
   await padSticks([0, 1, 0, 0, 0, 1]);
   assert.deepEqual([(await look()).driver, (await robot()(0)).go], [null, false]);
-  assert.equal((await press("b")).did, "close");
+  assert.equal((await press("b")).ok, false, "the wall is told nothing more");
   assert.equal((await look()).on, false);
+});
+
+test("however drive mode ends, its page comes off the wall and what was up before is back, and any other page is left alone", async (t) => {
+  const { ask, start, onWall, press, padSticks, hand, guests } = await hubWith(t);
+  const show = async (id: string) => assert.equal((await ask("login", "POST", "/wall/page", { page: id, by: "words" })).code, 200, id);
+  const settled = async (id: string | null, how: string) => {
+    for (let i = 0; i < 40 && (await onWall()) !== id; i += 1) await nap(10);
+    await nap(60);
+    assert.equal(await onWall(), id, how);
+  };
+  const nunchuk = hand();
+  const ways: [string, () => Promise<unknown>][] = [
+    ["his phone", () => ask("login", "POST", "/drive/stop", {})],
+    ["Jarvis", () => ask("jarvis", "POST", "/drive/stop", {})],
+    ["the robot", () => ask("robot", "POST", "/drive/stop", {})],
+    ["the pad's B, sent as a button", () => press("b")],
+    ["the pad's B, sent with the sticks and then as a button", async () => {
+      await padSticks([0, 0, 0, 0, 0, 0], 0);
+      await padSticks([0, 0, 0, 0, 0, 0], buttons.leave);
+      await press("b");
+    }],
+    ["the Nunchuk", async () => {
+      await nunchuk(false);
+      await nunchuk(false, 0, { buttons: buttons.leave });
+    }],
+    ["two asks at once", () => Promise.all([ask("login", "POST", "/drive/stop", {}), ask("login", "POST", "/drive/stop", {})])],
+  ];
+  for (const [how, leave] of ways) {
+    await ask("login", "POST", "/wall/page/back", { by: "words" });
+    await show("server");
+    await show("robots");
+    await start();
+    await show("drive");
+    await leave();
+    await settled("robots", how);
+  }
+  await ask("login", "POST", "/wall/page/back", { by: "words" });
+  await start();
+  await show("drive");
+  await ask("login", "POST", "/drive/stop", {});
+  await settled(null, "with nothing up before, the wall's own page");
+  await start();
+  await show("server");
+  await ask("login", "POST", "/drive/stop", {});
+  await settled("server", "a page that isn't the drive's");
+  await start();
+  await show("drive");
+  await guests(true);
+  await settled(null, "guests, who never see it");
+  await guests(false);
+  await settled(null, "and it isn't there again once they've gone");
+});
+
+test("with drive mode already off, his own stop still takes its page off the wall, and a gadget's leaves it", async (t) => {
+  const { ask, onWall } = await hubWith(t);
+  for (const id of ["robots", "drive"]) await ask("login", "POST", "/wall/page", { page: id, by: "words" });
+  await ask("robot", "POST", "/drive/stop", {});
+  await nap(60);
+  assert.equal(await onWall(), "drive");
+  assert.deepEqual((await ask("login", "POST", "/drive/stop", {})).body, { on: false });
+  await nap(60);
+  assert.equal(await onWall(), "robots");
+});
+
+test("the touch copy's Back goes to the page before with the phone's login, and to the wall's own page after that", async (t) => {
+  const { ask, onWall } = await hubWith(t);
+  for (const id of ["server", "robots"]) await ask("login", "POST", "/wall/page", { page: id, by: "words" });
+  const back = async () => (await ask("login", "POST", "/controls/do", { screen: "abcdefabcdef", press: null, back: true })).code;
+  assert.deepEqual([await back(), await onWall(), await back(), await onWall()], [200, "server", 200, null]);
 });
 
 test("the two kinds of driving never run at once: starting one ends the other", async (t) => {
