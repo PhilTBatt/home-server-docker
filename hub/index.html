@@ -300,6 +300,61 @@
                 <p class="small">Each button joins its pin to a ground: pin 13 sits between the first two, pin 18 between the last two. They work on the Wi-Fi, and plugged into a phone, a Windows PC or a Mac, but not plugged into a Linux laptop.</p>
               </details>
             </div>
+            <details id="air-moves" class="fold air-moves" hidden>
+              <summary><span class="fold-words"><span class="fold-name">Moves in the air</span><span id="air-sub" class="fold-sub"></span></span></summary>
+              <p id="air-load" class="small" aria-live="polite" hidden></p>
+              <div id="air-lesson" class="air-lesson" hidden>
+                <h3 id="air-lesson-name" tabindex="-1"></h3>
+                <p id="air-lesson-do" class="air-big"></p>
+                <p id="air-lesson-more" class="small"></p>
+                <div id="air-dots" class="air-dots" role="img"></div>
+                <p id="air-lesson-said" class="air-said" aria-live="polite"></p>
+                <figure id="air-lesson-felt" class="air-felt" hidden>
+                  <div id="air-lesson-shape" class="air-shape"></div>
+                  <figcaption class="air-key"><span class="air-key-side">Side to side</span><span class="air-key-ahead">Forward and back</span><span class="air-key-up">Up and down</span></figcaption>
+                </figure>
+                <div class="air-acts">
+                  <button id="air-try" class="primary" type="button" hidden>Try it</button>
+                  <button id="air-teach-more" type="button" hidden>Teach it more</button>
+                  <button id="air-lesson-last" type="button" hidden>Forget last one</button>
+                  <button id="air-done" type="button">Stop for now</button>
+                </div>
+              </div>
+              <div id="air-main" class="air-main" hidden>
+                <p id="air-empty" class="small" hidden></p>
+                <div id="air-last" class="air-last" hidden><span id="air-last-shape" class="air-shape"></span><p id="air-last-said" aria-live="polite"></p></div>
+                <ul id="air-list" class="air-list" aria-label="Your moves"></ul>
+                <button id="air-add" class="air-add" type="button" aria-expanded="false">Add a move</button>
+                <p id="air-full" class="small" hidden></p>
+                <form id="air-form" class="air-form" aria-label="A move" hidden>
+                  <div class="air-fields">
+                    <div>
+                      <label for="air-name">Name</label>
+                      <input id="air-name" type="text" maxlength="24" autocomplete="off">
+                      <div id="air-names" class="air-names" role="group" aria-label="Names to use"></div>
+                    </div>
+                    <div>
+                      <label for="air-does">What it does</label>
+                      <select id="air-does"></select>
+                      <div id="air-does-with" class="gp-with air-with" hidden>
+                        <label id="air-does-choice-label" for="air-does-choice">Which page</label>
+                        <select id="air-does-choice"></select>
+                        <label id="air-does-number-label" for="air-does-number">How many</label>
+                        <input id="air-does-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
+                      </div>
+                    </div>
+                  </div>
+                  <button id="air-save" class="primary" type="submit">Save</button>
+                  <p id="air-form-said" class="small" aria-live="polite" hidden></p>
+                  <div class="air-acts">
+                    <button id="air-teach" type="button">Teach it</button>
+                    <button id="air-forget" type="button">Forget last one</button>
+                    <button id="air-again" type="button">Start again</button>
+                    <button id="air-delete" type="button">Delete it</button>
+                  </div>
+                </form>
+              </div>
+            </details>
           </section>
         </div>
         <div id="view-wall-screens" class="stack view" hidden>

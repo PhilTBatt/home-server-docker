@@ -38,7 +38,7 @@ export type AppMove = (typeof appMoves)[number];
 export const gamePage = "maze";
 export const gameStick = 0.15;
 export const roomPage = "myroom";
-export type HandSticks = Sticks & { y: number; at?: HandAt; extra?: number };
+export type HandSticks = Sticks & { y: number; at?: HandAt; extra?: number; drawing?: true };
 export type HandReply = SticksReply & { set: HandSet; app?: AppMove[]; look?: Look };
 export type HandFrom = { who: string; id: string; name: string };
 export type HandMove = "next-page" | "previous-page" | "music-play-pause" | "music-next" | "music-previous";
@@ -218,7 +218,7 @@ export function createHand(does: HandDoes): Hand {
       const at = now();
       const was = hands.get(from.who);
       const same = was !== undefined && was.boot === one.boot;
-      const { y, at: place, extra = 0, ...sticks } = one;
+      const { y, at: place, extra = 0, drawing, ...sticks } = one;
       if (same && one.n <= was.n) return { ...does.session.sticks(from.who, from.name, sticks), set: was.set };
       heardAt = at;
       if (one.go || one.buttons !== 0 || extra !== 0 || wayOf(one.spin, y, pushIn) !== null) usedAt = at;
@@ -262,7 +262,7 @@ export function createHand(does: HandDoes): Hand {
       const { steer } = does.choice();
       const still = { go: false, drive: 0, slide: 0, spin: 0 };
       const reply = does.session.sticks(from.who, from.name, set === "robot" ? { ...sticks, ...((one.buttons & buttons.menu) === 0 ? drives(one, steer, does.session.look().menu) : { ...still }), go } : { ...sticks, ...still, buttons: one.buttons & buttons.menu });
-      const picks = letGo && near.set !== "robot" && near.press?.used === false && at - near.press.since <= tapMostMs;
+      const picks = letGo && drawing !== true && near.set !== "robot" && near.press?.used === false && at - near.press.since <= tapMostMs;
       if (driving && (down & buttons.menu) !== 0 && does.wall()) does.elsewhere();
       const inApp = (what: ExtraDo): boolean => set === "app" && what === "menu" && !driving;
       for (const [index, what] of chosen.entries()) if ((extraDown & (1 << index)) !== 0 && what !== "none" && !inApp(what)) did(`extra-${what}`, set, does.extra(what, from));

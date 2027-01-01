@@ -100,6 +100,29 @@ test("menus: the stick moves once, then again while it's held; it needs letting 
   assert.deepEqual(it.all(), ["music-next"]);
 });
 
+test("Z let go because a move is being drawn picks nothing in any set, and the next tap does", () => {
+  for (const [page, picks] of [[null, "choose"], ["music", "music-play-pause"]] as const) {
+    const it = rig(page === null ? {} : { page });
+    it.send({ go: true });
+    it.send({ drawing: true });
+    it.send({ drawing: true });
+    it.send();
+    assert.deepEqual(it.all(), []);
+    it.send({ go: true });
+    it.send();
+    assert.deepEqual(it.all(), [picks]);
+  }
+  const it = rig({ on: true });
+  assert.equal(it.send({ go: true, drive: 1 }).set, "robot");
+  assert.equal(it.last()?.go, true);
+  it.send({ drawing: true });
+  assert.equal(it.last()?.go, false, "the robot's let go of the same");
+  const app = rig();
+  app.send({ at: "app" });
+  app.send({ at: "app", go: true });
+  assert.equal(app.send({ at: "app", drawing: true }).app, undefined);
+});
+
 test("menus: a tap of Z picks as it's let go, Z and a lean turns pages one at a time and never picks, C goes back and held is the menu", () => {
   const it = rig();
   it.send({ go: true });

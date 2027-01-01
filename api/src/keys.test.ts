@@ -324,6 +324,10 @@ const whoMayUse = {
     GET /drive/himself/frame /drive/himself/live
     GET /drive/wander
     POST /drive/wander/keep /drive/wander/start
+    GET /air-moves
+    POST /air-moves /air-moves/drawn /air-moves/:id/forget /air-moves/:id/lesson
+    PUT /air-moves/:id
+    DELETE /air-moves/:id
     GET /drive/hand
     PUT /drive/hand
     DELETE /drive/logs/:id /drive/logs/:id/film
@@ -485,7 +489,7 @@ const alsoOpenTo = {
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
     GET /gadgets/sticks
     POST /gadgets/sticks
-    POST /drive/hand /drive/sticks /drive/stop /drive/wander/stop
+    POST /air-moves/drawn /drive/hand /drive/sticks /drive/stop /drive/wander/stop
   `,
   "a camera": `
     GET /gadgets/mine /gadgets/page /gadgets/update /gadgets/update/:file

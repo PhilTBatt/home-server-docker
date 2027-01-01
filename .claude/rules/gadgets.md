@@ -2,6 +2,7 @@
 paths:
   - "api/src/modules/gadgets/**"
   - "hub/gadgets-card.js"
+  - "hub/gadgets-choose.js"
   - "hub/gadgets-card.test.js"
   - "hub/gadgets-menu.js"
   - "hub/gadgets-menu.test.js"

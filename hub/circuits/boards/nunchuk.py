@@ -38,6 +38,10 @@ SWAP, MENU, SLOWER, FASTER = 1, 2, 4, 8
 SETTLE_MS = 25
 TAP_MS = 10
 MOST_WAITING = 3
+BOTH_MS = 120
+DRAW_MS = 20
+DRAW_MOST = 200
+DRAW_GAP_MS = 300
 
 
 def since(now, then):
@@ -107,6 +111,7 @@ class Nunchuk:
     def __init__(self, bus):
         self.bus = bus
         self.there = False
+        self.heard = False
         self.plus = False
         self.gyro = None
         self.due = time.ticks_ms()
@@ -202,6 +207,7 @@ class Nunchuk:
         return list(now) if was is None else [was[n] + share * (now[n] - was[n]) for n in range(3)]
 
     def look(self, now):
+        self.heard = False
         if not self.there:
             if time.ticks_diff(now, self.due) < 0:
                 return False
@@ -234,6 +240,7 @@ class Nunchuk:
             except OSError:
                 self.gyro = None
                 self.turned = None
+        self.heard = held
         if held:
             self.good = now
         elif time.ticks_diff(now, self.good) > LOST_MS:
@@ -304,10 +311,83 @@ class Nunchuk:
         return 0 if up is None else -dot(self.turned, up)
 
 
+class Drawn:
+    def __init__(self):
+        self.kept = bytearray(3 * DRAW_MOST)
+        self.count = 0
+        self.ready = False
+        self.ended = 0
+
+    def begin(self, now):
+        self.count = 0
+        self.ready = False
+        self.due = time.ticks_add(now, DRAW_MS)
+        self.sums = [0] * 4
+        self.unsaid = [0] * 4
+        self.last = self.shown = 0, 0, 0
+
+    def mean(self, sums):
+        side, back, high = [one / sums[3] for one in sums[:3]]
+        return (512 - side) / 4, (512 - back) / 4, (high - 512) / 4 - 50
+
+    def whole(self, felt):
+        return tuple(clamp(round(one), -127, 127) for one in felt)
+
+    def put(self, felt):
+        if self.count < DRAW_MOST:
+            at = 3 * self.count
+            self.kept[at:at + 3] = bytes(one & 255 for one in self.whole(felt))
+            self.count += 1
+        self.due = time.ticks_add(self.due, DRAW_MS)
+
+    def close(self):
+        if self.sums[3]:
+            self.last = self.mean(self.sums)
+            self.sums = [0] * 4
+            self.put(self.last)
+
+    def add(self, raw, now):
+        late = time.ticks_diff(now, self.due)
+        if late > DRAW_GAP_MS:
+            return False
+        one = raw[2], raw[3], raw[4], 1
+        if late >= 0:
+            self.close()
+            empty = time.ticks_diff(now, self.due) // DRAW_MS + 1
+            was = self.last
+            new = self.mean(one)
+            for n in range(1, empty + 1):
+                self.put([was[i] + (new[i] - was[i]) * n / (empty + 1) for i in range(3)])
+        for sums in (self.sums, self.unsaid):
+            for n in range(4):
+                sums[n] += one[n]
+        return True
+
+    def full(self):
+        return self.count >= DRAW_MOST
+
+    def finish(self, now):
+        self.close()
+        self.ready = True
+        self.ended = now
+
+    def recent(self):
+        if self.unsaid[3]:
+            self.shown = self.whole(self.mean(self.unsaid))
+            self.unsaid = [0] * 4
+        return self.shown
+
+    def felt(self):
+        return [tuple((one ^ 128) - 128 for one in self.kept[at:at + 3]) for at in range(0, 3 * self.count, 3)]
+
+
 class Held:
     def __init__(self, pad, tilts=True):
         self.pad = pad
         self.tilts = tilts
+        self.drawn = Drawn()
+        self.drawing = False
+        self.dropped = None
         self.taps = []
         self.tapped = 0
         self.idle()
@@ -320,7 +400,32 @@ class Held:
         self.used = True
         self.speeds = False
         self.flicked = False
-        self.since = 0
+        self.since = self.z_at = 0
+        self.after = False
+
+    def drop(self, now):
+        if self.drawing:
+            self.drawing = False
+            self.dropped = now
+            self.after = True
+
+    def draw(self, now):
+        self.go = self.was_go = self.ready = False
+        self.drive = self.slide = self.spin = self.y = 0
+        self.was_c = self.free = self.speeds = self.flicked = False
+        self.drawing = True
+        self.dropped = None
+        self.drawn.begin(now)
+
+    def drew(self, now):
+        pad = self.pad
+        if pad.heard and not self.drawn.add(pad.raw, now):
+            self.drop(now)
+        elif not pad.c or pad.free or self.drawn.full():
+            self.drawn.finish(now)
+            self.drawing = False
+            self.after = True
+        return not self.drawing
 
     def tap(self, which, now):
         self.taps.append(which)
@@ -331,13 +436,24 @@ class Held:
         pad = self.pad
         if self.taps and since(now, self.tapped) > OLD_TAP_MS:
             del self.taps[:]
+        if self.dropped is not None and since(now, self.dropped) > OLD_TAP_MS:
+            self.dropped = None
         if not pad.look(now) or pad.level is None:
+            self.drop(now)
             self.idle()
             return
+        if self.drawing and not self.drew(now):
+            return
         self.press(pad, now)
-        if pad.free:
+        if pad.free and not self.after:
             self.ready = True
         go = pad.z and self.ready
+        if go and not self.was_go:
+            self.z_at = now
+        if go and pad.c and self.free and not self.used and time.ticks_diff(self.since, self.z_at) <= BOTH_MS:
+            self.draw(now)
+            self.drew(now)
+            return
         if go and not self.was_go and self.tilts and max(abs(one) for one in pad.tilt()) > OTHER_WAY:
             pad.again()
         self.was_go = self.go = go
@@ -356,7 +472,7 @@ class Held:
             if self.was_c and self.free and not self.used:
                 self.tap(SWAP, now)
             self.free = True
-            self.was_c = self.speeds = False
+            self.was_c = self.speeds = self.after = False
             return
         if not self.free:
             return

@@ -29,12 +29,12 @@ export function readSticks(value: unknown): Sticks | null {
   return { v: 1, boot, n, kind, go, drive, slide, spin, buttons };
 }
 
-export function readHand(value: unknown): (Sticks & { y: number; at?: HandAt; extra?: number }) | null {
+export function readHand(value: unknown): (Sticks & { y: number; at?: HandAt; extra?: number; drawing?: true }) | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const { y, at, extra, ...rest } = value as Record<string, unknown>;
+  const { y, at, extra, drawing, ...rest } = value as Record<string, unknown>;
   const sticks = readSticks(rest);
-  if (sticks === null || sticks.kind !== "nunchuk" || !share(y) || (at !== undefined && !among(at, handAts)) || (extra !== undefined && !whole(extra, 0, extraMost))) return null;
-  return { ...sticks, y, ...(at === undefined ? {} : { at }), ...(extra === undefined ? {} : { extra }) };
+  if (sticks === null || sticks.kind !== "nunchuk" || !share(y) || (at !== undefined && !among(at, handAts)) || (extra !== undefined && !whole(extra, 0, extraMost)) || (drawing !== undefined && drawing !== true)) return null;
+  return { ...sticks, y, ...(at === undefined ? {} : { at }), ...(extra === undefined ? {} : { extra }), ...(drawing === undefined ? {} : { drawing }) };
 }
 
 function readEcho(value: unknown): Echo | null {
