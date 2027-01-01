@@ -24,7 +24,7 @@ export function stoppedWords(snap: RunSnapshot): string | null {
   return error.line === null ? "Your code stopped" : `Your code stopped at line ${error.line}`;
 }
 
-export function RunBar({ controller, snap, probing, onProbe, onCode }: { controller: RunController; snap: RunSnapshot; probing: boolean; onProbe: () => void; onCode?: () => void }) {
+export function RunBar({ controller, snap, probing, onProbe, onCode, brief = false }: { controller: RunController; snap: RunSnapshot; probing: boolean; onProbe: () => void; onCode?: () => void; brief?: boolean }) {
   const repeat = useRef<number | null>(null);
   const stop = () => {
     if (repeat.current !== null) clearTimeout(repeat.current);
@@ -51,18 +51,22 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
   const hasCode = snap.wiring.pico !== null;
   const playName = hasCode ? "Play the circuit and its code" : "Play";
   return (
-    <div class={`cs-run${stopped !== null ? " cs-run-bad" : ""}`} role="toolbar" aria-label="Run the circuit">
+    <div class={`cs-run${brief ? " cs-run-brief" : ""}${stopped !== null ? " cs-run-bad" : ""}`} role="toolbar" aria-label="Run the circuit">
       <button type="button" class={`cs-run-main${snap.running ? " cs-run-on" : ""}`} aria-label={snap.running ? "Pause" : playName} onClick={() => (snap.running ? controller.pause() : controller.play())}>
         {snap.running ? <PauseIcon /> : <PlayIcon />}
         <span class="cs-run-word">{snap.running ? "Pause" : "Play"}</span>
       </button>
-      <button type="button" class="cs-round cs-edged cs-run-step" aria-label={`Step ${stepWords(snap.step)}. Hold to keep stepping`} onPointerDown={hold} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(event) => event.preventDefault()} onClick={(event) => event.detail === 0 && controller.step()}>
-        <StepIcon />
-      </button>
-      <button type="button" id="cs-step-size" class="cs-pill cs-run-size" aria-label={`Each step is ${stepWords(snap.step)}. Change to ${stepWords(next)}`} onClick={() => controller.setStep(next)}>
-        <span class="cs-run-size-word">step</span>
-        <span>{stepWords(snap.step)}</span>
-      </button>
+      {brief ? null : (
+        <>
+          <button type="button" class="cs-round cs-edged cs-run-step" aria-label={`Step ${stepWords(snap.step)}. Hold to keep stepping`} onPointerDown={hold} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(event) => event.preventDefault()} onClick={(event) => event.detail === 0 && controller.step()}>
+            <StepIcon />
+          </button>
+          <button type="button" id="cs-step-size" class="cs-pill cs-run-size" aria-label={`Each step is ${stepWords(snap.step)}. Change to ${stepWords(next)}`} onClick={() => controller.setStep(next)}>
+            <span class="cs-run-size-word">step</span>
+            <span>{stepWords(snap.step)}</span>
+          </button>
+        </>
+      )}
       <button type="button" class="cs-round cs-edged" aria-label="Reset to the start" disabled={snap.mode === "build"} onClick={() => controller.reset()}>
         <ResetIcon />
       </button>
@@ -70,7 +74,7 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
         <button
           type="button"
           class="cs-run-stopped"
-          aria-label={`${stopped}. ${onCode === undefined ? "Open the Code tab to see why" : "Show me the line"}`}
+          aria-label={`${stopped}. ${onCode === undefined ? "Open the code to see why" : "Show me the line"}`}
           onClick={() => {
             const line = snap.pico.error?.line ?? null;
             if (line !== null) controller.showLine(line);
@@ -78,7 +82,7 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
           }}
         >
           <strong>{stopped}</strong>
-          {onCode === undefined ? <span class="cs-run-pace">see the Code tab</span> : null}
+          {onCode === undefined ? <span class="cs-run-pace">see the code</span> : null}
         </button>
       ) : (
         <p class="cs-run-time" role="status" aria-live="off">
@@ -97,9 +101,11 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
           ) : null}
         </p>
       )}
-      <button type="button" class="cs-round cs-edged" aria-label="Probe: watch one or two points on the scope" aria-pressed={probing ? "true" : "false"} onClick={onProbe}>
-        <ProbeIcon />
-      </button>
+      {brief ? null : (
+        <button type="button" class="cs-round cs-edged" aria-label="Probe: watch one or two points on the scope" aria-pressed={probing ? "true" : "false"} onClick={onProbe}>
+          <ProbeIcon />
+        </button>
+      )}
     </div>
   );
 }

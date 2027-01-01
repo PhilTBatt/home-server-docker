@@ -263,12 +263,14 @@ test("a refusal stays up until the hub says otherwise, and doesn't flick back to
   assert.equal((source.match(/return refused\((?:started|moved)\)/g) ?? []).length, 2);
 });
 
-test("the studio offers it in its menu and at #practice, and it starts nothing by itself", () => {
+test("the studio offers it in For real and at #practice, and it starts nothing by itself", () => {
   const studio = read("./src/circuits/ui/studio.tsx");
   assert.deepEqual(asked.askedPlace("#practice"), { sheet: "practice", guide: null });
   assert.match(studio, /sheet === "practice" \? <PracticeBoard onClose=/);
   assert.equal(practice.practiceHash, "#practice");
-  assert.match(read("./src/circuits/ui/top-bar.tsx"), /onClick=\{props\.onPractice\}>[\s\S]{0,80}<span>Practice board<\/span>/);
+  assert.match(read("./src/circuits/ui/real-shelf.tsx"), /<Go title="Practice board" [^>]*onClick=\{onPractice\} \/>/);
+  assert.match(studio, /onPractice=\{\(\) => setSheet\("practice"\)\}/);
+  assert.match(screen.phoneTip, /Circuits\. Tap For real, then Practice board, then Watch with this phone\.$/);
   const source = read("./src/circuits/ui/practice.tsx");
   assert.equal((source.match(/hub\.start\(\)/g) ?? []).length, 1);
   assert.equal((source.match(/onClick=\{start\}|onClick=\{pressed\(start\)\}/g) ?? []).length, 3, "only his own press opens the walk");

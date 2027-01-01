@@ -7,7 +7,7 @@ import { ratings } from "../ratings.js";
 import { toLiveFrame, type RunFrame } from "../runner.js";
 import { createHub, damaged as damagedLine, loginDoor, loginWords, type Failure, type Hub, type Summary } from "../api.js";
 import { holePoint, noCover, type Box, type Cover, type Hit } from "../geometry.js";
-import { trayMark, type DrawerPart } from "../owned.js";
+import { marked, trayMark, type DrawerPart } from "../owned.js";
 import { bin, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openCircuit, outside, pick as pickKind, quiet, redo, renamed, restored, retryDelay, savedAs, select, setCode, setField, setPinOrder, setWireColour, swapLegs, tapHole, toKeep, turn, undo, widen, type Doc, type StudioState, binnedElsewhere, namedNew, sending as sendingNow } from "../store.js";
 import { starters, type Starter } from "../starters.js";
 import { createBeeper, type Beeper } from "./beep.js";
@@ -22,16 +22,20 @@ import { CurrentDots, decorationsOf } from "./run-layer.js";
 import { probeHues, ScopePanel } from "./scope-panel.js";
 import { TiltBox, type TiltState } from "./tilt-box.js";
 import { CircuitsSheet } from "./circuits-sheet.js";
-import { CloseIcon, LessonIcon } from "./icons.js";
+import { BuildIcon, CloseIcon, PlayIcon, TickIcon } from "./icons.js";
 import { Inspector, isSensor, SensorControls, type InspectorActions } from "./inspector.js";
 import { GadgetControls } from "./gadget-controls.js";
 import { isGadget } from "../gadget-parts.js";
 import { hasKitControls, KitControls } from "./kit-controls.js";
 import { heldOf } from "../kit.js";
 import { WallSheet } from "../../bench/wall-sheet.js";
-import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
-import { TopBar, type SaveStatus } from "./top-bar.js";
+import { DoorButton, HubLink, MenuItems, Tools } from "./top-bar.js";
+import { BoardPicture } from "./board-picture.js";
+import { BuildShelf, Looks } from "./build-shelf.js";
+import { ReadySheet } from "./ready-sheet.js";
+import { RealShelf } from "./real-shelf.js";
+import { TryShelf } from "./try-shelf.js";
 import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
 import { askedPlace, askedStep, doneFrom, doneLeft, fed, fromLessonKept, isFinished, lessonAfter, readChanges, sameDone, startRun, ticked, toLessonKept, type AskedStep, type DoneChanges, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { kitCheckById, kitLesson, type KitCheck } from "../kit-checks.js";
@@ -42,19 +46,32 @@ import { Sheet } from "./sheet.js";
 import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { PracticeBoard } from "./practice.js";
-import { AddPart, Tray, type TrayMarks } from "./tray.js";
+import type { TrayMarks } from "./tray.js";
 import { BuildSheet } from "./build-door.js";
-import { capitalised, partLabel } from "../words.js";
-import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
+import { capitalised, counted, partLabel } from "../words.js";
+import { couldnt, fitsLeaving, keepIn, readKept, saveAfterMs, saveStatus, shortStatus, useSaveNews, type SaveStatus } from "../../studio/autosave.js";
+import { FrontDoor, type DoorPiece } from "../../studio/front.js";
+import { useGuests } from "../../studio/guests.js";
 import { useKeysRoom } from "../../studio/keys.js";
 import { useLeaving } from "../../studio/leaving.js";
+import { placeAt, usePlace, type Place } from "../../studio/place.js";
+import { savedOrder } from "../../studio/saved.js";
+import { Shelf, useShelf, wideWhen } from "../../studio/shelf.js";
+import { StudioStrip, switchStudio } from "../../studio/strip.js";
+import { StudioTabs, type StudioTab } from "../../studio/tabs.js";
+import { Thumb, useThumbs } from "../../studio/thumb.js";
+import { TitleMenu } from "../../studio/title.js";
+import { studios } from "../../studios/drawn.js";
 import { newSaveKey } from "../../../save-key.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
 export type StudioRun = { controller: RunController; snap: RunSnapshot; frame: RunFrame | null; live: Live; board?: BoardRun; pickPart: (id: string) => void; code: ComponentChildren; keepInView: string | null };
 export type StudioViewProps = StudioContext & { showJoined: boolean; cover: Cover; fitKey: number; overlay?: (context: OverlayContext) => ComponentChildren; decorate?: (part: Part) => Decoration | null | undefined; run?: StudioRun; flash?: BoardFlash | null; focus?: { names: readonly string[]; key: number } | null; frameBox?: { key: number; box: Box } | null };
 export type StudioView = { id: string; name: string; shown?: (circuit: Circuit) => boolean; render: (props: StudioViewProps) => ComponentChildren };
+export type Tab = "build" | "try" | "real";
+export const tabIds = ["build", "try", "real"] as const;
 export type StudioProps = {
+  start?: Place<Tab>;
   open?: string | null;
   hub?: Hub;
   views?: readonly StudioView[];
@@ -107,6 +124,19 @@ export const views: StudioView[] = [
   },
 ];
 
+const tabs: readonly StudioTab<Tab>[] = [
+  { id: "build", name: "Build", icon: <BuildIcon /> },
+  { id: "try", name: "Try it", icon: <PlayIcon /> },
+  { id: "real", name: "For real", icon: <TickIcon /> },
+];
+const underShelfPx = 14;
+const mostInMenu = 6;
+const emptyBoard = emptyCircuit();
+const noTicks: ReadonlySet<string> = new Set();
+const hisSheets: readonly (string | null)[] = ["circuits", "project", "wall", "build", "photo"];
+const isRoomy = (): boolean => typeof matchMedia === "function" && matchMedia("(min-width: 900px)").matches;
+const isWide = (): boolean => typeof matchMedia === "function" && matchMedia(wideWhen).matches;
+
 const liveEveryMs = 1500;
 const noLive: Live = {};
 const flatPad: Pad = { x: 0, y: 0, twist: 0 };
@@ -120,7 +150,7 @@ function probeOf(hit: Hit): Probe | null {
 const addsPattern = /\b(?:fit|put|add|place|plug in|swap|replace)\b[^.:]{0,48}\b(?:LED|resistor|capacitor|diode|button|buzzer|motor|transistor|battery|pot|switch|strip|supply|sensor|LDR)s?\b/i;
 
 function stepAddsPart(step: LessonStep | undefined): boolean {
-  return step !== undefined && addsPattern.test(step.say);
+  return step !== undefined && (step.adds === true || addsPattern.test(step.say));
 }
 
 function focusOf(step: LessonStep | undefined): string[] {
@@ -190,7 +220,7 @@ function listWords(failure: Failure): string {
   return failure.why === "login" || failure.why === "damaged" ? failure.words : `Couldn't load your saved circuits: ${failure.words}. You can still build: it saves when the hub answers.`;
 }
 
-export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
+export function Studio({ open: wantedId = null, hub: givenHub, start: from, views: givenViews = views, bottomBar, overlay, decorate, readOnly = false, onRun, project }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
   const first = useMemo(boot, []);
   const [state, setState] = useState<StudioState>(first.state);
@@ -220,7 +250,16 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const [damaged, setDamaged] = useState(false);
   const [sending, setSending] = useState(false);
   const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
-  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | "build" | "practice" | null>(asked?.sheet ?? null);
+  const place = usePlace<Tab>(useMemo(() => from ?? placeAt(tabIds, location), []));
+  const placeNow = useRef(place);
+  placeNow.current = place;
+  const guests = useGuests();
+  const guestsNow = useRef(guests);
+  const shelf = useShelf(isRoomy() || first.learning === null ? 1 : 0);
+  const [adding, setAdding] = useState(false);
+  const [ticks, setTicks] = useState<ReadonlySet<string>>(noTicks);
+  const beforeCode = useRef<0 | 1 | 2 | null>(null);
+  const [sheet, setSheet] = useState<"circuits" | "ready" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "project" | "wall" | "build" | "practice" | null>(asked?.sheet ?? null);
   const [guide, setGuide] = useState<{ lesson: string; back: "lessons" | null } | null>(asked === null || asked.guide === null ? null : { lesson: asked.guide, back: null });
   const [menu, setMenu] = useState(false);
   const [showJoined, setShowJoined] = useState(false);
@@ -236,8 +275,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const [viewId, setViewId] = useState(givenViews[0]?.id ?? "board");
   const viewNow = useRef(viewId);
   const [flash, setFlash] = useState<BoardFlash | null>(null);
-  const [welcomeGone, setWelcomeGone] = useState(false);
-  const [trayOpen, setTrayOpen] = useState(false);
   const [linesLow, setLinesLow] = useState(false);
   const linesLowNow = useRef(false);
   linesLowNow.current = linesLow;
@@ -254,7 +291,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   const listed = useRef<"no" | "asking" | "yes">("no");
   const askedAgain = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
   const stage = useRef<HTMLDivElement>(null);
-  const inspector = useRef<HTMLElement | null>(null);
   const hintBar = useRef<HTMLDivElement | null>(null);
   const apply = useCallback((change: (state: StudioState) => StudioState) => setState(change), []);
   const undoNow = useCallback(() => {
@@ -391,6 +427,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       if (step !== null) void openStep(step);
       const place = askedPlace(location.hash);
       if (place === null) return;
+      if (guestsNow.current !== "here") enter();
       if (place.guide !== null) setGuide({ lesson: place.guide, back: null });
       setSheet(place.sheet);
     };
@@ -404,15 +441,22 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     setGuide({ lesson: one.id, back });
     setSheet("guide");
   };
+  const enter = (tab?: Tab) => {
+    if (!placeNow.current.inside || (tab !== undefined && tab !== placeNow.current.tab)) place.enter(tab);
+  };
   const openStep = async ({ lesson: id, reached }: AskedStep) => {
     history.replaceState(history.state, "", `${location.pathname}${location.search}`);
     const next = lessonById(id);
     if (next === null) return;
-    if (learningNow.current?.id === id && learningNow.current.reached === reached) return setSheet(null);
+    if (learningNow.current?.id === id && learningNow.current.reached === reached) return backToLesson();
     if (keptLesson(id)?.reached === reached) return enterLesson(next, false);
     const board = await import("../lesson-boards.js").then(({ boardAt }) => boardAt(id, reached)).catch(() => null);
     enterLesson(next, false, board === null ? null : toLessonKept(next, reached, board, reached > 0));
     if (board === null) setState((state) => ({ ...state, say: "Couldn't open that step, so this is where you'd got to in the lesson." }));
+  };
+  const backToLesson = () => {
+    setSheet(null);
+    enter("build");
   };
   const enterLesson = (next: Lesson, again: boolean, at: LessonKept | null = null) => {
     controller.reset();
@@ -433,6 +477,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     setMode(null);
     setReading(null);
     setPhotoMarks([]);
+    enter("build");
   };
   const leaveLesson = () => {
     controller.reset();
@@ -448,10 +493,16 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     setMode(null);
     setReading(null);
   };
+  const toOwn = () => {
+    leaveLesson();
+    if (guestsNow.current === "here") place.toDoor();
+    else enter();
+  };
   const openCheck = (next: KitCheck) => {
     const found = kitLesson(next.id);
     if (found === null) return;
     if (learningNow.current?.id !== next.id) enterLesson(found, false);
+    else enter("build");
     setSheet("check");
   };
   const pickMode = (name: string) => {
@@ -613,7 +664,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
 
   useEffect(() => {
     void load();
-    void hub.drawer().then(setDrawer);
     return () => {
       if (askedAgain.current.timer !== null) clearTimeout(askedAgain.current.timer);
       listed.current = "yes";
@@ -713,11 +763,10 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = target !== null && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
-      if (readOnly || sheet !== null) return;
+      if (readOnly || sheet !== null || menu || !placeNow.current.inside) return;
       if (event.key === "Escape") {
-        setMenu(false);
         setState(cancel);
-      } else if ((event.key === "Delete" || event.key === "Backspace") && !typing && now.current.selected !== null && viewNow.current !== "code") {
+      } else if ((event.key === "Delete" || event.key === "Backspace") && !typing && now.current.selected !== null && viewNow.current !== "code" && placeNow.current.tab !== "real") {
         event.preventDefault();
         setState((state) => bin(state));
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
@@ -731,46 +780,27 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [readOnly, sheet]);
+  }, [readOnly, sheet, menu]);
 
   const blank = state.circuit.parts.length === 0 && state.circuit.wires.length === 0;
   const hint = readOnly ? null : hintOf(state);
-  const welcome = !readOnly && loaded && listing !== null && listing.length === 0 && blank && lesson === null && !welcomeGone && state.doc.id === null && state.hand === null;
-  const welcomeWas = useRef(false);
-  useEffect(() => {
-    if (welcomeWas.current && !welcome && (document.activeElement === null || document.activeElement === document.body)) document.querySelector<HTMLElement>(".cs-board")?.focus({ preventScroll: true });
-    welcomeWas.current = welcome;
-  }, [welcome]);
-  const start = !readOnly && !welcome && hint === null && blank && state.selected === null ? "Pick a part, then touch the board to place it. Tap two holes to join them with a wire." : null;
+  const start = !readOnly && hint === null && blank && state.selected === null ? "Pick a part, then touch the board to place it. Tap two holes to join them with a wire." : null;
   useLayoutEffect(() => {
     setLinesLow(finger.current !== null && finger.current < 0.5);
   }, [hint, state.say, line]);
   const measure = useCallback(() => {
     const frame = stage.current?.getBoundingClientRect();
     if (frame === undefined) return;
-    const panel = inspector.current;
     const bar = hintBar.current;
-    const next: Cover = { top: bar === null || bar.hidden || linesLowNow.current ? 0 : bar.offsetTop + bar.offsetHeight, right: 0, bottom: 0, left: 0 };
-    if (panel !== null && panel.isConnected) {
-      const left = panel.offsetLeft;
-      const top = panel.offsetTop;
-      const right = left + panel.offsetWidth;
-      const bottom = top + panel.offsetHeight;
-      if (panel.offsetWidth >= frame.width * 0.9) {
-        if (top < frame.height * 0.2 && bottom < frame.height * 0.75) next.top = Math.max(next.top, Math.round(bottom));
-        else next.bottom = Math.max(0, Math.round(frame.height - top));
-      } else if (panel.offsetHeight < frame.height * 0.5 && top < frame.height * 0.25) next.top = Math.max(next.top, Math.round(bottom));
-      else if (panel.offsetHeight < frame.height * 0.5 && bottom > frame.height * 0.75) next.bottom = Math.max(0, Math.round(frame.height - top));
-      else if (left < frame.width * 0.15) next.left = Math.max(0, Math.round(right));
-      else next.right = Math.max(0, Math.round(frame.width - left));
-    }
+    const folded = studio.current?.querySelector(".stu-wide.stu-folded > .stu-shelf") ?? undefined;
+    const next: Cover = { top: bar === null || bar.hidden || linesLowNow.current ? 0 : bar.offsetTop + bar.offsetHeight, right: 0, bottom: folded === undefined ? (isWide() ? 0 : underShelfPx) : Math.max(0, frame.bottom - folded.getBoundingClientRect().top), left: 0 };
     setCover((before) => (before.top === next.top && before.right === next.right && before.bottom === next.bottom && before.left === next.left ? before : next));
   }, []);
   const selectedKey = state.selected === null ? "" : `${state.selected.what}:${state.selected.id}`;
   const frame = snap.mode === "run" ? snap.frame : null;
   const fault = frame === null ? null : (frame.faults.find((one) => !dismissed.includes(`${one.part} ${one.kind}`)) ?? null);
   const card = state.selected !== null ? "inspector" : fault !== null && focus === "fault" ? "fault" : reading !== null && frame !== null ? "reading" : frame !== null && !frame.solved && frame.words !== null && !dismissed.includes("stuck") ? "stuck" : "none";
-  useLayoutEffect(measure, [selectedKey, state.brief, hint, start, line, loaded, state.say, state.circuit, card, reading, scope, linesLow]);
+  useLayoutEffect(measure, [hint, start, line, loaded, state.say, linesLow, place.inside, viewId, shelf.step === 0]);
   useEffect(() => {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -807,20 +837,27 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     }
     return !isDirty(stateNow());
   };
+  const tell = (words: string) => {
+    setSheetNote(words);
+    setState((state) => ({ ...state, say: words }));
+  };
   const settle = async (): Promise<boolean> => {
     if (await settled()) return true;
-    const words = "This circuit hasn't saved yet, so it's staying open. Try again when it says Saved.";
-    setSheetNote(words);
-    setHis((state) => ({ ...state, say: words }));
+    tell("This circuit hasn't saved yet, so it's staying open. Try again when it says Saved.");
     return false;
   };
 
   const names = (listing ?? []).map((one) => one.name);
-  const show = (doc: { id: string | null; name: string; rev: number }, circuit: Circuit, unsaved: boolean) => {
+  const show = (doc: { id: string | null; name: string; rev: number }, circuit: Circuit, unsaved: boolean, tab?: Tab) => {
+    if (learningNow.current !== null) leaveLesson();
+    setReading(null);
+    setAdding(false);
     setState((state) => openCircuit(state, doc, circuit, unsaved));
     setFitKey((key) => key + 1);
     setSheet(null);
     setSheetNote(null);
+    if (!circuit.parts.some((part) => part.kind === "pico")) toBoard();
+    enter(tab);
   };
   const during = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -832,24 +869,24 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     }
   };
 
-  const onOpen = (id: string) =>
+  const onOpen = (id: string, tab?: Tab) =>
     during(async () => {
       if (!(await settle())) return;
       const got = await hub.get(id);
-      if (!got.ok) return setSheetNote(couldnt("open it", got));
+      if (!got.ok) return tell(couldnt("open it", got));
       if (!(await settle())) return;
-      show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false);
+      show({ id: got.value.id, name: got.value.name, rev: got.value.rev }, got.value.circuit, false, tab);
       void hub.open(id);
     });
   const onNew = (board: Board) =>
     during(async () => {
       if (!(await settle())) return;
-      show({ id: null, name: newName(names), rev: 0 }, emptyCircuit(board), false);
+      show({ id: null, name: newName(names), rev: 0 }, emptyCircuit(board), false, "build");
     });
   const onStarter = (starter: Starter) =>
     during(async () => {
       if (!(await settle())) return;
-      show({ id: null, name: freeName(starter.name, names), rev: 0 }, starter.circuit, false);
+      show({ id: null, name: freeName(starter.name, names), rev: 0 }, starter.circuit, false, "build");
     });
   const onCopy = (id: string) =>
     during(async () => {
@@ -921,7 +958,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   );
 
   const usable = givenViews.filter((view) => view.shown === undefined || view.shown(state.circuit));
-  const shown = usable.find((view) => view.id === viewId) ?? usable[0];
+  const shown = usable.find((view) => view.id === (place.tab === "try" && viewId === "code" ? "board" : viewId)) ?? usable[0];
   viewNow.current = shown?.id ?? viewId;
   const context: StudioContext = { state, apply, readOnly, controller };
   const bar = bottomBar?.(context) ?? null;
@@ -1051,9 +1088,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     <CodePanel code={circuit.code} onCode={(text) => setState((before) => setCode(before, text))} controller={controller} snap={snap} canUndo={!readOnly && canUndo(state)} canRedo={!readOnly && canRedo(state)} onUndo={undoNow} onRedo={redoNow} typing={typing} extra={tiltBox} />
   );
   const run: StudioRun = { controller, snap, frame, live: liveNow, board: boardRun, pickPart: (id) => pick({ what: "part", id }), code: codePanel, keepInView: card === "fault" && fault !== null ? fault.part : card === "reading" && reading !== null && reading.what === "part" ? reading.id : null };
-  const sized = (element: HTMLElement | null) => {
-    inspector.current = element;
-  };
   const linesAt = (element: HTMLDivElement | null) => {
     hintBar.current = element;
     if (element !== null) element.style.bottom = linesLow ? `${8 + cover.bottom}px` : "";
@@ -1063,7 +1097,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     setDismissed((before) => before.filter((key) => !key.startsWith(`${id} `)));
   };
   const readingPart = reading !== null && reading.what === "part" ? circuit.parts.find((part) => part.id === reading.id) : undefined;
-  const onBoard = shown?.id === "board";
   const step = lesson !== null && learning !== null ? lesson.steps[learning.reached] : undefined;
   const stepKey = lesson === null || learning === null ? "" : `${lesson.id} ${learning.reached}`;
   const [shownAgain, setShownAgain] = useState(0);
@@ -1073,15 +1106,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
   }, [stepKey, shownAgain]);
   const marksExtent = useMemo(() => (photoMarks.length === 0 ? null : marksBox(circuit, photoMarks)), [circuit, photoMarks]);
   const marksShown = useMemo(() => (marksExtent === null ? null : { key: marksFrame?.key ?? 0, box: marksExtent }), [marksExtent, marksFrame?.key]);
-  useEffect(() => setTrayOpen(false), [snap.mode, stepKey]);
-  const trayWanted = snap.mode !== "run" && (lesson === null || stepAddsPart(step));
-  const trayShown = !readOnly && onBoard && !typing && (trayWanted || trayOpen || state.hand !== null);
-  const addShown = !readOnly && onBoard && !typing && !trayShown && !welcome;
-  const startLessons = () => {
-    const first = lessons[0];
-    setWelcomeGone(true);
-    if (first !== undefined) enterLesson(first, false);
-  };
   const status: SaveStatus = lesson !== null ? { kind: "new", words: lesson.title } : saveStatus({ loggedOut, loginWords, damaged: damaged ? damagedLine : null, failing, dirty, sending, fresh: state.doc.id === null });
   const politeLine = useMemo(
     () => (
@@ -1127,305 +1151,463 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
     if (news.length > 0) announce(news.join(". "));
   }, [state.edits, state.say, hint, chosenLabel]);
 
-  return (
-    <div ref={studio} class={`cs-studio${typing ? " cs-typing" : ""}${lesson !== null ? " cs-learning" : ""}`}>
-      <TopBar
-        name={state.doc.name}
-        status={status}
-        canUndo={!readOnly && canUndo(state)}
-        canRedo={!readOnly && canRedo(state)}
-        menuOpen={menu}
-        showJoined={showJoined}
-        views={[]}
-        view={viewId}
-        onUndo={undoNow}
-        onRedo={redoNow}
-        onName={() => {
-          setMenu(false);
-          if (lesson !== null) return setSheet(check === null ? "lessons" : "checks");
-          setSheet("circuits");
-          setSheetNote(null);
-          void refresh();
-        }}
-        onLessons={() => {
-          setMenu(false);
-          setSheet("lessons");
-        }}
-        onChecks={() => {
-          setMenu(false);
-          setSheet("checks");
-        }}
-        onPractice={() => {
-          setMenu(false);
-          setSheet("practice");
-        }}
-        onPhoto={
-          photoOn && lesson === null
-            ? () => {
-                setMenu(false);
-                setSheet("photo");
-              }
-            : undefined
-        }
-        onClearMarks={
-          photoMarks.length > 0
-            ? () => {
-                setMenu(false);
-                setPhotoMarks([]);
-              }
-            : undefined
-        }
-        onProject={
-          project !== undefined && lesson === null
-            ? () => {
-                setMenu(false);
-                setSheet("project");
-              }
-            : undefined
-        }
-        onWall={
-          state.doc.id !== null && lesson === null
-            ? () => {
-                setMenu(false);
-                setSheet("wall");
-              }
-            : undefined
-        }
-        onMenu={setMenu}
-        onJoined={() => {
-          setMenu(false);
-          setShowJoined((before) => !before);
-        }}
-        onNeeds={() => {
-          setMenu(false);
-          setSheet("needs");
-          void hub.drawer().then(setDrawer);
-        }}
-        onBuild={
-          state.circuit.parts.length > 0
-            ? () => {
-                setMenu(false);
-                setSheet("build");
-              }
-            : undefined
-        }
-        onView={setViewId}
-      />
-      {usable.length > 1 ? (
-        <nav class="cs-tabs" aria-label="View">
-          {usable.map((view) => (
-            <button type="button" class="cs-tab" aria-pressed={view.id === shown?.id ? "true" : "false"} onClick={() => setViewId(view.id)}>
-              {view.name}
-            </button>
-          ))}
-        </nav>
-      ) : null}
-      {check !== null ? <KitCheckStrip check={check} ticked={done.includes(check.id)} shut={stripShut || typing} note={doneNote} onShut={setStripShut} onHow={() => setSheet("check")} onTick={(on) => markDone(check.id, on)} onNext={openCheck} /> : null}
-      {lesson !== null && learning !== null && check === null ? (
-        <LessonStrip
-          lesson={lesson}
-          reached={learning.reached}
-          shut={stripShut || typing}
-          alone={pretendPanel === null || typing}
-          note={doneNote}
-          next={lessonAfter(lesson.id)}
-          onShut={setStripShut}
-          onLessons={() => setSheet("lessons")}
-          onSources={() => setSheet("sources")}
-          onGuide={() => openGuide(lesson, null)}
-          onShow={() => {
+  const stepAdds = stepAddsPart(step);
+  useEffect(() => {
+    if (lesson === null) return;
+    setAdding(stepAdds);
+    if (stepAdds) shelf.raise();
+  }, [stepKey]);
+  useEffect(() => {
+    if (lesson === null || isRoomy()) return;
+    shelf.set(stepAdds || pretendPanel !== null ? 1 : 0);
+  }, [lessonId]);
+  const cardKey = card === "inspector" ? (state.brief ? "" : selectedKey) : card === "reading" && reading !== null ? (reading.what === "part" ? reading.id : reading.hole) : card === "fault" && fault !== null ? `${fault.part} ${fault.kind}` : card === "stuck" ? card : "";
+  const cardShown = !onCode && place.tab !== "real" && card !== "none" && !(readOnly && card === "inspector");
+  useEffect(() => {
+    if (cardKey !== "" && cardShown) shelf.raise();
+  }, [cardKey, cardShown]);
+  const toCode = () => {
+    if (!onCode && !isRoomy()) {
+      beforeCode.current = shelf.step;
+      shelf.set(0);
+    }
+    if (place.tab === "try") enter("build");
+    setViewId("code");
+  };
+  const toBoard = () => {
+    if (onCode && beforeCode.current !== null) shelf.set(beforeCode.current);
+    beforeCode.current = null;
+    setViewId("board");
+  };
+  useEffect(() => {
+    if (place.tab !== "try") setProbing(false);
+  }, [place.tab]);
+  const turnTo = (tab: Tab) => {
+    setState((before) => (before.selected === null && before.hand === null ? before : select(before, null)));
+    place.enter(tab);
+  };
+  useEffect(() => {
+    if (place.inside) return;
+    controller.pause();
+    setMenu(false);
+    setProbing(false);
+    setSheetNote(null);
+    if (place.moved) void refresh();
+  }, [place.inside]);
+  useEffect(() => setTicks(noTicks), [opening]);
+  useEffect(() => {
+    const before = guestsNow.current;
+    guestsNow.current = guests;
+    if (guests !== "none") setDrawer(null);
+    else void hub.drawer().then((parts) => (guestsNow.current === "none" ? setDrawer(parts) : undefined));
+    if (guests === "here") setSheet((one) => (hisSheets.includes(one) ? null : one));
+    if (guests !== "here" || lesson !== null) return;
+    if (state.doc.id === null && (before === "here" || blank)) return;
+    controller.reset();
+    place.toDoor();
+  }, [guests, state.opened]);
+  const hidden = place.inside && guests === "unknown" && lesson === null && (state.doc.id !== null || (!blank && state.opened === 0));
+  const thumbs = useThumbs(async (id: string) => {
+    const got = await hub.get(id);
+    return got.ok ? got.value.circuit : null;
+  }, (saved: Circuit) => <BoardPicture circuit={saved} />);
+  const openPicture = useMemo(() => <BoardPicture circuit={circuit} />, [circuit]);
+  const pieces: DoorPiece[] = savedOrder(listing ?? []).map((one) => ({ id: one.id, name: one.name, picture: lesson === null && one.id === state.doc.id ? openPicture : <Thumb thumbs={thumbs} id={one.id} rev={one.rev} /> }));
+  const newest = savedOrder(listing ?? [])[0];
+  const openNow = lesson !== null || !blank || state.doc.id !== null;
+  const last: DoorPiece | null = openNow
+    ? { id: state.doc.id ?? "new", name: lesson === null ? state.doc.name : `${state.doc.name}: ${lesson.title}`, picture: openPicture }
+    : !loaded
+      ? { id: "new", name: "", picture: null }
+      : newest === undefined
+        ? null
+        : { id: newest.id, name: newest.name, picture: <Thumb thumbs={thumbs} id={newest.id} rev={newest.rev} big /> };
+  const newCircuit = () => void onNew("half");
+  const openSaved = () => {
+    setMenu(false);
+    setSheet("circuits");
+    setSheetNote(null);
+    void refresh();
+  };
+  const open = (which: "ready" | "lessons" | "checks" | "project" | "wall") => () => {
+    setMenu(false);
+    setSheetNote(null);
+    setSheet(which);
+  };
+  const strip = (onHere: () => void) => <StudioStrip studios={studios} on="circuits" onHere={onHere} />;
+  const doorNote = line ?? listNote;
+  const startPicture = lessons[0];
+  const readyPicture = starters[1] ?? starters[0];
+  const missing = useMemo(() => (drawer === null ? 0 : marked(circuit, drawer).filter((row) => row.match.how === "none" || row.match.how === "out" || row.match.how === "short").length), [circuit, drawer]);
+  const looks = usable.filter((view) => view.id !== "code").map((view) => ({ id: view.id, name: view.name }));
+  const hasCode = usable.some((view) => view.id === "code");
+  const shelfTitle = place.tab === "try" ? "What happens" : place.tab === "real" ? (blank ? "For real" : missing > 0 ? `${missing} to get` : drawer === null ? "What you'd need" : "You have the parts") : blank ? "Add a part" : [counted(circuit.parts.length, "part"), ...(missing > 0 ? [`${missing} to get`] : [])].join(", ");
+  const swap = onCode ? (
+    <button type="button" class="cs-pill cs-swap" onClick={toBoard}>
+      Board
+    </button>
+  ) : place.tab === "build" && hasCode ? (
+    <button type="button" class="cs-pill cs-swap" onClick={toCode}>
+      Code
+    </button>
+  ) : null;
+  const lead = readOnly || typing ? null : place.tab === "real" ? (
+    circuit.parts.length === 0 ? null : (
+      <div class="cs-lead">
+        <button type="button" class="stu-button stu-main cs-build-go" onClick={() => setSheet("build")}>
+          Build it step by step
+        </button>
+        {swap}
+      </div>
+    )
+  ) : onCode ? (
+    <div class="cs-lead cs-lead-code">{swap}</div>
+  ) : (
+    <div class="cs-lead">
+      <div class="cs-run-hold">
+        <RunBar
+          controller={controller}
+          snap={snap}
+          probing={probing}
+          brief={place.tab === "build"}
+          onCode={toCode}
+          onProbe={() => {
+            if (!scope && typeof matchMedia === "function" && matchMedia("(max-width: 599px) and (orientation: portrait)").matches) setPretendShut(true);
+            setScope(true);
+            setProbing(!probing);
             setViewId("board");
-            setShownAgain((count) => count + 1);
-          }}
-          onNext={() => {
-            const next = lessonAfter(lesson.id);
-            if (next !== null) enterLesson(next, false);
+            shelf.raise();
           }}
         />
+      </div>
+      {swap}
+    </div>
+  );
+  const ownedNow = (id: string) => {
+    const part = circuit.parts.find((one) => one.id === id);
+    return drawer === null || part === undefined ? null : trayMark(part.kind, drawer);
+  };
+  const cards = !cardShown ? null : (
+    <>
+      {card === "inspector" && state.selected !== null ? <Inspector circuit={circuit} selected={state.selected} brief={state.brief} actions={actions} owned={ownedNow(state.selected.id)} /> : null}
+      {card === "fault" && fault !== null ? (
+        <FaultCard
+          fault={fault}
+          more={(frame?.faults.filter((one) => !dismissed.includes(`${one.part} ${one.kind}`)).length ?? 1) - 1}
+          onMend={mend}
+          onClose={() => setDismissed((before) => [...before, `${fault.part} ${fault.kind}`])}
+          circuit={circuit}
+          frame={frame}
+          running={snap.running}
+          onPause={() => controller.pause()}
+          onCulprits={setCulprits}
+        />
       ) : null}
-      {pretendPanel}
-      <div
-        ref={stage}
-        class="cs-stage"
-        onPointerDownCapture={(event) => {
-          const box = stage.current?.getBoundingClientRect();
-          if (box !== undefined && box.height > 0) finger.current = (event.clientY - box.top) / box.height;
-        }}
-      >
-        {shown?.render({ ...context, showJoined, cover, fitKey, overlay: marks, decorate: runDecorate ?? decorate, run, flash, focus: stepFocus, frameBox: marksShown })}
-        <div ref={linesAt} class={`cs-lines${linesLow ? " cs-lines-low" : ""}`} hidden={line === null && hint === null && start === null && state.say === null && loaded}>
-          {line !== null ? (
-            <p class="cs-line cs-line-bad" role="alert">
-              <span>{line}</span>
-              {loggedOut ? (
-                <a class="cs-pill" href={loginDoor}>
-                  Log in
-                </a>
-              ) : null}
-            </p>
-          ) : null}
-          {!loaded ? <p class="cs-line">Loading your circuits…</p> : null}
-          {hint !== null ? (
-            <p class="cs-line cs-line-hint">
-              <span>{hint}</span>
-              <button type="button" class="cs-round cs-small" aria-label="Cancel" onClick={() => setState(cancel)}>
-                <CloseIcon />
+      {card === "stuck" && frame !== null ? <StuckCard words={frame.words ?? ""} onClose={() => setDismissed((before) => [...before, "stuck"])} /> : null}
+      {card === "reading" && reading !== null && frame !== null ? (
+        <ReadingCard
+          circuit={circuit}
+          frame={frame}
+          target={reading}
+          onClose={() => setReading(null)}
+          onEdit={(id) => {
+            setReading(null);
+            setState((before) => select(before, { what: "part", id }));
+          }}
+          onWire={(hole) => {
+            setReading(null);
+            setState((before) => tapHole(before, hole));
+          }}
+          onMend={mend}
+          running={snap.running}
+          onPause={() => controller.pause()}
+          onCulprits={setCulprits}
+          extra={
+            readingPart?.kind === "imu" ? (
+              tiltBox
+            ) : readingPart !== undefined && isGadget(readingPart.kind) ? (
+              <GadgetControls
+                part={readingPart}
+                onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))}
+                onOrder={(order) => setState((state) => setPinOrder(state, readingPart.id, order))}
+                run={{ screen: frame.parts.find((one) => one.id === readingPart.id)?.screen ?? null, onDial: (move) => controller.moveDial(move) }}
+              />
+            ) : readingPart !== undefined && hasKitControls(readingPart) ? (
+              <KitControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} onPress={(id, down) => controller.press(id, down)} held={heldKeys} />
+            ) : readingPart !== undefined && isSensor(readingPart) ? (
+              <SensorControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} />
+            ) : readingPart?.kind === "buzzer" ? (
+              <button
+                type="button"
+                class="cs-pill cs-sound"
+                aria-pressed={sound ? "true" : "false"}
+                onClick={() => {
+                  if (!sound && beeper.current === null) beeper.current = createBeeper();
+                  setSound(!sound && beeper.current !== null);
+                }}
+              >
+                {sound ? "Beeping out loud" : "Let it beep out loud"}
               </button>
-            </p>
-          ) : null}
-          {start !== null && loaded ? <p class="cs-line cs-line-start">{start}</p> : null}
-          {state.say !== null ? (
-            <p class="cs-line cs-line-say">
-              {state.say}
-            </p>
-          ) : null}
-        </div>
-        {!readOnly && state.selected !== null && shown?.id !== "code" ? <Inspector circuit={state.circuit} selected={state.selected} brief={state.brief} actions={actions} onSize={sized} /> : null}
-        {card === "fault" && fault !== null && shown?.id !== "code" ? (
-          <FaultCard
-            fault={fault}
-            more={(frame?.faults.filter((one) => !dismissed.includes(`${one.part} ${one.kind}`)).length ?? 1) - 1}
-            onMend={mend}
-            onClose={() => setDismissed((before) => [...before, `${fault.part} ${fault.kind}`])}
-            onSize={sized}
-            circuit={circuit}
-            frame={frame}
-            running={snap.running}
-            onPause={() => controller.pause()}
-            onCulprits={setCulprits}
-          />
-        ) : null}
-        {card === "stuck" && frame !== null && shown?.id !== "code" ? <StuckCard words={frame.words ?? ""} onClose={() => setDismissed((before) => [...before, "stuck"])} onSize={sized} /> : null}
-        {card === "reading" && reading !== null && frame !== null && shown?.id !== "code" ? (
-          <ReadingCard
-            circuit={circuit}
-            frame={frame}
-            target={reading}
-            onClose={() => setReading(null)}
-            onEdit={(id) => {
-              setReading(null);
-              setViewId("board");
-              setState((before) => select(before, { what: "part", id }));
-            }}
-            onWire={(hole) => {
-              setReading(null);
-              setState((before) => tapHole(before, hole));
-            }}
-            onMend={mend}
-            onSize={sized}
-            running={snap.running}
-            onPause={() => controller.pause()}
-            onCulprits={setCulprits}
-            extra={
-              readingPart?.kind === "imu" ? (
-                tiltBox
-              ) : readingPart !== undefined && isGadget(readingPart.kind) ? (
-                <GadgetControls
-                  part={readingPart}
-                  onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))}
-                  onOrder={(order) => setState((state) => setPinOrder(state, readingPart.id, order))}
-                  run={{ screen: frame.parts.find((one) => one.id === readingPart.id)?.screen ?? null, onDial: (move) => controller.moveDial(move) }}
-                />
-              ) : readingPart !== undefined && hasKitControls(readingPart) ? (
-                <KitControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} onPress={(id, down) => controller.press(id, down)} held={heldKeys} />
-              ) : readingPart !== undefined && isSensor(readingPart) ? (
-                <SensorControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} />
-              ) : readingPart?.kind === "buzzer" ? (
-                <button
-                  type="button"
-                  class="cs-pill cs-sound"
-                  aria-pressed={sound ? "true" : "false"}
-                  onClick={() => {
-                    if (!sound && beeper.current === null) beeper.current = createBeeper();
-                    setSound(!sound && beeper.current !== null);
-                  }}
-                >
-                  {sound ? "Beeping out loud" : "Let it beep out loud"}
-                </button>
-              ) : readingPart !== undefined && frame.faults.some((one) => one.part === readingPart.id) ? (
-                <button
-                  type="button"
-                  class="cs-pill cs-sound"
-                  onClick={() => {
-                    setDismissed((before) => before.filter((key) => readingPart === undefined || !key.startsWith(`${readingPart.id} `)));
-                    setFocus("fault");
-                  }}
-                >
-                  What went wrong
-                </button>
-              ) : null
-            }
-          />
-        ) : null}
-        {addShown ? <AddPart onOpen={() => setTrayOpen(true)} /> : null}
-        {welcome ? (
-          <section class="cs-welcome" aria-label="Start here">
-            <h2 class="cs-welcome-title">Start here</h2>
-            <button type="button" class="cs-welcome-main" onClick={startLessons}>
-              <LessonIcon />
-              <span class="cs-welcome-words">
-                <strong>Start the lessons</strong>
-                <span>{lessons.length} short lessons, from one LED to a Pico</span>
-              </span>
-            </button>
-            <p class="cs-welcome-head">Or open a ready-made circuit</p>
-            <div class="cs-welcome-list">
-              {starters.map((starter) => (
-                <button
-                  type="button"
-                  class="cs-welcome-item"
-                  onClick={() => {
-                    setWelcomeGone(true);
-                    void onStarter(starter);
-                  }}
-                >
-                  <strong>{starter.name}</strong>
-                  <span>{starter.about}</span>
-                </button>
-              ))}
-            </div>
-            <button type="button" class="cs-welcome-empty" onClick={() => setWelcomeGone(true)}>
-              Empty board
-            </button>
-          </section>
-        ) : null}
-        {menu ? <button type="button" class="cs-menu-back" aria-label="Close the menu" onClick={() => setMenu(false)}></button> : null}
-      </div>
-      <div class="cs-bottom-bar">
-        {scope && !typing ? (
-          <ScopePanel
-            controller={controller}
-            snap={snap}
-            circuit={circuit}
-            onClose={() => {
-              setScope(false);
-              setProbing(false);
-              controller.setProbe(0, null);
-              controller.setProbe(1, null);
-            }}
-          />
-        ) : null}
-        {bar}
-        {readOnly || typing ? null : (
-          <div class="cs-run-hold">
-            <RunBar
-              controller={controller}
-              snap={snap}
-              probing={probing}
-              onCode={() => setViewId("code")}
-              onProbe={() => {
-                if (!scope && typeof matchMedia === "function" && matchMedia("(max-width: 599px) and (orientation: portrait)").matches) setPretendShut(true);
-                setScope(true);
-                setProbing(!probing);
-                setViewId("board");
+            ) : readingPart !== undefined && frame.faults.some((one) => one.part === readingPart.id) ? (
+              <button
+                type="button"
+                class="cs-pill cs-sound"
+                onClick={() => {
+                  setDismissed((before) => before.filter((key) => readingPart === undefined || !key.startsWith(`${readingPart.id} `)));
+                  setFocus("fault");
+                }}
+              >
+                What went wrong
+              </button>
+            ) : null
+          }
+        />
+      ) : null}
+    </>
+  );
+  const pickPart = (id: string) => (frame === null ? setState((before) => select(before, { what: "part", id })) : pick({ what: "part", id }));
+  const lists = cardShown && (card === "reading" || (card === "inspector" && !state.brief)) ? null : place.tab === "try" ? (
+    <>
+      <TryShelf
+        circuit={circuit}
+        controller={controller}
+        snap={snap}
+        frame={frame}
+        held={heldKeys}
+        tilt={lesson?.id === "glove" ? null : tiltBox}
+        onSet={actions.setField}
+        onOrder={actions.setPinOrder}
+        onPart={pickPart}
+      />
+      <Looks looks={looks} on={shown?.id ?? "board"} joined={showJoined} onLook={setViewId} onJoined={() => setShowJoined(!showJoined)} />
+    </>
+  ) : place.tab === "real" ? (
+    <RealShelf
+      circuit={circuit}
+      name={state.doc.name}
+      drawer={drawer}
+      ticks={ticks}
+      shown={state.selected}
+      onTick={(key) => setTicks((before) => new Set(before.has(key) ? [...before].filter((one) => one !== key) : [...before, key]))}
+      onShow={(thing) => {
+        toBoard();
+        setState((before) => select(before, before.selected?.what === thing.what && before.selected.id === thing.id ? null : thing));
+      }}
+      onGuide={lesson !== null && lesson.guide !== undefined ? () => openGuide(lesson, null) : undefined}
+      onPhoto={photoOn && lesson === null ? () => setSheet("photo") : undefined}
+      onClearMarks={photoMarks.length > 0 ? () => setPhotoMarks([]) : undefined}
+      onPractice={() => setSheet("practice")}
+      onCode={hasCode && !onCode ? toCode : undefined}
+      onStudio={(file) => switchStudio(window, file)}
+    />
+  ) : (
+    <>
+      {readOnly ? null : (
+        <BuildShelf
+          circuit={circuit}
+          adding={adding || state.hand !== null}
+          hand={state.hand}
+          marks={trayMarks}
+          onAdding={(on) => {
+            setAdding(on);
+            if (!on) setState((before) => select(before, null));
+          }}
+          onKind={(kind) => {
+            setAdding(true);
+            toBoard();
+            setState((before) => pickKind(before, kind));
+          }}
+          onPart={(id) => {
+            toBoard();
+            pickPart(id);
+          }}
+          onWire={(id) => {
+            toBoard();
+            setState((before) => select(before, { what: "wire", id }));
+          }}
+          onBoard={lesson === null && state.doc.id === null ? (size) => void onNew(size) : null}
+        />
+      )}
+      <Looks looks={looks} on={shown?.id ?? "board"} joined={showJoined} onLook={(id) => (id === "board" ? toBoard() : setViewId(id))} onJoined={() => setShowJoined(!showJoined)} />
+    </>
+  );
+
+  return (
+    <div ref={studio} class={`cs-studio${place.inside ? " stu-work" : ""}${typing ? " cs-typing" : ""}${typing && onCode ? " cs-typing-code" : ""}${lesson !== null ? " cs-learning" : ""}`} aria-busy={hidden ? "true" : undefined}>
+      {!place.inside ? (
+        <FrontDoor
+          title="Circuit studio"
+          back={<HubLink />}
+          strip={strip(() => undefined)}
+          guests={loaded || openNow ? guests : "unknown"}
+          last={last}
+          tabs={tabs}
+          onCarry={(tab) => (openNow || newest === undefined ? enter(tab) : void onOpen(newest.id, tab))}
+          ways={[
+            { id: "ready", name: "Ready-made", line: `${starters.length} circuits`, picture: readyPicture === undefined ? null : <BoardPicture circuit={readyPicture.circuit} />, onOpen: open("ready") },
+            { id: "lessons", name: "Lessons", line: "Step by step", picture: startPicture === undefined ? null : <BoardPicture circuit={startPicture.start} />, onOpen: open("lessons") },
+            { id: "empty", name: "Empty", line: "Start fresh", picture: <BoardPicture circuit={emptyBoard} />, onOpen: newCircuit },
+          ]}
+          yours={pieces.filter((one) => one.id !== last?.id)}
+          onYours={(id) => void onOpen(id)}
+          onAll={openSaved}
+          note={
+            doorNote === null ? null : (
+              <>
+                <span>{doorNote}</span>
+                {loggedOut ? (
+                  <a class="stu-button" href={loginDoor}>
+                    Log in
+                  </a>
+                ) : null}
+              </>
+            )
+          }
+          focused={place.moved}
+          wrong={sheet === null ? sheetNote : null}
+        />
+      ) : (
+        <>
+          <div class="cs-head" hidden={typing}>
+            <TitleMenu
+              name={hidden ? "Circuit studio" : lesson !== null ? lesson.title : state.doc.name}
+              back={<DoorButton onDoor={place.toDoor} />}
+              status={lesson !== null ? undefined : status.kind === "new" ? "New" : shortStatus(status)}
+              tools={readOnly ? null : <Tools canUndo={canUndo(state)} canRedo={canRedo(state)} onUndo={undoNow} onRedo={redoNow} />}
+              open={menu}
+              onOpen={(on) => {
+                setMenu(on);
+                if (on) void refresh();
               }}
-            />
+              guests={guests}
+              yours={pieces.slice(0, mostInMenu)}
+              on={lesson === null ? state.doc.id : null}
+              onPick={(id) => void onOpen(id)}
+              strip={strip(() => setMenu(false))}
+              focused={place.moved}
+            >
+              <MenuItems
+                onOwn={
+                  lesson !== null
+                    ? () => {
+                        setMenu(false);
+                        toOwn();
+                      }
+                    : undefined
+                }
+                onNew={() => {
+                  setMenu(false);
+                  newCircuit();
+                }}
+                onReady={open("ready")}
+                onLessons={open("lessons")}
+                onChecks={open("checks")}
+                onSaved={guests === "none" ? openSaved : undefined}
+                onProject={project !== undefined && lesson === null && guests === "none" ? open("project") : undefined}
+                onWall={state.doc.id !== null && lesson === null ? open("wall") : undefined}
+              />
+            </TitleMenu>
+            <StudioTabs label="Circuit studio" tabs={tabs} on={place.tab} onTab={turnTo} />
           </div>
-        )}
-      </div>
-      {trayShown ? <Tray hand={state.hand} marks={trayMarks} onPick={(kind) => setState((before) => pickKind(before, kind))} /> : null}
+          <div class={`cs-below${shelf.step === 0 ? " cs-low" : ""}`}>
+            {check !== null ? <KitCheckStrip check={check} ticked={done.includes(check.id)} shut={stripShut || typing} note={doneNote} onShut={setStripShut} onHow={() => setSheet("check")} onTick={(on) => markDone(check.id, on)} onNext={openCheck} /> : null}
+            {lesson !== null && learning !== null && check === null ? (
+              <LessonStrip
+                lesson={lesson}
+                reached={learning.reached}
+                shut={stripShut || typing}
+                alone
+                note={doneNote}
+                next={lessonAfter(lesson.id)}
+                onShut={setStripShut}
+                onLessons={() => setSheet("lessons")}
+                onSources={() => setSheet("sources")}
+                onGuide={() => openGuide(lesson, null)}
+                onShow={() => {
+                  toBoard();
+                  setShownAgain((count) => count + 1);
+                }}
+                onNext={() => {
+                  const next = lessonAfter(lesson.id);
+                  if (next !== null) enterLesson(next, false);
+                }}
+              />
+            ) : null}
+            <Shelf
+              shelf={shelf}
+              tab={place.tab}
+              title={shelfTitle}
+              lead={lead}
+              stage={
+                <div
+                  ref={stage}
+                  class="cs-stage"
+                  onPointerDownCapture={(event) => {
+                    const box = stage.current?.getBoundingClientRect();
+                    if (box !== undefined && box.height > 0) finger.current = (event.clientY - box.top) / box.height;
+                  }}
+                >
+                  {shown?.render({ ...context, showJoined, cover, fitKey, overlay: marks, decorate: runDecorate ?? decorate, run, flash, focus: stepFocus, frameBox: marksShown })}
+                  <div ref={linesAt} class={`cs-lines${linesLow ? " cs-lines-low" : ""}`} hidden={line === null && hint === null && start === null && state.say === null && loaded}>
+                    {line !== null ? (
+                      <p class="cs-line cs-line-bad" role="alert">
+                        <span>{line}</span>
+                        {loggedOut ? (
+                          <a class="cs-pill" href={loginDoor}>
+                            Log in
+                          </a>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {!loaded ? <p class="cs-line">Loading your circuits…</p> : null}
+                    {hint !== null ? (
+                      <p class="cs-line cs-line-hint">
+                        <span>{hint}</span>
+                        <button type="button" class="cs-round cs-small" aria-label="Cancel" onClick={() => setState(cancel)}>
+                          <CloseIcon />
+                        </button>
+                      </p>
+                    ) : null}
+                    {start !== null && loaded ? <p class="cs-line cs-line-start">{start}</p> : null}
+                    {state.say !== null ? (
+                      <p class="cs-line cs-line-say">
+                        {state.say}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              }
+            >
+              <div class="cs-shelf">
+                {pretendPanel === null ? null : (
+                  <div class="cs-pretend-hold" hidden={place.tab === "real"}>
+                    {pretendPanel}
+                  </div>
+                )}
+                {scope && !typing && place.tab !== "real" && !onCode ? (
+                  <ScopePanel
+                    controller={controller}
+                    snap={snap}
+                    circuit={circuit}
+                    onClose={() => {
+                      setScope(false);
+                      setProbing(false);
+                      controller.setProbe(0, null);
+                      controller.setProbe(1, null);
+                    }}
+                  />
+                ) : null}
+                {bar}
+                {cards}
+                {lists}
+              </div>
+            </Shelf>
+          </div>
+        </>
+      )}
+      {sheet === "ready" ? <ReadySheet busy={busy} note={sheetNote} onClose={() => setSheet(null)} onStarter={onStarter} onChecks={() => setSheet("checks")} /> : null}
       {sheet === "circuits" ? (
-        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote ?? listNote} unread={listNote !== null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
+        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote ?? listNote} unread={listNote !== null} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} />
       ) : null}
       {sheet === "checks" ? (
         <KitChecksSheet
@@ -1437,7 +1619,7 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
           onAgain={() => {
             if (lesson !== null) enterLesson(lesson, true);
           }}
-          onLeave={leaveLesson}
+          onLeave={toOwn}
         />
       ) : null}
       {sheet === "check" && check !== null ? (
@@ -1449,11 +1631,11 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
           onClose={() => setSheet(null)}
           onBoard={() => {
             setSheet(null);
-            setViewId("board");
+            toBoard();
           }}
           onCode={() => {
             setSheet(null);
-            setViewId("code");
+            toCode();
           }}
         />
       ) : null}
@@ -1463,12 +1645,12 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
           current={check === null ? (lesson?.id ?? null) : null}
           note={doneNote}
           onClose={() => setSheet(null)}
-          onOpen={(next) => (lesson !== null && next.id === lesson.id ? setSheet(null) : enterLesson(next, false))}
+          onOpen={(next) => (lesson !== null && next.id === lesson.id ? backToLesson() : enterLesson(next, false))}
           onGuide={(one) => openGuide(one, "lessons")}
           onAgain={() => {
             if (lesson !== null) enterLesson(lesson, true);
           }}
-          onLeave={leaveLesson}
+          onLeave={toOwn}
         />
       ) : null}
       {sheet === "sources" && lesson !== null ? <SourcesSheet lesson={lesson} onClose={() => setSheet(null)} /> : null}
@@ -1491,7 +1673,6 @@ export function Studio({ open: wantedId = null, hub: givenHub, views: givenViews
       {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
       {sheet === "build" ? <BuildSheet circuit={state.circuit} name={lesson?.title ?? state.doc.name} id={lesson === null ? state.doc.id : null} save={settled} loggedOut={() => outNow.current} onClose={() => setSheet(null)} /> : null}
       {sheet === "practice" ? <PracticeBoard onClose={() => setSheet(null)} /> : null}
-      {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}
       {politeLine}
       {urgentLine}
     </div>

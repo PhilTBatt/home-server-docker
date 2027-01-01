@@ -6,6 +6,7 @@ import { holePoint } from "../geometry.js";
 import { canSwap, turnSpot, type Selection } from "../store.js";
 import { partTitle, trimmed, valueSaid, valueWords } from "../words.js";
 import { BinIcon, CloseIcon, DownIcon, MinusIcon, PlusIcon, SwapIcon, TurnIcon } from "./icons.js";
+import { partInfo } from "../part-info.js";
 import { ledHues, wireHues } from "./part-shapes.js";
 import { GadgetControls } from "./gadget-controls.js";
 import { gadgetSummary, isGadget } from "../gadget-parts.js";
@@ -209,11 +210,32 @@ function ValueControl({ part, actions }: { part: Part; actions: InspectorActions
   );
 }
 
+export function SetControl({ part, onSet }: { part: Part; onSet: (value: number, merge: boolean) => void }) {
+  if (!catalogue[part.kind].fields.includes("set")) return null;
+  if (part.kind === "switch") {
+    const leftSet = holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x ? 0 : 1;
+    return (
+      <div class="cs-units cs-wide" role="group" aria-label="Which way it's slid">
+        <button type="button" class="cs-unit" aria-pressed={part.set === leftSet ? "true" : "false"} onClick={() => onSet(leftSet, false)}>
+          Slid left
+        </button>
+        <button type="button" class="cs-unit" aria-pressed={part.set === leftSet ? "false" : "true"} onClick={() => onSet(1 - leftSet, false)}>
+          Slid right
+        </button>
+      </div>
+    );
+  }
+  return (
+    <label class="cs-slider">
+      <span>{part.kind === "ldr" ? "dark" : "0 %"}</span>
+      <input type="range" min="0" max="100" step="1" aria-label={part.kind === "ldr" ? "How much light falls on it" : "How far it's turned"} value={Math.round((part.set ?? 0) * 100)} onInput={(event) => onSet(Number((event.target as HTMLInputElement).value) / 100, true)} />
+      <span>{part.kind === "ldr" ? "bright" : "100 %"}</span>
+    </label>
+  );
+}
+
 function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit; actions: InspectorActions }) {
   const fields = catalogue[part.kind].fields;
-
-  const aFirst = part.kind === "switch" ? holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x : true;
-  const leftSet = aFirst ? 0 : 1;
   if (isSensor(part) || isGadget(part.kind) || isKit(part.kind)) {
     const Own = isSensor(part) ? SensorControls : isGadget(part.kind) ? GadgetControls : KitControls;
     return (
@@ -241,23 +263,7 @@ function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit
           ))}
         </div>
       ) : null}
-      {fields.includes("set") && part.kind === "switch" ? (
-        <div class="cs-units cs-wide" role="group" aria-label="Which way it's slid">
-          <button type="button" class="cs-unit" aria-pressed={part.set === leftSet ? "true" : "false"} onClick={() => actions.setField(part.id, "set", leftSet)}>
-            Slid left
-          </button>
-          <button type="button" class="cs-unit" aria-pressed={part.set === leftSet ? "false" : "true"} onClick={() => actions.setField(part.id, "set", 1 - leftSet)}>
-            Slid right
-          </button>
-        </div>
-      ) : null}
-      {fields.includes("set") && part.kind !== "switch" ? (
-        <label class="cs-slider">
-          <span>{part.kind === "ldr" ? "dark" : "0 %"}</span>
-          <input type="range" min="0" max="100" step="1" aria-label={part.kind === "ldr" ? "How much light falls on it" : "How far it's turned"} value={Math.round((part.set ?? 0) * 100)} onInput={(event) => actions.setField(part.id, "set", Number((event.target as HTMLInputElement).value) / 100, true)} />
-          <span>{part.kind === "ldr" ? "bright" : "100 %"}</span>
-        </label>
-      ) : null}
+      <SetControl part={part} onSet={(value, merge) => actions.setField(part.id, "set", value, merge)} />
       {fields.includes("count") ? (
         <div class="cs-stepper" role="group" aria-label="How many LEDs">
           <button type="button" class="cs-round" aria-label="One fewer LED" disabled={(part.count ?? 1) <= 1} onClick={() => actions.setField(part.id, "count", (part.count ?? 1) - 1, true)}>
@@ -306,7 +312,24 @@ function WireControls({ wire, actions }: { wire: Wire; actions: InspectorActions
   );
 }
 
-export function Inspector({ circuit, selected, brief, actions, onSize }: { circuit: Circuit; selected: Selection; brief: boolean; actions: InspectorActions; onSize: (element: HTMLElement | null) => void }) {
+const ownedWords = { sure: "Yes", guess: "Maybe: something there has a name like it", none: "Not that the hub can see" } as const;
+
+export function PartFacts({ part, owned }: { part: Part; owned: "sure" | "guess" | "none" | null }) {
+  const { use, fit, needs } = partInfo[part.kind];
+  const rows = [["What for", use], ["Wiring", fit], ...(needs === undefined ? [] : [["Needs", needs]]), ...(owned === null ? [] : [["In your drawer", ownedWords[owned]]])];
+  return (
+    <dl class="cs-facts">
+      {rows.map(([name, words]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{words}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Inspector({ circuit, selected, brief, actions, owned = null }: { circuit: Circuit; selected: Selection; brief: boolean; actions: InspectorActions; owned?: "sure" | "guess" | "none" | null }) {
   const part = selected.what === "part" ? circuit.parts.find((one) => one.id === selected.id) : undefined;
   const wire = selected.what === "wire" ? circuit.wires.find((one) => one.id === selected.id) : undefined;
   if (part === undefined && wire === undefined) return null;
@@ -319,7 +342,7 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
   const summary = part === undefined ? "" : isGadget(part.kind) ? gadgetSummary(part) : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "beam" ? (part.set === 1 ? "clear" : "broken") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
   const turning = part !== undefined && turnSpot(circuit, part.id).problem === null;
   return (
-    <section ref={onSize} class={`cs-inspector${short ? " cs-brief" : ""}`} aria-label={title}>
+    <section class={`cs-inspector${short ? " cs-brief" : ""}`} aria-label={title}>
       <header class="cs-inspector-top">
         <h2>
           <span class="cs-kind">{kindName}</span>
@@ -328,12 +351,10 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
         </h2>
         {short && part !== undefined ? (
           <div class="cs-quick">
-            {catalogue[part.kind].fields.length > 0 ? (
-              <button type="button" class="cs-pill cs-summary" aria-label={`Change ${title}: ${summary}`} onClick={actions.widen}>
-                {summary}
-                <DownIcon />
-              </button>
-            ) : null}
+            <button type="button" class="cs-pill cs-summary" aria-label={summary === "" ? `About ${title}` : `Change ${title}: ${summary}`} onClick={actions.widen}>
+              {summary === "" ? "About" : summary}
+              <DownIcon />
+            </button>
             {turning ? (
               <button type="button" class="cs-round cs-edged" aria-label="Turn" onClick={() => actions.turn(part.id)}>
                 <TurnIcon />
@@ -352,7 +373,12 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
           <CloseIcon />
         </button>
       </header>
-      {short ? null : part !== undefined ? <PartControls part={part} circuit={circuit} actions={actions} /> : <WireControls wire={wire as Wire} actions={actions} />}
+      {short ? null : part !== undefined ? (
+        <>
+          <PartControls part={part} circuit={circuit} actions={actions} />
+          <PartFacts part={part} owned={owned} />
+        </>
+      ) : <WireControls wire={wire as Wire} actions={actions} />}
     </section>
   );
 }

@@ -352,7 +352,7 @@ test("every button a spoken walk-through says to tap is on the hub's own pages u
   for (const [, name] of spoken.matchAll(/\b[Tt]ap (?:the plus \()?([A-Z][\w'-]*(?:\.py)?(?: (?!and\b|on\b|under\b|for\b|with\b|when\b|then\b|once\b)[\w'-]+(?:\.py)?)*)/g)) names.add(name);
   for (const [, name] of spoken.matchAll(/tap Make the file, then (Save gadget-setup\.py)/g)) names.add(name);
   for (const wanted of ["Add a gadget", "Add it", "Look again", "Make the file", "Save gadget-setup.py", "What's fitted", "Save what's fitted", "Update now", "Clear the fault", "Start"]) assert.ok(names.has(wanted), `the walk-throughs say ${wanted}: ${[...names].join(", ")}`);
-  const pages = ["./index.html", "./gadgets-pico.js", "./room-door.js", "./drive.html", "./drive-menu.js", "./drive-camera.js"].map(onDisk).join("\n");
+  const pages = ["./index.html", "./gadgets-pico.js", "./room-door.js", "./drive.html", "./drive-menu.js", "./drive-camera.js", "./src/forge/ui/door.tsx"].map(onDisk).join("\n");
   for (const name of names) assert.ok(pages.includes(name), `"${name}" isn't on a page`);
   assert.ok(pages.includes(">One step on the server is missing</h3>") && spoken.includes("If that box says One step on the server is missing, run the command it shows"));
 });

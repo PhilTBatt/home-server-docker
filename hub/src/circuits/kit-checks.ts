@@ -6,7 +6,7 @@ import type { Lesson } from "./lessons.js";
 export type KitCheck = { id: string; number: number; group: string; name: string; simulated: boolean; stand: string | null; warn: string[]; read: string[]; wiring: string[]; works: string; trouble: string[]; circuit: Circuit };
 type Written = Omit<KitCheck, "number" | "group" | "simulated" | "stand" | "warn" | "read" | "trouble"> & { stand?: string; warn?: string[]; read?: string[]; trouble?: string[] };
 
-export const runWords = "Run on my Pico, on the Code tab, sends this to your board. Play runs it here.";
+export const runWords = "Run on my Pico, above the code, sends this to your board. Play runs it here.";
 export const whichPico = "The studio simulates the original Pico, and yours has Wi-Fi and may be a Pico 2 W: something can pass in Play and still differ on the real board.";
 export const notHere = "The studio can't simulate this one, so its board shows only the Pico. Go by the words.";
 export const onBoard = "Wired up on the studio's board too, so you can try it with Play first.";

@@ -6,6 +6,7 @@ import { classed, happens, hubWith, kept, labelled, lib, says, studio, tap, Thin
 
 const starter = (/** @type {string} */ id) => lib.starters.find((/** @type {any} */ one) => one.id === id).circuit;
 const css = ["circuits.css", "circuits-run.css", "circuits-code.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
+const going = (/** @type {string} */ words) => (/** @type {Thing} */ one) => classed("cs-go")(one) && one.textContent.startsWith(words);
 const partsNow = () => JSON.parse(kept.get("cs-unsaved") ?? "").circuit.parts.map((/** @type {any} */ one) => one.id);
 
 test("a part of any kind can be binned from its own sheet, and turned when it's a kind that turns", (t) => {
@@ -17,7 +18,7 @@ test("a part of any kind can be binned from its own sheet, and turned when it's 
     /** @type {string[]} */
     const did = [];
     const root = new Thing("main");
-    lib.render(lib.h(lib.Inspector, { selected: { what: "part", id: part.id }, brief: false, onSize() {}, circuit: { ...lib.emptyCircuit("full"), parts: [part] }, actions: { setField() {}, setWireColour() {}, swap() {}, close() {}, widen() {}, turn: (/** @type {string} */ id) => did.push(`turn ${id}`), bin: () => did.push("bin") } }), root);
+    lib.render(lib.h(lib.Inspector, { selected: { what: "part", id: part.id }, brief: false, circuit: { ...lib.emptyCircuit("full"), parts: [part] }, actions: { setField() {}, setWireColour() {}, swap() {}, close() {}, widen() {}, turn: (/** @type {string} */ id) => did.push(`turn ${id}`), bin: () => did.push("bin") } }), root);
     t.after(() => lib.render(null, root));
     assert.ok(root.find(says("Bin")) !== null, `${kind} can be binned`);
     assert.ok(own[kind] === undefined || root.find(labelled(own[kind])) !== null, `${kind} still has its own controls`);
@@ -42,36 +43,24 @@ test("the keypad's keys are laid out four by four as they are on the part, whate
   assert.match(css[0] ?? "", /\.cs-keypad-key \{\s*min-height: 44px;[^}]*touch-action: manipulation;/, "big enough to press, and a finger that starts on one can still scroll the card to the rows below");
 });
 
-test("a mouse's wheel moves the tray along, so every part can be reached on a laptop, and leaves a tray that fits alone", async (t) => {
+test("every part is in the shelf in rows that wrap, so none needs a sideways scroll on a phone or a wheel on a laptop", async (t) => {
   const root = await studio(t, { hub: hubWith({}) });
-  tap(root, says("Empty board"));
-  await wait(10);
-  const tray = /** @type {any} */ (root.find(classed("cs-tray")));
-  Object.assign(tray, { scrollWidth: 2390, clientWidth: 1366, scrollLeft: 0 });
-  let stopped = 0;
-  const preventDefault = () => void (stopped += 1);
-  tray.fire("wheel", { deltaX: 0, deltaY: 120, deltaMode: 0, ctrlKey: false, preventDefault });
-  assert.deepEqual([tray.scrollLeft, stopped], [120, 1], "and the page doesn't go with it");
-  tray.fire("wheel", { deltaX: 0, deltaY: 3, deltaMode: 1, ctrlKey: false });
-  assert.equal(tray.scrollLeft, 168);
-  tray.fire("wheel", { deltaX: 40, deltaY: 2, deltaMode: 0, ctrlKey: false });
-  tray.fire("wheel", { deltaX: 0, deltaY: 120, deltaMode: 0, ctrlKey: true, preventDefault });
-  assert.deepEqual([tray.scrollLeft, stopped], [168, 1], "a wheel that already goes sideways, or one held with Ctrl to zoom, is the browser's");
-  assert.match(readFileSync(new URL("./src/circuits/ui/tray.tsx", import.meta.url), "utf8"), /addEventListener\("wheel", wheel, \{ passive: false \}\)/, "or the browser won't let it be stopped");
-  tray.scrollWidth = 1366;
-  tray.fire("wheel", { deltaX: 0, deltaY: 120, deltaMode: 0, ctrlKey: false });
-  assert.equal(tray.scrollLeft, 168);
+  const tray = /** @type {Thing} */ (root.find(classed("cs-tray")));
+  assert.equal(tray.childNodes.filter((one) => one.nodeName === "button").length, lib.kinds.length);
+  const rule = /^\.cs-tray \{([^}]*)\}/m.exec(css[0] ?? "")?.[1] ?? "";
+  assert.match(rule, /display: grid;\s*grid-template-columns: repeat\(auto-fill, minmax\(74px, 1fr\)\);/);
+  assert.doesNotMatch(rule, /overflow|touch-action|mask/);
 });
 
 test("the line on an empty board doesn't say where the parts are, since they're below on a phone upright and beside on one turned round", async (t) => {
   const root = await studio(t, { hub: hubWith({}) });
-  tap(root, says("Empty board"));
-  await wait(10);
   assert.equal(root.find(classed("cs-line-start"))?.textContent, "Pick a part, then touch the board to place it. Tap two holes to join them with a wire.");
 });
 
-test("Backspace never bins the chosen part from the Code tab, where nothing would show it going", async (t) => {
+test("Backspace never bins the chosen part from the code, where nothing would show it going", async (t) => {
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "Blink", circuit: starter("pico-blink") } }) });
+  tap(root, labelled("Add a part"));
+  await wait(10);
   tap(root, labelled("Buzzer"));
   await wait(10);
   const board = /** @type {Thing} */ (root.find(classed("cs-board")));
@@ -105,7 +94,9 @@ test("with the phone's keys up the studio and its sheets keep to the room above 
   page.window.visualViewport = port;
   t.after(() => Object.assign(page.window, { visualViewport: null }));
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } }) });
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   tap(root, says("Rename"));
   await wait(10);
@@ -127,14 +118,13 @@ test("with the phone's keys up the studio and its sheets keep to the room above 
 
 test("the words under the name and on the parts have the lines they need on a small phone and on one turned round", () => {
   const sheet = css[0] ?? "";
-  const turned = sheet.slice(sheet.indexOf("@media (orientation: landscape)"));
-  assert.match(sheet, /^\.cs-status-new \{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;/m, "New: saves on its first change is wider than a 360 px phone leaves it");
-  assert.match(turned, /\.cs-status-new \{\s*height: 4\.6em;\s*-webkit-line-clamp: 4;/);
-  assert.match(turned, /\.cs-chip-name \{[^}]*white-space: normal;/, "LCD screen and OLED screen were both cut to three letters");
-  assert.doesNotMatch(turned, /\.cs-chip \{[^}]*\bheight: 56px;\s*min-height/, "so a chip grows with its name");
+  const name = /^\.cs-chip-name \{([^}]*)\}/m.exec(sheet)?.[1] ?? "";
+  assert.match(name, /white-space: normal;/, "LCD screen and OLED screen were both cut to three letters");
+  assert.doesNotMatch(name, /text-overflow|line-clamp/);
+  assert.doesNotMatch(/^\.cs-chip \{([^}]*)\}/m.exec(sheet)?.[1] ?? "", /(?:^|\s)height: /, "so a chip grows with its name");
   const about = /^\.cs-starter-about \{([^}]*)\}/m.exec(readFileSync(new URL("./circuits-sheets.css", import.meta.url), "utf8"))?.[1] ?? "none";
   assert.doesNotMatch(about, /line-clamp|overflow: hidden|ellipsis|none/, "what a starting circuit is can be read whole in the saved list, as in the other studios");
-  assert.match(sheet, /\n\.cs-inspector:has\(\.cs-keypad\) \{\n {2}max-height: 100%;/, "four rows of keys need the whole height of a phone on its side");
+  for (const [, card] of css.join("\n").matchAll(/\.cs-inspector[^{},]*\{([^}]*)\}/g)) assert.doesNotMatch(card ?? "", /max-height|overflow|position/, "four rows of keys are never cut: the card's as tall as it needs, and the shelf it's in scrolls");
 });
 
 /** @param {string[]} [lessons] */
@@ -162,7 +152,7 @@ function ticksHub(lessons = []) {
 
 /** @param {Thing} root @param {string} name */
 async function openCheck(root, name) {
-  tap(root, labelled("More"));
+  tap(root, classed("stu-title-button"));
   await wait(5);
   tap(root, says("Kit checks"));
   await wait(10);
@@ -190,14 +180,14 @@ test("a check ticked while the hub couldn't be read is added to the ticks it alr
 test("ticks made on another screen since this one opened are kept when one is made or taken off here", async (t) => {
   const { at, hub } = ticksHub(["loop"]);
   const root = await studio(t, { hub });
-  at.lessons = ["loop", "ohm", "kit-led", "kit-pico"];
   await openCheck(root, "LEDs");
+  at.lessons = ["loop", "ohm", "kit-led", "kit-pico"];
   tap(root, says("It works"));
   await wait(20);
   assert.deepEqual([...at.lessons].sort(), ["kit-led", "kit-pico", "loop", "ohm"]);
   tap(root, labelled("Close"));
   await wait(5);
-  tap(root, labelled("More"));
+  tap(root, classed("stu-title-button"));
   await wait(5);
   tap(root, says("Kit checks"));
   await wait(5);
@@ -287,7 +277,7 @@ test("a finished lesson is ticked by itself, and when that can't be saved for be
   };
   door("cs-lesson");
   for (const list of ["Lessons", "Kit checks"]) {
-    tap(root, labelled("More"));
+    tap(root, classed("stu-title-button"));
     await wait(5);
     tap(root, says(list));
     await wait(5);
@@ -305,7 +295,7 @@ test("a tick that hadn't saved when the page was opened again is still saved", a
   assert.deepEqual(at.lessons, ["kit-led"]);
   at.why = "offline";
   const root = await studio(t, { hub }, { session: { "cs-done": { "kit-pico": true } } });
-  tap(root, labelled("More"));
+  tap(root, classed("stu-title-button"));
   await wait(5);
   tap(root, says("Kit checks"));
   await wait(5);
@@ -317,7 +307,7 @@ test("ticks made on another screen show as the page opens, and again whenever th
   const { at, hub } = ticksHub(["kit-pico"]);
   const root = await studio(t, { hub });
   const ticks = async () => {
-    tap(root, labelled("More"));
+    tap(root, classed("stu-title-button"));
     await wait(5);
     tap(root, says("Kit checks"));
     await wait(5);
@@ -328,7 +318,9 @@ test("ticks made on another screen show as the page opens, and again whenever th
   };
   assert.deepEqual(await ticks(), ["The bare Pico"]);
   at.lessons.push("kit-led");
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   tap(root, labelled("Close"));
   await wait(5);
@@ -353,9 +345,9 @@ test("logged out, Build it for real says so with a way to log in, not to wait fo
   const out = async () => ({ ok: false, why: "login", words: lib.loginWords });
   const circuit = starter("one-led");
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit } }, { save: out }) }, { unsaved: { name: "First", circuit, id: "0000000a" } });
-  tap(root, labelled("More"));
+  tap(root, says("For real"));
   await wait(5);
-  tap(root, says("Build it for real"));
+  tap(root, says("Build it step by step"));
   await wait(20);
   const sheet = /** @type {Thing} */ (root.find(classed("cs-sheet")));
   assert.match(sheet.textContent, /Log in on the hub's main page first, then come back\./);
@@ -367,7 +359,9 @@ test("a saved list that couldn't be read never says it's loading, and logged out
   const good = hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } });
   const root = await studio(t, { hub: { ...good, list: async () => (why === "" ? good.list() : { ok: false, why, words: why === "login" ? lib.loginWords : "the hub didn't answer" }) } });
   const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet")));
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   assert.match(sheet().textContent, /Couldn't load your saved circuits: the hub didn't answer\./);
   assert.equal(sheet().find(classed("cs-note"))?.attributes.role, "status", "it's read out");
@@ -376,14 +370,18 @@ test("a saved list that couldn't be read never says it's loading, and logged out
   why = "login";
   tap(sheet(), labelled("Close"));
   await wait(10);
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   assert.equal(sheet().find(says("Log in", "a"))?.attributes.href, "/#circuits");
   assert.doesNotMatch(sheet().textContent, /Loading/);
   why = "";
   tap(sheet(), labelled("Close"));
   await wait(10);
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   assert.match(sheet().textContent, /Saved · 1.*First/);
 });
@@ -397,7 +395,9 @@ test("a Saved sheet that's open when the hub comes back shows what's saved and s
     const root = await studio(t, { hub: { ...good, list: async () => (away ? { ok: false, why: "offline", words: "the hub didn't answer" } : (await (answer === null ? null : new Promise((done) => (answer = () => done(null)))), good.list())) } });
     const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet"))).textContent;
     away = true;
-    tap(root, classed("cs-name"));
+    tap(root, classed("stu-title-button"));
+    await wait(10);
+    tap(root, says("Saved circuits"));
     await wait(20);
     assert.match(sheet(), /Couldn't load your saved circuits: the hub didn't answer\./);
     assert.equal(/They're still saved on the hub/.test(sheet()), !before);
@@ -419,7 +419,9 @@ test("with the hub's file damaged the sheet never says his circuits are still sa
   const { at, hub } = ticksHub(["loop"]);
   let bad = true;
   const root = await studio(t, { hub: { ...hub, list: async () => (bad ? { ok: false, why: "damaged", words: lib.damaged } : hub.list()) } });
-  tap(root, classed("cs-name"));
+  tap(root, classed("stu-title-button"));
+  await wait(10);
+  tap(root, says("Saved circuits"));
   await wait(20);
   const sheet = /** @type {Thing} */ (root.find(classed("cs-sheet")));
   assert.equal(sheet.find(classed("cs-note"))?.textContent, lib.damaged);
@@ -460,9 +462,15 @@ test("the photo check on a circuit that isn't saved says how to get it saved, si
   page.fetch = async () => ({ ok: true, status: 200, json: async () => ({ circuitsPhotoCheck: true }) });
   t.after(() => Object.assign(page, { fetch: was }));
   const root = await studio(t, { hub: hubWith({}) });
-  tap(root, labelled("More"));
+  tap(root, classed("stu-title-button"));
   await wait(5);
-  tap(root, says("Is my wiring right?"));
+  tap(root, says("Ready-made"));
+  await wait(5);
+  tap(root, labelled("Open a copy of One LED"));
+  await wait(20);
+  tap(root, says("For real"));
+  await wait(20);
+  tap(root, going("Is my wiring right?"));
   await wait(10);
   assert.equal(root.find(classed("cs-ph-note"))?.textContent, "It isn't saved yet, so there's nothing to compare a photo with. Change something and it saves itself, then take the photo.");
 });
@@ -500,7 +508,7 @@ function heldClock(t) {
 test("with guests here or the hub locked the photo check says so before a photo is taken, and one that didn't go is still there to send", { timeout: 30000 }, async (t) => {
   const page = /** @type {any} */ (globalThis);
   const [was, wasBitmap] = [page.fetch, page.createImageBitmap];
-  const now = { mode: "guest", locked: false, out: false };
+  const now = { mode: "normal", locked: false, out: false };
   /** @type {any[]} */
   const replies = [];
   let sent = 0;
@@ -519,9 +527,10 @@ test("with guests here or the hub locked the photo check says so before a photo 
   t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
   const pass = heldClock(t);
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", circuit: starter("one-led") } }) });
-  tap(root, labelled("More"));
+  now.mode = "guest";
+  tap(root, says("For real"));
   await wait(5);
-  tap(root, says("Is my wiring right?"));
+  tap(root, going("Is my wiring right?"));
   await wait(20);
   const sheet = () => /** @type {Thing} */ (root.find(classed("cs-sheet")));
   const off = (/** @type {string} */ words) => sheet().find(says(words))?.attributes.disabled === true;
@@ -567,7 +576,7 @@ test("logged out, the practice board has Log in on a phone too, not only beside 
   assert.equal(phone.find(says("Log in", "a"))?.attributes.href, "/#circuits");
   tap(phone, says("Back to the studio"));
   await wait(10);
-  tap(root, labelled("More"));
+  tap(root, classed("stu-title-button"));
   await wait(5);
   tap(root, says("Add to a project"));
   for (let turn = 0; turn < 100 && root.find(says("Log in", "a")) === null; turn += 1) await wait(10);
@@ -662,6 +671,8 @@ test("on an upright phone the scope folds the pretend hub away as it opens, so t
     const folded = () => root.find(classed("cs-pretend-top"))?.attributes["aria-expanded"];
     const probe = (/** @type {Thing} */ one) => String(one.attributes["aria-label"]).startsWith("Probe:");
     assert.equal(folded(), "true");
+    tap(root, says("Try it"));
+    await wait(10);
     tap(root, probe);
     await wait(20);
     assert.equal(folded(), upright ? "false" : "true");

@@ -3,11 +3,8 @@ import { BinAsk, nameProblem, RenameRow, savedOrder } from "../../studio/saved.j
 import type { Board } from "../model.js";
 import { damaged, type Summary } from "../api.js";
 import { readName } from "../store.js";
-import { kitChecks } from "../kit-checks.js";
-import { lessons } from "../lessons.js";
-import { starters, type Starter } from "../starters.js";
 import { ago, counted } from "../words.js";
-import { DownIcon, LessonIcon, TickIcon } from "./icons.js";
+import { DownIcon } from "./icons.js";
 import { LoginDoor } from "./login-door.js";
 import { Sheet } from "./sheet.js";
 
@@ -26,9 +23,6 @@ export type CircuitsSheetProps = {
   onCopy: (id: string) => void;
   onBin: (id: string) => void;
   onNew: (board: Board) => void;
-  onStarter: (starter: Starter) => void;
-  onLessons: () => void;
-  onChecks: () => void;
 };
 
 export function CircuitsSheet(props: CircuitsSheetProps) {
@@ -138,36 +132,6 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
           <span>63 columns</span>
         </button>
       </div>
-      <h3 class="cs-sheet-head">Starting set</h3>
-      <ul class="cs-starters">
-        {starters.map((starter) => (
-          <li key={starter.id}>
-            <button type="button" class="cs-starter" disabled={props.busy} aria-label={`Open a copy of ${starter.name}`} onClick={() => props.onStarter(starter)}>
-              <strong>{starter.name}</strong>
-              <span class="cs-starter-about">{starter.about}</span>
-              <span class="cs-starter-go">Open a copy</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" class="cs-lesson-row cs-lessons-door cs-lessons-slim" onClick={props.onLessons}>
-        <span class="cs-lesson-n">
-          <LessonIcon />
-        </span>
-        <span class="cs-lesson-words">
-          <strong>Lessons</strong>
-          <span>{lessons.length} circuits to fix, finish or break.</span>
-        </span>
-      </button>
-      <button type="button" class="cs-lesson-row cs-lessons-door cs-lessons-slim" onClick={props.onChecks}>
-        <span class="cs-lesson-n">
-          <TickIcon size={18} />
-        </span>
-        <span class="cs-lesson-words">
-          <strong>Kit checks</strong>
-          <span>{kitChecks.length} short ones, one for each part in your kit.</span>
-        </span>
-      </button>
       <h3 class="cs-sheet-head">Saved{props.circuits !== null && props.circuits.length > 0 ? ` · ${props.circuits.length}` : ""}</h3>
       {binned !== null && !props.busy && props.circuits !== null && !props.circuits.some((one) => one.id === binned.id) ? (
         <p class="cs-binned" role="status">

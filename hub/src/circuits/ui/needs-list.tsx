@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Circuit } from "../model.js";
 import { alsoNeeded, counts, marked, missingList, needsOf, needsSummary, type DrawerPart } from "../owned.js";
-import { Sheet } from "./sheet.js";
 
 type Copied = { at: "idle" } | { at: "done"; words: string } | { at: "by-hand"; text: string };
 
-export function NeedsSheet({ circuit, drawer, name, onClose }: { circuit: Circuit; drawer: readonly DrawerPart[] | null; name?: string; onClose: () => void }) {
+export function NeedsList({ circuit, drawer, name }: { circuit: Circuit; drawer: readonly DrawerPart[] | null; name?: string }) {
   const needs = needsOf(circuit);
   const rows = drawer === null ? null : marked(circuit, drawer);
   const list = missingList(rows, needs, name);
@@ -41,11 +40,23 @@ export function NeedsSheet({ circuit, drawer, name, onClose }: { circuit: Circui
   };
 
   return (
-    <Sheet title="What you'd need" onClose={onClose}>
+    <section class="cs-group" aria-label="What you'd need">
+      <h2>What you'd need</h2>
       <p class="cs-needs-sum" role="status">
         {needsSummary(rows, needs.length)}
       </p>
       <p class="cs-muted">{drawer === null ? "Everything this circuit uses, to build it for real." : "Everything this circuit uses, checked against your parts drawer by name."}</p>
+      <ul class="cs-needs">
+        {(rows ?? needs.map((need) => ({ need, match: null, words: "" }))).map((row) => (
+          <li key={row.need.key} class={`cs-need${row.match === null ? "" : ` cs-need-row-${row.match.how}`}`}>
+            <span class="cs-need-count">{counts(row.need.count)}</span>
+            <span class="cs-need-words">
+              <strong>{row.need.words}</strong>
+              {row.match !== null ? <span class={`cs-need-mark cs-need-${row.match.how}`}>{row.words}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
       {list.lines > 0 ? (
         <div class="cs-needs-copy">
           <button type="button" class="cs-pill cs-needs-copy-go" onClick={() => void copy()}>
@@ -69,18 +80,7 @@ export function NeedsSheet({ circuit, drawer, name, onClose }: { circuit: Circui
           ) : null}
         </div>
       ) : null}
-      <ul class="cs-needs">
-        {(rows ?? needs.map((need) => ({ need, match: null, words: "" }))).map((row) => (
-          <li key={row.need.key} class={`cs-need${row.match === null ? "" : ` cs-need-row-${row.match.how}`}`}>
-            <span class="cs-need-count">{counts(row.need.count)}</span>
-            <span class="cs-need-words">
-              <strong>{row.need.words}</strong>
-              {row.match !== null ? <span class={`cs-need-mark cs-need-${row.match.how}`}>{row.words}</span> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
       <p class="cs-muted">{alsoNeeded(needs.length)}</p>
-    </Sheet>
+    </section>
   );
 }

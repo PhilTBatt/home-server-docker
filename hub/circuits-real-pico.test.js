@@ -592,7 +592,7 @@ test("the button sits beside Play in the code panel, and what the real board say
   assert.ok(panel.includes("const stopped = real.showing ? real.error : snap.pico.error;") && panel.includes("const badLine = asRan ? errorLine(stopped, text) : null;"), "a crash on the real board marks his line");
   assert.equal((panel.match(/class="cs-code-fault"/g) ?? []).length, 1, "one error box");
   assert.match(panel, /friendlyError\(stopped, ran \?\? text\)/);
-  assert.match(panel, /\{!real\.showing && \(printsOpen \|\| reads\) \? \(\s*<>\s*<div class="cs-value-box">/, "nothing can be typed to the real board, so the box for it isn't offered");
+  assert.match(panel, /\{!real\.showing && \(printsOpen \|\| reads\) \? \(\s*<>\s*<SendLine controller=\{controller\} snap=\{snap\} onFocused=\{setSendFocus\} \/>/, "nothing can be typed to the real board, so the box for it isn't offered");
   assert.match(panel, /\{printsOpen && !real\.showing \? \(\s*<>\s*\{props\.extra\}\s*<details class="cs-about">/, "nor what the simulated Pico is");
   assert.match(panel, /<a class="cs-pill cs-code-go" href=\{real\.words\.go\.href\}>/);
   assert.ok(panel.indexOf('class="cs-real-note"') > panel.indexOf("<Printed serial={serialShown} />"), "what differs sits under the prints, so on a small phone the prints are what's seen");

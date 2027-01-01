@@ -5,11 +5,11 @@ import test from "node:test";
 
 const html = readFileSync(new URL("./circuits.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("./circuits.css", import.meta.url), "utf8");
-const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "circuits-sheets.css", "circuits-photo.css", "circuits-practice.css"];
+const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "circuits-sheets.css", "circuits-photo.css", "circuits-practice.css", "circuits-shape.css"];
 const sheets = new Map(sheetNames.map((name) => [name, readFileSync(new URL(`./${name}`, import.meta.url), "utf8")]));
-const hubCss = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+const hubCss = ["style.css", "studio-shape.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
 const entry = readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8");
-const own = ["api.ts", "geometry.ts", "owned.ts", "starters.ts", "store.ts", "words.ts", "ui/board-view.tsx", "ui/circuits-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/needs-sheet.tsx", "ui/part-shapes.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx", "run-loop.ts", "scope.ts", "code-edit.ts", "tilt.ts", "ui/beep.ts", "ui/board3d-lazy.tsx", "ui/code-panel.tsx", "ui/run-bar.tsx", "ui/run-cards.tsx", "ui/run-controller.ts", "ui/run-layer.tsx", "ui/scope-panel.tsx", "ui/tilt-box.tsx", "lesson-run.ts", "ui/lesson-strip.tsx", "ui/pretend.tsx", "real-pico.ts", "ui/real-pico.tsx"];
+const own = ["api.ts", "geometry.ts", "owned.ts", "starters.ts", "store.ts", "words.ts", "ui/board-view.tsx", "ui/circuits-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/needs-list.tsx", "ui/ready-sheet.tsx", "ui/build-shelf.tsx", "ui/try-shelf.tsx", "ui/real-shelf.tsx", "ui/board-picture.tsx", "part-info.ts", "wire-steps.ts", "ui/part-shapes.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx", "run-loop.ts", "scope.ts", "code-edit.ts", "tilt.ts", "ui/beep.ts", "ui/board3d-lazy.tsx", "ui/code-panel.tsx", "ui/run-bar.tsx", "ui/run-cards.tsx", "ui/run-controller.ts", "ui/run-layer.tsx", "ui/scope-panel.tsx", "ui/tilt-box.tsx", "lesson-run.ts", "ui/lesson-strip.tsx", "ui/pretend.tsx", "real-pico.ts", "ui/real-pico.tsx"];
 /** @type {Map<string, string>} */
 const sources = new Map([["src/circuits.tsx", entry]]);
 for (const folder of ["./src/circuits/", "./src/circuits/ui/"]) {
@@ -68,7 +68,8 @@ test("the board takes touches itself, controls can't be selected, and the page f
   assert.match(body(".cs-board"), /touch-action: none;/);
   assert.match(body(".cs-board"), /user-select: none;/);
   assert.match(body(".cs-studio"), /height: 100dvh;/);
-  assert.match(body(".cs-studio"), /env\(safe-area-inset-top, 0px\)/);
+  const shape = readFileSync(new URL("./studio-shape.css", import.meta.url), "utf8");
+  for (const [name, sides] of /** @type {const} */ ([["stu-work", ["top", "right", "left"]], ["stu-door", ["top", "right", "bottom", "left"]]])) for (const side of sides) assert.match(new RegExp(`^\\.${name} \\{([^}]*)\\}`, "m").exec(shape)?.[1] ?? "", new RegExp(`env\\(safe-area-inset-${side}, 0px\\)`), `${name} ${side}`);
   for (const selector of [".cs-round", ".cs-chip", ".cs-pill", ".cs-unit", ".cs-action", ".cs-swatch"]) {
     assert.match(body(selector), /user-select: none;/, selector);
     const least = /min-height: (\d+)px;/.exec(body(selector));
@@ -105,8 +106,8 @@ test("every button in the studio's components is a real button with a type, and 
   }
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
   for (const name of ["views", "bottomBar", "overlay", "decorate", "readOnly"]) assert.match(studio, new RegExp(`\\b${name}\\b`), `the ${name} extension point`);
-  for (const selector of [".cs-tab", ".cs-run-main", ".cs-key", ".cs-probe"]) {
-    const least = /min-height: (\d+)px;/.exec(rules.find((rule) => rule.selectors.includes(selector))?.body ?? "");
+  for (const selector of [".cs-does", ".cs-go", ".cs-wire-show", ".cs-step-tick", ".cs-joined", ".cs-run-main", ".cs-key", ".cs-probe"]) {
+    const least = /min-height: (\d+)px;/.exec(allRules.find((rule) => rule.selectors.includes(selector) && /min-height/.test(rule.body))?.body ?? "");
     assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
   }
   const cards = sources.get("src/circuits/ui/run-cards.tsx") ?? "";
@@ -167,13 +168,13 @@ test("a second tap in the same place on a button that has just come up there is 
   assert.match(sources.get("src/circuits/ui/run-bar.tsx") ?? "", /<button type="button" id="cs-step-size" [^>]*aria-label=\{`Each step is/, "its name changes with every tap, so it's known by its id");
 });
 
-test("the ⋯ menu has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
+test("the menu under the circuit's name has Add to a project for his own circuit, saved or not, and never for a lesson's", () => {
   const bar = sources.get("src/circuits/ui/top-bar.tsx") ?? "";
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
-  assert.match(bar, /\{props\.onProject !== undefined \? \(\s*<button type="button" class="cs-menu-item" role="menuitem" onClick=\{props\.onProject\}>\s*<ProjectIcon \/>\s*<span>Add to a project<\/span>/);
-  assert.match(studio, /onProject=\{\s*project !== undefined && lesson === null\s*\? \(\) => \{\s*setMenu\(false\);\s*setSheet\("project"\);/);
+  assert.match(bar, /\{props\.onProject !== undefined \? \(\s*<button type="button" class="cs-menu-item" onClick=\{props\.onProject\}>\s*<ProjectIcon \/>\s*<span>Add to a project<\/span>/);
+  assert.match(studio, /onProject=\{project !== undefined && lesson === null && guests === "none" \? open\("project"\) : undefined\}/);
   assert.match(studio, /\{sheet === "project" && project !== undefined \? \(\s*<Sheet title="Add to a project" onClose=\{\(\) => setSheet\(null\)\}>\s*\{project\(state\.doc\)\}\s*<\/Sheet>/);
-  assert.match(entry, /<Studio open=\{wanted\} project=\{\(doc\) => <AddToProject thing=\{doc\.id === null \? null : \{ kind: "circuit", id: doc\.id, name: doc\.name \}\} \/>\} \/>/);
+  assert.match(entry, /<Studio start=\{start\} open=\{wanted\} project=\{\(doc\) => <AddToProject thing=\{doc\.id === null \? null : \{ kind: "circuit", id: doc\.id, name: doc\.name \}\} \/>\} \/>/);
 });
 
 test("no words on the studio's page are under 12px, drawings aside, and its menu opens over everything on the board", () => {
@@ -192,14 +193,13 @@ test("the run bar's clock has room beside the buttons at any width of the bar, o
   const of = (/** @type {string} */ name) => rules.find(({ selectors }) => selectors.includes(name))?.body ?? "";
   const px = (/** @type {string} */ name, /** @type {string} */ what) => Number(new RegExp(`(?:^|\\s)${what}: (?:\\d+px )*(\\d+)px;`).exec(of(name))?.[1]);
   const longestClock = 86;
-  const pauseWord = 44;
-  const own = /@container cs-run \(max-width: (\d+)px\) \{\s*\.cs-run \{[^}]*\}\s*\.cs-run-time \{([^}]*)\}/.exec(css);
-  const worded = /@media \(orientation: landscape\) and \(max-height: 540px\) \{[^]*?@container cs-run \(width > (\d+)px\) \{\s*\.cs-run \.cs-run-word \{\s*position: static;/.exec(css);
-  assert.ok(own !== null && worded !== null);
-  const buttons = px(".cs-run-main", "min-width") + 3 * px(".cs-round", "width") + px(".cs-run-size", "min-width") + 5 * px(".cs-run", "gap") + 2 * px(".cs-run", "padding");
-  assert.equal(buttons, 300);
+  const own = /@container cs-run \(max-width: (\d+)px\) \{\s*\.cs-run \{[^}]*\}\s*\.cs-run:not\(\.cs-run-brief\) \.cs-run-time \{([^}]*)\}/.exec(css);
+  const shape = sheets.get("circuits-shape.css") ?? "";
+  assert.match(shape, /^\.cs-lead \.cs-run \{\s*padding: 0;/m);
+  assert.ok(own !== null);
+  const buttons = px(".cs-run-main", "min-width") + 3 * px(".cs-round", "width") + px(".cs-run-size", "min-width") + 5 * px(".cs-run", "gap");
+  assert.equal(buttons, 284);
   assert.ok(Number(own[1]) + 1 - buttons >= longestClock, "just above where it moves to a line of its own");
-  assert.ok(Number(worded[1]) + 1 - buttons - pauseWord >= longestClock, "and where Play and Pause are written out");
   assert.match(own[2], /order: -1;\s*flex: 0 0 100%;/);
   assert.match(of(".cs-run-hold"), /container: cs-run \/ inline-size;/);
   assert.match(of(".cs-run"), /flex-wrap: wrap;/);
