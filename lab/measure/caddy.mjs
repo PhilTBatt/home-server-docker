@@ -48,6 +48,12 @@ function pathMatches(pattern, path) {
   return new RegExp(`^${parts.join(".*")}$`, "i").test(path);
 }
 
+function goneOf(matcher) {
+  const [name, file] = matcher.inside ?? [];
+  const pattern = /^path_regexp (\S+)$/.exec(name?.line ?? "")?.[1];
+  return matcher.inside?.length === 2 && pattern !== undefined && file.line === "not file" && file.inside === null ? new RegExp(pattern) : null;
+}
+
 function newestOf(matcher) {
   const [name, file] = matcher.inside ?? [];
   const [kind, ...tries] = words(file?.inside?.[0]?.line ?? "");
@@ -78,11 +84,18 @@ export function hubRules(text, settings = {}) {
   const lines = spread(files.inside);
   const matchers = new Map();
   let newest = null;
+  let gone = null;
+  let goneTo = null;
   for (const one of lines) {
     if (!one.line.startsWith("@")) continue;
     const small = one.line === "@small" ? newestOf(one) : null;
     if (small !== null) {
       newest = small;
+      continue;
+    }
+    const lost = one.line === "@part_gone" ? goneOf(one) : null;
+    if (lost !== null) {
+      gone = lost;
       continue;
     }
     const [name, ...rest] = words(one.line);
@@ -104,12 +117,14 @@ export function hubRules(text, settings = {}) {
       const [when, ways] = named(rest);
       squash = { when, ways };
     } else if (one.line === "rewrite @small {file_match.relative}" && newest !== null) rewritten = true;
+    else if (does === "redir" && rest.length === 2 && rest[0] === "@part_gone" && gone !== null) goneTo = rest[1];
     else if (!["root", "file_server"].includes(does) && !does.startsWith("@")) throw new Error(`the measuring server doesn't know the Caddyfile's ${does}`);
   }
   const hidden = words(lines.find((one) => one.line === "file_server")?.inside?.find((one) => one.line.startsWith("hide "))?.line ?? "").slice(1);
   return {
     hidden,
     squash,
+    goneTo: (path) => (goneTo !== null && gone.test(path) ? goneTo : null),
     triesFor: (path) => (rewritten && newest.when.test(path) ? newest.tries.map((one) => one.replaceAll("{path}", path)) : [path]),
     headersFor(path) {
       const given = { ...headers };
@@ -215,6 +230,12 @@ export async function openHub({ hub, caddyfile, settings, answer, speed = slow4g
 
   const sendFile = (request, response, wanted) => {
     const headers = rules.headersFor(wanted);
+    const moved = rules.goneTo(wanted);
+    if (moved !== null && statSync(join(root, wanted), { throwIfNoEntry: false })?.isFile() !== true) {
+      response.writeHead(302, { ...headers, location: moved });
+      response.end();
+      return { status: 302, bytes: 0 };
+    }
     const path = newestFile(root, rules.triesFor(wanted));
     const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path));
     const inside = file.startsWith(root + sep) && !file.slice(root.length + 1).split(sep).some((part) => rules.hidden.includes(part));

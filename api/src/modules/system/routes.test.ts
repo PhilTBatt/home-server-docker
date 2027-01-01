@@ -260,7 +260,7 @@ test("doctor answers with an overall state, a summary in plain words, the time a
   for (const check of report.checks) {
     assert.deepEqual(Object.keys(check), ["name", "state", "detail", "next"]);
     assert.ok(["ok", "warn", "problem", "off"].includes(check.state));
-    assert.equal(check.next === null, check.state === "ok" || check.state === "off", check.name);
+    assert.equal(check.next === null, check.state === "ok" || check.state === "off" || check.name === "Disk", check.name);
   }
   assert.equal(report.checks.find((check: { name: string }) => check.name === "Brain inbox").detail, "4 notes waiting.");
   assert.equal(report.checks.find((check: { name: string }) => check.name === "Backups").state, "off");

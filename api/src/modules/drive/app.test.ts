@@ -272,7 +272,9 @@ test("the wiring is turned on by his own page or his controller, reaches every s
   const waiting = ask("wall", "GET", `/drive/live?after=${(await look()).n}`);
   await nap(20);
   assert.equal(((await show("login")).body as Look).wiring, true);
-  assert.equal(((await waiting).body as Look).wiring, true);
+  let heard = (await waiting).body as Look;
+  for (let more = 0; !heard.wiring && more < 5; more += 1) heard = (await ask("wall", "GET", `/drive/live?after=${heard.n}`)).body as Look;
+  assert.equal(heard.wiring, true, "a screen that was told of something else first hears of it next");
   assert.equal(((await show("controller", { on: false })).body as Look).wiring, false);
   await show("controller");
   const live = { told: [1727, 1273], felt: [true, false] };

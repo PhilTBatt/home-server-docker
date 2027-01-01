@@ -27,6 +27,8 @@ test("the measuring server keeps the Caddyfile's own rules, and stops at one it 
   assert.equal(plain.squash.when("/app.js"), true);
   assert.equal(plain.squash.when("/map/tiles/uk.pmtiles"), false);
   assert.ok(plain.hidden.includes("package.json"));
+  assert.deepEqual(["/dist/chunk-ABC123.js", "/dist/home.js", "/app.js"].map((path) => plain.goneTo(path)), ["/old-page.js", null, null]);
+  assert.throws(() => hubRules(text.replace("not file", "not path /x")), /can't read the Caddyfile's @part_gone/);
   assert.throws(() => hubRules(text.replace("import robots_page", "import nothing_here")), /no snippet called nothing_here/);
   assert.throws(() => hubRules(text.replace("import robots_page", "templates")), /doesn't know the Caddyfile's templates/);
 });
@@ -38,6 +40,8 @@ test("over its slow line a file takes as long as its bytes do, comes compressed,
   await writeFile(join(folder, "app.js"), code);
   await writeFile(join(folder, "picture.png"), Buffer.alloc(20_000, 1));
   await writeFile(join(folder, "node_modules/hidden.js"), "hidden");
+  await mkdir(join(folder, "dist"));
+  await writeFile(join(folder, "dist/chunk-HERE.js"), "here");
   const speed = { name: "test", downBits: 800_000, upBits: 800_000, tripMs: 40 };
   const hub = await openHub({ hub: folder, caddyfile, settings: { HUB_COMPRESS: "on" }, speed, identity: null, answer: fromReplies({ "/api/health": { ok: true } }) });
   const session = http2.connect("http://hub.home", { createConnection: () => connect({ host: "127.0.0.1", port: hub.port }) });
@@ -65,7 +69,10 @@ test("over its slow line a file takes as long as its bytes do, comes compressed,
     assert.ok(picture.ms >= 200 + 40 - 5, `20 KB at 100 KB a second took ${picture.ms} ms`);
     assert.equal((await get("/node_modules/hidden.js")).head[":status"], 404);
     assert.equal((await get("/api/health")).body.toString(), '{"ok":true}');
-    assert.deepEqual(hub.asked.map((one: { status: number }) => one.status), [200, 304, 200, 404, 200]);
+    assert.equal((await get("/dist/chunk-HERE.js")).body.toString(), "here");
+    const gone = await get("/dist/chunk-GONE.js");
+    assert.deepEqual([gone.head[":status"], gone.head.location], [302, "/old-page.js"], "a built part that's gone goes to the script that gets the page again");
+    assert.deepEqual(hub.asked.map((one: { status: number }) => one.status), [200, 304, 200, 404, 200, 200, 302]);
   } finally {
     session.destroy();
     await hub.close();
