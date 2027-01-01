@@ -2475,6 +2475,12 @@ dialog::backdrop {
   }
 }
 
+@media (max-height: 640px) {
+  .talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) .talk-foot {
+    position: static;
+  }
+}
+
 @media (max-height: 420px) {
   .talk-sheet {
     scroll-padding-bottom: 14px;
@@ -8072,7 +8078,7 @@ dialog::backdrop {
 }
 
 .air-ahead {
-  stroke: var(--warm);
+  stroke: var(--blue);
 }
 
 .air-up {
@@ -8291,7 +8297,7 @@ dialog::backdrop {
 }
 
 .air-key-ahead {
-  color: var(--warm);
+  color: var(--blue);
 }
 
 .air-key-up {

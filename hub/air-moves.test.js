@@ -310,3 +310,9 @@ test("on a very narrow phone how many more a move needs goes under its words, so
   const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(css, /@media \(max-width: 345px\) \{[^@]*\.air-move > \.air-row \{\s*flex-wrap: wrap;[^@]*\.air-row > \.row-words \{\s*flex-basis: 8rem;/);
 });
+
+test("a drawing's three lines each have a colour of their own, in Workshop too", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  const tones = ["side", "ahead", "up"].map((way) => [new RegExp(`\\.air-${way} \\{\\s*stroke: var\\((--\\w+)\\)`).exec(css)?.[1], new RegExp(`\\.air-key-${way} \\{\\s*color: var\\((--\\w+)\\)`).exec(css)?.[1]]);
+  assert.deepEqual(tones, [["--accent", "--accent"], ["--blue", "--blue"], ["--mint", "--mint"]]);
+});
