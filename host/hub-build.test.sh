@@ -237,6 +237,39 @@ echo stale > "$work/docker/hub/dist.next/stale.js"
 MV_LOG="$work/mv.log" build > /dev/null
 check "a good build is whole beside the old pages before it takes their place, which is two renames" "built|dist node_modules package.json|hub/dist hub/dist.old with dist dist.next node_modules package.json;hub/dist.next hub/dist with dist.next dist.old node_modules package.json;" "$(now_served)|$(tr '\n' ';' < "$work/mv.log")"
 check "with nothing in it from a build that was cut short before" "assets wall-room.js" "$(ls "$work/docker/hub/dist" | paste -sd ' ')"
+open_pages() {
+  old_pages
+  echo "the 3D view as it was" > "$work/docker/hub/dist/chunk-OLD.js"
+  touch -d "2026-01-01 08:00 UTC" "$work/docker/hub/dist/chunk-OLD.js"
+  echo older > "$work/docker/hub/dist/chunk-link-target"
+  ln -s chunk-link-target "$work/docker/hub/dist/chunk-LINK.js"
+}
+kept() { ls "$work/docker/hub/dist" | grep -c '^chunk-OLD.js$'; }
+open_pages
+build > /dev/null
+check "a part an open page may still ask for by its old name is kept when an update replaces it, however long ago it was built, and nothing else is" "0|the 3D view as it was|built|assets chunk-OLD.js wall-room.js" "$?|$(cat "$work/docker/hub/dist/chunk-OLD.js")|$(cat "$work/docker/hub/dist/wall-room.js")|$(ls "$work/docker/hub/dist" | paste -sd ' ')"
+noted=$(cat "$work/docker/hub/dist/.older")
+sed -i -E 's/^[0-9]+/'"$(($(date +%s) - 13 * 86400))"'/' "$work/docker/hub/dist/.older"
+aged=$(cat "$work/docker/hub/dist/.older")
+build > /dev/null
+check "it's still there 13 days after it was replaced, with the day it was replaced unchanged by another build" "1|$aged" "$(kept)|$(cat "$work/docker/hub/dist/.older")"
+sed -i -E 's/^[0-9]+/'"$(($(date +%s) - 15 * 86400))"'/' "$work/docker/hub/dist/.older"
+build > /dev/null
+check "and gone 15 days after, with no note left" "0|no" "$(kept)|$([ -e "$work/docker/hub/dist/.older" ] && echo yes || echo no)"
+check "the note says when it was replaced and its name" "1" "$(grep -cE '^[0-9]{10} chunk-OLD\.js$' <<< "$noted")"
+open_pages
+echo "nonsense chunk-OLD.js" > "$work/docker/hub/dist/.older"
+build > /dev/null
+check "a note that can't be read keeps the file" "0|1" "$?|$(kept)"
+open_pages
+cat > "$work/bin/cp" <<'FAKE'
+#!/bin/bash
+[[ -n "${CP_OLD_FAIL:-}" && "$*" == *chunk-OLD.js* ]] && exit 1
+exec /bin/cp "$@"
+FAKE
+output=$(CP_OLD_FAIL=yes build)
+check "a disk that fills while they're copied leaves the old pages up" "1|The old pages' files couldn't be copied across (is the disk full?), so hub/dist wasn't changed.|old|dist node_modules package.json" "$?|$(tail -n 1 <<< "$output")|$(now_served)"
+
 fresh
 mkdir -p "$work/docker/hub/dist.old" && echo old > "$work/docker/hub/dist.old/wall-room.js"
 output=$(DOCKER_FAIL="npm ci" build)
