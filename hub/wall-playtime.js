@@ -96,7 +96,7 @@ export function playTimeShown(page) {
   const most = Math.max(1, ...page.weeks.map((one) => one.minutes));
   const bars = page.weeks.map((one, at) => ({ label: shortDay.format(new Date(`${one.start}T12:00:00Z`)), minutes: one.minutes === 0 ? "" : hoursText(one.minutes), pct: Math.round((one.minutes / most) * 100), now: at === page.weeks.length - 1 }));
   const odd = page.check.find((one) => Math.abs(one.ours - one.steam) >= 30) ?? null;
-  const check = page.check.length === 0 ? "" : odd === null ? "Steam's own two-week minutes agree." : `Steam counts ${hoursText(odd.steam)} of ${odd.name} in two weeks; the hub saw ${hoursText(odd.ours)}.`;
+  const check = odd === null ? "" : `Steam counts ${hoursText(odd.steam)} of ${odd.name} in two weeks; the hub saw ${hoursText(odd.ours)}.`;
   return {
     total: hoursText(page.week.minutes),
     lastTotal: `last week ${hoursText(page.lastWeek.minutes)}`,
