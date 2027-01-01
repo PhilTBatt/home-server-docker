@@ -1,18 +1,19 @@
-.pc-studio.pc-learning {
-  grid-template-areas: "top" "tabs" "lesson" "stage" "tray";
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-}
-
 .pc-lesson {
-  grid-area: lesson;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
-  max-height: 40vh;
-  max-height: 40dvh;
+  max-height: 34vh;
+  max-height: 34dvh;
+}
+
+.pc-lesson-above {
+  margin-bottom: 12px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--line);
-  background: #0f1828;
+}
+
+.pc-lesson-above > .pc-lesson {
+  max-height: none;
 }
 
 .pc-lesson-head {
@@ -30,7 +31,7 @@
   gap: 10px;
   min-width: 0;
   min-height: 44px;
-  padding: 4px 10px 4px 12px;
+  padding: 4px 6px 4px 0;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -102,6 +103,14 @@
   font-weight: 400;
 }
 
+.pc-lesson-done .pc-lesson-title {
+  color: var(--mint);
+}
+
+.pc-lesson-alone {
+  max-height: none;
+}
+
 .pc-lesson-guided {
   display: flex;
   align-items: stretch;
@@ -115,19 +124,7 @@
 }
 
 .pc-lesson-guide {
-  flex: 0 0 auto;
-}
-
-.pc-lesson-done {
-  background: #0e1c1d;
-}
-
-.pc-lesson-done .pc-lesson-title {
-  color: var(--mint);
-}
-
-.pc-lesson-alone {
-  max-height: none;
+  flex: none;
 }
 
 .pc-lesson-count {
@@ -171,7 +168,7 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 0 12px 10px;
+  padding: 4px 0 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -356,7 +353,7 @@
   padding: 8px 18px;
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
-  background: #0f1828;
+  background: #0d111c;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
@@ -511,55 +508,6 @@
 
 .pc-typing .pc-lesson-body {
   display: none;
-}
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .pc-studio.pc-learning {
-    grid-template-areas: "top tabs tabs tray" "top lesson stage tray";
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .pc-lesson {
-    width: 252px;
-    max-height: none;
-    border-right: 1px solid var(--line);
-    border-bottom: none;
-  }
-
-  .pc-lesson-shut {
-    width: 52px;
-  }
-
-  .pc-lesson-head {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .pc-lesson-head > .pc-lesson-top {
-    flex-basis: 100%;
-  }
-
-  .pc-lesson-top + .pc-pill {
-    margin-left: 12px;
-  }
-
-  .pc-lesson-shut .pc-lesson-head {
-    height: 100%;
-  }
-
-  .pc-lesson-shut .pc-lesson-top {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 8px;
-    height: 100%;
-    padding: 10px 4px;
-  }
-
-  .pc-lesson-shut .pc-lesson-title,
-  .pc-lesson-shut .pc-lesson-count {
-    display: none;
-  }
 }
 
 .pc-lesson[hidden],

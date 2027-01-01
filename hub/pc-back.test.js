@@ -71,11 +71,13 @@ test("Back closes the picker over the bench, then the menu under it, and only th
 
 test("every window over the bench is a shared Sheet that closes on Back, and the menu does too", () => {
   assert.match(read("sheet.tsx"), /import \{ Sheet as Shared \} from "\.\.\/\.\.\/studio\/sheet\.js";/);
-  assert.match(read("sheet.tsx"), /focusBack="\.pc-name"/);
-  assert.match(read("top-bar.tsx"), /useBack\(props\.menuOpen, \(\) => props\.onMenu\(false\)\);/);
+  assert.match(read("sheet.tsx"), /focusBack="\.stu-title-button, \.stu-door-top > h1"/);
+  assert.match(read("top-bar.tsx"), /<TitleMenu\b[^]*open=\{props\.menuOpen\}\s*onOpen=\{props\.onMenu\}/);
+  assert.match(readFileSync(new URL("./src/studio/title.tsx", import.meta.url), "utf8"), /useBack\(open, \(\) => onOpen\(false\)\);/);
+  assert.match(read("studio.tsx"), /usePlace<PcTab>\(start\)/, "being inside is a layer too, so Back gives the front page");
   const files = readdirSync(new URL("./src/pc/ui/", import.meta.url)).filter((name) => /\.tsx?$/.test(name));
   for (const name of files) assert.doesNotMatch(read(name), /role="dialog"|<dialog/, `${name}: a window over the bench is a Sheet`);
-  for (const name of ["picker-sheet.tsx", "checks-sheet.tsx", "builds-sheet.tsx"]) assert.match(read(name), /<Sheet\b/, name);
+  for (const name of ["picker-sheet.tsx", "ready-sheet.tsx", "builds-sheet.tsx"]) assert.match(read(name), /<Sheet\b/, name);
 });
 
 test("opened from the app, the arrow goes back to it; any other way it's a link to the Workshop", () => {
@@ -84,7 +86,8 @@ test("opened from the app, the arrow goes back to it; any other way it's a link 
   assert.equal(stepsToApp(view.history.state), -1);
   const bar = read("top-bar.tsx");
   assert.match(bar, /href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}/);
-  assert.match(bar, /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
+  assert.match(bar, /import \{ goBack \} from "\.\.\/\.\.\/studio\/back\.js";/);
+  assert.match(readFileSync(new URL("./src/studio/back.ts", import.meta.url), "utf8"), /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
   assert.match(readFileSync(new URL("./src/pc.tsx", import.meta.url), "utf8"), /arrive\(window\);\s*if \(app !== null\)/);
   assert.deepEqual([...read("studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#pc"], "the Log in link comes back to the studio");
 });

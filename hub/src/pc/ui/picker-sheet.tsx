@@ -205,7 +205,7 @@ export function PickerSheet({ kind, build, drawer, onPick, onClose }: { kind: Ki
               <ul class="pc-pick-list">
                 {fromDrawer.map((one) => (
                   <li>
-                    <button type="button" class={`pc-pick pc-pick-drawer${one.how === "guess" ? " pc-guess" : ""}`} onClick={() => (one.row === null ? setAdding({ name: safeName(one.entry.name), have: "owned" }) : take(one.row as Row, one.how === "guess", "owned"))}>
+                    <button type="button" class={`pc-pick${one.how === "guess" ? " pc-guess" : ""}`} onClick={() => (one.row === null ? setAdding({ name: safeName(one.entry.name), have: "owned" }) : take(one.row as Row, one.how === "guess", "owned"))}>
                       <span class="pc-pick-words">
                         <strong>{one.row === null ? safeName(one.entry.name) : one.row.name}</strong>
                         <span class="pc-pick-facts">{drawerWords(one)}</span>
@@ -229,7 +229,7 @@ export function PickerSheet({ kind, build, drawer, onPick, onClose }: { kind: Ki
                   const mark = marks?.get(row);
                   return (
                     <li key={row.id}>
-                      <button type="button" class={`pc-pick${mark?.result === "no" ? " pc-pick-no" : ""}`} onClick={() => take(row, false, "need")}>
+                      <button type="button" class="pc-pick" onClick={() => take(row, false, "need")}>
                         <span class="pc-pick-words">
                           <strong>{row.name}</strong>
                           <span class="pc-pick-facts">{factsLine(kind, row.facts).join(" · ")}</span>

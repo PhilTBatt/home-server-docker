@@ -7,8 +7,9 @@ const html = readFileSync(new URL("./pc.html", import.meta.url), "utf8");
 const sheetNames = ["pc.css", "pc-sheets.css"];
 const sheets = new Map(sheetNames.map((name) => [name, readFileSync(new URL(`./${name}`, import.meta.url), "utf8")]));
 const hubCss = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+const shapeCss = readFileSync(new URL("./studio-shape.css", import.meta.url), "utf8");
 const entry = readFileSync(new URL("./src/pc.tsx", import.meta.url), "utf8");
-const own = ["api.ts", "layout.ts", "owned.ts", "picker.ts", "starters.ts", "store.ts", "ui/bench-view.tsx", "ui/builds-sheet.tsx", "ui/checks-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/picker-sheet.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx"];
+const own = ["api.ts", "layout.ts", "owned.ts", "picker.ts", "starters.ts", "store.ts", "ui/bench-view.tsx", "ui/builds-sheet.tsx", "ui/build-shelf.tsx", "ui/checks-list.tsx", "ui/icons.tsx", "ui/part-panel.tsx", "ui/part-price.tsx", "ui/ready-sheet.tsx", "ui/real-shelf.tsx", "ui/picker-sheet.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx"];
 /** @type {Map<string, string>} */
 const sources = new Map([["src/pc.tsx", entry]]);
 for (const name of own) sources.set(`src/pc/${name}`, readFileSync(new URL(`./src/pc/${name}`, import.meta.url), "utf8"));
@@ -25,11 +26,12 @@ test("the page has no inline script or style, loads only the hub's own files in 
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.doesNotMatch(url, /^(?:[a-z]+:)?\/\//i, url);
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name);
   assert.deepEqual(links.slice(0, 3), ["style.css", "pc.css", "pc-sheets.css"]);
-  for (const name of links) assert.ok(name === "style.css" || /^pc(-[a-z0-9]+)?\.css$/.test(name), name);
+  assert.equal(links.at(-1), "studio-shape.css", "the shared shape comes last");
+  for (const name of links) assert.ok(name === "style.css" || name === "studio-shape.css" || /^pc(-[a-z0-9]+)?\.css$/.test(name), name);
   for (const name of ["pc-boot.css", "pc-costs.css", "pc-lessons.css", "pc-3d.css", "pc-photo.css"]) assert.ok(links.includes(name), `${name} is linked for its tab`);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
-  assert.match(html, /<body class="pc-page">/);
+  assert.match(html, /<body class="pc-page stu-page">/);
   assert.match(html, /<p id="pc-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/, "a way back to the Workshop, where its tile is, even before the studio is built");
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["pc-app", "pc-waiting"]);
@@ -53,7 +55,7 @@ test("every class in the bench's stylesheets starts pc-, a class that sets displ
   assert.ok(checked > 20);
   assert.ok(hidden.has(".pc-waiting[hidden]"));
   for (const [name, text] of sheets) {
-    for (const [, variable] of text.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`), `${name}: ${variable}`);
+    for (const [, variable] of text.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`) || shapeCss.includes(`${variable}:`), `${name}: ${variable}`);
     assert.doesNotMatch(text, /url\(|@import|expression\(/, name);
   }
   const others = ["style.css", ...readdirSync(new URL(".", import.meta.url)).filter((name) => /^(wall|circuits).*\.css$/.test(name))];
@@ -61,20 +63,18 @@ test("every class in the bench's stylesheets starts pc-, a class that sets displ
 });
 
 test("everything tapped is at least 44 px, the bench takes touches itself in one transformed layer, and the page fills the screen", () => {
-  for (const selector of [".pc-round", ".pc-chip", ".pc-pill", ".pc-unit", ".pc-action", ".pc-tab", ".pc-pick", ".pc-chip-checks", ".pc-menu-item", ".pc-welcome-item", ".pc-welcome-empty", ".pc-saved-card-open", ".pc-starter", ".pc-number"]) {
+  for (const selector of [".pc-round", ".pc-pill", ".pc-unit", ".pc-action", ".pc-link", ".pc-row-part", ".pc-title-item", ".pc-fit", ".pc-solid", ".pc-pick", ".pc-saved-card-open", ".pc-number"]) {
     const least = /min-height: (\d+)px;/.exec(body(selector));
     assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is at least 44 px tall`);
   }
-  for (const selector of [".pc-round", ".pc-chip", ".pc-pill", ".pc-unit", ".pc-action", ".pc-pick"]) assert.match(body(selector), /user-select: none;/, selector);
+  for (const selector of [".pc-round", ".pc-pill", ".pc-unit", ".pc-action", ".pc-row-part", ".pc-pick"]) assert.match(body(selector), /user-select: none;/, selector);
   assert.match(body(".pc-bench"), /touch-action: none;/);
   assert.match(body(".pc-pan"), /will-change: transform;/);
   assert.equal(allRules.filter((rule) => /will-change/.test(rule.body)).length, 1, "one will-change layer");
   assert.match(body(".pc-studio"), /height: 100dvh;/);
-  assert.match(body(".pc-studio"), /env\(safe-area-inset-top, 0px\)/);
-  const css = sheets.get("pc.css") ?? "";
-  const landscape = /@media \(orientation: landscape\) and \(max-height: 540px\) \{([^@]*)\}\s*@media/.exec(css);
-  assert.ok(landscape !== null, "sideways has its own layout");
-  assert.match(landscape[1], /grid-template-areas: "top tabs tray" "top stage tray";/, "sideways the bench gets everything between the two rails");
+  for (const name of [".stu-work", ".stu-door"]) assert.match(shapeCss.slice(shapeCss.indexOf(`\n${name} {`)), /^[^}]*env\(safe-area-inset-top, 0px\)/, name);
+  const shelf = readFileSync(new URL("./src/studio/shelf.tsx", import.meta.url), "utf8");
+  assert.match(shelf, /wideWhen = "[^"]*\(orientation: landscape\) and \(min-width: 640px\) and \(max-height: 540px\)"/, "sideways the shelf goes to the side, so the bench keeps its height");
 });
 
 test("no words are under 12 px, and everything that moves waits for no-preference on reduced motion", () => {
@@ -105,11 +105,14 @@ test("the studio's own code never writes HTML, has no comments and only fetches 
   assert.match(api, /catalogueUrl\(kind\)/, "the parts lists come from the catalogue's own address");
 });
 
-test("what's wrong has a row of its own above Turn it on, Costs and 3D, never over the top of them", () => {
-  const css = sheets.get("pc.css") ?? "";
-  assert.match(css, /\n\.pc-stage:has\(> \.pc-view\):has\(\.pc-line-bad\) \{\n {2}display: flex;\n {2}flex-direction: column;/);
-  assert.match(css, /\n\.pc-stage:has\(\.pc-line-bad\) > \.pc-view \{\n {2}position: relative;\n {2}flex: 1 1 0;\n {2}min-height: 0;/, "and they scroll in what's left");
-  assert.match(css, /\n\.pc-stage:has\(> \.pc-view\):has\(\.pc-line-bad\) > \.pc-lines \{\n {2}position: static;\n {2}order: -1;/);
+test("what's wrong has a row of its own between the tabs and the bench, and over the front page, never over the top of them", () => {
+  const studio = sources.get("src/pc/ui/studio.tsx") ?? "";
+  assert.match(studio, /<StudioTabs [^\n]+\/>\n\s+\{badLine\}\n\s+<Shelf /);
+  assert.match(studio, /<div class="pc-door">\n\s+\{badLine\}\n\s+<FrontDoor /);
+  assert.match(body(".pc-line-bad"), /flex: none;/);
+  assert.doesNotMatch(body(".pc-line-bad"), /position:/);
+  assert.match(body(".pc-door"), /flex-direction: column;/);
+  assert.match(body(".pc-door > :last-child"), /flex: 1;[^}]*min-height: 0;/, "and what's under it scrolls in what's left");
 });
 
 test("every button is a real button with a type, icon-only ones are named, and the studio has its extension points", () => {
@@ -119,32 +122,21 @@ test("every button is a real button with a type, icon-only ones are named, and t
     for (const [, attributes, inner] of text.matchAll(/<button\b([^>]*)>\s*<([A-Z][A-Za-z]*Icon)\b[^>]*\/>\s*<\/button>/g)) assert.match(attributes, /aria-label=/, `${name}: an icon-only button (${inner}) needs an aria-label`);
   }
   const studio = sources.get("src/pc/ui/studio.tsx") ?? "";
-  assert.match(studio, /export type PcView = \{ id: string; name: string; fills\?: boolean; shown\?: \(build: Build\) => boolean; render: \(props: PcViewProps\) => ComponentChildren \};/);
   assert.match(studio, /export type PcSheet = /);
-  assert.match(studio, /export const views: PcView\[\] = \[/);
-  for (const id of ["bench", "boot", "cost"]) assert.match(studio, new RegExp(`id: "${id}"`), id);
+  assert.match(studio, /export const tabs = \["build", "try", "real"\] as const;/);
+  assert.match(studio, /stage\?: \(props: StageProps\) => ComponentChildren/);
   assert.match(studio, /show: \(ids: readonly string\[\]\) => void/);
   const bench = sources.get("src/pc/ui/bench-view.tsx") ?? "";
   assert.match(bench, /overlay\?: \(context: OverlayContext\) => ComponentChildren/);
   assert.match(bench, /role="application"/);
 });
 
-test("words that were cut wrap instead: a starter's line, why a part doesn't fit, a cable's name sideways, and a long name in the top bar", () => {
-  for (const name of [".pc-starter-about", ".pc-pick-why"]) assert.doesNotMatch(body(name), /line-clamp|overflow: hidden|ellipsis/, name);
-  const css = sheets.get("pc.css") ?? "";
-  const sideways = css.slice(css.indexOf("@media (orientation: landscape) and (max-height: 540px)"));
-  assert.match(sideways, /\.pc-chip-name \{[^}]*white-space: normal;/);
-  assert.match(css, /@media \(max-width: 599px\) \{\n {2}\.pc-top \.pc-name-text \{[^}]*white-space: normal;/);
-  assert.match(css, /\.pc-top \.pc-name-wide \{\n {4}order: 1;\n {4}flex: 1 0 100%;/, "a very long one has a row of its own");
-  assert.match(css, /@media \(min-width: 600px\) \{\n {2}\.pc-chip-checks \{\n {4}max-width: 15rem;/);
-  const phone = /@media \(max-width: 599px\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
-  for (const [name, needs] of Object.entries({ "pc-top .pc-name-text": "white-space: normal;", "pc-name-long .pc-name-text": "font-size: 0.8rem;", "pc-top .pc-name-only": "overflow-wrap: anywhere;[^}]*-webkit-line-clamp: 3;", "pc-top .pc-status": "white-space: normal;" })) assert.match(phone, new RegExp(`\\.${name.replace(".", "\\.")} \\{[^}]*${needs}`), name);
-  const small = /@media \(max-width: 360px\) and \(orientation: portrait\) \{\n([^]*?)\n\}\n/.exec(css)?.[1] ?? "";
-  assert.match(small, /\.pc-top \.pc-name-only \{[^}]*display: block;[^}]*white-space: nowrap;/, "on the smallest phones the name is one line, not a letter a line");
-  assert.match(small, /\.pc-top \.pc-chip-short \{[^}]*display: none;/);
-  assert.match(css, /@media \(max-width: 599px\) and \(orientation: portrait\) \{\n {2}\.pc-top:has\(\.pc-name-wide\) \{\n {4}flex-wrap: wrap;/, "which the bar has to make room for");
-  assert.match(css, /\.pc-top:has\(\.pc-name-wide\) \.pc-back \{\n {4}margin-right: auto;/, "with Back still on the left of the row it leaves");
-  assert.match(css, /@media \(max-width: 480px\) and \(orientation: portrait\) \{\n {2}\.pc-top \.pc-name-icon \{\n {4}display: none;/, "the picture makes way for the name on a phone as wide as his, not only a narrow one");
+test("words that were cut wrap instead: a ready-made PC's line, why a part doesn't fit, a part's own name and its facts", () => {
+  for (const name of [".pc-ready-about", ".pc-pick-why", ".pc-part-name", ".pc-fact dd", ".pc-wrong"]) {
+    assert.ok(allRules.some((rule) => rule.selectors.includes(name)) || name === ".pc-pick-why", name);
+    assert.doesNotMatch(body(name), /line-clamp|overflow: hidden|ellipsis|nowrap/, name);
+  }
+  for (const name of [".pc-part-name", ".pc-fact dd"]) assert.match(body(name), /overflow-wrap: anywhere;/, name);
 });
 
 test("a source's link on Turn it on is at least 44 px to press", () => {

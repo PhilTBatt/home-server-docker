@@ -3,7 +3,6 @@ import { BinAsk, nameProblem as plainNameProblem, RenameRow, savedOrder } from "
 import { damaged, loginWords, type Summary } from "../api.js";
 import { limits } from "../model.js";
 import { readName } from "../store.js";
-import { emptyCase, starters, type Starter } from "../starters.js";
 import { DownIcon } from "./icons.js";
 import { Sheet } from "./sheet.js";
 
@@ -27,9 +26,8 @@ export type BuildsSheetProps = {
   onRename: (id: string | null, name: string) => void;
   onCopy: (id: string) => void;
   onBin: (id: string) => void;
-  onStarter: (starter: Starter) => void;
-  learning?: string | null;
-  onLessons?: () => void;
+  onHere: () => void;
+  renaming?: boolean;
 };
 
 function counted(count: number, word: string): string {
@@ -48,7 +46,7 @@ export function ago(when: string, now: number): string {
 }
 
 export function BuildsSheet(props: BuildsSheetProps) {
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(props.renaming === true ? (props.current.id ?? "new") : null);
   const [binning, setBinning] = useState<string | null>(null);
   const [binned, setBinned] = useState<{ id: string; name: string; wasOpen: boolean } | null>(null);
   const unsaved = props.current.id === null;
@@ -64,7 +62,7 @@ export function BuildsSheet(props: BuildsSheetProps) {
     const editing = renaming === id || binning === id;
     return (
       <li key={id} class={`pc-saved pc-saved-card${open ? " pc-saved-open" : ""}${editing ? " pc-saved-card-editing" : ""}`}>
-        <button type="button" class="pc-saved-card-open" aria-label={open ? `${name}: open now, go back to it` : `Open ${name}`} disabled={props.busy && !open} onClick={() => (open ? props.onClose() : props.onOpen(id))}>
+        <button type="button" class="pc-saved-card-open" aria-label={open ? `${name}: open now, go back to it` : `Open ${name}`} disabled={props.busy && !open} onClick={() => (open ? props.onHere() : props.onOpen(id))}>
           <span class="pc-saved-card-words">
             <strong>{name}</strong>
             <span>{about}</span>
@@ -138,7 +136,7 @@ export function BuildsSheet(props: BuildsSheetProps) {
   };
 
   return (
-    <Sheet title="Saved builds" onClose={props.onClose}>
+    <Sheet title="Your builds" onClose={props.onClose}>
       {props.note !== null ? (
         <p class="pc-note pc-load-bad" role="alert">
           <span>{props.note}</span>
@@ -149,33 +147,6 @@ export function BuildsSheet(props: BuildsSheetProps) {
           ) : null}
         </p>
       ) : null}
-      {props.onLessons !== undefined ? (
-        <div class="pc-row pc-new-row">
-          <button type="button" class="pc-pill pc-tall" onClick={props.onLessons}>
-            <strong>Lessons</strong>
-            <span>{props.learning ?? "Short lessons on the bench: fix a broken build, or build one step by step."}</span>
-          </button>
-        </div>
-      ) : null}
-      <h3 class="pc-sheet-head pc-sheets-first">New</h3>
-      <div class="pc-row pc-new-row">
-        <button type="button" class="pc-pill pc-tall" disabled={props.busy} onClick={() => props.onStarter(emptyCase)}>
-          <strong>{emptyCase.name}</strong>
-          <span>{emptyCase.about}</span>
-        </button>
-      </div>
-      <h3 class="pc-sheet-head">Starting builds</h3>
-      <ul class="pc-starters">
-        {starters.map((starter) => (
-          <li key={starter.id}>
-            <button type="button" class="pc-starter" disabled={props.busy} aria-label={`Open a copy of ${starter.name}`} onClick={() => props.onStarter(starter)}>
-              <strong>{starter.name}</strong>
-              <span class="pc-starter-about">{starter.about}</span>
-              <span class="pc-starter-go">Open a copy</span>
-            </button>
-          </li>
-        ))}
-      </ul>
       <h3 class="pc-sheet-head">Saved{props.builds !== null && props.builds.length > 0 ? ` · ${props.builds.length}` : ""}</h3>
       {binned !== null && !props.busy && props.builds !== null && !props.builds.some((one) => one.id === binned.id) ? (
         <p class="pc-binned" role="status">

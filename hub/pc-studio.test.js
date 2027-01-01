@@ -7,10 +7,17 @@ import { classed, happens, hubWith, kept, lib, studio, tap, Thing, wait } from "
 
 const [coding, server, gaming] = lib.starters;
 const saved = { "0000000a": { name: "First", build: coding.build }, "0000000b": { name: "Second", build: server.build } };
-const named = (/** @type {Thing} */ root) => root.find(classed("pc-name-only"))?.textContent;
-const status = (/** @type {Thing} */ root) => root.find(classed("pc-status"))?.textContent;
+const named = (/** @type {Thing} */ root) => root.find(classed("stu-title-words"))?.textContent;
+const status = (/** @type {Thing} */ root) => root.find(classed("stu-status"))?.textContent;
 const told = (/** @type {Thing} */ root) => root.find(classed("pc-line-bad"))?.textContent ?? null;
 const link = (/** @type {string} */ words) => (/** @type {Thing} */ one) => one.nodeName === "a" && one.textContent === words;
+const menu = async (/** @type {Thing} */ root, /** @type {string} */ words) => {
+  if (root.find(classed("stu-title-button"))?.attributes["aria-expanded"] !== "true") tap(root, classed("stu-title-button"));
+  await wait(20);
+  tap(root, says(words));
+  await wait(20);
+};
+const button = (/** @type {string} */ words) => (/** @type {Thing} */ one) => one.nodeName === "button" && one.attributes["aria-label"] === words;
 const says = (/** @type {string} */ words) => (/** @type {Thing} */ one) => one.nodeName === "button" && one.textContent === words;
 
 test("a hub that was away as the studio opened is asked again, and what it said about that goes once it answers", async (t) => {
@@ -18,8 +25,7 @@ test("a hub that was away as the studio opened is asked again, and what it said 
   const good = hubWith(saved);
   const root = await studio(t, { hub: { ...good, list: async () => (away ? { ok: false, why: "offline", words: "the hub didn't answer" } : good.list()) } });
   assert.equal(told(root), "Couldn't load your saved builds: the hub didn't answer. You can still build: it saves when the hub answers.");
-  tap(root, classed("pc-name"));
-  await wait(20);
+  await menu(root, "Your builds");
   const sheet = () => root.find(classed("pc-sheet"))?.textContent ?? "";
   assert.match(sheet(), /Couldn't load your saved builds: the hub didn't answer\./);
   assert.doesNotMatch(sheet(), /Loading/, "it isn't loading: it's failed");
@@ -38,20 +44,18 @@ test("being logged out is said with a way to log in, on the bench and over the s
   const root = await studio(t, { hub: { ...good, list: async () => (out ? shut : good.list()), get: async (/** @type {string} */ id) => (out ? shut : good.get(id)) } });
   assert.equal(status(root), "Saved");
   out = true;
-  tap(root, classed("pc-name"));
-  await wait(20);
+  await menu(root, "Your builds");
   assert.equal(status(root), "Not logged in");
   const over = /** @type {Thing} */ (root.find(classed("pc-sheet")));
   assert.equal(over.find(link("Log in"))?.attributes.href, "/#pc");
-  assert.equal(/** @type {Thing} */ (root.find(classed("pc-lines"))).find(link("Log in"))?.attributes.href, "/#pc");
+  assert.equal(/** @type {Thing} */ (root.find(classed("pc-line-bad"))).find(link("Log in"))?.attributes.href, "/#pc");
   tap(over, (one) => classed("pc-saved-card-open")(one) && one.textContent.startsWith("Second"));
   await wait(20);
   assert.match(over.textContent, /Log in on the hub's main page first, then come back\./);
   assert.doesNotMatch(over.textContent, /Couldn't open it|\.\./);
   out = false;
-  tap(root, classed("pc-round"));
-  tap(root, classed("pc-name"));
-  await wait(20);
+  tap(over, button("Close"));
+  await menu(root, "Your builds");
   assert.deepEqual([status(root), told(root)], ["Saved", null]);
 });
 
@@ -82,8 +86,7 @@ test("the saved list says at once that it couldn't be read, finds his last build
   };
   const root = await studio(t, { hub: { ...good, list } });
   held = new Promise((done) => (come = /** @type {any} */ (done)));
-  tap(root, classed("pc-name"));
-  await wait(20);
+  await menu(root, "Your builds");
   const sheet = () => /** @type {Thing} */ (root.find(classed("pc-sheet")));
   assert.match(sheet().textContent, /Couldn't load your saved builds: the hub didn't answer\./, "before the look it takes as it opens has come back");
   assert.doesNotMatch(sheet().textContent, /Loading/);
@@ -98,8 +101,7 @@ test("the saved list says at once that it couldn't be read, finds his last build
   assert.equal(asked, 3);
   Object.assign(mine, { "0000000c": { name: "Third", build: server.build } });
   tap(sheet(), (one) => one.attributes["aria-label"] === "Close");
-  tap(root, classed("pc-name"));
-  await wait(20);
+  await menu(root, "Your builds");
   assert.match(sheet().textContent, /Saved · 3.*Third/, "one saved on another screen since is there when he looks");
 });
 
@@ -116,10 +118,10 @@ test("a hub that was away as the studio opened is asked for the photo check too 
   const good = hubWith(saved);
   const root = await studio(t, { hub: { ...good, list: async () => (away ? { ok: false, why: "offline", words: "the hub didn't answer" } : good.list()) } });
   const offered = async () => {
-    tap(root, (one) => one.attributes["aria-label"] === "More");
+    tap(root, classed("stu-title-button"));
     await wait(10);
     const found = root.find(says("Is my build right?")) !== null;
-    tap(root, (one) => one.attributes["aria-label"] === "More");
+    tap(root, classed("stu-title-button"));
     await wait(10);
     return found;
   };
@@ -136,9 +138,11 @@ test("a list that comes late never swaps away what he's opened since", async (t)
   const good = hubWith({ ...saved, "0000000c": { name: "PC with a graphics card", build: server.build } });
   const root = await studio(t, { hub: { ...good, list: () => new Promise((done) => (come = done)) } });
   const late = come;
-  tap(root, classed("pc-name"));
+  tap(root, button("Back to the front page"));
   await wait(20);
-  tap(root, (one) => classed("pc-starter")(one) && one.textContent.startsWith("PC with a graphics card"));
+  tap(root, (one) => classed("stu-card")(one) && one.textContent.startsWith("Ready-made"));
+  await wait(20);
+  tap(root, button("Open a copy of PC with a graphics card"));
   await wait(20);
   assert.equal(named(root), "PC with a graphics card");
   late(await good.list());
@@ -156,9 +160,7 @@ test("a build that can't be read is said, not shown as an empty bench", async (t
 
 test("New build with a change that hasn't saved says why it stays, though no sheet is open", async (t) => {
   const root = await studio(t, { hub: hubWith(saved, { save: async () => ({ ok: false, why: "offline", words: "the hub didn't answer" }) }) }, { id: "0000000a", name: "First", build: coding.build });
-  tap(root, (one) => one.attributes["aria-label"] === "More");
-  await wait(10);
-  tap(root, says("New build"));
+  await menu(root, "New build");
   await wait(200);
   assert.equal(root.find(classed("pc-line-say"))?.textContent, "This build hasn't saved yet, so it's staying open. Try again when it says Saved.");
   assert.equal(named(root), "First");
@@ -203,7 +205,7 @@ test("an amount that can't be read is said where it can be seen, under what was 
   t.after(() => lib.render(null, root));
   const part = { ...gaming.build.parts.find((/** @type {any} */ one) => one.kind === "psu"), have: "bought" };
   const actions = { ops() {}, move() {}, remove() {}, unplug() {}, close() {} };
-  lib.render(lib.h(lib.Inspector, { build: { ...gaming.build, parts: [part] }, selected: { what: "part", id: part.id }, drawer: null, actions, onSize() {} }), root);
+  lib.render(lib.h(lib.PartPanel, { build: { ...gaming.build, parts: [part] }, part, checks: [], drawer: null, actions }), root);
   await wait(30);
   root.find((one) => one.attributes.id === "pc-paid")?.fire("input", { target: { value: "abc" } });
   await wait(10);
@@ -238,7 +240,7 @@ test("with guests here the money goes from Cost and from a part's own sheet, say
   await wait(20);
   assert.deepEqual([shut(), root.find((one) => one.nodeName === "input")?.attributes.value], [false, "900"]);
   const actions = { ops() {}, move() {}, remove() {}, unplug() {}, close() {} };
-  const sheet = (/** @type {string} */ guests) => lib.render(lib.h(lib.Inspector, { build, selected: { what: "part", id: part.id }, drawer: null, guests, actions, onSize() {} }), root);
+  const sheet = (/** @type {string} */ guests) => lib.render(lib.h(lib.PartPanel, { build, part: build.parts[0], checks: [], drawer: null, guests, actions }), root);
   const paid = () => root.find(classed("pc-paid"))?.attributes.hidden === true;
   sheet("none");
   await wait(20);
@@ -258,14 +260,11 @@ test("a studio knows guests are here from the hub's mode, keeps what it last hea
   assert.deepEqual([await looks("here", away), await looks("here", answers(401, {})), await looks("here", answers(502, null)), await looks("unknown", away)], ["here", "here", "here", "none"]);
 });
 
-test("a build with no power supply says so on Turn it on and on the Checks sheet, not that its watts aren't known", async (t) => {
+test("a build with no power supply says so in the checks and in the watts table on Try it, not that its watts aren't known", async (t) => {
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", build: without(gaming.build, ["psu"]) } }) });
-  tap(root, classed("pc-chip-checks"));
-  await wait(20);
-  assert.match(String(root.find(classed("pc-sheet"))?.textContent), /The parts draw about 378 W\. There's no power supply yet\./);
-  tap(root, (one) => one.attributes["aria-label"] === "Close");
-  tap(root, says("Turn it on"));
+  tap(root, says("Try it"));
   await wait(60);
+  assert.match(String(root.find(classed("pc-group"))?.textContent), /The parts draw about 378 W\. There's no power supply yet\./);
   assert.match(root.textContent, /Power supplynone yetadd one to the buildSpareCan't tell: there's no power supply in the build yet\./);
 });
 
@@ -275,7 +274,7 @@ test("the list to pick from says Not checked where nothing in the build could ch
   t.after(() => (globalThis.fetch = was));
   const root = await studio(t, { hub: hubWith({ "0000000a": { name: "First", build: gaming.build } }) });
   const list = async (/** @type {RegExp} */ chip) => {
-    tap(root, (one) => classed("pc-chip")(one) && chip.test(one.textContent));
+    tap(root, (one) => one.nodeName === "button" && chip.test(String(one.attributes["aria-label"] ?? one.textContent)));
     for (let turn = 0; turn < 200 && !/ · (?:fits first|nothing in this build)/.test(root.find(classed("pc-sheet"))?.textContent ?? ""); turn += 1) await wait(10);
     const sheet = /** @type {Thing} */ (root.find(classed("pc-sheet")));
     const seen = [/ · (fits first|nothing in this build to check them against)/.exec(sheet.textContent)?.[1], sheet.find(classed("pc-mark"))?.textContent];
@@ -283,8 +282,11 @@ test("the list to pick from says Not checked where nothing in the build could ch
     await wait(20);
     return seen;
   };
-  assert.deepEqual(await list(/Fan/), ["nothing in this build to check them against", "Not checked"]);
-  assert.deepEqual(await list(/Power/), ["fits first", "✓ Fits"]);
+  assert.deepEqual(await list(/^Fan$/), ["nothing in this build to check them against", "Not checked"]);
+  const psu = gaming.build.parts.find((/** @type {any} */ one) => one.kind === "psu");
+  tap(root, (one) => classed("pc-row-part")(one) && one.textContent.includes(psu.name));
+  await wait(20);
+  assert.deepEqual(await list(/^Swap$/), ["fits first", "✓ Fits"]);
 });
 
 test("an empty build in 3D says so, not just a blank picture", () => {
@@ -292,23 +294,23 @@ test("an empty build in 3D says so, not just a blank picture", () => {
   assert.equal(lib.leftWords(gaming.build), null);
 });
 
-test("the top bar gives a long name the room to be read whole, a new build just says New, and a lesson its title", async (t) => {
-  const bar = async (/** @type {string} */ name) => {
-    const root = await studio(t, { hub: hubWith({ "0000000a": { name, build: coding.build } }) });
-    return String(root.find(classed("pc-name"))?.attributes.class);
-  };
-  assert.equal(await bar("Coding PC"), "pc-name");
-  assert.equal(await bar("PC with a graphics card"), "pc-name pc-name-long");
-  assert.equal(await bar("Living room machine for games and work"), "pc-name pc-name-long pc-name-wide");
+test("a long name is read whole in the list of builds, a new build just says New, and a lesson says it is one and gives its title on its strip", async (t) => {
+  const long = "Living room machine for games and work";
+  const root = await studio(t, { hub: hubWith({ "0000000a": { name: long, build: coding.build } }) });
+  assert.equal(named(root), long);
+  await menu(root, "Your builds");
+  assert.match(String(root.find(classed("pc-saved-card-words"))?.textContent), new RegExp(`^${long}`));
+  const css = readFileSync(new URL("./pc-sheets.css", import.meta.url), "utf8");
+  const words = /\n\.pc-saved-card-words \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(words, /overflow-wrap: anywhere;/);
+  assert.doesNotMatch(css, /pc-saved-card-words[^{]*\{[^}]*(?:nowrap|ellipsis|line-clamp)/);
   const fresh = await studio(t, { hub: hubWith({}) });
   assert.equal(status(fresh), "New");
-  tap(fresh, (one) => one.attributes["aria-label"] === "More");
-  await wait(10);
-  tap(fresh, says("Lessons"));
-  await wait(20);
+  await menu(fresh, "Lessons");
   tap(/** @type {Thing} */ (fresh.find(classed("pc-sheet"))), (one) => one.nodeName === "button" && /What each part does/.test(one.textContent));
   await wait(40);
-  assert.deepEqual([named(fresh), status(fresh)], ["Lesson 1", "What each part does"]);
+  assert.deepEqual([named(fresh), status(fresh)], ["Lesson 1", "Lesson"]);
+  assert.equal(fresh.find(classed("pc-lesson"))?.attributes["aria-label"], "Lesson 1: What each part does");
 });
 
 test("a finished lesson that couldn't be saved with the login run out has Log in beside it, on the strip and in the list, and only then", async (t) => {
@@ -393,15 +395,18 @@ test("with guests here the photo check says so before a photo is taken, and one 
   t.after(() => Object.assign(page, { fetch: was, createImageBitmap: wasBitmap }));
   const open = async () => {
     const root = await studio(t, { hub: hubWith(saved) });
-    tap(root, (one) => one.attributes["aria-label"] === "More");
-    await wait(5);
-    tap(root, says("Is my build right?"));
-    await wait(20);
+    await menu(root, "Is my build right?");
     return /** @type {Thing} */ (root.find(classed("pc-sheet")));
   };
-  const shut = await open();
+  const over = new Thing("main");
+  t.after(() => lib.render(null, over));
+  lib.render(lib.h(lib.PcPhotoSheet, { build: coding.build, id: "0000000a", rev: 1, unsaved: false, onClose() {}, onShow() {} }), over);
+  await wait(20);
+  const shut = /** @type {Thing} */ (over.find(classed("pc-sheet")));
   assert.equal(shut.find(says("Take the photo"))?.attributes.disabled, true);
   assert.match(shut.textContent, /The hub's in guest mode, so no photo is sent to Claude until that's off\./);
+  const studioNow = await studio(t, { hub: hubWith(saved) });
+  assert.deepEqual([studioNow.find(says("Is my build right?")), studioNow.find(classed("stu-door")) !== null], [null, true], "and his own build isn't there to photograph");
   now.mode = "normal";
   const sheet = await open();
   assert.notEqual(sheet.find(says("Take the photo"))?.attributes.disabled, true);
@@ -432,22 +437,24 @@ test("an amount typed and not saved is still there after a look at another tab, 
   await wait(100);
   const under = (/** @type {any} */ one) => [one, ...one.childNodes.flatMap(under)];
   const boxes = () => under(root).filter((/** @type {Thing} */ one) => one.nodeName === "input" && classed("pc-cost-field")(one));
+  const budget = () => boxes().find((/** @type {Thing} */ one) => one.attributes.placeholder === "none");
+  const paidFor = () => boxes().find((/** @type {Thing} */ one) => one.attributes.placeholder === "0.00");
   const type = (/** @type {Thing} */ box, /** @type {string} */ value) => box.fire("input", { target: { value }, currentTarget: { value } });
-  tap(root, says("Cost"));
+  tap(root, says("For real"));
   await wait(50);
-  type(boxes()[0], "900");
-  type(boxes()[1], "77.5");
+  type(budget(), "900");
+  type(paidFor(), "77.5");
   await wait(20);
-  tap(root, says("Bench"));
+  tap(root, says("Build"));
   await wait(50);
   assert.equal(boxes().length, 0);
-  tap(root, says("Cost"));
+  tap(root, says("For real"));
   await wait(50);
-  assert.deepEqual(boxes().slice(0, 2).map((/** @type {Thing} */ one) => one.attributes.value), ["900", "77.5"]);
+  assert.deepEqual([budget(), paidFor()].map((one) => one.attributes.value), ["900", "77.5"]);
   const typed = new Map([[`paid ${part.id}`, "77.5"]]);
   const sheet = new Thing("main");
   t.after(() => lib.render(null, sheet));
-  const show = (/** @type {object} */ now) => lib.render(lib.h(lib.Inspector, { build: { ...bought, parts: [{ ...bought.parts[0], ...now }, ...rest] }, selected: { what: "part", id: part.id }, drawer: null, actions: { ops() {}, move() {}, remove() {}, unplug() {}, close() {} }, onSize() {}, typed }), sheet);
+  const show = (/** @type {object} */ now) => lib.render(lib.h(lib.PartPanel, { build: { ...bought, parts: [{ ...bought.parts[0], ...now }, ...rest] }, part: { ...bought.parts[0], ...now }, checks: [], drawer: null, actions: { ops() {}, move() {}, remove() {}, unplug() {}, close() {} }, typed }), sheet);
   const paid = () => sheet.find((/** @type {Thing} */ one) => one.attributes.id === "pc-paid")?.attributes.value;
   show({});
   await wait(20);
@@ -455,14 +462,11 @@ test("an amount typed and not saved is still there after a look at another tab, 
   show({ paid: 7_750 });
   await wait(20);
   assert.deepEqual([paid(), typed.size], ["77.50", 0], "once it's saved what was typed is let go");
-  tap(root, (one) => one.attributes["aria-label"] === "More");
-  await wait(20);
-  tap(root, says("Saved builds"));
-  await wait(50);
+  await menu(root, "Your builds");
   tap(root, (one) => classed("pc-saved-card-open")(one) && one.textContent.startsWith("Second"));
   await wait(200);
   assert.equal(named(root), "Second");
-  assert.deepEqual(boxes().slice(0, 2).map((/** @type {Thing} */ one) => one.attributes.value), ["", ""], "what was typed for one build is never in another");
+  assert.deepEqual([budget(), paidFor()].map((one) => one.attributes.value), ["", ""], "what was typed for one build is never in another");
 });
 
 test("a part described by hand takes a socket however it's written, and a length that isn't a number is said, not thrown, with no name typed", () => {

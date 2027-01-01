@@ -575,7 +575,7 @@ test("the files keep the house rules", () => {
   assert.match(view, /renderer\.dispose\(\);\n\s*renderer\.forceContextLoss\(\);/);
   assert.match(panel, /export function Pc3dPanel\(/);
   assert.match(panel, /made\.dispose\(\)/);
-  assert.match(lazy, /export const pc3dView: PcView = \{/);
+  assert.match(lazy, /export function Pc3dLazy\(/);
   const classes = new Set([...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((match) => match[1]));
   for (const name of classes) assert.match(name, /^pc-3d(-|$)/, `${name} starts pc-3d`);
   for (const source of [panel, lazy]) for (const name of new Set([...source.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")))) assert.ok(classes.has(name), `${name} is in the stylesheet`);

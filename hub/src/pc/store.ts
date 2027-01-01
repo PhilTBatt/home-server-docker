@@ -338,6 +338,15 @@ export function cancel(state: StudioState): StudioState {
   return state.selected === null ? state : { ...state, selected: null };
 }
 
+export const busyAt = (state: StudioState): boolean => state.hand !== null || state.cables || state.selected !== null;
+
+export function stepBack(state: StudioState): StudioState {
+  if (state.hand !== null) return { ...state, hand: null, say: null };
+  if (state.cable !== null) return { ...state, cable: null, selected: null, say: null };
+  if (state.cables) return { ...state, cables: false, selected: null, say: null };
+  return { ...state, selected: null };
+}
+
 export function quiet(state: StudioState): StudioState {
   return state.say === null ? state : { ...state, say: null };
 }

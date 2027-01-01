@@ -93,7 +93,7 @@ test("a screen reader hears the whole build, and the keyboard steps through exac
   assert.match(source, /aria-label=\{summary\}/);
   assert.match(source, /<p class="pc-sr" aria-live="polite">/);
   assert.match(readFileSync(new URL("./src/pc/ui/studio.tsx", import.meta.url), "utf8"), /<p class="pc-sr" aria-live="polite">/);
-  assert.match(readFileSync(new URL("./src/pc/ui/tray.tsx", import.meta.url), "utf8"), /aria-label=\{`\$\{trayNames\[kind\]\}\$\{owned\}`\}/);
+  assert.match(readFileSync(new URL("./src/pc/ui/build-shelf.tsx", import.meta.url), "utf8"), /aria-label=\{`Add: \$\{shortKinds\[kind\]\}\$\{owned === "sure" \? ", one's in your drawer"/);
 });
 
 test("a tap in the hand goes to a lit place, says why at an unlit one, and zooms in when two lit ones are too close to tell", () => {

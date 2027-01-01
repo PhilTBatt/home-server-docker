@@ -1,18 +1,151 @@
 .pc-cost {
   display: grid;
-  gap: 12px;
-  padding: 12px 16px 24px;
+  gap: 10px;
+}
+
+.pc-cost-title {
+  margin: 4px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pc-cost-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
   color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.pc-cost-totals,
+.pc-cost-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-cost-totals {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.pc-cost-line {
+  position: relative;
+  border-bottom: 1px solid var(--hair);
+}
+
+.pc-cost-watch-item {
+  padding: 10px 0 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.pc-cost-head {
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  align-content: center;
+  padding: 6px 52px 6px 2px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.pc-cost-head::-webkit-details-marker {
+  display: none;
+}
+
+.pc-cost-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pc-cost-name > strong {
+  overflow: hidden;
+  font-size: 0.94rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-cost-kind {
+  flex: none;
+}
+
+.pc-cost-kind,
+.pc-cost-note,
+.pc-cost-words {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pc-cost-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-cost-more[open] .pc-cost-words {
+  white-space: normal;
+}
+
+.pc-cost-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.pc-cost-haves {
+  display: flex;
+  gap: 6px;
+}
+
+.pc-cost-haves > .pc-cost-btn {
+  flex: 1;
+  padding: 0 4px;
+}
+
+.pc-cost-tick {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+}
+
+.pc-cost-tick > svg {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border: 1.5px solid var(--muted);
+  border-radius: 7px;
+}
+
+.pc-cost-tick[aria-checked="true"] {
+  color: var(--on-tone);
+}
+
+.pc-cost-tick[aria-checked="true"] > svg {
+  border-color: var(--tone);
+  background: var(--tone);
 }
 
 .pc-cost-shut > :not(.pc-cost-title, .pc-cost-guests) {
   display: none;
-}
-
-.pc-cost-title {
-  margin: 0;
-  font-family: var(--heading);
-  font-size: 1.2rem;
 }
 
 .pc-cost-budget,
@@ -38,6 +171,7 @@
 }
 
 .pc-cost-wide .pc-cost-field {
+  margin: 0;
   flex: 1 1 14em;
   width: auto;
 }
@@ -51,18 +185,6 @@
   background: var(--raised);
   color: var(--text);
   font: inherit;
-}
-
-.pc-cost-btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--raised);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
 }
 
 .pc-cost-btn:disabled {
@@ -81,70 +203,6 @@
   color: var(--accent);
 }
 
-.pc-cost-totals,
-.pc-cost-lines {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pc-cost-totals {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
-
-.pc-cost-line,
-.pc-cost-watch-item {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-left-width: 4px;
-  border-radius: 12px;
-  background: var(--panel);
-}
-
-.pc-cost-paid,
-.pc-cost-unpaid {
-  border-left-color: var(--mint);
-}
-
-.pc-cost-priced {
-  border-left-color: var(--accent);
-}
-
-.pc-cost-guess {
-  border-left-color: var(--yellow);
-}
-
-.pc-cost-empty,
-.pc-cost-unwatched,
-.pc-cost-off {
-  border-left-color: var(--line);
-}
-
-.pc-cost-head {
-  display: grid;
-  gap: 2px;
-}
-
-.pc-cost-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.pc-cost-kind,
-.pc-cost-note {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
 .pc-cost-note,
 .pc-cost-news,
 .pc-cost-problem {
@@ -153,12 +211,6 @@
 
 .pc-cost-problem {
   color: var(--warm);
-}
-
-.pc-cost-haves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .pc-cost-why ul {
@@ -183,4 +235,9 @@
 .pc-cost-watch-form {
   display: grid;
   gap: 8px;
+}
+
+.pc-cost-lines[hidden],
+.pc-cost-body[hidden] {
+  display: none;
 }
