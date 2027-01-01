@@ -6854,7 +6854,7 @@ if (touching) {
   document.body.classList.add("tw-touch");
   void touchAwake();
   document.addEventListener("visibilitychange", () => void touchAwake());
-  touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor("wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
+  touchControl = startTouch({ back: byId("tw-back"), open: () => (pages.opened === null ? null : (pages.opened.page.asked ?? pages.opened.page).id), room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor("wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
 }
 watchZoom(stage);
 const handsControl = touching

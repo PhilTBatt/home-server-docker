@@ -375,6 +375,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-30: Electronics lessons run on the wall now. Say take me to electronics lesson 3 step 5, and the lights come on, the current moves, and I do the step while you watch.
 - 2026-12-30 HUB: Squeeze C and Z on your Nunchuk, draw a shape in the air, and the hub does what you picked for it. Teach me your own moves, five goes each, on your phone: Workshop, then Nunchuk, then Moves in the air.
 - 2026-12-30: The six studios open on a front door now, with your last thing ready to carry on. Inside, Build, Try it and For real are along the top, and a shelf pulls up from the bottom with the parts and what they need.
+- 2026-12-30 HUB: On a tablet or phone showing the wall, Back at the top left goes to the page before and keeps you on the wall.
+- 2026-12-30 DRIVE_MODE: Leave drive mode from anywhere and the wall goes back to what it showed before. On your tablet's copy of the wall there's a Leave drive mode button at the top left.
 
 ## Already told
 

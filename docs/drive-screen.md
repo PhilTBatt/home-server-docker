@@ -6,6 +6,7 @@ What you look at while you drive the robot: what its camera sees, filling the sc
 - **Phone or laptop**: Workshop, then Drive mode. The page is `drive.html`, so on a laptop you can go straight to `https://hub.home/drive.html`.
 - **The TV**: say "enter drive mode", or "show me the drive page", or open Workshop along the top and pick the Drive mode tile, or find it in the wall's own menu (Every page, then under Workshop). On a laptop plugged into the TV, open the page and click the picture for full screen.
 - Leave the page open and it wakes by itself when drive mode's turned on.
+- **To leave it on a tablet or phone showing the wall** (Touch the wall), press **Leave drive mode**, top left. It turns drive mode off if it's on, stops the robot, and the wall goes back to what it showed before.
 
 It needs `DRIVE_MODE` on. With it off, the page and the wall both say so.
 
@@ -99,7 +100,7 @@ The Menu button, M on a keyboard, or the menu button on any controller. Nothing 
 - **Race yourself**: above.
 - **Show the wiring** draws the robot's real wiring on this screen and the TV. Pick it again to put it away.
 - **Check the wires**: below.
-- **Leave drive mode** turns it off everywhere.
+- **Leave drive mode** turns it off everywhere, and takes the drive page off the wall.
 
 ### Check the wires
 Lift the wheels off the ground, then hold **Hold to check**. It watches with everything still for about half a second, then turns each wheel by itself at the same slow speed as **Hold to spin it**. Let go and it stops. It also stops for everything that ends a held wheel, and something close in front stops it starting. Letting go and pressing again counts as letting go. It ends too if anybody else starts driving, or another screen opens the menu, and it won't start while Jarvis is driving. What it saw stays on the page until you leave the menu or hold it again.

@@ -7,6 +7,10 @@ import { isTouchDrawer } from "./wall-preact.js";
 import { statusOf } from "./wall-touch-show.js";
 import { angleStep, createTouchReader, feltOf, feltWords, holdMs, mirrorAddress, mostZoom, noteWords, onRing, queueMost, queued, requestsFor, stagePoint, swipeLeast, swipeMostMs, tapMost, touchMode, touchOn, touchView, wandUnit, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { readGesture } from "./wall-wand.js";
+import { fakeCanvas, lookOf } from "./drive-rig.js";
+import { PageElement } from "./page-dom.js";
+import { usual as drive } from "./wall-look-fixtures/drive.js";
+import { openWall } from "./wall-rig.js";
 
 const ring = { cx: 640, cy: 375, rx: 440, ry: 245 };
 /** @type {import("./wall-touch.js").Room} */
@@ -326,13 +330,91 @@ test("the hints go once a touch has been made, and with only two on the orbit a 
   assert.deepEqual(out, [{ kind: "twist", turns: 0.1667 }]);
 });
 
-test("on a tablet the wall fills the screen, so the hints and Back go in its empty edges and not over the clock, and Back keeps a 44 px tap", () => {
+test("on a tablet the wall fills the screen, so the hints and Back go in its empty edges and not over the clock, and the ways out keep a 44 px tap", () => {
   const css = readFileSync(new URL("./wall-touch.css", import.meta.url), "utf8");
   const tablet = css.slice(css.indexOf("@media (min-width: 700px) and (min-height: 600px) and (pointer: coarse) {"));
   assert.ok(tablet.startsWith("@media"), "the tablet's own part, which no phone on its side is tall enough for");
   assert.match(tablet, /\.tw-felt-box \{\s*top: auto;\s*bottom: 4px;/);
   assert.match(tablet, /\.tw-hints \{\s*flex-direction: row;/);
-  assert.match(tablet, /\.tw-back \{\s*left: 4px;\s*top: 4px;\s*padding: 2px 8px;/);
-  assert.match(tablet, /\.tw-back::after \{\s*content: "";\s*position: absolute;\s*inset: -5px -5px -20px;/);
+  assert.match(tablet, /\.tw-back \{\s*left: 4px;\s*top: 2px;\s*min-height: 36px;/);
+  assert.match(tablet, /\.tw-back::after \{\s*content: "";\s*position: absolute;\s*inset: -4px -6px -8px;/);
+  assert.match(css, /\.tw-app::after \{\s*content: "";\s*position: absolute;\s*inset: -12px -5px -6px;/);
   assert.match(tablet, /\.tw-note \{\s*bottom: 40px;/, "a note sits above the hints");
+});
+
+const lookHome = { kind: "look", id: "home", title: "Home", under: "", bar: "tabs", at: "", opens: "next", guest: false, tabs: [{ id: "next", name: "Next", body: { kick: "Next", big: "Nothing", sub: "", rows: [], state: "ok", tone: "next", draw: null } }] };
+const lookOne = (/** @type {string} */ id) => ({ ...lookHome, id, opens: id, tabs: [{ ...lookHome.tabs[0], id }] });
+
+/** @param {Record<string, import("./page-rig.js").Reply>} [replies] */
+async function touchWall(replies = {}) {
+  Object.assign(PageElement.prototype, { getContext: () => fakeCanvas().context });
+  const wall = await openWall({ search: "?touch=1", picture: { look: "new", wand: true, touch: true }, looks: { home: { kind: "home", home: lookHome, notes: [], morning: null, leave: null, night: null }, sky: lookOne("sky"), drive }, replies: { "/api/drive/live": lookOf({ n: 1, on: false, stopped: "off" }), "/api/drive/stop": { on: false }, "/api/controls/do": { ok: true }, ...replies } });
+  await wall.pass(1_000);
+  const back = wall.byId("tw-back");
+  const sent = () => wall.asks.filter((/** @type {{ method: string, path: string }} */ one) => one.method === "POST" && ["/api/drive/stop", "/api/controls/do", "/api/wand/gesture"].includes(one.path));
+  const open = async (/** @type {string} */ id) => {
+    await wall.see(() => wall.hub.open(id, id));
+    await wall.pass(2_000);
+  };
+  return Object.assign(wall, { back, sent, open });
+}
+
+test("the touch copy has a Back only while a page is up: it asks the hub for the page before, once a press, and never leaves the address", async () => {
+  const wall = await touchWall();
+  assert.equal(wall.back.hidden, true, "nothing to go back from on the wall's own page");
+  await wall.open("sky");
+  assert.deepEqual([wall.back.hidden, wall.back.textContent], [false, "Back"]);
+  wall.back.click();
+  wall.back.click();
+  await wall.pass(500);
+  const [ask, ...more] = wall.sent();
+  assert.deepEqual([ask.path, { ...ask.body, screen: "" }, more], ["/api/controls/do", { screen: "", press: null, back: true }, []], "a second press before the hub has answered is the same press");
+  assert.match(ask.body.screen, /^[a-z0-9]{12}$/);
+  await wall.see(() => wall.hub.back());
+  assert.equal(wall.back.hidden, true);
+  assert.deepEqual(wall.troubles, []);
+});
+
+test("on the drive page it says Leave drive mode, on or off, and stops drive mode, which takes the page off", async () => {
+  const wall = await touchWall();
+  await wall.open("drive");
+  assert.deepEqual([wall.back.hidden, wall.back.textContent], [false, "Leave drive mode"]);
+  wall.back.click();
+  await wall.pass(500);
+  assert.deepEqual(wall.sent().map((/** @type {{ path: string, body: unknown }} */ one) => [one.path, one.body]), [["/api/drive/stop", {}]], "one ask, or the wall would go back twice");
+});
+
+test("a Back the hub didn't take says so and can be pressed again; one it won't take from this device says to log in, and Back stays for the next page", async () => {
+  let status = 502;
+  const wall = await touchWall({ "/api/drive/stop": () => new Response("{}", { status }) });
+  await wall.open("drive");
+  wall.back.click();
+  await wall.pass(500);
+  assert.deepEqual([wall.text("tw-note"), wall.back.hidden], [noteWords("failed"), false]);
+  status = 403;
+  wall.back.click();
+  await wall.pass(500);
+  assert.deepEqual([wall.text("tw-note"), wall.back.hidden, wall.sent().length], [noteWords("login"), false, 2]);
+  await wall.open("sky");
+  wall.back.click();
+  await wall.pass(500);
+  assert.deepEqual([wall.text("tw-note"), wall.sent().length], ["", 3], "a page the hub will take off for it still goes");
+});
+
+test("with drive mode switched off at the server its page still goes, by the ordinary Back", async () => {
+  const wall = await touchWall({ "/api/drive/stop": () => new Response("{}", { status: 404 }) });
+  await wall.open("drive");
+  wall.back.click();
+  await wall.pass(500);
+  assert.deepEqual([wall.sent().map((/** @type {{ path: string }} */ one) => one.path), wall.text("tw-note")], [["/api/drive/stop", "/api/controls/do"], ""]);
+});
+
+test("the app's link says where it goes and sits away from Back, so a second tap on Back never leaves the wall", () => {
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.ok(html.includes('<a class="tw-app" href="/#wall/wand" aria-label="Go to the hub app">Hub app</a>'));
+  assert.ok(html.includes('<button id="tw-back" class="tw-back" type="button" hidden>Back</button>'));
+  const css = readFileSync(new URL("./wall-touch.css", import.meta.url), "utf8");
+  assert.match(css, /\.tw-back \{\s*top: 6px;/);
+  assert.match(css, /\.tw-app \{\s*bottom: 6px;/);
+  assert.match(css, /body:has\(\.rs-sign:not\(\[hidden\]\)\) \.tw-app \{\s*bottom: calc\(max\(0px, \(100vh - 56\.25vw\) \/ 2\) \+ 48px\);/, "never over the sign that says Jarvis is looking through the robot");
 });
