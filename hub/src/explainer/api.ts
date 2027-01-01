@@ -1,4 +1,5 @@
 import { saveKeyHeader } from "../../save-key.js";
+import { fitsLeaving } from "../studio/autosave.js";
 import type { Explanation } from "./format.js";
 
 export type Why = "login" | "offline" | "refused" | "gone" | "stale" | "guest" | "full" | "damaged" | "locked" | "odd";
@@ -28,7 +29,8 @@ const text = (value: unknown, most = 300): string | null => (typeof value === "s
 
 export const askHub: Ask = async (method, path, body, saveKey) => {
   try {
-    const answer = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(saveKey === undefined ? {} : { [saveKeyHeader]: saveKey }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const sent = body === undefined ? undefined : JSON.stringify(body);
+    const answer = await fetch(path, { method, credentials: "same-origin", cache: "no-store", keepalive: sent !== undefined && fitsLeaving(sent), headers: { ...(sent === undefined ? {} : { "content-type": "application/json" }), ...(saveKey === undefined ? {} : { [saveKeyHeader]: saveKey }) }, body: sent });
     return { status: answer.status, json: (await answer.json().catch(() => null)) as unknown };
   } catch {
     return null;

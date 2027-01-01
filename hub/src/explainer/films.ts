@@ -1,12 +1,12 @@
 import type { Kept } from "./prepare.js";
 import type { Packed } from "./worked.js";
 
-export type BuiltIn = { id: string; name: string; about: string; minutes: string };
+export type BuiltIn = { id: string; name: string; about: string; minutes: string; subject: string; brief: string };
 export type Get = (path: string) => Promise<unknown>;
 
 export const builtIns: readonly BuiltIn[] = [
-  { id: "lock", name: "How a lock knows its key", about: "Why one key turns a door lock and every other key doesn't.", minutes: "2 and a half minutes" },
-  { id: "hub", name: "How my hub works", about: "From somebody asking about the weather to the answer on the wall.", minutes: "2 and a half minutes" },
+  { id: "lock", name: "How a lock knows its key", about: "Why one key turns a door lock and every other key doesn't.", minutes: "2 and a half minutes", subject: "Locks", brief: "2½ minutes" },
+  { id: "hub", name: "How my hub works", about: "From somebody asking about the weather to the answer on the wall.", minutes: "2 and a half minutes", subject: "My hub", brief: "2½ minutes" },
 ];
 
 export const getFile: Get = async (path) => {

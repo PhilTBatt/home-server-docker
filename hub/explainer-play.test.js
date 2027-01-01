@@ -94,6 +94,30 @@ test("a picture whose time is stamped just before the tap that started it never 
   near(last().t, 4);
 });
 
+test("one step on its own stops at its end with its settled picture, stays in it, and playing goes on as before after", () => {
+  for (const still of [false, true]) {
+    const { player, frame, pass, last, told, drawn } = playing({ still });
+    const on = () => (still ? pass(1000) : frame(100));
+    player.go(1);
+    const { t } = last();
+    let furthest = t;
+    player.playStep();
+    assert.equal(player.now().playing, true);
+    for (let turn = 0; turn < 300 && player.now().playing; turn += 1) {
+      on();
+      furthest = Math.max(furthest, player.now().t);
+    }
+    assert.deepEqual([player.now().playing, player.now().moment, player.now().t], [false, 1, t], still ? "still" : "moving");
+    assert.ok(still || furthest > t + 1, "it moved all the way through the step first");
+    assert.ok(drawn.at(-1) !== undefined && (still || (drawn.at(-1)?.t ?? 0) > t), "and rests on how the step ends up");
+    assert.ok(told.every((/** @type {any} */ one) => one.moment <= 1), "the next step is never said to have begun");
+    assert.equal(drawn.at(-1)?.playing, false);
+    player.play();
+    for (let turn = 0; turn < 900 && player.now().playing; turn += 1) on();
+    assert.ok(player.now().moment > 1, "Play goes to the end");
+  }
+});
+
 test("pausing stops the clock, the sound and the drawing where they are, and playing carries on from there", () => {
   const { player, frame, last, sounds, frames, picture } = playing();
   player.play();

@@ -23,6 +23,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
   let last = 0;
   let moment = 0;
   let over = false;
+  let only: number | null = null;
 
   const momentAt = (time: number): number => film.beats.reduce((found, beat) => (time >= beat.from - 1e-6 ? beat.at : found), 0);
   const tell = () => {
@@ -38,9 +39,11 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
   const tick = (at: number) => {
     ticket = null;
     if (!playing) return;
-    t = Math.min(film.total, from.t + Math.max(0, at - from.at) / 1000);
+    const end = only === null ? film.total : endOf(only);
+    t = Math.min(end, from.t + Math.max(0, at - from.at) / 1000);
     const gap = at - last;
     last = at;
+    if (only !== null && t >= end) return settle(only);
     if (t >= film.total) {
       playing = false;
       hooks.sound(null);
@@ -49,9 +52,21 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     tell();
     if (playing) ticket = clock.frame(tick);
   };
+  const endOf = (at: number): number => {
+    const beat = film.beats[at];
+    return beat === undefined ? film.total : beat.from + beat.seconds;
+  };
+  const settle = (at: number) => {
+    only = null;
+    playing = false;
+    rest();
+    hooks.sound(null);
+    show(at, true);
+  };
   const stepOn = () => {
     timer = null;
     if (!playing) return;
+    if (only !== null) return settle(only);
     const next = moment + 1;
     if (next >= film.beats.length) {
       playing = false;
@@ -89,12 +104,22 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
   return {
     now: () => ({ t, playing, moment }),
     play() {
+      only = null;
       if (playing) return;
       if (over || t >= film.total - 0.001) show(0);
       begin();
     },
+    playStep() {
+      rest();
+      playing = false;
+      hooks.sound(null);
+      show(moment);
+      only = moment;
+      begin();
+    },
     pause() {
       if (!playing) return;
+      only = null;
       playing = false;
       rest();
       hooks.sound(null);
@@ -103,6 +128,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     },
     seek(to: number) {
       const on = playing;
+      only = null;
       rest();
       playing = false;
       hooks.sound(null);
@@ -117,6 +143,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     },
     step(by: -1 | 1) {
       const on = playing;
+      only = null;
       const back = by === -1 && !stillSteps && t - (film.beats[moment]?.from ?? 0) > 1.2;
       const to = Math.max(0, Math.min(film.beats.length - 1, back ? moment : moment + by));
       rest();
@@ -127,6 +154,7 @@ export function createPlayer(film: Film, hooks: Hooks, stillSteps: boolean, cloc
     },
     go(at: number) {
       const on = playing;
+      only = null;
       rest();
       playing = false;
       hooks.sound(null);

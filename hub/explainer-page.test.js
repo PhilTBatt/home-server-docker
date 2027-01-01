@@ -11,6 +11,7 @@ const here = new URL(".", import.meta.url);
 const read = (/** @type {string} */ name) => readFileSync(new URL(name, here), "utf8");
 const html = read("./explainer.html");
 const css = read("./explainer.css");
+const shapeCss = read("./studio-shape.css");
 const hubCss = read("./style.css");
 const entry = read("./src/explainer.tsx");
 /** @param {string} dir @returns {string[]} */
@@ -31,10 +32,10 @@ test("the page has no inline script or style, loads only the hub's own files in 
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   assert.deepEqual(scripts.map(([, attributes, inner]) => [attributes.trim(), inner.trim()]), [['type="module" src="dist/explainer.js"', ""]]);
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.doesNotMatch(url, /^(?:[a-z]+:)?\/\//i, url);
-  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name), ["style.css", "explainer.css"]);
+  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name), ["style.css", "explainer.css", "studio-shape.css"]);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
-  assert.match(html, /<body class="xp-page">/);
+  assert.match(html, /<body class="xp-page stu-page">/);
   assert.match(html, /<p id="xp-waiting" class="xp-waiting">If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/, "a way back to the workshop, where its tile is, even before the page is built");
   assert.doesNotMatch(html, /offline-worker/, "the app's offline copy never stands in for this page");
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
@@ -42,6 +43,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(entry, /waiting\.hidden = true/);
   assert.ok(entry.includes('get("open")') && entry.indexOf('get("open")') < entry.indexOf("arrive(window)"), "the film to open is read before the way back tidies the address");
+  assert.ok(entry.indexOf("placeAt(tabs, window.location)") > 0 && entry.indexOf("placeAt(tabs, window.location)") < entry.indexOf("arrive(window)"), "and so is whether to start inside");
 });
 
 test("every class in the stylesheet starts xp-, a class that sets display has a [hidden] rule, and only the hub's variables are used", () => {
@@ -58,7 +60,7 @@ test("every class in the stylesheet starts xp-, a class that sets display has a 
     }
   }
   assert.ok(checked > 20);
-  for (const [, variable] of css.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`), variable);
+  for (const [, variable] of css.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`) || shapeCss.includes(`${variable}:`), variable);
   for (const name of readdirSync(here).filter((one) => one.endsWith(".css") && one !== "explainer.css")) assert.doesNotMatch(read(`./${name}`), /\.xp-/, `${name} has no xp- class to clash with`);
 });
 
@@ -72,7 +74,7 @@ test("the only files the stylesheet loads are the two Sora fonts that the hub al
 });
 
 test("every class the page draws has a rule, so nothing is left unstyled by a slip of a name", () => {
-  const loose = ["xp-app", "xp-rename", "xp-sheet-full"];
+  const loose = ["xp-app", "xp-rename", "xp-sheet-full", "xp-editor"];
   for (const name of ["xp-sheet-layer", "xp-sheet-back", "xp-sheet", "xp-sheet-top", "xp-sheet-body", "xp-round", "xp-icon"]) assert.ok(styled.has(name), `${name}, drawn by the shared studio pieces`);
   let drawn = 0;
   for (const [name, text] of sources) {
@@ -83,11 +85,11 @@ test("every class the page draws has a rule, so nothing is left unstyled by a sl
     }
   }
   assert.ok(drawn > 60, String(drawn));
-  for (const tone of ["good", "bad"]) assert.ok(styled.has(`xp-under-${tone}`), tone);
+  assert.ok(styled.has("xp-under-bad"));
 });
 
 test("everything tapped is at least 44 px, the picture takes touches itself, and the page fills the screen", () => {
-  for (const selector of [".xp-round", ".xp-pill", ".xp-menu-item", ".xp-row-button", ".xp-step", ".xp-moment-head", ".xp-text", ".xp-input", ".xp-scrub", ".xp-start", ".xp-sources a"]) {
+  for (const selector of [".xp-round", ".xp-pill", ".xp-menu-item", ".xp-row-button", ".xp-next", ".xp-link", ".xp-step", ".xp-moment-head", ".xp-text", ".xp-input", ".xp-scrub", ".xp-start", ".xp-sources a"]) {
     const least = /(?:min-)?height: (\d+)px;/.exec(body(selector));
     assert.ok(least !== null && Number(least[1]) >= 44, `${selector} is a thumb's size`);
   }
@@ -95,7 +97,8 @@ test("everything tapped is at least 44 px, the picture takes touches itself, and
   assert.match(body(".xp-over"), /touch-action: none;/);
   assert.match(body(".xp-round"), /user-select: none;/);
   assert.match(body(".xp-studio"), /height: 100dvh;/);
-  for (const side of ["top", "right", "bottom", "left"]) assert.ok(body(".xp-studio").includes(`env(safe-area-inset-${side}, 0px)`), side);
+  const room = (/** @type {string} */ name) => new RegExp(`\\n${name.replace(".", "\\.")} \\{[^}]*\\}`).exec(shapeCss)?.[0] ?? "";
+  for (const side of ["top", "right", "bottom", "left"]) for (const part of [body(".xp-wide"), room(".stu-door"), `${room(".stu-work")}${room(".stu-rest")}`]) assert.ok(part.includes(`env(safe-area-inset-${side}, 0px)`), side);
 });
 
 test("no words are under 12 px, and nothing moves outside prefers-reduced-motion: no-preference", () => {
@@ -137,6 +140,8 @@ test("the page reads what the hub's routes really answer: a save gives the film'
   assert.match(routes, /saveIdOf\(request, 8\)/);
   assert.match(routes, /error instanceof Stale\) return reply\.code\(409\)\.send\(\{ error: staleExplanation, current: \{ rev: /);
   assert.match(source("api.ts"), /\[saveKeyHeader\]: saveKey/);
+  assert.match(source("ui/video-sheet.tsx"), /const done = await shoot\([^\n]+\n    onShot\(\);/, "and the player gets its size back after the last frame of a video, not only as the window shuts");
+  assert.match(source("api.ts"), /keepalive: sent !== undefined && fitsLeaving\(sent\)/, "a save sent as the page goes outlives it");
   const voice = read("../api/src/modules/explainer/voice.ts");
   assert.match(voice, /export type JarvisNow = "ready" \| "away" \| "voiceless";/);
   assert.match(voice, /return \{ lines, waiting: toMake\.size, jarvis: /);
@@ -150,9 +155,9 @@ test("every button is a real button with a type, icon-only ones are named, and t
     assert.doesNotMatch(text, /role="dialog"/, `${name}: every window is the shared sheet`);
   }
   const top = source("ui/top-bar.tsx");
-  assert.match(top, /<a class="xp-round xp-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
-  assert.match(top, /import \{ goBack, useBack \} from "\.\.\/\.\.\/studio\/back\.js";/);
-  assert.match(source("ui/sheets.tsx"), /<Shared prefix="xp" focusBack="\.xp-more \.xp-round, \.xp-make"/);
+  assert.match(top, /<a class="stu-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
+  assert.match(top, /import \{ goBack \} from "\.\.\/\.\.\/studio\/back\.js";/);
+  assert.match(source("ui/sheets.tsx"), /<Shared prefix="xp" focusBack="\.stu-title-button"/);
 });
 
 test("each film on the shelf has its file, its worked-out moves and its picture in the hub, under the name the film gives itself", () => {

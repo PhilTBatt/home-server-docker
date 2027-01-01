@@ -207,7 +207,7 @@ const window = Object.assign(screenEvents, stage, { setTimeout: later(0), clearT
 Object.assign(globalThis, { explainerStage: { ...stage, window } });
 
 const made = await build({
-  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio } from "./src/explainer/ui/studio.tsx"; export { createHub } from "./src/explainer/api.ts"; export { emptyDesign } from "./src/forge/model.ts"; export { createEngine } from "./src/forge/engine.ts"; export { runDesign } from "./src/forge/running.ts"; export { readExplanation } from "./src/explainer/format.ts"; export { readyMade } from "./src/explainer/ready.ts"; export { packed } from "./src/explainer/worked.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
+  stdin: { contents: 'export { render, h, options } from "preact"; export { Studio } from "./src/explainer/ui/studio.tsx"; export { createHub } from "./src/explainer/api.ts"; export { createPictures } from "./src/explainer/film-pictures.ts"; export { emptyDesign } from "./src/forge/model.ts"; export { createEngine } from "./src/forge/engine.ts"; export { runDesign } from "./src/forge/running.ts"; export { readExplanation } from "./src/explainer/format.ts"; export { readyMade } from "./src/explainer/ready.ts"; export { packed } from "./src/explainer/worked.ts";', resolveDir: new URL(".", import.meta.url).pathname, loader: "ts" },
   banner: { js: `const { ${[...Object.keys(stage), "window"].join(", ")} } = globalThis.explainerStage;` },
   bundle: true,
   format: "esm",
@@ -215,7 +215,7 @@ const made = await build({
   logLevel: "silent",
   absWorkingDir: new URL(".", import.meta.url).pathname,
 });
-const { render, h, options, Studio, createHub, emptyDesign, createEngine, runDesign, readExplanation, readyMade, packed } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
+const { render, h, options, Studio, createHub, createPictures, emptyDesign, createEngine, runDesign, readExplanation, readyMade, packed } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].text).toString("base64")}`);
 options.requestAnimationFrame = (/** @type {() => void} */ work) => void Promise.resolve().then(work);
 const engine = createEngine(await manifold());
 const maker = {
@@ -258,7 +258,7 @@ function house(saved = {}) {
     his: /** @type {Map<string, boolean>} */ (new Map()),
     gates: /** @type {{ match: RegExp, open: Promise<void> }[]} */ ([]),
   };
-  const summary = (/** @type {any} */ film) => ({ id: film.id, name: film.name, rev: film.rev, changed: at, moments: film.explanation.moments.length, ...(one.his.has(film.id) ? { by: "jarvis", opened: one.his.get(film.id) } : {}) });
+  const summary = (/** @type {any} */ film) => ({ id: film.id, name: film.name, rev: film.rev, changed: film.changed, moments: film.explanation.moments.length, ...(one.his.has(film.id) ? { by: "jarvis", opened: one.his.get(film.id) } : {}) });
   const view = (/** @type {any} */ film) => {
     const lines = Object.fromEntries(film.moments.filter((/** @type {any} */ each) => (each.say ?? "") !== "").map((/** @type {any} */ each) => [each.id, one.spoken.has(each.say) ? { clip: keyOf(each.say), ms: 900 } : null]));
     return { lines, waiting: new Set(saysOf(film).filter((/** @type {string} */ words) => one.wanted.has(words) && !one.spoken.has(words))).size, jarvis: one.jarvis };
@@ -381,7 +381,7 @@ async function studio(t, home, more = {}) {
     await unmount();
     still = false;
   });
-  render(h(Studio, { open: null, hub: home.hub, maker, get: getFilm, designs: home.designs, pieces: async () => ({ failed: "not read", says: "Couldn't read this model." }), ask: async (/** @type {string} */ path) => (home.asked.push(`GET ${path}`), { models: [{ id: "example-stand", name: "Example stand" }] }), makeScreen, decode: async (/** @type {ArrayBuffer} */ bytes) => { const words = new TextDecoder().decode(bytes); return { words, duration: words.length / 20 }; }, ...more }), root);
+  render(h(Studio, { open: null, hub: home.hub, maker, pictures: { read: async () => null, draw: async () => null, stop() {} }, get: getFilm, designs: home.designs, pieces: async () => ({ failed: "not read", says: "Couldn't read this model." }), ask: async (/** @type {string} */ path) => (home.asked.push(`GET ${path}`), { models: [{ id: "example-stand", name: "Example stand" }] }), makeScreen, decode: async (/** @type {ArrayBuffer} */ bytes) => { const words = new TextDecoder().decode(bytes); return { words, duration: words.length / 20 }; }, ...more }), root);
   await pass(20);
   return root;
 }
@@ -396,7 +396,7 @@ const find = (root, name) => root.all((/** @type {any} */ one) => showing(one) &
 /** @param {any} root @param {string} name */
 const text = (root, name) => find(root, name)?.textContent.trim() ?? null;
 /** @param {any} root @param {string} name */
-const button = (root, name) => root.all((/** @type {any} */ one) => showing(one) && ["button", "a"].includes(one.localName) && (one.attributes["aria-label"] === name || one.textContent.trim() === name || one.childNodes.some((/** @type {any} */ inner) => inner.all((/** @type {any} */ b) => b.localName === "b" && b.textContent.trim() === name).length > 0)))[0] ?? null;
+const button = (root, name) => root.all((/** @type {any} */ one) => showing(one) && ["button", "a"].includes(one.localName) && (one.attributes["aria-label"] === name || one.textContent.trim() === name || (one.attributes["aria-label"] === undefined && one.all((/** @type {any} */ inner) => ["b", "span"].includes(inner.localName) && inner.textContent.trim() === name).length > 0)))[0] ?? null;
 /** @param {any} root @param {string} name */
 const up = (root, name) => find(root, name) !== null;
 /** @param {any} root @param {string} name */
@@ -409,9 +409,26 @@ async function tap(root, name, ms = 10) {
   found.fire("click");
   await pass(ms);
 }
+const title = (/** @type {any} */ root) => text(root, "stu-title-words") ?? root.all((/** @type {any} */ one) => one.localName === "h1")[0]?.textContent ?? null;
+const said = (/** @type {any} */ root) => find(root, "xp-under")?.childNodes[0].data ?? text(root, "stu-status");
+const cards = (/** @type {any} */ root) => find(root, "stu-ways")?.all(classed("stu-card")) ?? [];
+const ready = (/** @type {any} */ root) => cards(root).map((/** @type {any} */ one) => one.all(classed("stu-card-name"))[0].textContent).filter((/** @type {string} */ name) => name !== "Make one");
+const makeCard = (/** @type {any} */ root) => cards(root).find((/** @type {any} */ one) => one.all(classed("stu-card-name"))[0].textContent === "Make one") ?? null;
+const yours = (/** @type {any} */ root) => (find(root, "stu-yours")?.all(classed("stu-piece-name")) ?? []).map((/** @type {any} */ one) => one.textContent);
+/** @param {any} root */
+async function makeOne(root) {
+  makeCard(root).fire("click");
+  await pass(10);
+}
+const change = (/** @type {any} */ root) => tap(root, "Make one");
+/** @param {any} root */
+async function openMenu(root) {
+  find(root, "stu-title-button").fire("click");
+  await pass(10);
+}
 /** @param {any} root @param {string} name */
 async function menu(root, name) {
-  await tap(root, "More");
+  await openMenu(root);
   await tap(root, name);
 }
 /** @param {any} root @param {string} words */
@@ -425,9 +442,9 @@ async function retype(root, words) {
 }
 const names = (/** @type {any} */ root, /** @type {string} */ name) => root.all(classed(name)).map((/** @type {any} */ one) => one.all((/** @type {any} */ b) => b.localName === "b")[0]?.textContent ?? one.textContent);
 const items = async (/** @type {any} */ root) => {
-  await tap(root, "More");
+  await openMenu(root);
   const all = root.all(classed("xp-menu-item")).map((/** @type {any} */ one) => one.textContent);
-  await tap(root, "More");
+  await openMenu(root);
   return all;
 };
 const phoneBack = async () => {
@@ -437,41 +454,42 @@ const phoneBack = async () => {
 const order = (/** @type {any} */ film) => film.moments.map((/** @type {any} */ one) => one.id);
 const mineA = () => ({ "0000000a": filmOf("Example film") });
 
-test("the shelf has the films that come with the hub and his own, and tapping one plays it with its name at the top", async (t) => {
+test("the front door has the films that come with the hub and his own, and tapping one plays it with its name at the top", async (t) => {
   const home = house(mineA());
   const root = await studio(t, home);
-  assert.deepEqual(names(root, "xp-card"), ["How a lock knows its key", "How my hub works"]);
-  assert.deepEqual(names(root, "xp-row-button"), ["Example film"]);
-  assert.ok(offers(root, "Make one"));
-  assert.equal(find(root, "xp-back").attributes.href, "/#studios");
-  await tap(root, "How a lock knows its key", 300);
-  assert.equal(text(root, "xp-title"), "Example lock");
+  assert.deepEqual(ready(root), ["Locks", "My hub"]);
+  assert.equal(up(root, "stu-tabs"), false, "and none of the tabs until he's picked one");
+  assert.deepEqual(yours(root), ["Example film"]);
+  assert.ok(makeCard(root) !== null);
+  assert.equal(find(root, "stu-back").attributes.href, "/#studios");
+  await tap(root, "Locks", 300);
+  assert.equal(title(root), "Example lock");
   assert.ok(offers(root, "Pause"), "it plays by itself, since a tap asked for it");
   assert.ok(drawn.length > 3);
   await tap(root, "Back to all the films");
   await tap(root, "Example film", 300);
-  assert.equal(text(root, "xp-title"), "Example film");
+  assert.equal(title(root), "Example film");
   assert.equal(home.count(/^GET \/api\/explainer\/0000000a$/), 1);
   assert.equal(home.count(/^(PUT|POST) (?!\/api\/explainer\/0000000a\/opened$)/), 0, "watching one saves nothing");
 });
 
-test("with nothing saved yet the shelf says so, and offers to make one", async (t) => {
+test("with nothing saved yet there's nothing to carry on with or call his, just the films that come with the hub and Make one", async (t) => {
   const root = await studio(t, house());
-  assert.match(text(root, "xp-list"), /Nothing yet/);
-  assert.ok(offers(root, "Make one"));
-  assert.equal(names(root, "xp-card").length, 2);
+  assert.deepEqual([up(root, "stu-last"), up(root, "stu-yours")], [false, false]);
+  assert.ok(makeCard(root) !== null);
+  assert.equal(ready(root).length, 2);
 });
 
 test("a film asked for in the address opens, and one that's gone says so", async (t) => {
-  assert.equal(text(await studio(t, house(mineA()), { open: "0000000a" }), "xp-title"), "Example film");
-  assert.equal(text(await studio(t, house(), { open: "lock" }), "xp-title"), "Example lock");
+  assert.equal(title(await studio(t, house(mineA()), { open: "0000000a" })), "Example film");
+  assert.equal(title(await studio(t, house(), { open: "lock" })), "Example lock");
   const root = await studio(t, house(), { open: "0000000f" });
-  assert.deepEqual([text(root, "xp-title"), text(root, "xp-problem")], ["Explainers", "There's no saved explanation with that id"]);
+  assert.deepEqual([title(root), text(root, "xp-problem")], ["Explainers", "There's no saved explanation with that id"]);
 });
 
 test("every word that's said is on the screen as it's said, in order, and nothing else is", async (t) => {
   const root = await studio(t, house());
-  await tap(root, "How a lock knows its key");
+  await tap(root, "Locks");
   /** @type {string[]} */
   const seen = [];
   const caption = () => root.all(classed("xp-caption"))[0];
@@ -492,7 +510,7 @@ test("every word that's said is on the screen as it's said, in order, and nothin
 
 test("stepping through it paused gives each step its settled picture and all of its words", async (t) => {
   const root = await studio(t, house());
-  await tap(root, "How a lock knows its key");
+  await tap(root, "Locks");
   await tap(root, "Pause");
   for (const [k, words] of [[1, saysOf(lockFilm)[1]], [2, saysOf(lockFilm)[2]]]) {
     await tap(root, "Next step");
@@ -505,7 +523,7 @@ test("stepping through it paused gives each step its settled picture and all of 
 test("with movement turned down nothing plays by itself, and Play goes a still step at a time with the whole of its words", async (t) => {
   still = true;
   const root = await studio(t, house());
-  await tap(root, "How a lock knows its key", 1000);
+  await tap(root, "Locks", 1000);
   assert.equal(frames.size, 0);
   assert.ok(offers(root, "Play"));
   await tap(root, "Play");
@@ -524,34 +542,34 @@ test("with no hub to ask, the films that come with it still play, and his own li
   home.away = true;
   const root = await studio(t, home);
   assert.match(root.textContent, /The hub can't be reached just now\./);
-  assert.deepEqual([names(root, "xp-row-button"), offers(root, "Make one")], [[], false]);
-  await tap(root, "How a lock knows its key", 200);
+  assert.deepEqual([yours(root), makeCard(root) !== null], [[], false]);
+  await tap(root, "Locks", 200);
   assert.ok(offers(root, "Pause"));
   home.away = false;
   await tap(root, "Back to all the films");
   await pass(10_000);
-  assert.deepEqual(names(root, "xp-row-button"), ["Example film"], "it looks again by itself");
+  assert.deepEqual(yours(root), ["Example film"], "it looks again by itself");
 });
 
 test("a film that can't be fetched, or whose file is wrong, says so on the shelf and leaves nothing half open", async (t) => {
   const root = await studio(t, house());
-  await tap(root, "How my hub works");
-  assert.deepEqual([text(root, "xp-title"), text(root, "xp-problem")], ["Explainers", "Couldn't fetch this film from the hub. Is it reachable?"]);
-  await tap(root, "How a lock knows its key");
+  await tap(root, "My hub");
+  assert.deepEqual([title(root), text(root, "xp-problem")], ["Explainers", "Couldn't fetch this film from the hub. Is it reachable?"]);
+  await tap(root, "Locks");
   await tap(root, "Back to all the films");
   assert.equal(text(root, "xp-problem"), null, "it's gone once something else has opened");
   const wrong = await studio(t, house(), { get: async (/** @type {string} */ path) => (path.endsWith("kept.json") ? {} : { ...lockFilm, moments: [moment("one", "Hello.", { light: ["handle"] })] }) });
-  await tap(wrong, "How a lock knows its key");
+  await tap(wrong, "Locks");
   assert.match(String(text(wrong, "xp-problem")), /^How a lock knows its key: Moment 1, 'Step one': 'light' names 'handle', and there's nothing called that/);
   const engineless = await studio(t, house(), { maker: { draw: async () => ({ kind: "failed", words: "The shape engine didn't start." }), run: maker.run } });
-  await tap(engineless, "How a lock knows its key");
+  await tap(engineless, "Locks");
   assert.equal(text(engineless, "xp-problem"), "How a lock knows its key: The shape engine didn't start.");
   assert.equal(past.at, 0, "and Back goes to the workshop");
 });
 
 test("a browser that can't draw 3D shows the words on their own, every one, and offers no video", async (t) => {
   const root = await studio(t, house(), { makeScreen: () => null });
-  await tap(root, "How a lock knows its key");
+  await tap(root, "Locks");
   assert.match(String(text(root, "xp-trouble")), /can't draw 3D here/);
   for (const words of saysOf(lockFilm)) assert.ok(String(text(root, "xp-trouble")).includes(words), words);
   assert.deepEqual([offers(root, "Play"), up(root, "xp-caption"), up(root, "xp-steps")], [false, false, false]);
@@ -562,10 +580,10 @@ test("guests see the films that come with the hub and nothing of his, and nothin
   const home = house(mineA());
   home.guest = true;
   const root = await studio(t, home);
-  assert.deepEqual([names(root, "xp-card").length, names(root, "xp-row-button"), offers(root, "Make one")], [2, [], false]);
+  assert.deepEqual([ready(root).length, yours(root), makeCard(root) !== null], [2, [], false]);
   assert.match(root.textContent, /Guest mode is on, so your own films stay hidden until it's off\./);
-  await tap(root, "How a lock knows its key", 200);
-  assert.deepEqual(await items(root), ["Save it as a video", "About this film"]);
+  await tap(root, "Locks", 200);
+  assert.deepEqual(await items(root), ["Save it as a video"]);
   await pass(25_000, 500);
   assert.deepEqual([...new Set(home.asked)].sort(), ["GET /api/explainer", "GET /api/explainer/voice/lock"]);
 });
@@ -576,29 +594,29 @@ test("when guests arrive his film is put away within ten seconds, and nothing of
   const root = await studio(t, home);
   await tap(root, "Example film", 500);
   assert.ok(voices().length > 0);
-  await menu(root, "Change it");
+  await change(root);
   await menu(root, "Its name");
   assert.match(root.textContent, /Example film/);
   home.guest = true;
   await pass(10_000, 500);
   assert.doesNotMatch(root.textContent, /Example/);
   assert.equal(root.all((/** @type {any} */ one) => [...Object.values(one.attributes), String(one.value)].some((value) => /Example/.test(String(value)))).length, 0);
-  assert.deepEqual([[...session.keys()], voices(), text(root, "xp-title")], [[], [], "Explainers"]);
+  assert.deepEqual([[...session.keys()], voices(), title(root)], [[], [], "Explainers"]);
   const before = home.asked.length;
   await pass(20_000, 500);
   assert.deepEqual([...new Set(home.asked.slice(before))], ["GET /api/explainer"]);
   home.guest = false;
   await pass(10_000);
-  assert.deepEqual(names(root, "xp-row-button"), ["Example film"]);
+  assert.deepEqual(yours(root), ["Example film"]);
 });
 
 test("guests who arrive while a film that comes with the hub is playing change nothing", async (t) => {
   const home = house(mineA());
   const root = await studio(t, home);
-  await tap(root, "How a lock knows its key", 200);
+  await tap(root, "Locks", 200);
   home.guest = true;
   await pass(10_000, 500);
-  assert.equal(text(root, "xp-title"), "Example lock");
+  assert.equal(title(root), "Example lock");
 });
 
 test("his film that's still opening, being made or listed when guests arrive never comes up, and a late answer from before doesn't bring anything back", async (t) => {
@@ -610,7 +628,7 @@ test("his film that's still opening, being made or listed when guests arrive nev
   await pass(10_000);
   film();
   await pass(500);
-  assert.deepEqual([text(root, "xp-title"), /Example/.test(root.textContent)], ["Explainers", false]);
+  assert.deepEqual([title(root), /Example/.test(root.textContent)], ["Explainers", false]);
 
   const listing = house(mineA());
   const list = await studio(t, listing);
@@ -629,7 +647,7 @@ test("his film that's still opening, being made or listed when guests arrive nev
   let go = () => {};
   const held = new Promise((done) => (go = () => done(undefined)));
   const shop = await studio(t, making, { maker: { draw: async (/** @type {any} */ design) => (await held, maker.draw(design)), run: maker.run } });
-  await tap(shop, "Make one");
+  await makeOne(shop);
   assert.match(shop.textContent, /Example pot/);
   await tap(shop, "Example pot");
   making.guest = true;
@@ -637,7 +655,8 @@ test("his film that's still opening, being made or listed when guests arrive nev
   assert.doesNotMatch(shop.textContent, /Example/, "the list of his designs goes too");
   go();
   await pass(500);
-  assert.deepEqual([text(shop, "xp-title"), /Example/.test(shop.textContent), making.films.size], ["Explainers", false, 0]);
+  assert.deepEqual([title(shop), /Example/.test(shop.textContent), up(shop, "xp-player"), making.films.size], ["New film", false, false, 0]);
+  assert.match(shop.textContent, /Guest mode is on/);
 });
 
 test("a message that names his film goes when guests arrive, and one about a film that comes with the hub doesn't", async (t) => {
@@ -648,7 +667,7 @@ test("a message that names his film goes when guests arrive, and one about a fil
   home.guest = true;
   await pass(10_000);
   assert.doesNotMatch(root.textContent, /Example/);
-  await tap(root, "How my hub works");
+  await tap(root, "My hub");
   await pass(20_000);
   assert.match(String(text(root, "xp-problem")), /Couldn't fetch this film/);
 });
@@ -657,7 +676,7 @@ test("Make one asks who's here before it asks for his designs", async (t) => {
   const home = house();
   const root = await studio(t, home);
   home.guest = true;
-  await tap(root, "Make one");
+  await makeOne(root);
   assert.deepEqual([home.count(/designs|model-library/), up(root, "xp-sheet")], [0, false]);
   assert.match(root.textContent, /Guest mode is on/);
 });
@@ -666,12 +685,12 @@ test("a change made just before guests arrived is kept, and saved once they've g
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await pass(9000 - (clock.at % 10), 500);
   home.guest = true;
   await retype(root, "Said just in time.");
   await pass(12_000, 500);
-  assert.equal(text(root, "xp-title"), "Explainers");
+  assert.equal(title(root), "Explainers");
   assert.notEqual(home.film("0000000a").moments[0].say, "Said just in time.");
   assert.doesNotMatch(root.textContent, /just in time/);
   home.guest = false;
@@ -686,8 +705,8 @@ test("in a lockdown his own films say why they're shut, and the ones that come w
   home.locked = true;
   const root = await studio(t, home);
   assert.match(root.textContent, /locked down, so saved explanations aren't read or changed/);
-  assert.deepEqual([names(root, "xp-row-button"), offers(root, "Make one")], [[], false]);
-  await tap(root, "How a lock knows its key", 500);
+  assert.deepEqual([yours(root), makeCard(root) !== null], [[], false]);
+  await tap(root, "Locks", 500);
   assert.ok(offers(root, "Pause"));
   assert.deepEqual([voices(), offers(root, "Turn Jarvis's voice off")], [[], false]);
 });
@@ -696,11 +715,11 @@ test("a lockdown in the middle of changing one says the change isn't saved", asy
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   home.locked = true;
   await retype(root, "Something else.");
   await pass(1000);
-  assert.match(String(text(root, "xp-under")), /locked down/);
+  assert.match(String(said(root)), /locked down/);
   assert.ok(classed("xp-under-bad")(find(root, "xp-under")));
   await pass(10_000);
   assert.deepEqual([find(root, "xp-player") === null, root.textContent.includes("Example film")], [true, false], "and within ten seconds it's put away");
@@ -714,7 +733,7 @@ test("a film Jarvis has read out plays in his voice, each line at its own moment
   const home = house();
   for (const words of saysOf(lockFilm)) home.spoken.add(words);
   const root = await studio(t, home);
-  await tap(root, "How a lock knows its key", 100);
+  await tap(root, "Locks", 100);
   assert.deepEqual(voices(), saysOf(lockFilm));
   assert.equal(home.count(/clips/), 3);
   const gaps = speaking.slice(-3).map((one) => one.at);
@@ -732,7 +751,7 @@ test("the voice stops when the page is hidden, when the film's closed and when t
   const home = house();
   for (const words of saysOf(lockFilm)) home.spoken.add(words);
   const root = await studio(t, home);
-  await tap(root, "How a lock knows its key", 100);
+  await tap(root, "Locks", 100);
   assert.equal(voices().length, 3);
   page.visibilityState = "hidden";
   page.fire("visibilitychange");
@@ -746,7 +765,7 @@ test("the voice stops when the page is hidden, when the film's closed and when t
   assert.ok(voices().length > 0);
   await tap(root, "Back to all the films");
   assert.deepEqual(voices(), []);
-  await tap(root, "How a lock knows its key", 100);
+  await tap(root, "Locks", 100);
   const open = speakers;
   render(null, root);
   await pass(10);
@@ -759,13 +778,13 @@ test("asked to read one out, it says how many lines are to go, and plays them on
   await tap(root, "Example film", 100);
   assert.equal(offers(root, "Turn Jarvis's voice off"), false);
   await menu(root, "Have Jarvis read it");
-  assert.equal(text(root, "xp-under"), "Jarvis is reading it out: 3 to go", "his own film says so too, over 'Saved'");
+  assert.equal(said(root), "Jarvis is reading it out: 3 to go", "his own film says so too, over 'Saved'");
   home.spoken.add(saysOf(home.film("0000000a"))[0]);
   await pass(4100);
-  assert.equal(text(root, "xp-under"), "Jarvis is reading it out: 2 to go");
+  assert.equal(said(root), "Jarvis is reading it out: 2 to go");
   for (const words of saysOf(home.film("0000000a"))) home.spoken.add(words);
   await pass(4100);
-  assert.equal(text(root, "xp-under"), "Saved");
+  assert.equal(said(root), "Saved");
   assert.ok(offers(root, "Turn Jarvis's voice off"));
   const asked = home.count(/voice/);
   await pass(20_000, 500);
@@ -777,17 +796,17 @@ test("with Jarvis not running, his voice off or no room for more, it says so and
     const home = house();
     home.jarvis = jarvis;
     const root = await studio(t, home);
-    await tap(root, "How a lock knows its key", 100);
+    await tap(root, "Locks", 100);
     await menu(root, "Have Jarvis read it");
-    assert.equal(text(root, "xp-under"), words);
+    assert.equal(said(root), words);
     assert.ok(up(root, "xp-caption"));
   }
   const full = house();
   full.full = true;
   const root = await studio(t, full);
-  await tap(root, "How a lock knows its key", 100);
+  await tap(root, "Locks", 100);
   await menu(root, "Have Jarvis read it");
-  assert.match(String(text(root, "xp-under")), /There's no room for more of Jarvis's clips/);
+  assert.match(String(said(root)), /There's no room for more of Jarvis's clips/);
 });
 
 test("a voice that's slow to fetch doesn't hold the film up, and joins in when it comes without losing his place", async (t) => {
@@ -795,7 +814,7 @@ test("a voice that's slow to fetch doesn't hold the film up, and joins in when i
   for (const words of saysOf(lockFilm)) home.spoken.add(words);
   const slow = home.hold(/voice\/lock/);
   const root = await studio(t, home);
-  await tap(root, "How a lock knows its key", 5900);
+  await tap(root, "Locks", 5900);
   assert.ok(up(root, "xp-loading"));
   await pass(200);
   assert.ok(offers(root, "Pause"), "after six seconds it plays without");
@@ -810,31 +829,31 @@ test("a voice that's slow to fetch doesn't hold the film up, and joins in when i
 test("one of his designs becomes a film: it's saved by itself, plays, can be read out, and is on the shelf after", async (t) => {
   const home = house();
   const root = await studio(t, home);
-  await tap(root, "Make one");
+  await makeOne(root);
   assert.ok(names(root, "xp-row-button").includes("Example pot") && names(root, "xp-row-button").includes("Pair of gears") && names(root, "xp-row-button").includes("Example stand"));
   assert.equal(names(root, "xp-row-button").includes("Bare"), false, "one with nothing in it isn't offered");
   await tap(root, "Example pot", 100);
-  assert.deepEqual([text(root, "xp-title"), up(root, "xp-sheet"), home.films.size, text(root, "xp-under")], ["Example pot", false, 1, "Saved"]);
+  assert.deepEqual([title(root), up(root, "xp-sheet"), home.films.size, said(root)], ["Example pot", false, 1, "Saved"]);
   const [film] = [...home.films.values()];
   assert.deepEqual(film.explanation.from.design.parts.map((/** @type {any} */ one) => one.id), ["base", "lid"]);
   assert.ok((await items(root)).includes("Have Jarvis read it"), "without leaving it first");
   assert.ok((await items(root)).includes("Bin it"));
   await tap(root, "Back to all the films");
-  assert.deepEqual(names(root, "xp-row-button"), ["Example pot"]);
+  assert.deepEqual(yours(root), ["Example pot"]);
 });
 
 test("a ready-made machine and a pasted file become films with their whole design in them, which is all the hub keeps", async (t) => {
   const home = house();
   const root = await studio(t, home);
-  await tap(root, "Make one");
+  await makeOne(root);
   await tap(root, "Pair of gears", 100);
-  assert.equal(text(root, "xp-title"), "Pair of gears");
+  assert.equal(title(root), "Pair of gears");
   await tap(root, "Back to all the films");
-  await tap(root, "Make one");
+  await makeOne(root);
   await tap(root, "Paste one that's already written");
   await retype(root, `\`\`\`json\n${JSON.stringify({ v: 1, name: "Two gears", from: { ready: "gears" }, moments: [moment("one", "Two gears.")] })}\n\`\`\``);
   await tap(root, "Open it", 100);
-  assert.equal(text(root, "xp-title"), "Two gears");
+  assert.equal(title(root), "Two gears");
   for (const { explanation } of home.films.values()) assert.ok("design" in explanation.from, explanation.name);
   assert.equal(home.films.size, 2);
 });
@@ -842,7 +861,7 @@ test("a ready-made machine and a pasted file become films with their whole desig
 test("a pasted file with a mistake says what's wrong and where, keeps what was pasted, and saves nothing", async (t) => {
   const home = house();
   const root = await studio(t, home);
-  await tap(root, "Make one");
+  await makeOne(root);
   await tap(root, "Paste one that's already written");
   assert.equal(button(root, "Open it").disabled, true);
   const wrong = JSON.stringify(filmOf("Pasted", [moment("one", "Hello."), moment("two", "Look.", { look: "shiny" })]));
@@ -858,7 +877,7 @@ test("a pasted file with a mistake says what's wrong and where, keeps what was p
 
 test("a model that can't be read says why and leaves the list up to pick another", async (t) => {
   const root = await studio(t, house());
-  await tap(root, "Make one");
+  await makeOne(root);
   await tap(root, "Example stand");
   assert.equal(text(root, "xp-problem"), "Couldn't read this model.");
   assert.ok(offers(root, "Example pot"));
@@ -870,11 +889,13 @@ test("a film that comes with the hub is copied to change, voice and all, and the
   const home = house();
   for (const words of saysOf(lockFilm)) home.spoken.add(words);
   const root = await studio(t, home);
-  await tap(root, "How a lock knows its key", 100);
-  await menu(root, "Make a copy to change");
+  await tap(root, "Locks", 100);
+  await change(root);
+  await tap(root, "Make a copy to change");
   await pass(100);
-  assert.deepEqual([text(root, "xp-title"), text(root, "xp-under"), home.films.size], ["Example lock, mine", "Saved", 1]);
+  assert.deepEqual([title(root), said(root), home.films.size], ["Example lock, mine", "Saved", 1]);
   assert.ok(up(root, "xp-editor"));
+  await tap(root, "Watch");
   assert.ok(offers(root, "Turn Jarvis's voice off"), "the words are the same, so he needn't read them again");
 });
 
@@ -897,7 +918,7 @@ test("changing the words changes the film and saves it, and only that line needs
   const root = await studio(t, home);
   await tap(root, "Example film", 100);
   await tap(root, "Pause");
-  await menu(root, "Change it");
+  await change(root);
   await tap(root, "Step two");
   await retype(root, "  A lid   on a pot. ");
   await pass(900);
@@ -908,14 +929,14 @@ test("changing the words changes the film and saves it, and only that line needs
   assert.deepEqual(voices(), ["Example film is a pot.", "Example film is done."]);
   assert.ok((await items(root)).includes("Have Jarvis read it"));
   await menu(root, "Have Jarvis read it");
-  assert.equal(text(root, "xp-under"), "Jarvis is reading it out: 1 to go");
+  assert.equal(said(root), "Jarvis is reading it out: 1 to go");
 });
 
 test("words that can't be used say so, and what was typed stays there to put right", async (t) => {
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "A <b>pot</b>.");
   assert.match(String(text(root, "xp-problem")), /has '<' in it, which can't be used/);
   assert.equal(find(root, "xp-text").value, "A <b>pot</b>.");
@@ -929,7 +950,7 @@ test("words typed and not finished with are kept when the box goes away under th
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   const field = find(root, "xp-text");
   field.value = "Typed and left.";
   field.fire("input");
@@ -945,7 +966,7 @@ test("a moment that's moved stays the open one, so it can be moved again, and un
   const root = await studio(t, home);
   await tap(root, "Example film");
   await tap(root, "Pause");
-  await menu(root, "Change it");
+  await change(root);
   await tap(root, "Step three");
   const open = () => find(root, "xp-moment-now").all((/** @type {any} */ one) => one.localName === "b")[0].textContent;
   const now = () => names(root, "xp-moment-head");
@@ -971,7 +992,7 @@ test("a moment that's moved stays the open one, so it can be moved again, and un
 test("a moment tapped is the one that opens, there and back again, with nothing changed in between", async (t) => {
   const root = await studio(t, house(mineA()));
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   const open = () => find(root, "xp-moment-now").all((/** @type {any} */ one) => one.localName === "b")[0].textContent;
   for (const name of ["Step three", "Step one", "Step two", "Step one"]) {
     await tap(root, name);
@@ -984,7 +1005,7 @@ test("how long, the look, a copy and taking one out all change the film, and sec
   const root = await studio(t, home);
   const saved = async () => (await pass(900), home.film("0000000a").moments);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await tap(root, "Step one");
   assert.equal(button(root, "Shorter").disabled, true, "it's already as short as its words");
   for (let k = 0; k < 3; k += 1) await tap(root, "Longer");
@@ -1005,7 +1026,7 @@ test("turning the picture and saying See it from here keeps that view, once, and
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await tap(root, "Step two");
   assert.equal(button(root, "See it from here").disabled, true);
   const over = find(root, "xp-over");
@@ -1040,7 +1061,7 @@ test("its name is changed from the menu, and one that can't be used says so and 
   await write("Pot @ home");
   assert.match(String(text(root, "xp-problem")), /Its name has '@' in it/);
   await write("Pot at home");
-  assert.deepEqual([up(root, "xp-sheet"), text(root, "xp-title")], [false, "Pot at home"]);
+  assert.deepEqual([up(root, "xp-sheet"), title(root)], [false, "Pot at home"]);
   await pass(900);
   assert.equal(home.films.get("0000000a").name, "Pot at home");
 });
@@ -1049,13 +1070,13 @@ test("a change made on another screen first is said, and his can be kept as a ne
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   home.films.get("0000000a").rev = 7;
   await retype(root, "Mine.");
   await pass(900);
-  assert.match(String(text(root, "xp-under")), /has changed since it was read/);
+  assert.match(String(said(root)), /has changed since it was read/);
   await tap(root, "Save it as a new one");
-  assert.deepEqual([text(root, "xp-under"), home.films.size, home.film("0000000a").moments[0].say], ["Saved", 2, "Example film is a pot."]);
+  assert.deepEqual([said(root), home.films.size, home.film("0000000a").moments[0].say], ["Saved", 2, "Example film is a pot."]);
   assert.equal([...home.films.values()].at(-1).explanation.moments[0].say, "Mine.");
 });
 
@@ -1063,27 +1084,27 @@ test("with the hub away a change isn't offered as a second film, it's saved when
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   home.away = true;
   await retype(root, "While it was away.");
   await pass(900);
-  assert.equal(text(root, "xp-under"), "The hub can't be reached just now.");
+  assert.equal(said(root), "The hub can't be reached just now.");
   assert.equal(offers(root, "Save it as a new one"), false);
   home.away = false;
   await pass(2100);
-  assert.deepEqual([text(root, "xp-under"), home.film("0000000a").moments[0].say, home.films.size], ["Saved", "While it was away.", 1]);
+  assert.deepEqual([said(root), home.film("0000000a").moments[0].say, home.films.size], ["Saved", "While it was away.", 1]);
 });
 
 test("going back straight after a change still saves it, and with the hub away it's saved later while the page is open", async (t) => {
   const home = house(mineA());
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "First change.");
   await tap(root, "Back to all the films");
   assert.equal(home.film("0000000a").moments[0].say, "First change.");
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   assert.equal(find(root, "xp-text").value, "First change.");
   home.away = true;
   await retype(root, "Second change.");
@@ -1109,13 +1130,13 @@ test("binning one asks first, takes it off the hub and the shelf, and one that c
   assert.equal(text(root, "xp-problem"), "The hub can't be reached just now.");
   home.away = false;
   await tap(root, "Keep it");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "Still here.");
   await pass(900);
   assert.equal(home.film("0000000a").moments[0].say, "Still here.");
   await menu(root, "Bin it");
   await tap(root, "Bin it");
-  assert.deepEqual([home.films.size, text(root, "xp-title"), names(root, "xp-row-button")], [0, "Explainers", []]);
+  assert.deepEqual([home.films.size, title(root), yours(root)], [0, "Explainers", []]);
   assert.equal(home.count(/^DELETE/), 2);
 });
 
@@ -1124,41 +1145,42 @@ test("going back while a film's still being made ready leaves him on the shelf, 
   let go = () => {};
   const held = new Promise((done) => (go = () => done(undefined)));
   const root = await studio(t, house(), { maker: { draw: async (/** @type {any} */ design) => (await held, maker.draw(design)), run: maker.run } });
-  await tap(root, "How a lock knows its key");
-  assert.deepEqual([text(root, "xp-title"), text(root, "xp-loading")], ["How a lock knows its key", "Making the shapes."]);
+  await tap(root, "Locks");
+  assert.deepEqual([title(root), text(root, "xp-loading")], ["How a lock knows its key", "Making the shapes."]);
   await phoneBack();
-  assert.equal(text(root, "xp-title"), "Explainers");
+  assert.equal(title(root), "Explainers");
   go();
   await pass(200);
-  assert.deepEqual([text(root, "xp-title"), up(root, "xp-player"), past.at], ["Explainers", false, 0]);
+  assert.deepEqual([title(root), up(root, "xp-player"), past.at], ["Explainers", false, 0]);
 });
 
 test("the phone's Back closes one thing at a time, the newest first, and only then goes back to the workshop", async (t) => {
   const root = await studio(t, house(mineA()));
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await tap(root, "Full screen");
   assert.ok(up(root, "xp-wide"));
   await phoneBack();
   assert.deepEqual([up(root, "xp-wide"), up(root, "xp-editor")], [false, true]);
-  await menu(root, "About this film");
+  await menu(root, "Its name");
   assert.ok(up(root, "xp-sheet"));
   await phoneBack();
   assert.deepEqual([up(root, "xp-sheet"), up(root, "xp-editor")], [false, true]);
-  await tap(root, "More");
+  await openMenu(root);
+  assert.ok(up(root, "xp-menu"));
   await phoneBack();
   assert.deepEqual([up(root, "xp-menu"), up(root, "xp-editor")], [false, true]);
+  await tap(root, "Watch");
+  await change(root);
   await phoneBack();
-  assert.deepEqual([up(root, "xp-editor"), up(root, "xp-player")], [false, true]);
-  await phoneBack();
-  assert.deepEqual([up(root, "xp-player"), text(root, "xp-title"), past.at], [false, "Explainers", 0]);
+  assert.deepEqual([up(root, "xp-player"), title(root), past.at], [false, "Explainers", 0]);
   await phoneBack();
   assert.deepEqual(past.went, [-1]);
 });
 
 test("closing the video window gives the picture its size back", async (t) => {
   const root = await studio(t, house());
-  await tap(root, "How a lock knows its key", 100);
+  await tap(root, "Locks", 100);
   await menu(root, "Save it as a video");
   assert.match(root.textContent, /Save it as a video/);
   sizes.push([1920, 944, 1]);
@@ -1166,12 +1188,11 @@ test("closing the video window gives the picture its size back", async (t) => {
   assert.deepEqual(sizes.at(-1), [400, 200, 1]);
 });
 
-test("About says what's made up and where the facts are from", async (t) => {
+test("under the film it says what's made up and where the facts are from", async (t) => {
   const film = { ...lockFilm, notes: ["The pot is an example."], sources: [{ title: "Example source", url: "https://example.com/pots" }] };
   const root = await studio(t, house(), { get: async (/** @type {string} */ path) => (path.endsWith("kept.json") ? {} : film) });
-  await tap(root, "How a lock knows its key");
-  await menu(root, "About this film");
-  assert.match(String(text(root, "xp-sheet-body")), /About Example lock\..*The pot is an example\..*Example source/);
+  await tap(root, "Locks");
+  assert.match(String(text(root, "xp-about")), /About Example lock\..*The pot is an example\..*Example source/);
   const link = root.all((/** @type {any} */ one) => one.localName === "a" && one.textContent === "Example source")[0];
   assert.deepEqual([link.attributes.href ?? link.href, link.attributes.rel ?? link.rel], ["https://example.com/pots", "noreferrer noopener"]);
 });
@@ -1200,9 +1221,9 @@ test("a new film the hub has no room for isn't lost: he can go back, bin another
   const home = house(mineA());
   home.most = 1;
   const root = await studio(t, home);
-  await tap(root, "Make one");
+  await makeOne(root);
   await tap(root, "Example pot", 1000);
-  assert.match(String(text(root, "xp-under")), /At most 30/);
+  assert.match(String(said(root)), /At most 30/);
   await tap(root, "Back to all the films", 50);
   assert.match(String(text(root, "xp-problem")), /isn't saved yet.*At most 30.*as soon as there's room/);
   await tap(root, "Example film", 50);
@@ -1232,7 +1253,7 @@ test("while he's reading, changes don't start more and more asking: it's one que
   const root = await studio(t, home);
   await tap(root, "Example film", 50);
   await menu(root, "Have Jarvis read it");
-  await menu(root, "Change it");
+  await change(root);
   for (let turn = 0; turn < 6; turn += 1) {
     await tap(root, "Longer", 1000);
   }
@@ -1263,9 +1284,10 @@ test("going back while a copy is being fetched means no copy", async (t) => {
     if (slow) await new Promise((done) => held.push(() => done(undefined)));
     return getFilm(path);
   } });
-  await tap(root, "How a lock knows its key", 50);
+  await tap(root, "Locks", 50);
   slow = true;
-  await menu(root, "Make a copy to change");
+  await change(root);
+  await tap(root, "Make a copy to change");
   await tap(root, "Back to all the films", 20);
   slow = false;
   for (const release of held) release();
@@ -1276,7 +1298,7 @@ test("going back while a copy is being fetched means no copy", async (t) => {
 test("leaving a film while its shapes are still being made stops the making, so the next one doesn't wait behind it", async (t) => {
   let stopped = 0;
   const root = await studio(t, house(), { maker: { draw: () => new Promise(() => {}), run: maker.run, stop: () => (stopped += 1) } });
-  await tap(root, "How a lock knows its key", 50);
+  await tap(root, "Locks", 50);
   await tap(root, "Back to all the films", 20);
   assert.equal(stopped, 1);
 });
@@ -1307,7 +1329,7 @@ test("one of his films is worked out once on a device, and the next time it's op
   for (const time of ["first", "second"]) {
     const root = await studio(t, house({ "0000000a": film }), { maker: own, moves });
     await tap(root, "Example mine", 100);
-    assert.ok(offers(root, "More"), time);
+    assert.ok(up(root, "stu-title-button"), time);
     assert.deepEqual([ran, held.length], [1, 1], time);
   }
 });
@@ -1315,13 +1337,16 @@ test("one of his films is worked out once on a device, and the next time it's op
 test("a copy of a ready-made film is as long as the film it came from, before Jarvis has read either", async (t) => {
   const kept = { voice: { one: 11, two: 13, three: 12 } };
   const root = await studio(t, house(), { get: async (/** @type {string} */ path) => (path.endsWith("kept.json") ? kept : getFilm(path)) });
-  await tap(root, "How a lock knows its key", 50);
+  await tap(root, "Locks", 50);
   const long = () => /of (\d+:\d\d)/.exec(root.textContent)?.[1];
   const before = long();
   assert.equal(before, "0:38");
-  await menu(root, "Make a copy to change");
+  await change(root);
+  await tap(root, "Make a copy to change");
   await pass(100);
-  assert.deepEqual([offers(root, "Undo"), long()], [true, before]);
+  assert.ok(offers(root, "Undo"));
+  await tap(root, "Watch");
+  assert.equal(long(), before);
 });
 
 const desk = () => ({ jarvis: true, able: true, today: 1, most: 3, usd: 3, usual: { new: { usd: 1.5, minutes: 8 }, change: { usd: 0.45, minutes: 4 } }, work: /** @type {any} */ (null), last: /** @type {any} */ (null) });
@@ -1352,6 +1377,7 @@ test("with asking for a film switched off there's no trace of it, and the hub's 
 test("the box says what a film costs, how long it takes and how many are left before it's asked, and sends his words once", async (t) => {
   const home = asks();
   const root = await studio(t, home);
+  await makeOne(root);
   assert.equal(text(root, "xp-hint"), "About $1.50 and 8 minutes each, $3 at the very most. 2 of 3 left today.");
   assert.equal(button(root, "Ask Jarvis").disabled, true, "nothing to ask for yet");
   await askFor(root, " a ");
@@ -1365,6 +1391,7 @@ test("the box says what a film costs, how long it takes and how many are left be
 test("while it's being made the row says where it's got to in plain words, every four seconds, and not at all while the page is hidden", async (t) => {
   const home = asks();
   const root = await studio(t, home);
+  await makeOne(root);
   await askFor(root, "how a door handle works");
   const row = () => root.all(classed("xp-ask-doing"))[0].children[1].textContent;
   assert.equal(row(), "Waiting for Jarvis to pick it up.");
@@ -1392,26 +1419,34 @@ test("while it's being made the row says where it's got to in plain words, every
   assert.equal(home.count(filmsLook) - over, 2, "and it's back to every ten seconds");
 });
 
-test("when it's done the row says so and the film's on the shelf, marked as his and not watched, until it's opened", async (t) => {
+test("when it's done the row and the front door say so, and the film's there marked as new until it's opened", async (t) => {
   const home = asks();
   const root = await studio(t, home);
+  await makeOne(root);
   await askFor(root, "how a door handle works");
   home.films.set("0000000c", { id: "0000000c", name: "Door handle", rev: 1, changed: "2026-12-29T10:00:00.000Z", explanation: filmOf("Door handle") });
   home.his.set("0000000c", false);
   home.ends("made", "Your film about how a door handle works is ready, in Explainers.", "0000000c");
   await pass(4100);
-  assert.deepEqual([text(root, "xp-ask-good"), names(root, "xp-row-button")], ["Your film about how a door handle works is ready, in Explainers.", ["Example film", "Door handle"]]);
-  const mark = () => root.all(classed("xp-row-button")).map((/** @type {any} */ one) => one.all((/** @type {any} */ small) => small.localName === "small").map((/** @type {any} */ small) => small.textContent));
-  assert.deepEqual(mark(), [["3 moments"], ["3 moments", "Jarvis made this, not watched yet"]]);
-  await tap(root, "Watch it", 300);
-  assert.equal(text(root, "xp-title"), "Door handle");
+  assert.equal(text(root, "xp-ask-good"), "Your film about how a door handle works is ready, in Explainers.");
   await tap(root, "Back to all the films");
-  assert.deepEqual([mark()[1], up(root, "xp-ask-good"), up(root, "xp-ask-form")], [["3 moments", "Jarvis made this"], false, true]);
+  assert.deepEqual([yours(root), text(root, "stu-note")], [["Door handle", "Example film"], "Your film about how a door handle works is ready, in Explainers."], "the newest first");
+  const fresh = () => find(root, "stu-yours").all(classed("stu-card")).map((/** @type {any} */ one) => up(one, "xp-new"));
+  assert.deepEqual(fresh(), [true, false]);
+  await makeOne(root);
+  await tap(root, "Watch it", 300);
+  assert.equal(title(root), "Door handle");
+  assert.match(String(text(root, "xp-about")), /Jarvis made this film\./);
+  await tap(root, "Back to all the films");
+  assert.deepEqual([fresh(), up(root, "stu-note")], [[false, false], false]);
+  await makeOne(root);
+  assert.deepEqual([up(root, "xp-ask-good"), up(root, "xp-ask-form")], [false, true]);
 });
 
 test("one that failed says so in the hub's own words until the next ask", async (t) => {
   const home = asks();
   const root = await studio(t, home);
+  await makeOne(root);
   await askFor(root, "how a door handle works");
   home.ends("not-good", "None of the goes came out right, so nothing was saved.");
   await pass(4100);
@@ -1426,6 +1461,7 @@ test("with today's used up, Jarvis not running or nothing for him to check one w
   for (const [more, words] of [[{ today: 3 }, "Today's 3 are used up. You can ask again tomorrow."], [{ jarvis: false }, "Jarvis isn't running, so there's nobody to make one just now."], [{ able: false }, "Jarvis hasn't got what he checks a film with. Restart him: home-hub-jarvis restart. If it still says this, build the pages first: bash host/hub-build.sh."]]) {
     const home = asks(more);
     const root = await studio(t, home);
+    await makeOne(root);
     await askFor(root, "how a door handle works");
     assert.deepEqual([text(root, "xp-hint"), button(root, "Ask Jarvis").disabled, home.bodies.length], [words, true, 0]);
   }
@@ -1435,6 +1471,7 @@ test("an ask the hub won't take says why and keeps what was typed", async (t) =>
   const home = asks();
   home.refuses = "There are 30 films already: bin one first.";
   const root = await studio(t, home);
+  await makeOne(root);
   await askFor(root, "how a door handle works");
   assert.equal(text(root, "xp-problem"), "There are 30 films already: bin one first.");
   assert.equal(root.all(classed("xp-ask"))[0].all((/** @type {any} */ one) => one.localName === "input")[0].value, "how a door handle works");
@@ -1455,7 +1492,7 @@ test("a film he made isn't asked to be read out until it's been on the screen an
   const told = home.hold(/opened$/);
   slow();
   await pass(500);
-  assert.equal(text(root, "xp-title"), "Example film");
+  assert.equal(title(root), "Example film");
   assert.ok(drawn.length > 0);
   assert.deepEqual([home.count(/^POST \/api\/explainer\/0000000a\/opened$/), home.count(/voice\/0000000a$/)], [1, 0]);
   told();
@@ -1464,7 +1501,7 @@ test("a film he made isn't asked to be read out until it's been on the screen an
   assert.ok(voices().length > 0);
   await pass(20_000, 500);
   assert.equal(home.count(/opened$/), 1, "once");
-  assert.deepEqual(await items(root), ["Change it", "Its name", "Ask Jarvis to change it", "Save it as a video", "About this film", "Copy its file", "Bin it"]);
+  assert.deepEqual(await items(root), ["New film", "Its name", "Ask Jarvis to change it", "Save it as a video", "Copy its file", "Bin it"]);
 });
 
 test("a film opened behind a locked phone counts as watched when it's looked at, and one the hub couldn't be told about is told again", async (t) => {
@@ -1497,7 +1534,7 @@ test("a film he made that's opened from a link is found out about before its voi
   assert.equal(home.count(/voice|opened/), 0);
   slow();
   await pass(500);
-  assert.equal(text(root, "xp-title"), "Example film");
+  assert.equal(title(root), "Example film");
   assert.equal(home.count(/voice\/0000000a$/), 1);
   assert.ok(home.asked.findIndex((/** @type {string} */ line) => line.includes("/voice/")) > home.asked.findIndex((/** @type {string} */ line) => line.endsWith("/opened")));
 });
@@ -1508,6 +1545,7 @@ test("guests and a lockdown take all of it off the page, and the answer to an as
     const root = await studio(t, home);
     const slow = home.hold(/^POST \/api\/explainer\/films$/);
     home.refuses = "Something about door handles.";
+    await makeOne(root);
     await askFor(root, "how a door handle works");
     home[shut] = true;
     await pass(10_000, 500);
@@ -1529,6 +1567,7 @@ test("guests and a lockdown take all of it off the page, and the answer to an as
     assert.doesNotMatch(root.textContent, /handle/, "a film being made goes within four seconds");
     const late = asks({ work: { work: "a".repeat(16), what: "new", ask: "how a door handle works", state: "drawing", go: 1, since: "2026-12-28T10:00:00.000Z" } });
     const again = await studio(t, late);
+    await makeOne(again);
     const old = late.hold(filmsLook);
     await pass(4100);
     late.gates.length = 0;
@@ -1561,14 +1600,14 @@ test("a saved film can be handed to Jarvis to change: he's sent what to change a
   home.ends("made", "Your new one is ready, in Explainers.", "0000000c");
   await pass(4100);
   await tap(root, "Watch it", 300);
-  assert.deepEqual([text(root, "xp-title"), up(root, "xp-sheet"), JSON.stringify(home.film("0000000a"))], ["Slower film", false, before]);
+  assert.deepEqual([title(root), up(root, "xp-sheet"), JSON.stringify(home.film("0000000a"))], ["Slower film", false, before]);
 });
 
 test("his own changes are saved before Jarvis is asked for more, and if they can't be he isn't asked", async (t) => {
   const home = asks();
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "Said by hand.");
   home.asked.length = 0;
   await menu(root, "Ask Jarvis to change it");
@@ -1579,7 +1618,7 @@ test("his own changes are saved before Jarvis is asked for more, and if they can
   const other = asks();
   const stuck = await studio(t, other);
   await tap(stuck, "Example film");
-  await menu(stuck, "Change it");
+  await change(stuck);
   other.films.get("0000000a").rev = 9;
   await retype(stuck, "Said by hand.");
   await menu(stuck, "Ask Jarvis to change it");
@@ -1594,14 +1633,14 @@ test("changing one is offered only for a saved film, and only when asking for fi
     await tap(root, film);
     return (await items(root)).includes("Ask Jarvis to change it");
   };
-  assert.deepEqual([await offered(asks(), "Example film"), await offered(asks(), "How a lock knows its key"), await offered(house(mineA()), "Example film")], [true, false, false]);
+  assert.deepEqual([await offered(asks(), "Example film"), await offered(asks(), "Locks"), await offered(house(mineA()), "Example film")], [true, false, false]);
 });
 
 test("the window for changing one goes when guests arrive, and an ask that was still saving his changes isn't sent", async (t) => {
   const home = asks();
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "Said by hand.");
   const slow = home.hold(/^PUT/);
   await menu(root, "Ask Jarvis to change it");
@@ -1618,7 +1657,7 @@ test("leaving a film for another while his changes are still being saved asks ab
   const home = Object.assign(house({ ...mineA(), "0000000b": filmOf("Other film") }), { desk: desk() });
   const root = await studio(t, home);
   await tap(root, "Example film");
-  await menu(root, "Change it");
+  await change(root);
   await retype(root, "Said by hand.");
   const slow = home.hold(/^PUT/);
   await menu(root, "Ask Jarvis to change it");
@@ -1636,6 +1675,7 @@ test("a hub that doesn't say whether he can check a film counts as one where he 
   const home = asks();
   delete home.desk.able;
   const root = await studio(t, home);
+  await makeOne(root);
   await askFor(root, "how a door handle works");
   assert.equal(home.bodies.length, 1);
 });
@@ -1646,10 +1686,13 @@ test("when the hub can't read which films Jarvis made, its whole sentence is whe
   const home = asks();
   home.damaged = words;
   const root = await studio(t, home);
-  assert.deepEqual([text(root, "xp-problem"), up(root, "xp-ask"), names(root, "xp-row-button")], [`${words}.`, false, ["Example film"]]);
+  assert.deepEqual(yours(root), ["Example film"]);
+  await makeOne(root);
+  assert.deepEqual([text(root, "xp-problem"), up(root, "xp-ask")], [`${words}.`, false]);
   home.damaged = null;
   await pass(10_000, 500);
   assert.deepEqual([up(root, "xp-problem"), up(root, "xp-ask-form")], [false, true]);
+  await tap(root, "Back to all the films");
   await tap(root, "Example film");
   await menu(root, "Ask Jarvis to change it");
   home.damaged = words;
@@ -1660,6 +1703,7 @@ test("when the hub can't read which films Jarvis made, its whole sentence is whe
   assert.deepEqual([up(root, "xp-sheet"), root.textContent.includes("can't read which films")], [false, false]);
   home.guest = false;
   await pass(10_000, 500);
+  await makeOne(root);
   assert.equal(text(root, "xp-problem"), `${words}.`);
   home.locked = true;
   await pass(10_000, 500);
@@ -1677,5 +1721,352 @@ test("the window for changing one that went away with the rest doesn't come back
   assert.equal(up(root, "xp-sheet"), false);
   home.desk.usual = usual;
   await pass(10_000, 500);
-  assert.deepEqual([up(root, "xp-sheet"), text(root, "xp-title")], [false, "Example film"]);
+  assert.deepEqual([up(root, "xp-sheet"), title(root)], [false, "Example film"]);
+});
+
+test("inside, the three tabs share one film: the picture is never made again, it stays where it was, and Watch comes back to it", async (t) => {
+  let made = 0;
+  const root = await studio(t, house(mineA()), { makeScreen: () => ((made += 1), makeScreen()) });
+  await tap(root, "Example film", 300);
+  const canvas = find(root, "xp-canvas");
+  const tabOn = () => root.all((/** @type {any} */ one) => one.attributes["aria-selected"] === "true")[0].textContent;
+  assert.deepEqual([tabOn(), offers(root, "Where in the film"), up(root, "xp-scrub")], ["Watch", false, true]);
+  await tap(root, "Next step");
+  await tap(root, "How it works");
+  assert.deepEqual([tabOn(), offers(root, "Play this step"), text(root, "stu-grip-words")], ["How it works", true, "2 of 3: Step two"]);
+  await change(root);
+  assert.deepEqual([tabOn(), up(root, "xp-editor"), up(root, "xp-scrub")], ["Make one", true, false]);
+  await tap(root, "Watch");
+  assert.deepEqual([find(root, "xp-canvas") === canvas, made, text(root, "stu-grip-words")], [true, 1, "Step two"]);
+  await tap(root, "How it works");
+  await openMenu(root);
+  await tap(root, "Back to all the films");
+  await tap(root, "Example film");
+  assert.equal(tabOn(), "Watch", "a film picked at the door is one to watch");
+});
+
+test("a film picked from the menu keeps the tab he was on", async (t) => {
+  const root = await studio(t, house({ ...mineA(), "0000000b": filmOf("Other film") }));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  await openMenu(root);
+  const other = find(root, "stu-title-menu").all(classed("stu-card")).find((/** @type {any} */ one) => one.textContent.includes("Other film"));
+  other.fire("click");
+  await pass(50);
+  assert.deepEqual([title(root), offers(root, "Play this step"), offers(root, "Pause")], ["Other film", true, false], "and nothing plays by itself there");
+});
+
+test("How it works plays one step and stops there, and the bar moves that step by hand without playing or moving on", async (t) => {
+  const root = await studio(t, house(mineA()));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  await tap(root, "Next step");
+  await tap(root, "Play this step", 300);
+  assert.ok(offers(root, "Pause"));
+  await pass(30_000);
+  assert.deepEqual([offers(root, "Play this step"), text(root, "stu-grip-words")], [true, "2 of 3: Step two"], "it stops at the end of the step");
+  const settled = drawn.at(-1)?.t ?? 0;
+  const bar = find(root, "xp-scrub");
+  const inputs = (/** @type {number} */ value) => ((bar.value = value), bar.fire("input"), pass(10));
+  await inputs(0);
+  const from = drawn.at(-1)?.t ?? 0;
+  assert.ok(from < settled);
+  await inputs(1.5);
+  assert.equal(Math.round(((drawn.at(-1)?.t ?? 0) - from) * 100) / 100, 1.5);
+  await inputs(1000);
+  assert.deepEqual([text(root, "stu-grip-words"), offers(root, "Play this step")], ["2 of 3: Step two", true]);
+});
+
+test("the parts under How it works go to the step that shows them, and one no step picks out is only named", async (t) => {
+  const root = await studio(t, house(mineA()));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  const parts = root.all(classed("xp-row-button"));
+  assert.equal(parts.length, 1, "only the lid is ever lit");
+  assert.match(String(text(root, "xp-about")), /Also in the picture/);
+  parts[0].fire("click");
+  await pass(10);
+  assert.deepEqual([text(root, "stu-grip-words"), root.all(classed("xp-row-button"))[0].attributes["aria-current"]], ["2 of 3: Step two", "true"]);
+});
+
+test("the front door carries on with the film he left, from where he left it, and with nothing left yet it's his newest", async (t) => {
+  const home = house({ ...mineA(), "0000000b": filmOf("Other film") });
+  home.films.get("0000000b").changed = "2026-12-29T10:00:00.000Z";
+  const root = await studio(t, home);
+  assert.equal(text(root, "stu-last-name"), "Other film");
+  await tap(root, "Example film", 50);
+  await tap(root, "Next step", 1000);
+  await tap(root, "Back to all the films");
+  assert.equal(text(root, "stu-last-name"), "Example film");
+  drawn.length = 0;
+  await tap(root, "Carry on with Example film", 100);
+  assert.deepEqual([text(root, "stu-grip-words"), offers(root, "Pause")], ["Step two", true]);
+  assert.ok((drawn[0]?.t ?? 0) > 1);
+  await tap(root, "Back to all the films");
+  home.guest = true;
+  await pass(10_000, 500);
+  assert.deepEqual([up(root, "stu-last"), /Example|Other/.test(root.textContent)], [false, false]);
+  home.guest = false;
+  await pass(10_000, 500);
+  assert.equal(text(root, "stu-last-name"), "Other film", "where he was isn't kept past guests");
+});
+
+test("an address that names a tab or a film starts inside, and any other starts at the front door", async (t) => {
+  assert.ok(up(await studio(t, house()), "stu-door"));
+  const make = await studio(t, house(), { start: { inside: true, tab: "make", moved: false } });
+  assert.deepEqual([up(make, "stu-door"), title(make), up(make, "xp-row-button")], [false, "New film", true]);
+  const none = await studio(t, house(mineA()), { start: { inside: true, tab: "watch", moved: false } });
+  assert.match(String(text(none, "xp-about")), /Pick a film/);
+  await tap(none, "Example film", 100);
+  assert.ok(offers(none, "Pause"));
+});
+
+test("the door and the menu ask for pictures of his films, never with guests here, and they stop once a film is on", async (t) => {
+  /** @type {string[]} */
+  const asked = [];
+  let stops = 0;
+  const pictures = { read: async (/** @type {string} */ id) => (asked.push(id), null), draw: async () => null, stop: () => void (stops += 1) };
+  const home = house(mineA());
+  const root = await studio(t, home, { pictures });
+  assert.deepEqual([...new Set(asked)], ["0000000a"]);
+  await tap(root, "Example film", 100);
+  assert.equal(stops, 1);
+  const guests = house(mineA());
+  guests.guest = true;
+  asked.length = 0;
+  await studio(t, guests, { pictures });
+  assert.deepEqual(asked, []);
+});
+
+test("a film's picture is its own first look, drawn without working out how it moves", async () => {
+  /** @type {any[]} */
+  const loads = [];
+  let ran = 0;
+  let closed = 0;
+  let halted = 0;
+  const film = { ...filmOf("Example film"), runs: [], stage: "none" };
+  const pictures = createPictures({
+    hub: { get: async (/** @type {string} */ id) => (id === "0000000a" ? { ok: true, value: { id, name: "Example film", rev: 1, explanation: film } } : { ok: false, why: "gone", words: "Gone." }) },
+    pieces: async () => ({ failed: "not read", says: "No." }),
+    makeMaker: () => ({ draw: maker.draw, run: async () => ((ran += 1), { kind: "failed", words: "No." }), stop: () => void (halted += 1) }),
+    makeScreen: () => ({ load: (/** @type {any} */ next) => loads.push(next), size() {}, draw() {}, lost: () => false, close: () => void (closed += 1) }),
+  });
+  const here = new AbortController();
+  /** @type {any[]} */
+  const copied = [];
+  const room = { wide: 320, tall: 240, signal: here.signal, canvas: () => ({ width: 320, height: 240, getContext: () => ({ drawImage: (/** @type {any} */ ...what) => copied.push(what) }) }) };
+  const read = await pictures.read("0000000a", here.signal);
+  assert.equal(read.explanation.moments.length, 1);
+  assert.ok(await pictures.draw(read, room));
+  assert.deepEqual([loads.length, copied.length, ran], [1, 1, 0]);
+  assert.equal(await pictures.read("0000000f", here.signal), null);
+  here.abort();
+  assert.equal(await pictures.draw(read, room), null, "one that's called off isn't drawn");
+  pictures.stop();
+  assert.deepEqual([closed, halted], [1, 1]);
+});
+
+const slide = async (/** @type {any} */ root, /** @type {number} */ value) => {
+  const bar = find(root, "xp-scrub");
+  bar.value = value;
+  bar.fire("input");
+  await pass(10);
+};
+const lately = () => drawn.at(-1)?.t ?? 0;
+
+test("the bar under How it works always says where the picture is: after a part's tapped, and when the voice joins in", async (t) => {
+  const home = house();
+  const slow = home.hold(/voice\/lock/);
+  for (const words of saysOf(lockFilm)) home.spoken.add(words);
+  const root = await studio(t, home);
+  await tap(root, "Locks", 6200);
+  await tap(root, "How it works");
+  await tap(root, "Next step");
+  const bar = () => Number(find(root, "xp-scrub").value);
+  const settled = bar();
+  const from = lately() - settled;
+  await slide(root, 0.4);
+  assert.equal(Math.round((lately() - from) * 100) / 100, 0.4);
+  root.all(classed("xp-row-button"))[0].fire("click");
+  await pass(400);
+  assert.equal(text(root, "stu-grip-words"), "2 of 3: Step two");
+  assert.deepEqual([bar(), Math.round((lately() - from) * 100) / 100], [settled, Math.round(settled * 100) / 100]);
+  await slide(root, 0.4);
+  slow();
+  await pass(600);
+  assert.ok(Math.abs(bar() - 0.4) < 0.01, `still where his hand left it, not ${bar()}`);
+});
+
+test("a step moved by hand is where the film is when he turns to Watch, and Play carries on from there", async (t) => {
+  const root = await studio(t, house(mineA()));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  await tap(root, "Next step");
+  await slide(root, 1);
+  const at = lately();
+  await tap(root, "Watch");
+  assert.ok(Math.abs(Number(find(root, "xp-scrub").value) - at) < 0.01);
+  drawn.length = 0;
+  await tap(root, "Play", 60);
+  assert.ok((drawn[0]?.t ?? 0) >= at - 0.01);
+});
+
+test("full screen from How it works still works one step, with the bar for that step", async (t) => {
+  const root = await studio(t, house(mineA()));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  await tap(root, "Full screen");
+  assert.ok(offers(root, "Play this step"));
+  assert.equal(find(root, "xp-scrub").attributes["aria-label"], "Move this step by hand");
+  const bar = Object.assign(find(root, "xp-scrub"), { tagName: "INPUT" });
+  let passed = 0;
+  const event = { key: "ArrowRight", target: bar, stopPropagation: () => (passed += 1) };
+  root.all(classed("xp-controls"))[0].fire("keydown", event);
+  assert.equal(passed, 1, "and the arrow keys move the bar he's on, not the film");
+});
+
+test("with no 3D to draw, the parts and the steps to change still answer a tap", async (t) => {
+  const root = await studio(t, house(mineA()), { makeScreen: () => null });
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  assert.doesNotMatch(String(text(root, "xp-about")), /Slide the bar/);
+  root.all(classed("xp-row-button"))[0].fire("click");
+  await pass(10);
+  assert.equal(text(root, "stu-grip-words"), "2 of 3: Step two");
+  await change(root);
+  root.all(classed("xp-moment-head"))[2].fire("click");
+  await pass(10);
+  assert.equal(root.all(classed("xp-moment-head"))[2].attributes["aria-expanded"], "true");
+});
+
+test("with movement turned down, turning to Watch puts the picture straight at once", async (t) => {
+  still = true;
+  const root = await studio(t, house(mineA()));
+  await tap(root, "Example film");
+  await tap(root, "How it works");
+  const over = find(root, "xp-over");
+  over.fire("wheel", { deltaY: 300 });
+  await pass(10);
+  assert.ok(offers(root, "Straighten"));
+  await tap(root, "Watch");
+  assert.equal(frames.size, 0);
+  assert.equal(drawn.at(-1)?.orbit.zoom, 1);
+});
+
+test("words still in the box are kept when Back, guests or a hidden page take him away before he taps out of it", async (t) => {
+  const typed = async (/** @type {any} */ root, /** @type {string} */ words) => {
+    const field = find(root, "xp-text");
+    field.value = words;
+    field.fire("input");
+    await pass(10);
+  };
+  const home = house(mineA());
+  const root = await studio(t, home);
+  await tap(root, "Example film");
+  await change(root);
+  await typed(root, "Left with Back.");
+  await phoneBack();
+  await pass(50);
+  assert.equal(home.film("0000000a").moments[0].say, "Left with Back.");
+  await tap(root, "Example film");
+  await change(root);
+  await typed(root, "Put in a pocket.");
+  page.visibilityState = "hidden";
+  page.fire("visibilitychange");
+  await pass(50);
+  page.visibilityState = "visible";
+  assert.equal(home.film("0000000a").moments[0].say, "Put in a pocket.");
+  await typed(root, "Guests at the door.");
+  home.guest = true;
+  await pass(10_000, 500);
+  assert.equal(title(root), "Explainers");
+  home.guest = false;
+  await pass(10_000, 500);
+  assert.equal(home.film("0000000a").moments[0].say, "Guests at the door.");
+});
+
+test("going straight from one of his films to another says so if the change to the first couldn't be saved", async (t) => {
+  const home = house({ ...mineA(), "0000000b": filmOf("Other film") });
+  const root = await studio(t, home);
+  await tap(root, "Example film");
+  await change(root);
+  home.films.get("0000000a").rev = 9;
+  await retype(root, "Too late.");
+  await openMenu(root);
+  find(root, "stu-title-menu").all(classed("stu-card")).find((/** @type {any} */ one) => one.textContent.includes("Other film")).fire("click");
+  await pass(100);
+  assert.equal(title(root), "Other film");
+  assert.match(root.textContent, /The last change you made wasn't saved\./);
+  await tap(root, "Back to all the films");
+  await tap(root, "Locks", 50);
+  assert.doesNotMatch(root.textContent, /wasn't saved/);
+});
+
+test("walking away while a first go is being made calls it off, and never takes him off what he went to", async (t) => {
+  const home = house(mineA());
+  /** @type {(value?: any) => void} */
+  let go = () => {};
+  const held = new Promise((done) => (go = done));
+  let stops = 0;
+  const root = await studio(t, home, { designs: { ...home.designs, get: async (/** @type {string} */ id) => (await held, home.designs.get(id)) }, maker: { ...maker, stop: () => void (stops += 1) } });
+  await makeOne(root);
+  await tap(root, "Example pot");
+  assert.ok(up(root, "xp-busy"));
+  await tap(root, "Back to all the films");
+  assert.equal(stops, 1);
+  await tap(root, "Example film", 50);
+  go();
+  await pass(300);
+  assert.deepEqual([title(root), home.films.size], ["Example film", 1]);
+  await tap(root, "Back to all the films");
+  await makeOne(root);
+  assert.equal(up(root, "xp-busy"), false);
+  assert.equal(button(root, "Example pot").disabled, false);
+});
+
+test("what he's typed to ask Jarvis for is still there after a look at another tab or a moment with no hub, and never after guests", async (t) => {
+  const home = asks();
+  const root = await studio(t, home);
+  const box = () => find(root, "xp-ask-form").all((/** @type {any} */ one) => one.localName === "input")[0];
+  await makeOne(root);
+  box().value = "how a tap works";
+  box().fire("input");
+  await tap(root, "Watch");
+  await tap(root, "Make one");
+  assert.equal(box().value, "how a tap works");
+  home.away = true;
+  await pass(10_000, 500);
+  assert.equal(up(root, "xp-ask-form"), false);
+  home.away = false;
+  await pass(10_000, 500);
+  assert.equal(box().value, "how a tap works");
+  home.guest = true;
+  await pass(10_000, 500);
+  home.guest = false;
+  await pass(10_000, 500);
+  assert.equal(box().value, "");
+});
+
+test("a pasted film doesn't open behind a full shelf when the phone's keys go down after it", async (t) => {
+  const port = Object.assign(new Thing("#port"), { height: 800, scale: 1, offsetTop: 0 });
+  Object.assign(screenEvents, { visualViewport: port, innerHeight: 800, scrollY: 0 });
+  Object.defineProperty(Thing.prototype, "clientHeight", { get: () => 600, set() {}, configurable: true });
+  t.after(() => {
+    Object.assign(screenEvents, { visualViewport: undefined });
+    delete (/** @type {any} */ (Thing.prototype).clientHeight);
+  });
+  const root = await studio(t, house());
+  const keys = async (/** @type {boolean} */ shown) => {
+    port.height = shown ? 400 : 800;
+    port.fire("resize");
+    await pass(10);
+  };
+  await makeOne(root);
+  await tap(root, "Paste one that's already written");
+  await keys(true);
+  await retype(root, JSON.stringify(filmOf("Pasted")));
+  await tap(root, "Open it", 100);
+  await keys(false);
+  await pass(300);
+  assert.deepEqual([title(root), find(root, "stu-shelf").style.height], ["Pasted", "300px"]);
 });

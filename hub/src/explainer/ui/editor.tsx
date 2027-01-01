@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Edit } from "../edit.js";
 import type { Film } from "../film.js";
 import { most, type Moment } from "../format.js";
 import { DownIcon, UpIcon } from "./icons.js";
 
-export type EditorProps = { film: Film; at: number; turned: boolean; problem: string | null; onEdit: (edit: Edit, words: string) => void; onGo: (at: number) => void; onView: (id: string) => void };
+export type EditorProps = { film: Film; at: number; turned: boolean; problem: string | null; unsaid: Unsaid; onEdit: (edit: Edit, words: string) => void; onGo: (at: number) => void; onView: (id: string) => void };
+
+export type Unsaid = { current: (() => void) | null };
 
 const tidy = (text: string): string => text.trim().replace(/\s+/g, " ");
 
-function Words({ moment, onDone }: { moment: Moment; onDone: (say: string) => void }) {
+function Words({ moment, unsaid, onDone }: { moment: Moment; unsaid: Unsaid; onDone: (say: string) => void }) {
   const [text, setText] = useState(moment.say);
   const kept = useRef(moment.say);
   useEffect(() => {
@@ -18,7 +20,14 @@ function Words({ moment, onDone }: { moment: Moment; onDone: (say: string) => vo
   const done = () => (tidy(text) === moment.say ? undefined : onDone(text));
   const latest = useRef(done);
   latest.current = done;
-  useEffect(() => () => latest.current(), []);
+  useLayoutEffect(() => {
+    const mine = () => void latest.current();
+    unsaid.current = mine;
+    return () => {
+      if (unsaid.current === mine) unsaid.current = null;
+      latest.current();
+    };
+  }, []);
   const left = most.say - text.length;
   return (
     <label class="xp-field">
@@ -29,7 +38,7 @@ function Words({ moment, onDone }: { moment: Moment; onDone: (say: string) => vo
   );
 }
 
-export function Editor({ film, at, turned, problem, onEdit, onGo, onView }: EditorProps) {
+export function Editor({ film, at, turned, problem, unsaid, onEdit, onGo, onView }: EditorProps) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     list.current?.querySelector(".xp-moment-now")?.scrollIntoView({ block: "nearest" });
@@ -55,7 +64,7 @@ export function Editor({ film, at, turned, problem, onEdit, onGo, onView }: Edit
               </button>
               {now ? (
                 <div class="xp-moment-body">
-                  <Words moment={moment} onDone={(say) => onEdit({ do: "words", id: moment.id, say }, "the words")} />
+                  <Words moment={moment} unsaid={unsaid} onDone={(say) => onEdit({ do: "words", id: moment.id, say }, "the words")} />
                   <div class="xp-row">
                     <span class="xp-label">How long</span>
                     <button type="button" class="xp-pill xp-small" aria-label="Shorter" disabled={moment.seconds === undefined} onClick={() => onEdit({ do: "seconds", id: moment.id, seconds: least - 1 <= Math.ceil(beat.spoken) || least - 1 < most.least ? null : least - 1 }, "how long it takes")}>
