@@ -158,10 +158,6 @@ let coming = null;
 /** @type {ReturnType<typeof createAirMoves> | null} */
 let air = null;
 
-export function loadAirMoves() {
-  air?.tick();
-}
-
 /** @param {boolean} on @param {Parameters<typeof import("./nunchuk-app.js").createAppHand>[0]} levels */
 export function showNunchuk(on, levels) {
   part("nunchuk-card").hidden = !on;

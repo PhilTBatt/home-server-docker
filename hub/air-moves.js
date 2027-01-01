@@ -45,6 +45,13 @@ const made = (tag, name) => {
   return one;
 };
 
+/** @type {(() => void) | null} */
+let tickCard = null;
+
+export function loadAirMoves() {
+  tickCard?.();
+}
+
 /** @param {() => boolean} seen */
 export function createAirMoves(seen) {
   const fold = /** @type {HTMLDetailsElement} */ (part("air-moves"));
@@ -560,7 +567,7 @@ export function createAirMoves(seen) {
     }
   });
 
-  return {
+  const card = {
     tick() {
       if (sure !== null && Date.now() > sure.until) {
         sure = null;
@@ -572,4 +579,6 @@ export function createAirMoves(seen) {
     },
     drew: () => void read(true),
   };
+  tickCard = card.tick;
+  return card;
 }
