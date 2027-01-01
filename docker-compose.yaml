@@ -316,6 +316,7 @@ services:
       - jarvis
       - designer
       - evolver
+      - pictures
       - tools
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health',{headers:{authorization:'Bearer '+process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -586,6 +587,34 @@ services:
       start_period: 30s
       start_interval: 2s
 
+  blender:
+    build: ./blender
+    container_name: blender
+    restart: unless-stopped
+    user: "1000:1000"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2
+    cpu_shares: 2
+    pids_limit: 96
+    tmpfs:
+      - /scratch:size=96m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
+    networks:
+      - pictures
+    healthcheck:
+      test: ["CMD", "python", "-I", "/app/server.py", "health"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
   robots:
     build: ./robots
     container_name: robots
@@ -702,6 +731,10 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   evolver:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  pictures:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
