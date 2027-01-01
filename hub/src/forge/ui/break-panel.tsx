@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { drawnBy, floppy, heldWords, likeWords, loads, moveWords, neverWords, rangeWords, slowWords, snapCheck, startLoad, verdictOf, wayNames, weigh } from "../breakwords.js";
 import type { Holding, Marks, Patch, SnapAsk, Snapped, Untold, WayUp } from "../breaking.js";
 import type { Pick } from "../faces.js";
@@ -11,7 +11,7 @@ import { pickTool } from "../store.js";
 import { changesFor, gainWords, leastGain, mostProofs, proved, ranked, stout, tried, wallSteps, type Change, type Tried } from "../stronger.js";
 import type { Strain } from "../view3d.js";
 import { useBack } from "../../studio/back.js";
-import { CloseIcon } from "./icons.js";
+import { BackIcon } from "./icons.js";
 import { LayerPicture } from "./layer-picture.js";
 import { restPose } from "./stage.js";
 import type { FgContext, FgPanel } from "./studio.js";
@@ -299,7 +299,7 @@ function Ways({ context, snap, found }: { context: FgContext; snap: Snap; found:
   const alone = context.design.parts.length === 1;
   return (
     <section class="fg-snap-block">
-      <h3 class="fg-sheet-head">Which way up it's printed</h3>
+      <h3 class="fg-head">Which way up it's printed</h3>
       <ul class="fg-ways">
         {found.ways.map((way) => (
           <li key={way.id} class={`fg-way${(better ?? now).id === way.id ? " fg-way-best" : ""}`} data-way={way.id}>
@@ -331,7 +331,7 @@ function Stronger({ context, snap, folds }: { context: FgContext; snap: Snap; fo
   if (of === 0) return null;
   return (
     <section class="fg-snap-block">
-      <h3 class="fg-sheet-head">One change that would help</h3>
+      <h3 class="fg-head">One change that would help</h3>
       {best !== null ? (
         <>
           <p class="fg-snap-text" data-help={best.id}>
@@ -391,12 +391,7 @@ function Sure({ snap, found }: { snap: Snap; found: Snapped }) {
   );
 }
 
-function Dock({ context, snap, onSize }: { context: FgContext; snap: Snap; onSize: (element: HTMLElement | null) => void }) {
-  const panel = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    onSize(panel.current);
-    return () => onSize(null);
-  });
+function Dock({ context, snap }: { context: FgContext; snap: Snap }) {
   const { marks, found, picking, holding } = snap;
   const kg = loads[snap.load] ?? 1;
   const name = context.design.parts.find((one) => one.id === snap.part)?.name ?? "it";
@@ -417,15 +412,15 @@ function Dock({ context, snap, onSize }: { context: FgContext; snap: Snap; onSiz
   const stuck = marks === null && found !== null;
   const missing = marks !== null && !snap.busy && picking === null && (marks.held.length === 0 || marks.push === null);
   return (
-    <section ref={panel} class={`fg-inspector fg-snap${picking === null ? "" : " fg-snap-low"}`} aria-label={`Will ${name} snap?`}>
-      <div class="fg-inspector-top">
-        <h2>
+    <section class="fg-snap" aria-label={`Will ${name} snap?`}>
+      <div class="fg-under">
+        <button type="button" class="fg-step-back" aria-label="Done with this check" data-act="snap-close" onClick={() => (drop(), snap.close())}>
+          <BackIcon />
+        </button>
+        <h3>
           Will it snap?
           <span class="fg-where">{name}</span>
-        </h2>
-        <button type="button" class="fg-round fg-small" aria-label="Done with this check" data-act="snap-close" onClick={() => (drop(), snap.close())}>
-          <CloseIcon />
-        </button>
+        </h3>
       </div>
       {picking === null ? <p class="fg-snap-never">{neverWords}</p> : null}
       {picking !== null ? (
@@ -531,17 +526,25 @@ export const breakPanel: FgPanel = {
       go: context.tried.length === 0 ? "Try it" : "Look again",
       run: () => {
         const part = context.tried[0]?.parts[0] ?? firstPart(context);
-        context.openSheet(null);
         if (part !== null) snap.open(part);
       },
     };
   },
-  actions: (_context, partId, mine) => (
-    <button type="button" class="fg-action" data-act="snap" onClick={() => (mine as Snap).open(partId)}>
+  actions: (context, partId, mine) => (
+    <button
+      type="button"
+      class="fg-action"
+      data-act="snap"
+      onClick={() => {
+        context.go("try");
+        (mine as Snap).open(partId);
+      }}
+    >
       Will it snap?
     </button>
   ),
-  dock: (context, mine, onSize) => ((mine as Snap).part === null ? null : <Dock context={context} snap={mine as Snap} onSize={onSize} />),
+  leave: (_context, mine) => (mine as Snap).close(),
+  dock: (context, mine) => ((mine as Snap).part === null ? null : <Dock context={context} snap={mine as Snap} />),
   tapped: (context, tool, partId, mine, where) => {
     const snap = mine as Snap;
     const what = tool.data as "held" | "push";

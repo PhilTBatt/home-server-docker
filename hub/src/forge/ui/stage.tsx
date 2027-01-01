@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { turnWithNunchuk } from "../../studio/nunchuk.js";
-import { alongLine, fit, onPlane, orbit, pan, pixelSize, project, rayAt, startCam, zoom, type Cam, type Screen } from "../camera.js";
+import { alongLine, farthest, fit, nearest, onPlane, orbit, pan, pixelSize, project, rayAt, startCam, zoom, type Cam, type Screen } from "../camera.js";
 import type { Drawn } from "../engine.js";
 import { handlesOf, pullOps, type Handle } from "../handles.js";
 import { bed, colourHex, envOf, evalNum, type Design, type Num, type Op } from "../model.js";
@@ -19,14 +19,13 @@ export type StageProps = {
   picking: boolean;
   readOnly: boolean;
   forge: Forge;
+  meshes: Map<string, Drawn>;
   lit: readonly Lit[];
   faded?: readonly string[];
   strain?: Strain | null;
   playKey?: number;
   fitOn?: { id: string; yaw: number | null } | null;
   fitKey: number;
-  cover: number;
-  side: number;
   poses?: Readonly<Record<string, Mat>> | null;
   onTapPart: (id: string, at: V3 | null, facing: V3 | null) => void;
   onTapEmpty: () => void;
@@ -39,6 +38,7 @@ export type StageProps = {
 export const tapSlop = 7;
 export const handleReach = 22;
 export const bendMs = 700;
+const under = 14;
 export const no3d = "This phone's browser can't draw 3D here, so the design can't be shown. The sizes and the checks still work.";
 
 type Mode =
@@ -66,7 +66,7 @@ function restsOf(design: Design, ids: readonly string[], by: V3): Record<string,
 export function dragged(design: Design, id: string, to: [Num, Num, Num]): { ops: Op[]; more: { label?: string; say?: string } } {
   const ops = dragOps(design, id, to);
   const name = design.parts.find((part) => part.id === id)?.name ?? id;
-  return { ops, more: ops.length < 2 ? {} : { label: `moved ${name} and what works with it`, say: `${ops.length === 2 ? "Both parts" : `All ${ops.length} parts`} moved together. To move just one, tap More under its name and type its place.` } };
+  return { ops, more: ops.length < 2 ? {} : { label: `moved ${name} and what works with it`, say: `${ops.length === 2 ? "Both parts" : `All ${ops.length} parts`} moved together. To move just one, type its place under Where it sits.` } };
 }
 
 export function boxesOf(design: Design, drawn: ReadonlyMap<string, Drawn>, poses?: Readonly<Record<string, Mat>> | null): Record<string, Box3> {
@@ -89,6 +89,11 @@ export function handleAt(handles: readonly Handle[], cam: Cam, screen: Screen, x
   return best?.handle ?? null;
 }
 
+export function sameSpan(dist: number, was: Screen, is: Screen): number {
+  const least = (screen: Screen) => Math.min(1, screen.width / screen.height);
+  return Math.max(nearest, Math.min(farthest, (dist * least(was)) / least(is)));
+}
+
 function rounded(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -99,7 +104,9 @@ export function Stage(props: StageProps) {
   const view = useRef<View3d | null>(null);
   const cam = useRef<Cam>(startCam);
   const screen = useRef<Screen>({ width: 1, height: 1 });
-  const drawn = useRef(new Map<string, Drawn>());
+  const framed = useRef<Cam | null>(null);
+  const placedYet = useRef(false);
+  const drawn = useRef(props.meshes);
   const mode = useRef<Mode>({ kind: "idle" });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pending = useRef(false);
@@ -181,9 +188,20 @@ export function Stage(props: StageProps) {
     const size = () => {
       const box = frame.current?.getBoundingClientRect();
       if (box === undefined) return;
-      screen.current = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
-      made.resize(box.width, box.height, Math.min(2, window.devicePixelRatio || 1));
-      showAll();
+      const before = screen.current;
+      const next = { width: Math.max(1, box.width), height: Math.max(1, box.height) };
+      const sized = placedYet.current;
+      if (sized && next.width === before.width && next.height === before.height) return;
+      screen.current = next;
+      placedYet.current = true;
+      made.resize(next.width, next.height, Math.min(2, window.devicePixelRatio || 1));
+      if (!sized) return showAll();
+      if (cam.current === framed.current) frameAll();
+      else cam.current = { ...cam.current, dist: sameSpan(cam.current.dist, before, next) };
+      made.setCam(cam.current);
+      made.setHandles(mode.current.kind === "move" ? [] : handles(), null);
+      mark();
+      made.render();
     };
     size();
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(size);
@@ -247,7 +265,7 @@ export function Stage(props: StageProps) {
     };
   }, [look, props.playKey]);
 
-  const fitNow = () => {
+  const frameAll = () => {
     const mine = latest.current.fitOn;
     const each = boxes();
     const only = mine === undefined || mine === null ? undefined : each[mine.id];
@@ -262,8 +280,13 @@ export function Stage(props: StageProps) {
           max[k] = Math.max(max[k] as number, box.max[k] as number);
         }
       }
-      cam.current = fit(min, max, screen.current, Math.max(160, screen.current.height - latest.current.cover), { ...startCam, yaw: only === undefined ? cam.current.yaw : (mine?.yaw ?? cam.current.yaw), pitch: cam.current.pitch }, only === undefined ? 55 : 14, latest.current.side);
+      cam.current = fit(min, max, screen.current, screen.current.height - under, { ...startCam, yaw: only === undefined ? cam.current.yaw : (mine?.yaw ?? cam.current.yaw), pitch: cam.current.pitch }, only === undefined ? 55 : 14);
     }
+    framed.current = cam.current;
+  };
+
+  const fitNow = () => {
+    frameAll();
     view.current?.setCam(cam.current);
     view.current?.setHandles(handles(), null);
     mark();
@@ -298,10 +321,10 @@ export function Stage(props: StageProps) {
     const lost = added.some((id) => {
       const box = all[id];
       if (box === undefined) return false;
-      const clear = screen.current.height - latest.current.cover;
+      const clear = screen.current.height - under;
       for (let corner = 0; corner < 8; corner += 1) {
         const at = project(cam.current, [(corner & 1 ? box.max[0] : box.min[0]) as number, (corner & 2 ? box.max[1] : box.min[1]) as number, (corner & 4 ? box.max[2] : box.min[2]) as number], screen.current);
-        if (at.depth <= 0 || at.x < 8 || at.x > screen.current.width - latest.current.side - 8 || at.y < 8 || at.y > clear - 8) return true;
+        if (at.depth <= 0 || at.x < 8 || at.x > screen.current.width - 8 || at.y < 8 || at.y > clear - 8) return true;
       }
       return false;
     });

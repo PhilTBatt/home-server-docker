@@ -5,6 +5,7 @@ import { childrenOf, createIdeas, groupOf, leftWords, lostWords, mostMissed, mos
 import { notSentWords, usePhotoShut } from "../../studio/photo-door.js";
 import { undo } from "../store.js";
 import type { FgContext, FgPanel, FgSheet } from "./studio.js";
+import { RowDoor } from "./bits.js";
 import { Turning } from "./turning.js";
 
 export type IdeasState = {
@@ -71,6 +72,7 @@ function useIdeas(props: FgContext): IdeasState {
         return;
       }
       const now = latest.current;
+      if (now.guests !== "none") return;
       if (done.kind === "change") {
         if (now.state.doc.id !== done.design) return setNote(otherDesignWords);
         setNote((note) => (note === otherDesignWords ? null : note));
@@ -133,6 +135,10 @@ function useIdeas(props: FgContext): IdeasState {
   useEffect(() => {
     if (view?.done?.kind === "change") land(view.done);
   }, [doc, view?.done, land]);
+  const alone = props.guests === "none";
+  useEffect(() => {
+    if (alone && view !== null && view.done !== null) land(view.done);
+  }, [alone]);
 
   const working = view?.work !== null && view !== null;
   const following = working || on === null || (on && lost !== null);
@@ -283,7 +289,7 @@ function RealThing({ state }: { state: IdeasState }) {
   };
   return (
     <section class="fg-ideas-change" aria-label="Take a real thing apart">
-      <h3 class="fg-sheet-head">How does a real thing work?</h3>
+      <h3 class="fg-head">How does a real thing work?</h3>
       <form
         class="fg-ideas-ask"
         onSubmit={(event) => {
@@ -396,7 +402,7 @@ export function IdeasBody(props: FgContext & { onClose: () => void }) {
           </section>
         )}
         <section class="fg-ideas-change" aria-label="Change the open design">
-          <h3 class="fg-sheet-head">Change the open design</h3>
+          <h3 class="fg-head">Change the open design</h3>
           {saved ? (
             <form
               class="fg-ideas-ask"
@@ -453,10 +459,10 @@ export const ideasPanel: FgPanel = {
       </p>
     );
   },
-  welcome: (props, mine) =>
-    (mine as IdeasState).on ? (
-      <button type="button" class="fg-pill" onClick={() => props.openSheet("extra:ideas")}>
-        Ask Claude for ideas
-      </button>
+  adding: (props, mine) =>
+    (mine as IdeasState).on && props.guests === "none" ? (
+      <div class="fg-block">
+        <RowDoor name="Ideas from Claude" line="Say what you want, and pick from four" data-act="ideas" onClick={() => props.openSheet("extra:ideas")} />
+      </div>
     ) : null,
 };

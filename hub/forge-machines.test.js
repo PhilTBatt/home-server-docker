@@ -286,7 +286,7 @@ test("a machine dragged by any of its parts goes as one and still works, and a p
   assert.deepEqual([typed.joints[0].at, typed.parts[0].at], [[-8, 3, 4], [0, 0, 0]]);
   assert.deepEqual(model.applyOps(two, [{ op: "move", id: "base", at: [7, 3, 0] }]).design.joints[0].at, [-15, 0, 4], "typing the base's place moves the base and nothing else");
   assert.deepEqual(dragged(two, "loose", [60, 50, 0]), { ops: [{ op: "move", id: "loose", at: [60, 50, 0] }], more: {} });
-  assert.equal(dragged(two, "door", [1, 0, 4]).more.say, "Both parts moved together. To move just one, tap More under its name and type its place.");
+  assert.equal(dragged(two, "door", [1, 0, 4]).more.say, "Both parts moved together. To move just one, type its place under Where it sits.");
   assert.equal(dragged(made("crank"), "rod", [1, 0, 4]).more.label, "moved Connecting rod and what works with it");
 });
 

@@ -1,7 +1,6 @@
 import { useState } from "preact/hooks";
 import { envOf, isSizeName, limits, namesIn, numsOf, type Design, type Op, type Shape } from "../model.js";
 import { NumberRow } from "./number-row.js";
-import { Sheet } from "./sheet.js";
 
 export function usedSizes(design: Design): Set<string> {
   const used = new Set<string>();
@@ -17,7 +16,7 @@ export function usedSizes(design: Design): Set<string> {
   return used;
 }
 
-export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: (ops: readonly Op[]) => string | null; onClose: () => void }) {
+export function Sizes({ design, onOps }: { design: Design; onOps: (ops: readonly Op[]) => string | null }) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const env = envOf(design);
@@ -32,9 +31,9 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
     if (refused === null) setName("");
   };
   return (
-    <Sheet title="Sizes" onClose={onClose}>
+    <div class="fg-sizes">
       <p class="fg-muted">Every size with a name. Change one and everything worked out from it follows. Type a size's name in any number box to use it, like wall*2.</p>
-      <div class="fg-numrows fg-sheets-first">
+      <div class="fg-numrows">
         {design.sizes.map((size) => (
           <div class="fg-size-row" key={size.name}>
             <NumberRow name={`size-${size.name}`} label={size.name} value={size.value} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "size", name: size.name, value }]) : null)} />
@@ -47,12 +46,12 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
         ))}
         {design.sizes.length === 0 ? <p class="fg-muted">No named sizes yet. Hollow makes some, or add your own below.</p> : null}
       </div>
-      <h3 class="fg-sheet-head">Gap for parts that move or fit together</h3>
+      <h3 class="fg-head">Gap for parts that move or fit together</h3>
       <div class="fg-numrows">
         <NumberRow name="gap" label="gap" value={design.gap} env={env} onSet={(value) => (typeof value === "number" ? onOps([{ op: "gap", value }]) : null)} />
       </div>
       <p class="fg-muted">Lids, hinges and anything printed in place leave this much room. 0.3 mm suits a 0.4 mm nozzle; go up if things come out stuck.</p>
-      <h3 class="fg-sheet-head">Add a size</h3>
+      <h3 class="fg-head">Add a size</h3>
       <form
         class="fg-row"
         onSubmit={(event) => {
@@ -70,6 +69,6 @@ export function SizesSheet({ design, onOps, onClose }: { design: Design; onOps: 
           {problem}
         </p>
       ) : null}
-    </Sheet>
+    </div>
   );
 }
