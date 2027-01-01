@@ -172,6 +172,8 @@ test("a model's names came from outside, so Jarvis's token never reads the bench
   app.register(benchRoutes, { prefix: "/bench", bench: { view: async () => ({ what, title: "Somebody else's words" }) } as unknown as BenchDesk, look: createBenchLook(() => 0), guest: () => false, locked: () => false, origins: [], pageUp: () => false });
   const refused = await app.inject("/bench");
   assert.deepEqual([refused.statusCode, refused.json()], [403, benchNotForJarvis]);
+  what = "picture";
+  assert.deepEqual((await app.inject("/bench")).json(), benchNotForJarvis, "a picture of a model has the model's title");
   what = "walk";
   assert.equal((await app.inject("/bench")).statusCode, 200);
   what = "model";

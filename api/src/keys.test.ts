@@ -149,6 +149,8 @@ const whoMayUse = {
     POST /phone/find /phone/found
     GET /phrases
     POST /pieces/start
+    POST /renders
+    DELETE /renders/job
     GET /planes
     GET /playtime
     GET /print-list
@@ -248,6 +250,8 @@ const whoMayUse = {
     GET /pieces/:id /pieces/:id/mesh /pieces/:id/scene
     PUT /pieces/:id/steps
     DELETE /pieces/:id/steps
+    GET /renders /renders/:id/file
+    DELETE /renders/:id
     GET /robots /robots/:id /robots/challenges/tries/:id /robots/runs/:id /robots/runs/:id/replay/:node
     GET /robots/:id/controls /robots/drive /robots/drive/live
     POST /room-twin/current /room-twin/layouts /room-twin/shown
@@ -439,6 +443,7 @@ const whoMayUse = {
     POST /pieces/work/:work/answer
     GET /printer/watch/next
     POST /printer/watch/:look/verdict
+    GET /renders/news
     POST /recent
     GET /talk/photo/:key
     GET /voice/next
@@ -468,6 +473,7 @@ const alsoOpenTo = {
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
     GET /printer/camera /printer/camera/last /printer/lapse /printer/lapses/:id/frames/:layer /printer/plate
+    GET /renders/:id/file
     GET /robots/drive/live
     GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/maze /wall/pages/:id
     GET /wall/sky /wall/voice/clip /wall/voice/next /wall/wand /wall/weather

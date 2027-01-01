@@ -42,7 +42,7 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
     if (options.locked()) return reply.code(423).send(benchLocked);
     const { rev: _rev, key: _key, ...turned } = look.view();
     const up = await bench.view(options.guest());
-    if (request.caller === "jarvis" && (up.what === "model" || ofModel(up))) return reply.code(403).send(benchNotForJarvis);
+    if (request.caller === "jarvis" && (up.what === "model" || up.what === "picture" || ofModel(up))) return reply.code(403).send(benchNotForJarvis);
     return reply.header("cache-control", "no-store").send({ ...up, look: turned });
   });
 

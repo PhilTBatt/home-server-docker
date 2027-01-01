@@ -28,7 +28,7 @@ export function serveStandin(options: { now?: () => Date } = {}): { server: Serv
     });
     request.on("end", () => {
       const url = URL.parse(request.url ?? "/", "http://lab-standin.invalid");
-      const send = (status: number, text: string, type: string) => {
+      const send = (status: number, text: string | Buffer, type: string) => {
         response.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(text) });
         response.end(request.method === "HEAD" ? undefined : text);
       };
@@ -41,6 +41,7 @@ export function serveStandin(options: { now?: () => Date } = {}): { server: Serv
       const reply = answer(request.method ?? "GET", host, url, Buffer.concat(chunks).toString("utf8"), now());
       const tally = reply === notInLab ? counts.notInLab : counts.answered;
       tally[host] = (tally[host] ?? 0) + 1;
+      if (reply.bytes !== undefined) return send(reply.status, reply.bytes.data, reply.bytes.type);
       if (reply.text !== undefined) return send(reply.status, reply.text, "text/plain; charset=utf-8");
       send(reply.status, JSON.stringify(reply.body ?? {}), "application/json");
     });

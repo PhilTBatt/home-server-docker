@@ -16,6 +16,9 @@ import { readSearches } from "../deals/searches.js";
 import { readScoutText } from "../devices/scout.js";
 import { labFetch, labTargetHeader } from "./fetch.js";
 import { answer, countsPath, serveStandin, writeScout, type Counts } from "./standin.js";
+import { binaryStl } from "../modellibrary/fixtures.js";
+import { askByFetch, blenderUrl, createBlender } from "../renders/blender.js";
+import { labJpg, labMp4 } from "./blender-files.js";
 import { createRenderer } from "../design/render.js";
 import { fixtureFor, labGames, labPlace, labStl } from "./fixtures.js";
 
@@ -99,6 +102,20 @@ test("the designer's stand-in answers its health and gives the same small model 
     assert.ok("stl" in made);
     assert.equal(made.stl.toString("latin1"), labStl);
     assert.equal(counts.answered.openscad, 2);
+  });
+});
+
+test("Blender's stand-in answers its health and progress and gives a picture and a film the API's own reader takes, so the lab needs no Blender container", async () => {
+  await withStandin(async (lab, _base, counts) => {
+    const blender = createBlender({ ask: askByFetch(lab, blenderUrl) });
+    assert.deepEqual([await blender.running(), await blender.progress()], [true, { busy: false, done: 0, of: 1 }]);
+    const body = { data: binaryStl(), bytes: binaryStl().length };
+    for (const [kind, file] of [["still", labJpg], ["turn", labMp4]] as const) {
+      const made = await blender.render(kind, body, "#8c97a3", new AbortController().signal);
+      assert.ok("data" in made, kind);
+      assert.ok(made.data.equals(file));
+    }
+    assert.equal(counts.answered.blender, 4);
   });
 });
 

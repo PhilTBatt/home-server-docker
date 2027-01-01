@@ -32,7 +32,8 @@ async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | nu
   const reads = { path: 0 };
   let desk: ReturnType<typeof createBench> | null = null;
   const views = createModelViews((id) => desk?.picked("model", id));
-  const gone = { circuit: false, pc: false };
+  const gone = { circuit: false, pc: false, picture: false };
+  const pictures = [{ id: "0000beef", model: model.id, title: "Example hook", kind: "turn" as const }, { id: "0000cafe", model: model.id, title: "Example hook", kind: "still" as const }];
   const deps: BenchDeps = {
     walk,
     circuits: { opened: async () => (gone.circuit ? null : saved), get: async (id) => (id === saved.id && !gone.circuit ? saved : null) },
@@ -40,6 +41,7 @@ async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | nu
     pcs: { opened: async () => (gone.pc ? null : pc), get: async (id) => (id === pc.id && !gone.pc ? pc : null) },
     library: { list: async () => [model], get: async (id) => (id === model.id ? model : null), find: async () => null, mesh: async () => null, path: async () => ((reads.path += 1), { path, file }) },
     views,
+    pictures: { get: async (id) => (gone.picture ? null : (pictures.find((one) => one.id === id) ?? null)), newest: async () => (gone.picture ? null : (pictures[0] ?? null)) },
     ...(more.colours === undefined ? {} : { colours: async () => more.colours as Map<string, string> }),
     ...(more.heard === undefined ? {} : { heard: more.heard }),
     changed: () => void (changes += 1),
@@ -193,4 +195,34 @@ test("a board is heard by its own role, and the doorway by the hub asking it", (
   const from = heardFrom({ sensors: () => [{ role: "door", heardAt: "2026-12-20T18:24:00.000Z" }, { role: "door", heardAt: null }, { role: "window", heardAt: null }], door: () => "2026-12-20T18:25:00.000Z" });
   assert.deepEqual([from("door"), from("window"), from("room"), from("doorway"), from("strips")], ["2026-12-20T18:24:00.000Z", null, undefined, "2026-12-20T18:25:00.000Z", undefined]);
   assert.equal(heardFrom({})("doorway"), undefined);
+});
+
+test("a Blender picture goes up whole with its model's title and nothing to step through, guests never see it, and one that's deleted comes down", async () => {
+  const { bench, walk, gone, changes } = await rig();
+  const before = changes();
+  assert.equal(await bench.showOnBench("picture", "0000cafe"), "shown");
+  assert.equal(changes(), before + 1, "the wall is told");
+  const up = await bench.view(false);
+  assert.deepEqual([up.what, up.id, up.title, up.draw, up.stops, up.parts, up.can.move], ["picture", "0000cafe", "Example hook", { by: "picture", id: "0000cafe", film: false }, [], [], false]);
+  assert.equal(await bench.modelUp(), "00000001", "and the model is the one it's a picture of");
+  assert.equal(await bench.move({ to: "next" }, false), null);
+  assert.equal((await bench.view(true)).what, "none");
+  assert.equal(await bench.showOnBench("picture", null), "shown");
+  assert.deepEqual((await bench.view(false)).draw, { by: "picture", id: "0000beef", film: true }, "the newest when none is named");
+  assert.equal(await bench.showOnBench("picture", "0000dead"), "missing");
+  walk.start("door");
+  assert.equal(await bench.showOnBench("picture", "0000cafe"), "walking");
+  walk.close();
+  gone.picture = true;
+  assert.equal((await bench.view(false)).what, "circuit");
+  assert.equal(await bench.showOnBench("picture", null), "missing");
+});
+
+test("the model that's up is the one on the bench, then the last one shown, and none when none has been", async () => {
+  const { bench, views } = await rig();
+  assert.equal(await bench.modelUp(), null);
+  await bench.showOnBench("model", "00000001");
+  assert.equal(await bench.modelUp(), "00000001");
+  await bench.showOnBench("circuit", null);
+  assert.deepEqual([await bench.modelUp(), views.view().id], ["00000001", "00000001"]);
 });

@@ -59,6 +59,7 @@ async function setUp(runner: Runner = "new", options: { fails?: string[]; tiles?
 
 test("the apps that can be restarted are a fixed list, every container of the server's is on it or named as one that never is, and nothing of Jarvis's is", () => {
   assert.deepEqual(everyApp, ["homepage", "kuma", "jellyfin", "qbittorrent", "prowlarr", "sonarr", "radarr", "byparr", "seerr", "beszel", "beszel-agent"]);
+  for (const ours of ["openscad", "blender", "robots"]) assert.ok((neverRestarted as readonly string[]).includes(ours), ours);
   for (const node of serverNodes.filter((one) => one.container !== undefined)) assert.notEqual(everyApp.includes(node.id), (neverRestarted as readonly string[]).includes(node.id), node.id);
   for (const id of ["api", "caddy", "adguard", ...serverNodes.filter((one) => one.group === "jarvis").map((one) => one.id)]) {
     assert.ok(!everyApp.includes(id), id);
