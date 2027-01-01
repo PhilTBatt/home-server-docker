@@ -14,6 +14,7 @@ THREADS = 2
 LENS = 65
 SENSOR = 36
 VIEW = (math.radians(-62), math.radians(24))
+FAR = 0.36
 
 
 def main(folder, kind, colour):
@@ -81,6 +82,11 @@ def main(folder, kind, colour):
     scene.world = world
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.022, 0.03, 1)
+    seen = world.node_tree.nodes.new("ShaderNodeLightPath")
+    dimmer = world.node_tree.nodes.new("ShaderNodeMapRange")
+    dimmer.inputs["To Min"].default_value, dimmer.inputs["To Max"].default_value = 1, FAR
+    world.node_tree.links.new(seen.outputs["Is Camera Ray"], dimmer.inputs["Value"])
+    world.node_tree.links.new(dimmer.outputs["Result"], world.node_tree.nodes["Background"].inputs["Strength"])
 
     half = SENSOR / 2 / LENS
     spot, x, y = shape.framed(shape.swept(points) if kind == "turn" else points, *VIEW, half, half * height / width)

@@ -638,5 +638,35 @@ else
   echo "SKIPPED: how models are read and framed (blender/shape.py) wasn't checked, as this Python has no numpy and Blender's image isn't built here yet. Once it is, run this again."
 fi
 
+if command -v docker > /dev/null 2>&1 && docker image inspect "$image" > /dev/null 2>&1; then
+  cat > "$work/drawn.py" <<'PY'
+import os
+import struct
+import sys
+import tempfile
+
+sys.path.insert(0, "/given")
+import picture
+
+picture.SIZES, picture.FRAMES = {"still": (64, 48, 1), "turn": (64, 64, 1)}, 2
+kind = sys.argv[1]
+corners = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+faces = ((0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2))
+with tempfile.TemporaryDirectory() as folder:
+    with open(os.path.join(folder, "model"), "wb") as file:
+        file.write(bytes(80) + struct.pack("<I", 4) + b"".join(struct.pack("<12fH", 0, 0, 0, *(at for one in face for at in corners[one]), 0) for face in faces))
+    code = picture.main(folder, kind, "ff8800")
+    with open(os.path.join(folder, {"still": "out.jpg", "turn": "out.mp4"}[kind]), "rb") as file:
+        head = file.read(12)
+print("drawn", kind, code, head[:3].hex() if kind == "still" else head[4:8].decode("latin-1"))
+PY
+  for kind in still turn; do
+    drawn=$(docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --tmpfs /tmp:size=64m -v "$repo/blender:/given:ro" "$image" python -I -B - "$kind" < "$work/drawn.py" 2>&1)
+    check "Blender itself still draws a small one ($kind)" "drawn $kind 0 $([ "$kind" = still ] && echo ffd8ff || echo ftyp)" "$(grep '^drawn ' <<< "$drawn")"
+  done
+else
+  echo "SKIPPED: a small picture and film from Blender itself, as its image isn't built here yet."
+fi
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
