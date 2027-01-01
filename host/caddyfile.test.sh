@@ -39,7 +39,7 @@ check "no other site names http://hub.home" "1" "$(sites_naming 'http://hub.home
 check "no other site names https://hub.home" "1" "$(sites_naming 'https://hub.home')"
 check "no site names hub.home without a scheme" "0" "$(sites_naming 'hub.home')"
 
-check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, HANDS's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$HANDS:off}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:on}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
+check "the server's own name comes only from HUB_HOSTNAME, with a .invalid name that resolves nowhere when it isn't set, and the only other placeholders are ADMIN_REACH's, Caddy's own version, HANDS's, HUB_COMPRESS's, HUB_FRESH's and LOCATION_LAN's" "{\$ADMIN_REACH:lan}|{\$CADDY_VERSION}|{\$HANDS:off}|{\$HUB_COMPRESS:off}|{\$HUB_FRESH:on}|{\$HUB_HOSTNAME:$unset_name}|{\$LOCATION_LAN:100.64.0.0/10}" "$(grep -oE '\{\$[^}]*\}' "$caddyfile" | sort -u | paste -sd '|')"
 check "and it's named in three places only: its plain http site, that site's redirect and the hub's https site" "3" "$(grep -cF "$named" "$caddyfile")"
 check "the server's name has a plain http site of its own" "1" "$(grep -cxF "http://$named {" "$caddyfile")"
 check "no other site names it over http" "1" "$(sites_naming "http://$named")"
@@ -344,6 +344,15 @@ if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null
   check "with it set to tailnet, Caddy gets tailnet" "tailnet" "$(reach $'ADMIN_REACH=tailnet\n')"
   rm -rf "$try"
 fi
+
+idle_of() {
+  awk -v start="(idle_v$1) {" '$0 == start { on = 1 } on { print } on && $0 == "}" { exit }' "$caddyfile" | tr -d '\t' | paste -sd ' '
+}
+runs=$(sed -nE 's/^\| Caddy \| ([0-9.]+) \| .*/\1/p' "$repo/README.md")
+check "the Caddy that README says runs has its own idle lines, which let a film be paused for a day; without them it refuses the file" "(idle_v$runs) { servers { timeouts { read_body_idle 24h write_idle 24h } } }" "$(idle_of "$runs")"
+check "2.11.9 keeps its own by name when a newer one gets some, since Caddy restarts on the version it's leaving with the new file before it moves" "(idle_v2.11.9) { servers { timeouts { read_body_idle 24h write_idle 24h } } }" "$(idle_of 2.11.9)"
+check "the Caddy before it has empty ones, since it would refuse those settings and has to start if the new one goes back" "(idle_v2.11.4) { }" "$(idle_of 2.11.4)"
+check "and the one options block picks by the version each image says it is" "{ import idle_{\$CADDY_VERSION} }" "$(awk '$0 == "{" { on = 1 } on { print } on && $0 == "}" { exit }' "$caddyfile" | tr -d '\t' | paste -sd ' ')"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

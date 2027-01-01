@@ -45,7 +45,7 @@ services:
       - ./kuma/data:/app/data
 
   caddy:
-    image: caddy:2@sha256:13ba145cba2f3e28fa801994876e4c086d1b95d5aa2a520a734765ffb6b12017
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: caddy
     restart: unless-stopped
     cap_drop:
