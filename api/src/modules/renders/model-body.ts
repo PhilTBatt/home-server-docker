@@ -2,7 +2,7 @@ import type { Readable } from "node:stream";
 import type { LibraryModel, ModelLibrary } from "../modellibrary/library.js";
 import { stlTriangles } from "../modellibrary/mesh.js";
 import { ModelRefused } from "../modellibrary/threemf.js";
-import { mostModelBytes, mostModelTriangles, type BlenderFailure, type ModelBody } from "./blender.js";
+import { mostModelBytes, mostModelTriangles, mostTextBytes, type BlenderFailure, type ModelBody } from "./blender.js";
 
 const mostLine = 4096;
 
@@ -64,7 +64,7 @@ export async function modelBody(library: Pick<ModelLibrary, "files" | "mesh">, m
   if (first === null) return { failed: "bad model" };
   const triangles = stlTriangles(await headOf(first.stream), first.bytes);
   if (triangles === null) return { failed: "bad model" };
-  if (first.bytes > mostModelBytes) return { failed: "too big" };
+  if (first.bytes > (triangles > 0 ? mostModelBytes : mostTextBytes)) return { failed: "too big" };
   if (triangles > mostModelTriangles) return { failed: "too detailed" };
   const whole = await library.files.stream(file.name);
   if (whole === null) return { failed: "bad model" };

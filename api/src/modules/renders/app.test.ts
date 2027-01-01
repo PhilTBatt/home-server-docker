@@ -106,6 +106,14 @@ test("what's wrong with an ask is said in plain words at once", async (t) => {
   }
 });
 
+test("a model too big for the picture maker is refused at once in plain words, and never sent", async (t) => {
+  const { ask, standIn, modelLibrary } = await rig(t, { models: 0 });
+  const triangles = Math.ceil((41 * 1024 * 1024) / 50);
+  await modelLibrary.add(Buffer.concat([Buffer.alloc(80), Buffer.from(Uint32Array.of(triangles).buffer), Buffer.alloc(triangles * 50)]), "heavy.stl", { origin: "own", title: "Example hook" });
+  const reply = await ask(phone, "POST", "/renders", { kind: "still" });
+  assert.deepEqual([reply.statusCode, reply.json(), standIn.sent.length], [422, { error: "The picture couldn't be made: the model's file is too big for the picture maker." }, 0]);
+});
+
 test("one at a time, whoever asks, and Jarvis can stop it by voice", async (t) => {
   const { ask, standIn } = await rig(t);
   standIn.holding = true;

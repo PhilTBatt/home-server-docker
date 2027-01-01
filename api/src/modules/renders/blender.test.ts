@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
+import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import { binaryStl } from "../modellibrary/fixtures.js";
 import { labJpg, labMp4 } from "../lab/blender-files.js";
-import { askOverHttp, blenderUrl, createBlender, isPicture, renderFrames, renderWaitMs, type BlenderFailure } from "./blender.js";
+import { askOverHttp, blenderUrl, createBlender, isPicture, mostModelBytes, mostModelTriangles, mostRenderBytes, renderFrames, renderWaitMs, type BlenderFailure } from "./blender.js";
+import { failedSays } from "./desk.js";
 import { standInBlender } from "./test-kit.js";
 
 const stl = binaryStl(12);
+const server = readFileSync(new URL("../../../../blender/server.py", import.meta.url), "utf8");
 const never = () => new AbortController().signal;
 const body = () => ({ data: stl, bytes: stl.length });
 
@@ -38,6 +41,38 @@ test("each refusal is known by what the container said, and nothing it logged co
   for (const [status, error, failed] of all) {
     standIn.refuse = { status, error, log: "words from a model" };
     assert.deepEqual(await blender.render("still", body(), "#8c97a3", never()), { failed }, `${status} ${error}`);
+  }
+  await standIn.close();
+});
+
+test("the hub sends no more than the container takes, and keeps anything it can send back", () => {
+  const bytesIn = (text: string) => Number(/^(\d+) \* 1024 \* 1024$/.exec(text)?.[1]) * 1024 * 1024;
+  assert.equal(mostModelBytes, bytesIn(/^BODY_BYTES = (.+)$/m.exec(server)?.[1] ?? ""));
+  assert.ok(84 + mostModelTriangles * 50 <= mostModelBytes, "every model with few enough triangles fits");
+  const [, still, turn] = /^OUT_BYTES = \{"still": (.+), "turn": (.+)\}$/m.exec(server) ?? [];
+  assert.ok(mostRenderBytes.still >= bytesIn(still ?? "") && mostRenderBytes.turn >= bytesIn(turn ?? ""));
+});
+
+test("every error the container can give is a plain sentence, and a new one there needs a line here", async () => {
+  const all: Record<string, [number, string]> = {
+    busy: [429, "the picture maker was busy with another one"],
+    "no room": [503, "the server's short of memory just now"],
+    "too big": [413, "the model's file is too big for the picture maker"],
+    "bad model": [422, "the model's shape couldn't be read"],
+    "too detailed": [422, "the model is too detailed for the picture maker"],
+    "too slow": [422, "it was taking too long, so it was stopped"],
+    "render failed": [422, "Blender couldn't draw it"],
+    "bad request": [400, "Blender couldn't draw it"],
+  };
+  const given = [/^REFUSALS = (.+)$/gm, /self\.refuse\(\d+, (".+?")/g, /^\s+why = (".+")$/gm, /^\s+return (".+")$/gm, /return \((".+?"), said/g].flatMap((found) => [...server.matchAll(found)].flatMap((one) => [...(one[1] ?? "").matchAll(/"([^"]+)"/g)].map((word) => word[1] ?? "")));
+  assert.deepEqual([...new Set(given)].filter((one) => one !== "gone").sort(), Object.keys(all).sort());
+  const standIn = await standInBlender();
+  const blender = createBlender({ url: standIn.url });
+  for (const [error, [status, because]] of Object.entries(all)) {
+    standIn.refuse = { status, error };
+    const made = await blender.render("turn", body(), "#8c97a3", never());
+    assert.ok("failed" in made, error);
+    assert.equal(failedSays("turn", made.failed), `The film couldn't be made: ${because}.`, error);
   }
   await standIn.close();
 });

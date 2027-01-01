@@ -33,7 +33,7 @@ async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | nu
   let desk: ReturnType<typeof createBench> | null = null;
   const views = createModelViews((id) => desk?.picked("model", id));
   const gone = { circuit: false, pc: false, picture: false };
-  const pictures = [{ id: "0000beef", model: model.id, title: "Example hook", kind: "turn" as const }, { id: "0000cafe", model: model.id, title: "Example hook", kind: "still" as const }];
+  const pictures = [{ id: "0000beef", model: model.id, title: "Example hook", kind: "turn" as const, made: "2026-12-20T18:24:00.000Z", seconds: 540 }, { id: "0000cafe", model: model.id, title: "Example hook", kind: "still" as const, made: "2026-07-01T22:30:00.000Z", seconds: 42 }];
   const deps: BenchDeps = {
     walk,
     circuits: { opened: async () => (gone.circuit ? null : saved), get: async (id) => (id === saved.id && !gone.circuit ? saved : null) },
@@ -204,11 +204,13 @@ test("a Blender picture goes up whole with its model's title and nothing to step
   assert.equal(changes(), before + 1, "the wall is told");
   const up = await bench.view(false);
   assert.deepEqual([up.what, up.id, up.title, up.draw, up.stops, up.parts, up.can.move], ["picture", "0000cafe", "Example hook", { by: "picture", id: "0000cafe", film: false }, [], [], false]);
+  assert.deepEqual(up.notes, [["Made", "1 July, 23:30"], ["Took", "42 s"]]);
   assert.equal(await bench.modelUp(), "00000001", "and the model is the one it's a picture of");
   assert.equal(await bench.move({ to: "next" }, false), null);
   assert.equal((await bench.view(true)).what, "none");
   assert.equal(await bench.showOnBench("picture", null), "shown");
   assert.deepEqual((await bench.view(false)).draw, { by: "picture", id: "0000beef", film: true }, "the newest when none is named");
+  assert.deepEqual((await bench.view(false)).notes, [["Made", "20 December, 18:24"], ["Took", "9 min"]]);
   assert.equal(await bench.showOnBench("picture", "0000dead"), "missing");
   walk.start("door");
   assert.equal(await bench.showOnBench("picture", "0000cafe"), "walking");

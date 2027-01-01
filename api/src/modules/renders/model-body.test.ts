@@ -8,7 +8,7 @@ import { bambuParts, binaryStl, makeZip } from "../modellibrary/fixtures.js";
 import { createModelLibrary } from "../modellibrary/library.js";
 import { decodeMesh, stlTriangles } from "../modellibrary/mesh.js";
 import { readStl } from "../bench/slices.js";
-import { mostModelTriangles } from "./blender.js";
+import { mostModelBytes, mostModelTriangles } from "./blender.js";
 import { modelBody, stlFromText } from "./model-body.js";
 
 const gathered = async (body: Awaited<ReturnType<typeof modelBody>>): Promise<Buffer> => {
@@ -40,6 +40,17 @@ test("a model that can't be drawn is refused before anything's sent: too many tr
   assert.deepEqual(await modelBody(library, empty), { failed: "bad model" });
   await library.files.remove(empty.files[0].name);
   assert.deepEqual(await modelBody(library, empty), { failed: "bad model" });
+});
+
+test("a file bigger than the container takes is refused before anything's sent, but one written in words counts by what it comes to", async () => {
+  const library = createModelLibrary({ dir: await mkdtemp(join(tmpdir(), "render-body-")), pause: async () => undefined });
+  const triangles = Math.floor((mostModelBytes - 84) / 50) + 1;
+  const heavy = await library.add(Buffer.concat([Buffer.alloc(80), Buffer.from(Uint32Array.of(triangles).buffer), Buffer.alloc(triangles * 50)]), "heavy.stl", { origin: "own" });
+  assert.deepEqual(await modelBody(library, heavy), { failed: "too big" });
+  const wordy = await library.add(Buffer.from(labStl.replace("\n", `\n${`${" ".repeat(1023)}\n`.repeat(mostModelBytes / 1024)}`)), "wordy.stl", { origin: "own" });
+  assert.equal((await gathered(await modelBody(library, wordy))).length, 84 + 12 * 50);
+  const mesh = async () => ({ bytes: Buffer.alloc(mostModelBytes + 1) }) as never;
+  assert.deepEqual(await modelBody({ files: library.files, mesh }, { ...heavy, files: [{ ...heavy.files[0], kind: "3mf" }] }), { failed: "too big" });
 });
 
 test("words split anywhere read the same, and odd numbers, half a triangle or too many are refused", async () => {

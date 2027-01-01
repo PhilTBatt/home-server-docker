@@ -49,9 +49,13 @@ function bareName(title: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
+function pictureKick(bench: Bench): string {
+  return bench.draw.by === "picture" && bench.draw.film ? "A Blender film" : "A Blender picture";
+}
+
 export function underLine(bench: Bench, turned: boolean): string {
-  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : bench.what === "walk" && isLesson(bench.id) ? `${bench.title}.` : ofModel(bench) ? `Putting ${theName(bench.title)} together.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
-  return turned && bench.what !== "none" ? `${cut(curly(what), 62)} Your phone turns it.` : curly(what);
+  const what = bench.what === "none" ? "What you’re building" : bench.what === "circuit" ? `Your circuit, ${bench.title}.` : bench.what === "walk" && isLesson(bench.id) ? `${bench.title}.` : ofModel(bench) ? `Putting ${theName(bench.title)} together.` : bench.what === "picture" ? `${pictureKick(bench)} of ${bench.title}.` : bench.what === "model" ? `${bench.title}.` : bench.what === "pc" && !bench.guest ? `Building ${bench.title}.` : `Building ${lowerThe(bench.title)}.`;
+  return turned && bench.what !== "none" && bench.what !== "picture" ? `${cut(curly(what), 62)} Your phone turns it.` : curly(what);
 }
 
 export function sentencesOf(text: string): string[] {
@@ -123,7 +127,7 @@ function toneOf(bench: Bench): LookTone {
   const lit = litOf(bench);
   const join = bench.joins.find((one) => one.id === lit.joins[0]);
   if (bench.can.heardAt !== null) return "watch";
-  if (ofModel(bench)) return "media";
+  if (ofModel(bench) || bench.what === "picture") return "media";
   if (join !== undefined && lit.parts.length === 0 && bench.what === "walk") return tones[join.colour] ?? "jarvis";
   return bench.at > 0 && bench.at === bench.steps.length ? "watch" : "jarvis";
 }
@@ -138,7 +142,7 @@ export function benchDraw(bench: Bench, foot: readonly string[]): Record<string,
     thing: draw.by,
     id: `${bench.what} ${bench.id ?? ""}`,
     key: bench.key,
-    ...(draw.by === "circuit" ? { circuit: draw.circuit, frame: draw.frame, stale: bench.heard !== null && bench.heard >= staleMs } : draw.by === "diagram" ? { circuit: draw.circuit } : draw.by === "pc" ? { build: draw.build } : draw.by === "outline" ? { outline: draw.outline } : {}),
+    ...(draw.by === "circuit" ? { circuit: draw.circuit, frame: draw.frame, stale: bench.heard !== null && bench.heard >= staleMs } : draw.by === "diagram" ? { circuit: draw.circuit } : draw.by === "pc" ? { build: draw.build } : draw.by === "outline" ? { outline: draw.outline } : draw.by === "picture" ? { film: draw.film } : {}),
     ...(draw.by === "words" ? { say: curly(bench.problem !== undefined ? "It’s under Your models on your phone." : step?.say ?? listed(bench.parts.map((part) => part.name))) || curly(`${bench.steps.length} steps. Say “next step” to start.`) } : {}),
     apart,
     lit,
@@ -199,6 +203,10 @@ function modelBody(bench: Bench): LookBody {
   return bodyOf({ kick: "A model", big: part?.name ?? bench.title, sub: cut(bed === undefined ? sub : `${bed[1]}. ${sub}`, subMost), rows: bench.notes, tone: "media", draw: benchDraw(bench, []) });
 }
 
+function pictureBody(bench: Bench): LookBody {
+  return bodyOf({ kick: pictureKick(bench), big: bench.title, rows: bench.notes, tone: toneOf(bench), draw: benchDraw(bench, []) });
+}
+
 export function benchBody(bench: Bench, walks: readonly { title: string; steps: number }[]): LookBody {
   if (bench.what === "none") {
     return emptyBody({
@@ -212,6 +220,7 @@ export function benchBody(bench: Bench, walks: readonly { title: string; steps: 
   const step = bench.steps[bench.at - 1];
   if (step !== undefined) return stepBody(bench, step);
   if (bench.steps.length > 0) return partsBody(bench);
+  if (bench.what === "picture") return pictureBody(bench);
   return bench.what === "model" ? modelBody(bench) : circuitBody(bench);
 }
 

@@ -1524,7 +1524,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     changed: () => benchLook.stir(),
   });
   const renderSet: RenderSet = setUpRenders(app, {
-    prefix: "/renders",
+    prefix: "/renders", guest: () => guestNow(),
     dir: options.modelsDir ?? dataDir,
     library: modelLibrary,
     blender: options.blender,
@@ -1533,7 +1533,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     colours: () => workshopLogSet.parts.colours(),
     show: (id) => void (guideWalk.place() === null && bench.showOnBench("picture", id).then(() => benchLook.reset()).catch(() => undefined)),
     quiet: () => quietModes.includes(wallMode?.() ?? "normal"),
-    guest: () => guestNow(),
     locked: () => lockdownStore?.locked() === true,
     whenLocked: (listener) => lockdownStore?.whenLocked?.(listener),
   });

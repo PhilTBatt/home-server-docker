@@ -8,6 +8,7 @@ import { guideFrom } from "../../guides/make.js";
 import { createWalk } from "../../guides/walk.js";
 import { fromCircuit } from "../../bench/from-circuit.js";
 import { caseById, caseSource, fromCase } from "../../bench/cases.js";
+import { fromPicture } from "../../bench/from-picture.js";
 import { fromPc } from "../../bench/from-pc.js";
 import { fromWalk, type Adapted } from "../../bench/from-walk.js";
 import type { Bench } from "../../bench/types.js";
@@ -158,6 +159,19 @@ test("a PC and a case each have their steps, a guest's PC has no name, and a mod
   assert.deepEqual([shown.tabs.length, shown.tabs[0]?.body?.sub, (shown.tabs[0]?.body?.draw as { say: string }).say], [1, "It’s too big to draw here. It opens on your phone.", "It’s under Your models on your phone."]);
   const long = await page(made({ what: "model", id: "00000001", title: "Example shelf", draw: { by: "words" }, parts: [{ id: "p1", name: "One piece", facts: [] }], joins: [], steps: [], at: 0, flash: null, notes: [["Size", "300 × 24 × 80 mm"], ["On the bed", "Fits corner to corner only"]] }));
   assert.equal(long.tabs[0]?.body?.sub, "Fits corner to corner only. One piece.");
+});
+
+test("a Blender picture or film is drawn from its own id, says what it is, when it was made and how long it took, and never that the phone turns it", async () => {
+  for (const [kind, film, kick] of [["still", false, "A Blender picture"], ["turn", true, "A Blender film"]] as const) {
+    const bench = made(fromPicture({ id: "0000be11", model: "00000001", title: "Example hook", kind, made: "2026-12-20T18:24:00.000Z", seconds: 190 }));
+    const shown = await page(bench, { turned: true });
+    assert.deepEqual([shown.under, shown.tabs.length], [`${kick} of Example hook.`, 1]);
+    const body = shown.tabs[0]?.body as LookBody;
+    fits(body, kind);
+    assert.deepEqual([body.kick, body.big, body.sub, body.tone, body.rows], [kick, "Example hook", "", "media", [["Made", "20 December, 18:24"], ["Took", "3 min"]]]);
+    assert.deepEqual(body.draw, { thing: "picture", id: "picture 0000be11", film, key: 1, apart: false, lit: { parts: [], joins: [] }, placed: { parts: [], joins: [] }, names: {}, ends: null, foot: [], listening: false, heard: null, steps: [], at: 0 });
+    assert.doesNotMatch(JSON.stringify(shown), /phone/);
+  }
 });
 
 test("nothing on it says what to say and lists what can be built; a hub that can't read it says so and draws nothing", async () => {
