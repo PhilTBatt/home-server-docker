@@ -2,6 +2,7 @@ import { readControls, type Controls } from "./controls.js";
 import { fits, limits as runLimits, nodeId, readLanes, readNodes, readSettings, type Lane, type Settings, type TreeNode } from "./evolve.js";
 import type { Frames, Outcome } from "./goals.js";
 import { readRobot, type Robot } from "./model.js";
+import { readDrawer } from "../circuits/owned.js";
 import { damagedWords, savingInit } from "../studio/autosave.js";
 
 export type Summary = { id: string; name: string; rev: number; changed: string; parts: number; motors: number; grams: number };
@@ -311,6 +312,7 @@ export function createHub(given: Ask = askHub) {
     driveStop: () => asked(ask, "POST", "/api/robots/drive/stop", {}, readDriveNow),
     controls: (id: string) => asked(ask, "GET", `/api/robots/${id}/controls`, undefined, readKeptControls),
     setControls: (id: string, controls: Controls | null) => asked(ask, "PUT", `/api/robots/${id}/controls`, { controls }, readKeptControls),
+    drawer: () => asked(ask, "GET", "/api/parts", undefined, readDrawer),
     boards: () => asked(ask, "GET", "/api/robots/challenges", undefined, readBoards),
     attempt: (challenge: string, from: { saved: string } | { run: string; node: string }) => asked(ask, "POST", `/api/robots/challenges/${challenge}/tries`, from, readTried),
     tried: (id: string) => asked(ask, "GET", `/api/robots/challenges/tries/${id}`, undefined, (json) => (isObject(json) ? readCurrent({ rev: 1, name: json.name, robot: json.robot }) : null)),

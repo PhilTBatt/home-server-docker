@@ -7,6 +7,7 @@ const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.m
 const html = read("./robots.html");
 const css = read("./robots.css");
 const hubCss = read("./style.css");
+const shapeCss = read("./studio-shape.css");
 const entry = read("./src/robots.tsx");
 const ui = readdirSync(new URL("./src/robots/ui/", import.meta.url)).filter((name) => name.endsWith(".tsx"));
 const sources = new Map(ui.map((name) => [name, read(`./src/robots/ui/${name}`)]));
@@ -20,10 +21,10 @@ test("the page has no inline script or style, loads only the hub's own files, an
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   assert.deepEqual(scripts.map(([, attributes, inner]) => [attributes.trim(), inner.trim()]), [['type="module" src="dist/robots.js"', ""]]);
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.doesNotMatch(url, /^(?:[a-z]+:)?\/\//i, url);
-  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name), ["style.css", "robots.css"]);
+  assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name), ["style.css", "robots.css", "studio-shape.css"]);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
-  assert.match(html, /<body class="rb-page">/);
+  assert.match(html, /<body class="rb-page stu-page">/);
   assert.match(html, /<p id="rb-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#studios">Back to the app<\/a><\/p>/);
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["rb-app", "rb-waiting"]);
@@ -45,7 +46,7 @@ test("every class in the stylesheet starts rb-, one that sets display has a [hid
     }
   }
   assert.ok(checked > 20);
-  for (const [, variable] of css.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`), variable);
+  for (const [, variable] of css.matchAll(/var\((--[a-z-]+)/g)) assert.ok(hubCss.includes(`${variable}:`) || shapeCss.includes(`${variable}:`), variable);
   assert.doesNotMatch(css, /url\(|@import|expression\(/);
   const others = ["style.css", ...readdirSync(new URL(".", import.meta.url)).filter((name) => /^(wall|circuits|pc).*\.css$/.test(name))];
   for (const name of others) assert.doesNotMatch(read(`./${name}`), /\.rb-/, `${name} has no rb- class to clash with`);
@@ -58,12 +59,14 @@ test("every class the studio draws has a rule, every button is 44 px or more and
   const styled = new Set(css.match(/\.rb-[a-z0-9-]+/g) ?? []);
   const unstyled = [...drawn].filter((name) => !styled.has(`.${name}`) && !["rb-status-saved", "rb-status-saving", "rb-status-waiting", "rb-status-new", "rb-rename-field", "rb-rename-save", "rb-sheet-full", "rb-muted"].includes(name));
   assert.deepEqual(unstyled, []);
-  for (const name of ["rb-round", "rb-pill", "rb-tab", "rb-menu-item", "rb-number", "rb-range"]) {
+  for (const name of ["rb-round", "rb-pill", "rb-tile", "rb-pick", "rb-line", "rb-fold-name", "rb-number", "rb-range"]) {
     const body = rules.find((rule) => rule.selectors.includes(`.${name}`))?.body ?? "";
     assert.match(body, /(?:min-)?height:\s*(4[4-9]|[5-9]\d)px/, `${name} is a thumb's size`);
   }
   assert.match(rules.find((rule) => rule.selectors.includes(".rb-list a::after"))?.body ?? "", /position:\s*absolute;\s*inset:\s*-7px -9px;/, "a link in small print is a thumb's size without being drawn any bigger");
-  assert.match(rules.find((rule) => rule.selectors.includes(".rb-controls"))?.body ?? "", /flex-wrap:\s*wrap/, "Back to my robot goes on a second line on a narrow phone, never off its side");
+  assert.match(rules.find((rule) => rule.selectors.includes(".rb-watch-name"))?.body ?? "", /min-width:\s*0;/, "what's being watched gives way on a narrow phone, so Back to my robot is never off its side");
+  assert.match(rules.find((rule) => rule.selectors.includes(".rb-views"))?.body ?? "", /repeat\(auto-fit, minmax\([\d.]+rem, 1fr\)\)/, "Brain, Evolve and Challenges go under each other in big text, never over each other");
+  assert.match(rules.find((rule) => rule.selectors.includes(".rb-part"))?.body ?? "", /flex-wrap:\s*wrap/, "and Take off goes below a part's name");
   for (const [, size, unit] of css.matchAll(/font-size:\s*([\d.]+)(rem|px)/g)) assert.ok(Number(size) * (unit === "rem" ? 16 : 1) >= 12, `font-size ${size}${unit}`);
 });
 
@@ -73,8 +76,8 @@ test("the studio keeps to the shared pieces: every window is the shared sheet, t
     assert.doesNotMatch(text, /localStorage|document\.cookie|innerHTML|dangerouslySetInnerHTML|eval\(|new Function/, name);
     assert.doesNotMatch(text, /@dimforge/, `${name} never imports the physics engine itself`);
   }
-  assert.match(sources.get("top-bar.tsx") ?? "", /<a class="rb-round rb-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
-  assert.match(sources.get("sheet.tsx") ?? "", /<Shared prefix="rb" focusBack="\.rb-name"/);
+  assert.match(sources.get("top-bar.tsx") ?? "", /<a class="stu-back" href="\/#studios" aria-label="Back to the hub" onClick=\{goBack\}>/);
+  assert.match(sources.get("sheet.tsx") ?? "", /<Shared prefix="rb" focusBack="\.stu-title-button"/);
   assert.match(sources.get("stage.tsx") ?? "", /import\("\.\.\/\.\.\/physics\/world\.js"\)/);
   assert.doesNotMatch(sources.get("stage.tsx") ?? "", /^import [^;]*physics\/world/m, "a plain import would load the physics with the page");
   assert.match(sources.get("evolve-tab.tsx") ?? "", /new Worker\("dist\/robots-worker\.js", \{ type: "module" \}\)/);

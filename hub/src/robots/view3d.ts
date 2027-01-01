@@ -259,18 +259,37 @@ export function zoom(camera: Camera, by: number): Camera {
   return { ...camera, dist: Math.max(nearest, Math.min(farthest, camera.dist / by)) };
 }
 
-export function framed(camera: Camera, solids: readonly Solid[]): Camera {
-  let low: Vec = [Infinity, Infinity, Infinity];
-  let high: Vec = [-Infinity, -Infinity, -Infinity];
-  for (const solid of solids) {
-    if (solid.kind === "block") continue;
-    low = [Math.min(low[0], solid.at[0] - solid.size[0] / 2), Math.min(low[1], solid.at[1] - solid.size[1] / 2), Math.min(low[2], solid.at[2] - solid.size[2] / 2)];
-    high = [Math.max(high[0], solid.at[0] + solid.size[0] / 2), Math.max(high[1], solid.at[1] + solid.size[1] / 2), Math.max(high[2], solid.at[2] + solid.size[2] / 2)];
-  }
-  if (!Number.isFinite(low[0])) return camera;
+export type Fill = { wide: number; tall: number; up: number };
+export const stageFill: Fill = { wide: 0.86, tall: 0.78, up: 0 };
+
+function cornersOf(solid: Solid): Vec[] {
+  const half = solid.size.map((one) => one / 2) as Vec;
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((n) => {
+    const t = turned(facing(solid), [n & 1 ? half[0] : -half[0], n & 2 ? half[1] : -half[1], n & 4 ? half[2] : -half[2]]);
+    return [solid.at[0] + t[0], solid.at[1] + t[1], solid.at[2] + t[2]];
+  });
+}
+
+export function framed(camera: Camera, solids: readonly Solid[], fill: Fill = stageFill, least = nearest): Camera {
+  const corners = solids.filter((solid) => solid.kind !== "block").flatMap(cornersOf);
+  if (corners.length === 0) return camera;
+  const low = [0, 1, 2].map((k) => Math.min(...corners.map((one) => one[k] as number))) as Vec;
+  const high = [0, 1, 2].map((k) => Math.max(...corners.map((one) => one[k] as number))) as Vec;
+  const within = (dist: number): number => Math.max(least, Math.min(farthest, dist));
   const span = Math.hypot(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
-  const narrow = Math.min(1, camera.width / camera.height);
-  return { ...camera, target: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2], dist: Math.max(nearest, Math.min(farthest, (span * 0.8) / Math.tan(fov / 2) / narrow)) };
+  let next: Camera = { ...camera, target: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2], dist: within(span / Math.tan(fov / 2) / Math.min(1, camera.width / camera.height)) };
+  for (let turn = 0; turn < 6; turn += 1) {
+    const basis = basisOf(next);
+    const seen = corners.flatMap((corner) => spot(basis, next, corner) ?? []);
+    if (seen.length < corners.length) break;
+    const [left, right, top, bottom] = [Math.min(...seen.map((at) => at.x)), Math.max(...seen.map((at) => at.x)), Math.min(...seen.map((at) => at.y)), Math.max(...seen.map((at) => at.y))];
+    const size = next.dist / basis.focal;
+    const across = ((left + right) / 2 - next.width / 2) * size;
+    const down = ((top + bottom) / 2 - next.height * (0.5 - fill.up)) * size;
+    const target = next.target.map((one, k) => one + (basis.r[k] as number) * across - (basis.u[k] as number) * down) as Vec;
+    next = { ...next, target, dist: within(next.dist * Math.max((right - left) / (next.width * fill.wide), (bottom - top) / (next.height * fill.tall))) };
+  }
+  return next;
 }
 
 export function overRoom(camera: Camera, room: Room): Camera {

@@ -4,43 +4,35 @@ import { modelBytes, sentence, type Hub, type Summary } from "../api.js";
 import { readName, type Vec } from "../model.js";
 import { starters, type Starter } from "../starters.js";
 import { meshFacts, stlFacts } from "../stl.js";
-import { addChoices, whyNot, type AddKind, type Pad } from "../store.js";
-import type { Robot } from "../model.js";
+import { Thumb, type Thumbs } from "../../studio/thumb.js";
 import { Note, TroubleContext } from "./bits.js";
 import { Sheet } from "./sheet.js";
 
-export function AddSheet({ robot, pad, onAdd, onClose }: { robot: Robot; pad: Pad; onAdd: (kind: AddKind) => void; onClose: () => void }) {
-  return (
-    <Sheet title="Add here" onClose={onClose}>
-      <div class="rb-picks">
-        {addChoices.map((choice) => {
-          const why = whyNot(robot, pad, choice.kind);
-          return (
-            <button type="button" class="rb-pick" disabled={why !== null} data-add={choice.kind} onClick={() => onAdd(choice.kind)}>
-              <span class="rb-pick-name">{choice.name}</span>
-              <span class="rb-pick-say">{why ?? choice.say}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Sheet>
+export function StartersSheet({ note, thumbs, onPick, onEmpty, onClose }: { note?: string; thumbs: Thumbs; onPick: (starter: Starter) => void; onEmpty: () => void; onClose: () => void }) {
+  const picture = (id: string) => (
+    <span class="rb-pick-picture" aria-hidden="true">
+      <Thumb thumbs={thumbs} id={`starter:${id}`} rev={0} />
+    </span>
   );
-}
-
-export function StartersSheet({ note, onPick, onEmpty, onClose }: { note?: string; onPick: (starter: Starter) => void; onEmpty: () => void; onClose: () => void }) {
   return (
     <Sheet title="Start from" onClose={onClose}>
       {note === undefined ? null : <Note tone="warn">{note}</Note>}
-      <div class="rb-picks">
+      <div class="rb-ways">
         {starters.map((starter) => (
-          <button type="button" class="rb-pick" data-starter={starter.id} onClick={() => onPick(starter)}>
-            <span class="rb-pick-name">{starter.name}</span>
-            <span class="rb-pick-say">{starter.say}</span>
+          <button key={starter.id} type="button" class="rb-pick" data-starter={starter.id} onClick={() => onPick(starter)}>
+            {picture(starter.id)}
+            <span class="rb-pick-words">
+              <span class="rb-pick-name">{starter.name}</span>
+              <span class="rb-pick-say">{starter.say}</span>
+            </span>
           </button>
         ))}
         <button type="button" class="rb-pick" data-starter="empty" onClick={onEmpty}>
-          <span class="rb-pick-name">Just a body</span>
-          <span class="rb-pick-say">One plate, to build everything yourself.</span>
+          {picture("empty")}
+          <span class="rb-pick-words">
+            <span class="rb-pick-name">Just a body</span>
+            <span class="rb-pick-say">One plate, to build everything yourself.</span>
+          </span>
         </button>
       </div>
     </Sheet>
@@ -70,7 +62,7 @@ export function SavedSheet({ hub, openId, name, onOpen, onRename, onNew, onGone,
     setBusy(false);
   };
   return (
-    <Sheet title="Saved robots" onClose={onClose}>
+    <Sheet title="Your robots" onClose={onClose}>
       {renaming ? (
         <RenameRow prefix="rb" label="This robot's name" name={name} read={readName} problem={nameProblem} onSave={(next) => (setRenaming(false), onRename(next))} onCancel={() => setRenaming(false)} />
       ) : (
@@ -155,11 +147,13 @@ export function ModelSheet({ hub, onAdd, onClose }: { hub: Hub; onAdd: (ref: str
       <Note>It goes on top of the body as one fixed block the size of the model's outline, with its weight worked out from its volume.</Note>
       {said !== null ? <p class="rb-said" role="status">{said}</p> : null}
       {models !== null && models.length === 0 ? <Note>The model library is empty.</Note> : null}
-      <div class="rb-picks">
+      <div class="rb-ways">
         {(models ?? []).map((model) => (
           <button type="button" class="rb-pick" disabled={measuring} onClick={() => void pick(model)}>
-            <span class="rb-pick-name">{model.title}</span>
-            <span class="rb-pick-say">{model.type === "stl" ? "STL" : "3MF"}</span>
+            <span class="rb-pick-words">
+              <span class="rb-pick-name">{model.title}</span>
+              <span class="rb-pick-say">{model.type === "stl" ? "STL" : "3MF"}</span>
+            </span>
           </button>
         ))}
       </div>

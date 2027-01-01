@@ -3,10 +3,11 @@ import type { PinReport } from "../../circuits/pico-protocol.js";
 import { driveOf, type Drive } from "../brain.js";
 import { tiltedOver, type Scene, type Sim } from "../goals.js";
 import type { Robot } from "../model.js";
-import { paint, type Picture } from "../paint.js";
+import { paint, type Palette, type Picture } from "../paint.js";
 import { commandsFrom } from "../pico-bridge.js";
 import { coverOf, covered, cutDown, middleOf, type Cover } from "../rooms.js";
 import type { Pad } from "../store.js";
+import { colours as shades } from "./pictures.js";
 import { turnWithNunchuk } from "../../studio/nunchuk.js";
 import { blockSolids, followed, framed, lift, orbit, overRoom, pickPad, pickPart, project, shownPads, solidsOf, startCamera, zoom, type Camera, type Solid } from "../view3d.js";
 
@@ -28,7 +29,10 @@ export type StageProps = {
   onSenses?: (senses: readonly number[]) => void;
   onStuck?: () => void;
   onTap?: (tap: Tap) => void;
+  onRead?: (read: Read) => void;
 };
+
+export type Read = { live: boolean; time: string; name: string; gone: string; rival: string | null };
 
 type Runner = { robot: Robot; sim: Sim; drive: Drive; commands: number[]; senses: number[]; pose: number[]; trail: number[]; fell: boolean; startX: number; cover: Cover | null; steps: number };
 type World = typeof import("../../physics/world.js");
@@ -52,11 +56,11 @@ function loadWorld(): Promise<World> {
   return world;
 }
 
+const colours: Palette = { ...shades, ground: "#090a12" };
 const degreesEach = (0.008 * 180) / Math.PI;
 
 export function Stage(props: StageProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const readout = useRef<HTMLParagraphElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const camera = useRef<Camera>({ ...startCamera });
@@ -65,6 +69,7 @@ export function Stage(props: StageProps) {
   const built = useRef("");
   const fitted = useRef("");
   const wasLive = useRef(false);
+  const zoomed = useRef(false);
   const pending = useRef(false);
   const clock = useRef({ last: 0, owed: 0, t: 0, fps: 60 });
 
@@ -82,9 +87,11 @@ export function Stage(props: StageProps) {
     const pointers = new Map<number, { x: number; y: number }>();
     let down: { x: number; y: number; at: number; moved: boolean } | null = null;
     let pinch = 0;
+    let drawn = false;
 
     const size = (): void => {
       const box = view.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) return;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
       const width = Math.max(1, Math.round(box.width));
       const height = Math.max(1, Math.round(box.height));
@@ -93,12 +100,13 @@ export function Stage(props: StageProps) {
         view.height = Math.round(height * ratio);
       }
       pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const changed = camera.current.width !== width || camera.current.height !== height;
       camera.current = { ...camera.current, width, height };
       dirty.current = true;
+      if (!changed) return;
+      if (!zoomed.current && !latest.current.playing) fitted.current = "";
+      if (drawn) draw(latest.current);
     };
-    const watcher = new ResizeObserver(size);
-    watcher.observe(view);
-    size();
 
     const free = (): void => {
       for (const runner of runners.current) runner.sim.free();
@@ -176,8 +184,9 @@ export function Stage(props: StageProps) {
       if (!live && fitted.current !== fitKey) {
         const from = fitted.current === "room" ? { ...camera.current, yaw: startCamera.yaw, pitch: startCamera.pitch } : camera.current;
         fitted.current = fitKey;
+        zoomed.current = false;
         camera.current = framed(from, solids);
-      } else if (!live && wasLive.current) camera.current = { ...camera.current, target: framed(camera.current, solids).target };
+      } else if (!live && wasLive.current) camera.current = zoomed.current ? { ...camera.current, target: framed(camera.current, solids).target } : framed(camera.current, solids);
       wasLive.current = live;
       if (live && now.scene.room === null) {
         const lead = runners.current[0] as Runner;
@@ -191,7 +200,7 @@ export function Stage(props: StageProps) {
       const seen = live && room !== null ? (runners.current[0]?.cover?.first ?? []).flatMap((first, at) => (first === -1 ? [] : [middleOf(room, at)])) : [];
       const trail = live && now.trail ? runners.current.flatMap((runner) => runner.trail) : [];
       const picture: Picture = { solids: [...blocks, ...solids], selected: now.selected, pads: shown, trail: robots.length > 1 ? [] : trail, target: now.scene.target, grid: now.scene.floor === null && (room === null || !live), dim: [], tiles: seen };
-      const faces = paint(pen, camera.current, picture);
+      const faces = paint(pen, camera.current, picture, colours);
       view.dataset.faces = String(faces);
       const padWords = JSON.stringify(shown.map((one) => [one.pad.face, Math.round(one.x), Math.round(one.y), one.pad.at]));
       if (view.dataset.pads !== padWords) view.dataset.pads = padWords;
@@ -203,11 +212,10 @@ export function Stage(props: StageProps) {
         if (view.dataset.parts !== partWords) view.dataset.parts = partWords;
       }
       view.dataset.playing = live ? "yes" : "no";
-      if (readout.current !== null) {
-        const words = live ? runners.current.map((runner, lane) => `${robots.length > 1 ? `${lane + 1}: ` : ""}${runner.cover === null || room === null ? `${(runner.sim.state().x - runner.startX).toFixed(2)} m` : `${Math.round(covered(runner.cover, room, runner.steps) * 100)}% of the floor`}${runner.fell ? ", fell" : ""}`).join("  ·  ") : "";
-        const text = live ? `${clock.current.t.toFixed(1)} s  ·  ${words}` : now.label;
-        if (readout.current.textContent !== text) readout.current.textContent = text;
-      }
+      const wentOf = (runner: Runner): string => `${runner.cover === null || room === null ? `${(runner.sim.state().x - runner.startX).toFixed(2)} m` : `${Math.round(covered(runner.cover, room, runner.steps) * 100)}%`}${runner.fell ? ", fell" : ""}`;
+      const first = live ? runners.current[0] : undefined;
+      const second = live ? runners.current[1] : undefined;
+      now.onRead?.({ live, time: `${(live ? clock.current.t : 0).toFixed(1)} s`, name: room === null || !now.playing ? "Gone" : "Floor covered", gone: first === undefined ? (room === null || !now.playing ? "0.00 m" : "0%") : wentOf(first), rival: robots.length < 2 ? null : second === undefined ? "0.00 m" : wentOf(second) });
     };
 
     const frame = (time: number): void => {
@@ -242,6 +250,10 @@ export function Stage(props: StageProps) {
       dirty.current = false;
       draw(now);
     };
+    const watcher = new ResizeObserver(size);
+    watcher.observe(view);
+    size();
+    drawn = true;
     raf = requestAnimationFrame(frame);
 
     const place = (event: PointerEvent): { x: number; y: number } => {
@@ -272,6 +284,7 @@ export function Stage(props: StageProps) {
         const two = [...pointers.values()];
         const far = Math.hypot((two[0]?.x ?? 0) - (two[1]?.x ?? 0), (two[0]?.y ?? 0) - (two[1]?.y ?? 0));
         if (pinch > 0 && far > 0) camera.current = zoom(camera.current, far / pinch);
+        zoomed.current = true;
         pinch = far;
       }
       dirty.current = true;
@@ -294,6 +307,7 @@ export function Stage(props: StageProps) {
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
       camera.current = zoom(camera.current, event.deltaY < 0 ? 1.1 : 1 / 1.1);
+      zoomed.current = true;
       dirty.current = true;
     };
     const onCancel = (event: PointerEvent): void => {
@@ -309,6 +323,7 @@ export function Stage(props: StageProps) {
     const letGo = turnWithNunchuk({
       read: () => camera.current,
       write: (next) => {
+        if (next.dist !== camera.current.dist) zoomed.current = true;
         camera.current = next;
         dirty.current = true;
       },
@@ -332,7 +347,6 @@ export function Stage(props: StageProps) {
   return (
     <div class="rb-stage">
       <canvas ref={canvas} class="rb-canvas" role="img" aria-label={props.label}></canvas>
-      <p ref={readout} class="rb-readout" aria-live="off"></p>
     </div>
   );
 }

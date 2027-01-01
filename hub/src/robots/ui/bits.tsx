@@ -1,4 +1,5 @@
 import { createContext, type ComponentChildren } from "preact";
+import { DownIcon } from "../../studio/icons.js";
 
 export type Told = { words: string; bad: boolean };
 export type Say = (words: string, bad?: boolean) => void;
@@ -11,15 +12,21 @@ export function saveFirst(robotId: string | null, dirty: boolean): string | null
 
 export const TroubleContext = createContext<Trouble | null>(null);
 
-export function TroubleLine({ words, login }: Trouble) {
+export const TroubleWords = ({ words, login }: Trouble) => (
+  <>
+    <span>{words}</span>
+    {login ? (
+      <a class="rb-pill" href="/#robots">
+        Log in
+      </a>
+    ) : null}
+  </>
+);
+
+export function TroubleLine(trouble: Trouble) {
   return (
     <p class="rb-trouble" role="alert">
-      <span>{words}</span>
-      {login ? (
-        <a class="rb-pill" href="/#robots">
-          Log in
-        </a>
-      ) : null}
+      {TroubleWords(trouble)}
     </p>
   );
 }
@@ -36,24 +43,57 @@ export function Slide({ label, value, min, max, step, shown, onInput }: SlidePro
   );
 }
 
-export function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: readonly { id: T; name: string }[]; onPick: (value: T) => void }) {
+export const joinedMost = 3;
+
+export function Choice<T extends string>({ label, value, options, onPick, named = true }: { label: string; value: T; options: readonly { id: T; name: string }[]; onPick: (value: T) => void; named?: boolean }) {
   return (
-    <div class="rb-choice" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button type="button" class={`rb-pill${option.id === value ? " rb-on" : ""}`} aria-pressed={option.id === value ? "true" : "false"} onClick={() => onPick(option.id)}>
-          {option.name}
-        </button>
-      ))}
+    <div class="rb-asked">
+      {named ? (
+        <span class="rb-asked-name" aria-hidden="true">
+          {label}
+        </span>
+      ) : null}
+      <div class={`rb-choice${options.length <= joinedMost ? " rb-joined" : ""}`} role="group" aria-label={label}>
+        {options.map((option) => (
+          <button type="button" class={`rb-pill${option.id === value ? " rb-on" : ""}`} aria-pressed={option.id === value ? "true" : "false"} onClick={() => onPick(option.id)}>
+            {option.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
-export function Panel({ title, children }: { title: string; children: ComponentChildren }) {
+export function Panel({ title, aside, children }: { title: string; aside?: string; children: ComponentChildren }) {
   return (
     <section class="rb-panel">
-      <h3 class="rb-panel-title">{title}</h3>
+      <h3 class="rb-panel-title">
+        <span>{title}</span>
+        {aside === undefined ? null : <span class="rb-facts">{aside}</span>}
+      </h3>
       {children}
     </section>
+  );
+}
+
+export function Fold({ title, open = false, children }: { title: string; open?: boolean; children: ComponentChildren }) {
+  return (
+    <details class="rb-fold" open={open}>
+      <summary class="rb-fold-name">
+        <span>{title}</span>
+        <DownIcon prefix="rb" size={20} />
+      </summary>
+      <div class="rb-fold-body">{children}</div>
+    </details>
+  );
+}
+
+export function Row({ name, children }: { name: string; children: ComponentChildren }) {
+  return (
+    <div class="rb-fact">
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
