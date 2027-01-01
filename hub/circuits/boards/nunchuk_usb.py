@@ -6,7 +6,8 @@ import machine
 from nunchuk import since
 
 NAME = "Home Hub Nunchuk"
-VERSION = 0x0101
+HUB_NAME = "Home Hub Nunchuk, hub only"
+VERSION, HUB_VERSION = 0x0101, 0x0102
 FRAMES = 0x50110048
 LOOK_MS = 5
 GONE_MS = 100
@@ -16,11 +17,14 @@ IDLE_MS = 100
 TAP_MS = 100
 BEAT_LEAST = 26
 OLD_BEATS = (40, 55)
+MENU_BEAT = 18
 EXTRA_BEAT = 21
 STEPS = 7
 GO, SWAP, MENU, SLOWER, FASTER = 1 << 7, 1 << 6, 1 << 11, 1 << 13, 1 << 14
-SHOWN = ((1, SWAP), (2, MENU), (4, SLOWER), (8, FASTER))
-SAYS = bytes((
+HUB_MENU, HUB_SLOWER, HUB_FASTER = 1 << 8, 1 << 9, 1 << 15
+SHOWN = ((1, SWAP, 0), (2, MENU, 0), (4, SLOWER, 0), (8, FASTER, 0))
+HUB_SHOWN = ((1, SWAP, 0), (2, HUB_MENU, 1), (4, HUB_SLOWER, 2), (8, HUB_FASTER, 3))
+BUTTONS = (
     0x05, 0x01,
     0x09, 0x05,
     0xA1, 0x01,
@@ -32,32 +36,51 @@ SAYS = bytes((
     0x75, 0x01,
     0x95, 0x10,
     0x81, 0x02,
+)
+AXES = 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08
+SAYS = bytes(BUTTONS + (
     0x05, 0x01,
     0x09, 0x30,
     0x09, 0x31,
     0x09, 0x32,
     0x09, 0x35,
-    0x15, 0x81,
-    0x25, 0x7F,
-    0x75, 0x08,
+) + AXES + (
     0x95, 0x04,
+    0x81, 0x02,
+    0xC0,
+))
+HUB_SAYS = bytes(BUTTONS + (
+    0x05, 0x01,
+    0x09, 0x30,
+    0x09, 0x31,
+    0x09, 0x32,
+    0x09, 0x35,
+    0x09, 0x37,
+    0x09, 0x38,
+) + AXES + (
+    0x95, 0x06,
+    0x81, 0x02,
+    0x05, 0x02,
+    0x09, 0xC4,
+    0x09, 0xC5,
+    0x95, 0x02,
     0x81, 0x02,
     0xC0,
 ))
 
 
-def hid():
-    return struct.pack("<BBHBBBH", 9, 0x21, 0x0111, 0, 1, 0x22, len(SAYS))
+def hid(says):
+    return struct.pack("<BBHBBBH", 9, 0x21, 0x0111, 0, 1, 0x22, len(says))
 
 
-def descriptors(builtin):
+def descriptors(builtin, hub=False):
     device = bytearray(builtin.desc_dev)
-    struct.pack_into("<H", device, 12, VERSION)
+    struct.pack_into("<H", device, 12, HUB_VERSION if hub else VERSION)
     interface = struct.pack("<BBBBBBBBB", 9, 4, builtin.itf_max, 0, 1, 3, 0, 0, 0)
-    endpoint = struct.pack("<BBBBHB", 7, 5, 0x80 | builtin.ep_max, 3, 8, 8)
-    whole = bytearray(builtin.desc_cfg + interface + hid() + endpoint)
+    endpoint = struct.pack("<BBBBHB", 7, 5, 0x80 | builtin.ep_max, 3, 16 if hub else 8, 8)
+    whole = bytearray(builtin.desc_cfg + interface + hid(HUB_SAYS if hub else SAYS) + endpoint)
     struct.pack_into("<HB", whole, 2, len(whole), builtin.itf_max + 1)
-    return bytes(device), bytes(whole), {device[15]: NAME}
+    return bytes(device), bytes(whole), {device[15]: HUB_NAME if hub else NAME}
 
 
 def share(value):
@@ -71,16 +94,20 @@ def beaten(beat, push):
     return size if beat & 1 else -size
 
 
-def pressing(beat, extra):
-    size = EXTRA_BEAT + extra - 1
+def pressing(beat, which, first=EXTRA_BEAT):
+    size = first + which - 1
     return size if beat & 1 else -size
 
 
 class Usb:
+    hub = False
+    told = None
     extra = 0
     extra_at = None
 
-    def __init__(self):
+    def __init__(self, hub=False):
+        self.hub = hub
+        self.says = HUB_SAYS if hub else SAYS
         self.open = False
         self.busy = False
         self.end = None
@@ -97,7 +124,7 @@ class Usb:
         self.builtin = self.device.BUILTIN_DEFAULT
         self.device.active(False)
         self.device.builtin_driver = self.builtin
-        self.device.config(*descriptors(self.builtin), self.opened, self.reset, self.control, self.done)
+        self.device.config(*descriptors(self.builtin, hub), self.opened, self.reset, self.control, self.done)
         self.device.active(True)
 
     def opened(self, what):
@@ -117,9 +144,9 @@ class Usb:
         if stage != 1:
             return True
         if kind == 0x81 and ask == 6:
-            return SAYS if value >> 8 == 0x22 else hid() if value >> 8 == 0x21 else False
+            return self.says if value >> 8 == 0x22 else hid(self.says) if value >> 8 == 0x21 else False
         if kind == 0xA1 and ask == 1:
-            return self.last or bytes(6)
+            return self.last or bytes(10 if self.hub else 6)
         if kind == 0xA1 and ask in (2, 3):
             return bytes((ask - 2,))
         return kind == 0x21 and ask in (10, 11)
@@ -142,7 +169,7 @@ class Usb:
         if self.tap:
             self.tap = 0
             self.tapped = now
-        elif taps:
+        elif taps and not (self.hub and self.extra):
             self.tap = taps.pop(0)
             self.tapped = now
         return self.tap
@@ -159,20 +186,25 @@ class Usb:
     def tell(self, now, held, extras=None):
         tap = self.shown(held.taps, now)
         down = GO if held.go else 0
-        for bit, button in SHOWN:
+        code = 0
+        for bit, button, coded in HUB_SHOWN if self.hub else SHOWN:
             if tap & bit:
                 down |= button
-        what = struct.pack("<Hbbb", down, share(held.slide), share(-held.drive), share(held.spin))
+                code = coded
+        what = down, share(held.slide), share(-held.drive), share(held.spin)
         push = max(-STEPS, min(STEPS, round(held.y * STEPS)))
         gone = since(now, self.sent)
         was = self.extra
-        extra = self.pressed(extras, now) if extras is not None and gone >= SOON_MS and not self.busy else was
-        changed = extra != was or self.last is None or what != self.last[:5] or push != self.push
+        extra = self.pressed(extras, now) if extras is not None and not code and gone >= SOON_MS and not self.busy else was
+        changed = extra != was or what != self.told or push != self.push
         if self.busy or gone < SOON_MS or not (changed or gone >= (HELD_MS if held.go else IDLE_MS)):
             return False
         self.beat = (self.beat + 1) % 4
         self.push = push
-        self.last = what + struct.pack("<b", pressing(self.beat, extra) if extra else beaten(self.beat, push))
+        self.told = what
+        beat = pressing(self.beat, code, MENU_BEAT) if code else pressing(self.beat, extra) if extra else beaten(self.beat, push)
+        lean, fore, spin = what[1:]
+        self.last = struct.pack("<H8b", down, 0, 0, spin, beat, lean, fore, fore, lean) if self.hub else struct.pack("<H4b", down, lean, fore, spin, beat)
         self.sent = now
         self.busy = True
         try:

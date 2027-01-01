@@ -9,8 +9,9 @@ test("a Nunchuk's Pico fetches all three of its files, the USB one too, and star
   assert.match(programTexts["gadget_main.py"] ?? "", /"nunchuk" in mine\.get\("parts", \[\]\)/);
 });
 
-test("its tilt is on until it's turned off, and is nobody else's setting", () => {
-  assert.deepEqual(optionsFor(kindParts.nunchuk, {}), { tilt: true });
-  assert.deepEqual(optionsFor(kindParts.nunchuk, { tilt: false }), { tilt: false });
-  assert.deepEqual(optionsFor(kindParts.controller, { tilt: false }), {});
+test("its tilt and working only the hub are on until they're turned off, and are nobody else's settings", () => {
+  assert.deepEqual(optionsFor(kindParts.nunchuk, {}), { tilt: true, hubonly: true });
+  assert.deepEqual(optionsFor(kindParts.nunchuk, { tilt: false }), { tilt: false, hubonly: true });
+  assert.deepEqual(optionsFor(kindParts.nunchuk, { hubonly: false }), { tilt: true, hubonly: false });
+  assert.deepEqual(optionsFor(kindParts.controller, { tilt: false, hubonly: false }), {});
 });

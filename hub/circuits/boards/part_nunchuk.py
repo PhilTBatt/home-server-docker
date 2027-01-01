@@ -24,6 +24,7 @@ held = None
 extras = None
 plain = None
 usb = None
+hub_only = True
 chosen = False
 boot = None
 count = 0
@@ -38,7 +39,7 @@ let_go = None
 
 
 def begin(the_link, mine):
-    global link, pad, held, extras, boot
+    global link, pad, held, extras, boot, hub_only
     link = the_link
     if pad is None:
         if "bus0" not in mine:
@@ -48,20 +49,27 @@ def begin(the_link, mine):
         extras = nunchuk.Extras([Pin(pin, Pin.IN, Pin.PULL_UP) for pin in (EXTRAS if mine.get("kind") == "nunchuk" else ())], Pin.IRQ_FALLING)
         boot = binascii.hexlify(os.urandom(4)).decode()
     mine.setdefault("bus0", pad.bus)
-    held.tilts = mine.get("options", {}).get("tilt", True)
+    options = mine.get("options", {})
+    held.tilts = options.get("tilt", True)
+    hub_only = options.get("hubonly", True)
 
 
 def choose():
-    global usb, chosen
+    global chosen
     if chosen or pad.level is None:
         return
     chosen = True
     if pad.c:
         print("C is held, so this is the Nunchuk without the USB part")
         return
+    plug()
+
+
+def plug():
+    global usb
     try:
         import nunchuk_usb
-        usb = nunchuk_usb.Usb()
+        usb = nunchuk_usb.Usb(hub_only)
     except (ImportError, AttributeError, OSError, ValueError) as problem:
         print("no game controller over USB:", problem)
 
@@ -102,6 +110,8 @@ def early(the_link, mine):
 
 def start(the_link, mine):
     begin(the_link, mine)
+    if usb is not None and usb.hub != hub_only:
+        plug()
     print("a Nunchuk" if pad.there else "no Nunchuk answers yet", "on GP4 and GP5")
 
 

@@ -177,7 +177,8 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
     let beating = true, beats = 0, push = 0;
     const alive = async (/** @type {number} */ ms) => {
       for (let gone = 0; gone < ms; gone += 40) {
-        if (beating) pad.axes[beat] = beatOf(beats++, push);
+        const size = beatOf(beats++, push);
+        if (beating) pad.axes[beat] = axes === 4 && count === 16 ? (Math.sign(size) * (Math.abs(size) * 127 - 15)) / 97 : size;
         await go(40);
       }
     };
@@ -186,7 +187,7 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
     await alive(200);
     assert.equal(sent.some((one) => one.body.go), false, "held as it was plugged in");
     press(pad, z, false);
-    await alive(80);
+    await alive(count > 16 ? 320 : 80);
     press(pad, z, true);
     pad.axes.splice(0, 3, -0.2, -0.6, 0.3);
     await alive(120);
@@ -220,6 +221,79 @@ test("the Nunchuk's Pico plugged in is read the same whichever way a browser num
   assert.deepEqual(readNunchuk(padOf("Nunchuk", 4, 16)), { go: false, drive: 0, slide: 0, spin: 0, buttons: 0, y: 0 });
   for (let n = 0; n < 4; n += 1) for (let step = -7; step <= 7; step += 1) assert.equal(pushOf(beatOf(n, step / 7)), Math.round((step / 7) * 1000) / 1000 || 0);
   for (const old of [25, 40, 55]) assert.equal(pushOf(old / 127) || pushOf(-old / 127), 0, "a Pico with the older program is a stick at rest");
+});
+
+test("a Nunchuk that works only the hub, on a phone: its first moment is nobody's push, a crumb Android keeps back is still, and the menu, slower and faster come in the beat", async () => {
+  const pad = padOf("MicroPython Home Hub Nunchuk, hub only (Vendor: 2e8a Product: 0005)", 4, 17);
+  const { sticks, go, last, sent } = openPage({ pads: [pad] });
+  let beats = 0, push = 0, tap = 0;
+  const alive = async (/** @type {number} */ ms) => {
+    for (let gone = 0; gone < ms; gone += 40) {
+      pad.axes[3] = tap === 0 ? beatOf(beats++, push) : ((beats++ % 2 === 0 ? 1 : -1) * tap) / 127;
+      await go(40);
+    }
+  };
+  const pull = (/** @type {number} */ lean, /** @type {number} */ fore) => [lean, fore].forEach((one, i) => Object.assign(pad.buttons[6 + i], { pressed: true, value: (one + 1) / 2 }));
+  pad.axes[3] = 0.4;
+  sticks.start();
+  await go(40);
+  pad.axes[3] = 0;
+  press(pad, 5, true);
+  await go(200);
+  assert.equal(sent.some((one) => one.body.go || one.body.drive !== 0), false, "a page just come back to reads noughts, which on a trigger is hard over");
+  press(pad, 5, false);
+  pull(0, 0);
+  await alive(320);
+  press(pad, 5, true);
+  pull(0.25, -0.5);
+  await alive(120);
+  assert.deepEqual([last().kind, last().go, last().drive, last().slide], ["nunchuk", true, 0.5, 0.25]);
+  pull(-3 / 127, 3 / 127);
+  await alive(120);
+  assert.deepEqual([last().go, last().drive, last().slide], [true, 0, 0], "Android keeps back a move that small, so level can read as a crawl");
+  push = 1;
+  await alive(80);
+  for (const [size, bit] of /** @type {[number, number][]} */ ([[18, menu], [19, slower], [20, faster]])) {
+    const from = sent.length;
+    tap = size;
+    await alive(120);
+    assert.equal(sticks.now()?.y, 1, "the stick stays where it was meanwhile");
+    tap = 0;
+    await alive(120);
+    assert.deepEqual([...new Set(sent.slice(from).map((one) => one.body.buttons))].filter(Boolean), [bit]);
+  }
+  sticks.stop();
+});
+
+test("Z held as a phone's page comes back is never a new press, though Android says it again, and one let go for a moment is", async () => {
+  for (const id of ["Home Hub Nunchuk", "Home Hub Nunchuk, hub only"]) {
+    const pad = padOf(id, 4, 17);
+    const { sticks, go, sent } = openPage({ pads: [pad] });
+    let beats = 0;
+    const alive = async (/** @type {number} */ ms) => {
+      for (let gone = 0; gone < ms; gone += 20) {
+        pad.axes[3] = beatOf(beats++);
+        await go(20);
+      }
+    };
+    sticks.start();
+    await alive(80);
+    press(pad, 5, true);
+    await alive(400);
+    assert.equal(sent.some((one) => one.body.go), false, "Chrome starts it at let go, and the repeat comes after");
+    press(pad, 5, false);
+    await alive(300);
+    press(pad, 5, true);
+    await alive(60);
+    assert.equal(sent.at(-1)?.body.go, true);
+    press(pad, 5, false);
+    await alive(40);
+    press(pad, 5, true);
+    await alive(60);
+    assert.equal(sent.at(-1)?.body.go, true, "after the first, a quick one counts");
+    sticks.stop();
+    mock.timers.reset();
+  }
 });
 
 test("the Nunchuk's own way in: its messages carry the stick, go at once when it's pushed and let go, and slow down only while it's driving", async () => {

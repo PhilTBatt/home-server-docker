@@ -18,7 +18,7 @@ export { isNunchuk };
  * @typedef {{ menu?: boolean, set?: string } | null | undefined} Answer
  */
 
-export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, lateMs: 1500, againMs: 250, lostMs: 2000, beatOldMs: 300, stillMs: 3000, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3, metMs: 1000 });
+export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, lateMs: 1500, againMs: 250, lostMs: 2000, beatOldMs: 300, letGoMs: 250, stillMs: 3000, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3, metMs: 1000 });
 export const kindNames = Object.freeze({ nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "This phone's tilt", controller: "My controller", handheld: "Handheld" });
 export const unknownPad = "A controller this browser doesn't know";
 
@@ -30,6 +30,15 @@ const nunchukAt = Object.freeze(/** @type {Record<"computer" | "phone", { go: nu
   computer: { go: 7, does: [[6, buttons.swap], [11, buttons.menu], [13, buttons.slower], [14, buttons.faster]] },
   phone: { go: 5, does: [[4, buttons.swap], [9, buttons.menu], [10, buttons.slower], [11, buttons.faster]] },
 }));
+const hubNunchukAt = Object.freeze({
+  phone: { go: 5, does: /** @type {[number, number][]} */ ([[4, buttons.swap]]), spin: 2, beat: 3, lean: 6, push: 7 },
+  linux: { go: 7, does: /** @type {[number, number][]} */ ([[6, buttons.swap], [8, buttons.menu], [9, buttons.slower], [15, buttons.faster]]), spin: 2, beat: 3, lean: 4, push: 5 },
+  computer: { go: 7, does: /** @type {[number, number][]} */ ([[6, buttons.swap], [8, buttons.menu], [9, buttons.slower], [15, buttons.faster]]), spin: 2, beat: 5, lean: 7, push: 8 },
+});
+const linuxAxes = 8;
+const linuxCuts = 15 / 127, linuxLeaves = 97 / 127;
+const keptBack = 4 / 127;
+const beatTaps = Object.freeze(/** @type {Record<number, number>} */ ({ 18: buttons.menu, 19: buttons.slower, 20: buttons.faster }));
 const beatLeast = 26;
 const oldBeats = [25, 40, 55];
 const pushSteps = 7;
@@ -92,19 +101,50 @@ export function pushOf(beat) {
   return clamp(tidy((from >> 1) / pushSteps - 1), -1, 1);
 }
 
+/** @param {Pad} pad */
+const onPhone = (pad) => pad.buttons.length > 16;
+/** @param {Pad} pad */
+const hubOnly = (pad) => /hub only/i.test(pad.id);
+/** @param {Pad} pad */
+const hubAt = (pad) => hubNunchukAt[onPhone(pad) ? "phone" : onLinux(pad) ? "linux" : "computer"];
+/** @param {Pad} pad */
+const onLinux = (pad) => !onPhone(pad) && (hubOnly(pad) ? pad.axes.length === linuxAxes : pad.axes.length < 6);
+/** @param {Pad} pad @returns {number} */
+function beatIn(pad) {
+  const beat = (hubOnly(pad) ? pad.axes[hubAt(pad).beat] : pad.axes.at(-1)) ?? 0;
+  return onLinux(pad) && beat !== 0 ? Math.sign(beat) * (Math.abs(beat) * linuxLeaves + linuxCuts) : beat;
+}
+/** @param {Pad} pad @returns {number} */
+const beatSize = (pad) => Math.round(Math.abs(beatIn(pad)) * 127);
+
 /** @param {Pad} pad @returns {number} */
 export function extraOf(pad) {
-  if (pad.axes.length < 6 && pad.buttons.length <= 16) return 0;
-  const which = Math.round(Math.abs(pad.axes.at(-1) ?? 0) * 127) - extraBeat;
+  if (onLinux(pad)) return 0;
+  const which = beatSize(pad) - extraBeat;
   return which >= 0 && which < extraMost ? 1 << which : 0;
 }
 
 /** @param {Pad} pad @returns {Omit<Held, "kind" | "name">} */
 export function readNunchuk(pad) {
+  if (hubOnly(pad)) return readHubNunchuk(pad);
   const extra = extraOf(pad);
-  const at = pad.buttons.length > 16 ? nunchukAt.phone : nunchukAt.computer;
-  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-(pad.axes[1] ?? 0)), slide: tidy(pad.axes[0] ?? 0), spin: tidy(pad.axes[2] ?? 0), buttons: bitsOf(pad.buttons, at.does), y: pushOf(pad.axes.at(-1) ?? 0), ...(extra === 0 ? {} : { extra }) };
+  const at = onPhone(pad) ? nunchukAt.phone : nunchukAt.computer;
+  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-(pad.axes[1] ?? 0)), slide: tidy(pad.axes[0] ?? 0), spin: tidy(pad.axes[2] ?? 0), buttons: bitsOf(pad.buttons, at.does), y: pushOf(beatIn(pad)), ...(extra === 0 ? {} : { extra }) };
 }
+
+/** @param {Pad} pad @returns {Omit<Held, "kind" | "name">} */
+function readHubNunchuk(pad) {
+  const phone = onPhone(pad), at = hubAt(pad), extra = extraOf(pad), size = beatSize(pad);
+  const pull = (/** @type {number} */ which) => {
+    if (!phone) return tidy(pad.axes[which] ?? 0);
+    const much = (pad.buttons[which]?.value ?? 0.5) * 2 - 1;
+    return Math.abs(much) < keptBack ? 0 : tidy(clamp(much, -1, 1));
+  };
+  return { go: pad.buttons[at.go]?.pressed === true, drive: tidy(-pull(at.push)), slide: pull(at.lean), spin: tidy(pad.axes[at.spin] ?? 0), buttons: bitsOf(pad.buttons, at.does) | (phone ? beatTaps[size] ?? 0 : 0), y: pushOf(beatIn(pad)), ...(extra === 0 ? {} : { extra }) };
+}
+
+/** @param {Pad} pad @returns {boolean} */
+const coded = (pad) => extraOf(pad) !== 0 || (hubOnly(pad) && beatTaps[beatSize(pad)] !== undefined);
 
 /** @param {Pad} pad @param {boolean} was @returns {Omit<Held, "kind" | "name">} */
 export function readPad(pad, was) {
@@ -216,8 +256,10 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
   const beside = { boot: bootWord(), n: 0, at: -Infinity };
   /** @type {Set<string>} */
   const down = new Set();
-  /** @type {Map<string, { free: boolean, was: boolean, before: number }>} */
+  /** @type {Map<string, { free: boolean, was: boolean, before: number, open: number }>} */
   const gates = new Map();
+  /** @type {Set<string>} */
+  const repeats = new Set();
   /** @type {Map<string, { beat: number, at: number }>} */
   const beats = new Map();
   /** @type {Map<string, { says: string, at: number }>} */
@@ -256,9 +298,9 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
 
   /** @param {Pad} pad @returns {boolean} */
   function fresh(pad) {
-    const key = `pad-${pad.index}`, beat = pad.axes.at(-1) ?? 0, was = beats.get(key);
+    const key = `pad-${pad.index}`, beat = beatIn(pad), was = beats.get(key);
     if (was === undefined || was.beat !== beat) beats.set(key, { beat, at: now() });
-    return was !== undefined && now() - (beats.get(key)?.at ?? 0) <= rules.beatOldMs;
+    return was !== undefined && !(hubOnly(pad) && beat === 0) && now() - (beats.get(key)?.at ?? 0) <= rules.beatOldMs;
   }
 
   /** @param {Pad} pad @returns {boolean} */
@@ -276,9 +318,11 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
     for (const pad of padsHere()) {
       const key = `pad-${pad.index}`;
       if (isNunchuk(pad.id)) {
+        if (onPhone(pad)) repeats.add(key);
+        else repeats.delete(key);
         const heard = fresh(pad);
         const says = heard ? readNunchuk(pad) : { ...none, y: 0 };
-        if (says.extra === undefined) pushes.set(key, says.y ?? 0);
+        if (!heard || !coded(pad)) pushes.set(key, says.y ?? 0);
         all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...says, ...(heard ? { y: pushes.get(key) ?? 0 } : {}), quiet: !heard });
       }
       if (!only && !isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0 } : {}) });
@@ -304,9 +348,10 @@ export function createSticks({ send, hand, only = false, ageMs = () => null, sur
     for (const key of felt.keys()) if (!all.some((one) => one.key === key)) felt.delete(key);
     return all.map((one) => {
       if (one.key === "keys" || one.key === "thumbs" || one.quiet === true) return one;
-      const gate = gates.get(one.key) ?? { free: false, was: false, before: one.buttons };
+      const gate = gates.get(one.key) ?? { free: false, was: false, before: one.buttons, open: now() };
       gate.was = one.go;
-      if (!one.go) gate.free = true;
+      if (one.go && !gate.free) gate.open = now();
+      if (!one.go && (!repeats.has(one.key) || now() - gate.open >= rules.letGoMs)) gate.free = true;
       gate.before &= one.buttons;
       gates.set(one.key, gate);
       return { ...one, go: one.go && gate.free, buttons: one.buttons & ~gate.before };
