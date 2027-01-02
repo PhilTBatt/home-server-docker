@@ -251,6 +251,7 @@ export type Config = {
   deckbuilder?: { on: true; token: string };
   houseSounds?: { on: true };
   labNotebook?: { on: true };
+  flights?: { folder: string };
   parts?: { deals: boolean };
   party?: { on: true; lights: boolean };
   canvas?: { on: true; pictures?: true; pages?: true; jarvisPages?: true };

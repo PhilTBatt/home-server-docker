@@ -45,12 +45,13 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | opens | `hub-pages.md` |
 | voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
 | circuits, guides, bench | `circuits.md`, `lesson-show.md`, then `docs/circuits.md` |
+| flights | `flights.md` |
 | benchcam, benchlight, scan | `benchcam.md`, `bench-light.md`, `scan.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (Design studio) | `forge.md`, then `docs/forge.md` |
 | robots | `robots.md`, then `docs/robots.md` |
 | explainer | `explainer.md` |
-| gadgetstudio (Gadget studio) | `gadget-studio.md` |
+| gadgetstudio | `gadget-studio.md` |
 | drive mode (robot, cameras, controllers, 3DS) | `drive.md` and the other `drive-*.md`, then `docs/drive.md` |
 | the screen you drive the robot with, and its page on the wall | `drive-screen.md`, then `docs/drive-screen.md` |
 | drive mode's cameras: `hub/drive-camera.*`, `cameras/esp32/` | `drive-cameras.md`, then `docs/drive-cameras.md` |

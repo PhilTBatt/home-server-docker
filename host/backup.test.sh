@@ -127,6 +127,7 @@ ping_url="https://hc.example/ping/0000-test-check"
 eight="jellyfin sonarr radarr prowlarr seerr kuma beszel qbittorrent"
 excludes="--exclude $from/docker/jellyfin/cache --exclude $from/docker/hub/map/tiles --exclude $from/docker/try/site --exclude $from/docker/api/data/drive-films --exclude $from/docker/api/data/explainer-clips --exclude $state/backup-*"
 homes="$from/docker $from/hub-memory $from/.claude $from/.claude.json"
+excludes="--exclude $from/docker/api/data/flights/films $excludes"
 paths="$homes $state"
 units="$work/units"
 a_time='20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'

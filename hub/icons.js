@@ -4,6 +4,7 @@ const svgSpace = "http://www.w3.org/2000/svg";
 
 /** @type {Record<string, [string, Record<string, string | number>][]>} */
 const drawings = {
+  plane: [["path", { d: "M21 3 3 10.5l6.5 3L12.5 20z" }], ["path", { d: "M21 3 9.5 13.5" }]],
   pulse: [["path", { d: "M3 12h4l2-5 4 10 2-5h6" }]],
   network: [["circle", { cx: 12, cy: 5, r: 2 }], ["circle", { cx: 5, cy: 19, r: 2 }], ["circle", { cx: 19, cy: 19, r: 2 }], ["path", { d: "M12 7v5M12 12l-6 5M12 12l6 5" }]],
   shield: [["path", { d: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" }]],

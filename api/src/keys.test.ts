@@ -79,6 +79,7 @@ const whoMayUse = {
     GET /filament
     GET /five-a-side
     POST /five-a-side
+    GET /flights /flights/:id
     GET /football
     POST /football/watched
     GET /forecast /forecast/compare /forecast/here
@@ -352,6 +353,11 @@ const whoMayUse = {
     POST /filament/prints/:print/spool /filament/spools /filament/spools/:id/box /filament/spools/:id/on
     PUT /filament/spools/:id
     DELETE /filament/spools/:id
+    GET /flights/:id/film
+    POST /flights /flights/crafts
+    PUT /flights/:id/film /flights/crafts/:id
+    PATCH /flights/:id
+    DELETE /flights/:id /flights/crafts/:id
     GET /forge/ideas /forge/ideas/tree
     POST /forge/designs /forge/designs/:id/copy /forge/designs/:id/library /forge/ideas/change /forge/ideas/photo /forge/ideas/takes /forge/ideas/thing
     PUT /forge/designs/:id /forge/designs/:id/checks /forge/open

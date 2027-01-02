@@ -19,7 +19,7 @@ export const wallPages = { day: "calendar", travel: "train", room: "myroom", med
 export const pictures = {
   home: "home", day: "calendar", travel: "train", room: "myroom", media: "music", workshop: "printer", more: "server", jarvis: "ask", settings: "settings",
   wall: "screen", lists: "folder", calendar: "calendar", weather: "weather", bins: "kerb", deliveries: "van", deals: "dealwatch", projects: "models", parts: "plug", studios: "bench", nunchuk: "nunchuk",
-  circuits: "bench", pc: "rack", forge: "shapes", robots: "robots", explainer: "how", gadgetstudio: "pads", benchcam: "steps", benchlight: "benchlight", drive: "rover", gadgets: "games", health: "health",
+  circuits: "bench", pc: "rack", forge: "shapes", robots: "robots", explainer: "how", gadgetstudio: "pads", benchcam: "steps", flights: "glider", benchlight: "benchlight", drive: "rover", gadgets: "games", health: "health",
   house: "network", security: "security", privacy: "key", updates: "updates", uses: "bars", inbox: "inbox", library: "library",
 };
 
@@ -27,7 +27,7 @@ export const pictures = {
 export const briefs = {
   home: "Your front page", day: "What's on", travel: "Trains and boards", room: "Lights and more", media: "Films and music", workshop: "Make things", more: "How it's doing", jarvis: "Ask anything", settings: "Switches and keys",
   wall: "Wand and screens", lists: "Reminders too", calendar: "And your mail", weather: "Where you are", bins: "Which, and when", deliveries: "On their way", deals: "What's cheap", projects: "Your builds", parts: "Your parts", studios: "All six", nunchuk: "What it works",
-  circuits: "Wire and test", pc: "Plan a PC", forge: "Shape a part", robots: "Make it move", explainer: "Short films", gadgetstudio: "Cases that fit", benchcam: "Step by step", benchlight: "Find a hole", drive: "Your robot", gadgets: "Pads and boards",
+  circuits: "Wire and test", pc: "Plan a PC", forge: "Shape a part", robots: "Make it move", explainer: "Short films", gadgetstudio: "Cases that fit", benchcam: "Step by step", flights: "Measure a throw", benchlight: "Find a hole", drive: "Your robot", gadgets: "Pads and boards",
   health: "Alerts, backups", house: "Who's on", security: "Who's logged in", privacy: "What it knows", updates: "What's newer", uses: "Most opened", inbox: "What needs you",
 };
 

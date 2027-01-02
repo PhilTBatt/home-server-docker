@@ -25,10 +25,10 @@ const tiles = (page, id) => page.byId(id).querySelectorAll(".pic-tile").filter(p
 /** @param {any} page */
 const slot = (page) => page.byId("make-tiles").querySelector('[data-page="nunchuk"]');
 
-test("Make is one wide Studios tile with the six studios' own drawings in a row, then the other six tiles", async () => {
+test("Make is one wide Studios tile with the six studios' own drawings in a row, then the other seven tiles", async () => {
   const page = await opened();
   await page.open("workshop");
-  assert.deepEqual(tiles(page, "make-tiles"), ["Studios", "Projects", "Parts drawer", "Drive mode", "Build with Jarvis", "Bench light", "Nunchuk"]);
+  assert.deepEqual(tiles(page, "make-tiles"), ["Studios", "Projects", "Parts drawer", "Drive mode", "Build with Jarvis", "Bench light", "Flight tracker", "Nunchuk"]);
   const [wide, ...rest] = page.byId("make-tiles").querySelectorAll(".pic-tile");
   assert.deepEqual([wide.classList.contains("ws-wide"), rest.some((/** @type {any} */ one) => one.classList.contains("ws-wide"))], [true, false]);
   assert.deepEqual(wide.querySelectorAll("canvas").map((/** @type {any} */ one) => one.dataset.art), six.map((id) => pictures[id]));

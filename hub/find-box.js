@@ -50,6 +50,7 @@ const extraWords = /** @type {Readonly<Record<string, string>>} */ ({
   circuits: "pico electronics wiring",
   explainer: "video animation lock",
   gadgetstudio: "keypad shortcut pad",
+  flights: "drone glider plane throw fly robot jump video speed distance",
   "settings/all": "switches on off volume office days log out",
 });
 

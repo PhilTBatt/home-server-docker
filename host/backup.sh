@@ -222,6 +222,7 @@ fi
 
 skipped=(--exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/try/site" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" --exclude "$status_dir/backup-*")
 if [ "$dry_run" = no ]; then note_units; fi
+skipped=(--exclude "$docker_dir/api/data/flights/films" "${skipped[@]}")
 if [ -d "$status_dir" ]; then paths+=("$status_dir"); fi
 
 cd "$docker_dir" || fail "couldn't open the docker folder"

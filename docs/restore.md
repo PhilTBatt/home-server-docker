@@ -7,7 +7,7 @@ How to get files back from the restic backups. The parts marked "tested" were do
 - `~/hub-memory`, `~/.claude` and `~/.claude.json`.
 - `/var/lib/home-hub`, with the names of the hub's timers that were on (`units-on`), less the backup's own results.
 - `app-copies/`, the copies made before an app moves to a newer version, and `docker-compose.override.yaml`, which keeps each app at the version its data belongs to.
-- Not media, not `jellyfin/cache`, and not the map's file in `hub/map/tiles/`, which can be made again (README, The map). Not the videos of your drives in `api/data/drive-films/` either: they're kept on the server only (`docs/drive.md`). Nor Jarvis's clips of the films' lines in `api/data/explainer-clips/`, which he makes again when asked.
+- Not media, not `jellyfin/cache`, and not the map's file in `hub/map/tiles/`, which can be made again (README, The map). Not the videos of your drives in `api/data/drive-films/` either: they're kept on the server only (`docs/drive.md`). Nor the pictures of your flights in `api/data/flights/films/`, for the same reason: a flight put back from a backup has its path and numbers and no pictures, and putting an older `flights.json` over the live one loses the pictures of any flight it doesn't name. Nor Jarvis's clips of the films' lines in `api/data/explainer-clips/`, which he makes again when asked.
 
 ## What you need
 - restic: `sudo apt install restic`.

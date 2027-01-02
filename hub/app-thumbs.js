@@ -177,6 +177,19 @@ function rover(pen) {
 }
 
 /** @type {Draw} */
+function glider(pen, t) {
+  slab(pen);
+  const bob = 0.12 * Math.sin(t * 1.4);
+  const along = (/** @type {number} */ x) => 2.1 + bob + 0.22 * x;
+  for (let i = 0; i < 6; i++) pen.ball([-3.4 + i * 0.5, 0, 0.3 + i * 0.22], 0.13, "next", { up: 1, glow: 2 });
+  pen.wire([[-2.2, 0, along(-2.2)], [2.9, 0, along(2.9)]], "metal", 7, { up: 2 });
+  pen.face([[1.5, 0, along(1.5)], [0.9, 3.5, along(0.9) + 0.15], [-0.3, 3.5, along(-0.3) + 0.15], [-0.4, 0, along(-0.4)]], "voice", { up: 2.4, fl: 1.5 });
+  pen.face([[-0.4, 0, along(-0.4)], [-0.3, -3.5, along(-0.3) + 0.15], [0.9, -3.5, along(0.9) + 0.15], [1.5, 0, along(1.5)]], "voice", { up: 2.2, fl: 1.3 });
+  pen.face([[-1.4, 0, along(-1.4)], [-2.2, 0, along(-2.2)], [-2.5, 0, along(-2.2) + 1.3], [-1.9, 0, along(-1.4) + 1.2]], "watch", { up: 2.6, fl: 1.4 });
+  pen.ball([2.9, 0, along(2.9)], 0.26, "next", { up: 3, glow: 4 });
+}
+
+/** @type {Draw} */
 function health(pen, t) {
   slab(pen);
   const beat = [[-3.6, 0], [-1.8, 0], [-1.1, 1.5], [-0.2, -1.2], [0.7, 2.4], [1.4, 0], [3.6, 0]];
@@ -225,7 +238,7 @@ function nunchuk(pen) {
 
 /** @type {Record<string, Draw>} */
 export const drawings = {
-  ...thumbs, nunchuk, network, pads, shapes, folder, rack, key, screen, models, kerb, van, plug, steps, rover, health, updates, bars,
+  ...thumbs, nunchuk, network, pads, shapes, folder, rack, key, screen, models, kerb, van, plug, steps, rover, glider, health, updates, bars,
   home: outside({ cloud: 0 }),
   rain: outside({ cloud: 1, wet: 1 }),
   cloud: outside({ cloud: 1 }),

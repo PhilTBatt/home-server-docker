@@ -1,0 +1,634 @@
+.fl-back {
+  background-color: #0a0a14;
+  background-image: radial-gradient(60% 40% at 10% 0%, rgba(120, 90, 220, 0.14), transparent), radial-gradient(60% 45% at 95% 30%, rgba(40, 120, 200, 0.12), transparent), radial-gradient(70% 40% at 40% 100%, rgba(200, 90, 40, 0.1), transparent);
+}
+
+.fl-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+.fl-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fl-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.fl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(18, 21, 33, 0.82);
+}
+
+.fl-alone {
+  max-width: 34rem;
+  margin: 0 auto 10px;
+}
+
+.fl-wait {
+  margin: 0;
+  padding: 40px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.fl-tone-0 {
+  color: var(--warm);
+}
+
+.fl-tone-1 {
+  color: var(--accent);
+}
+
+.fl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fl-how {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.fl-how-floor {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.fl-how-path {
+  fill: none;
+  stroke: var(--warm);
+  stroke-width: 2;
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
+}
+
+.fl-how-wing {
+  fill: rgba(255, 159, 90, 0.25);
+  stroke: var(--warm);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.fl-how-faint {
+  opacity: 0.75;
+}
+
+.fl-how-fainter {
+  opacity: 0.5;
+}
+
+.fl-how-see {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  opacity: 0.35;
+}
+
+.fl-how-phone {
+  fill: var(--ground);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.fl-how-lens {
+  fill: var(--accent);
+}
+
+.fl-craft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  align-items: end;
+  gap: 8px;
+}
+
+.fl-craft-more {
+  grid-template-columns: minmax(0, 1fr) 64px 52px;
+}
+
+.fl-craft > button {
+  min-height: 48px;
+}
+
+.fl-todo {
+  color: var(--yellow);
+}
+
+.fl-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 2.2em;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.fl-field > :last-child:not(input):not(select) {
+  color: var(--muted);
+}
+
+.fl-field input,
+.fl-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  color: var(--text);
+}
+
+.fl-field input[inputmode="decimal"] {
+  text-align: center;
+}
+
+.fl-field input[aria-invalid="true"] {
+  border-color: var(--warm);
+}
+
+.fl-field-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.fl-field-wide > span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.fl-field option {
+  background: var(--panel);
+}
+
+.fl-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.fl-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fl-file:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.fl-more {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+.fl-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fl-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fl-more > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  rotate: 45deg;
+}
+
+.fl-more[open] > summary::after {
+  rotate: 225deg;
+}
+
+.fl-more > * + * {
+  margin-top: 8px;
+}
+
+.fl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fl-row {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 12, 19, 0.5);
+}
+
+.fl-row.fl-tone-0,
+.fl-row.fl-tone-1 {
+  border-color: currentcolor;
+}
+
+.fl-pick {
+  position: relative;
+  flex: 0 0 48px;
+  min-height: 56px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #0a0a14;
+  font-weight: 700;
+}
+
+.fl-pick::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--chosen-line);
+  border-radius: 7px;
+  translate: -50% -50%;
+}
+
+.fl-pick {
+  isolation: isolate;
+}
+
+.fl-tone-0 .fl-pick::before {
+  border-color: var(--warm);
+  background: var(--warm);
+}
+
+.fl-tone-1 .fl-pick::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.fl-pick:disabled {
+  opacity: 0.35;
+}
+
+.fl-open {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 12px 6px 2px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.fl-open strong {
+  flex: 0 0 4.6rem;
+  font-family: var(--heading);
+  font-size: 1.15rem;
+}
+
+.fl-row-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.fl-row-words > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-row-words small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.fl-progress {
+  width: 100%;
+  height: 14px;
+  accent-color: var(--warm);
+}
+
+.fl-chips,
+.fl-ends-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fl-chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fl-chip[aria-pressed="true"] {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
+.fl-gone {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.fl-film {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 52vh;
+  max-height: 52dvh;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+
+.fl-films-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+}
+
+.fl-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fl-controls input {
+  flex: 1 1 60px;
+  min-width: 60px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--warm);
+}
+
+.fl-sums {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fl-far {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.fl-far strong {
+  color: var(--text);
+  font-family: var(--heading);
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.fl-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.fl-numbers-four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fl-number {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(8, 12, 19, 0.5);
+}
+
+.fl-number dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.fl-number dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.fl-number small {
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.fl-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fl-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.fl-floor {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.fl-tick {
+  fill: var(--muted);
+  font-family: var(--body);
+  font-size: 11px;
+}
+
+.fl-path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.fl-dot {
+  fill: currentcolor;
+  opacity: 0.55;
+}
+
+.fl-end {
+  fill: currentcolor;
+}
+
+.fl-drop {
+  fill: var(--yellow);
+  stroke: var(--ground);
+  stroke-width: 1;
+}
+
+.fl-now {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.fl-measure,
+.fl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fl-segments .segment {
+  flex: 1 1 0;
+}
+
+.fl-still {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 70vh;
+  max-height: 70dvh;
+  margin: 0 auto;
+  border-radius: 12px;
+  color: var(--yellow);
+  touch-action: none;
+  cursor: grab;
+}
+
+.fl-ends {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.fl-moment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.fl-moment input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--yellow);
+}
+
+.fl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.fl-table th,
+.fl-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fl-table tbody th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.fl-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  gap: 8px;
+}
+
+.fl-note input {
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  color: var(--text);
+}
+
+@media (min-width: 900px) {
+  .fl-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    max-width: 92rem;
+  }
+
+  .fl-side-film {
+    position: sticky;
+    top: 0;
+  }
+
+  .fl-film {
+    max-height: 74vh;
+  }
+}

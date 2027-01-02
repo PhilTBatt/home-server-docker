@@ -36,7 +36,7 @@ test("the Workshop opens on Make: Studios across the top, then the tiles, and th
   assert.deepEqual(doors(page, "studios"), ["Circuits", "Design", "Robots", "PCs", "Gadgets", "Explainers"]);
   await page.open("workshop");
   assert.deepEqual([page.shown("view-workshop-make"), page.shown("view-workshop-print")], [true, false]);
-  assert.deepEqual(doors(page, "workshop"), ["Studios", "Projects", "Parts drawer", "Drive mode", "Build with Jarvis"]);
+  assert.deepEqual(doors(page, "workshop"), ["Studios", "Projects", "Parts drawer", "Drive mode", "Build with Jarvis", "Flight tracker"]);
   assert.deepEqual(page.byId("segments-workshop").children.map((/** @type {any} */ one) => one.textContent), ["Make", "Print", "Models", "Filament", "Log"]);
 });
 
