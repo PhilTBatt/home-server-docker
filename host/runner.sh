@@ -7,6 +7,7 @@ requests="$hub/chores/requests"
 sessions="$hub/host/hub-sessions.conf"
 results="$hub/chores/results"
 kept_results=20
+newest_only="memory-use disk-use"
 output_lines=40
 output_bytes=4000
 stale_seconds=120
@@ -38,6 +39,12 @@ bt_shut=no
 switches="DAILY_SUMMARY DEALS TRAIN_ALERTS CHORES SESSIONS TALK PROJECTOR MORNING SWITCHES"
 apply_both="MORNING TRAIN_ALERTS WATCHERS_TRAINS JARVIS_LIGHT WALL_LOW_POWER WALL_CITY_STANDBY WALL_ROOM_TWIN PARTY_LIGHTS WLED DAILY_SUMMARY DEALS BENCH_CAMERA RAIL_RADAR TRAINS_HOME TRAINS_CHANGE_WATCH"
 apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY FORECAST_HERE TALK PATTERNS EXPLAIN TEACH HOUSE_SOUNDS GADGETS_TALK_BUTTON WALL_VOICE WALL_CAST_TALK MUSIC_BARS WALL_PROJECTS_BRAIN GUEST_WIFI MISSION LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS XBOX GAMES_FRIENDS FOOTBALL PARTY DEVICES_PING ROOM_TWIN PROJECTOR PROJECTOR_OPEN_HUB NOTIFY_BATCH UPDATE_WATCH NIGHTLY_TESTS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN PARTS_DEALS DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE PLANES WALL_DAY_MAP LOCATION WHO_HOME MCP_PLACES LOCATION_HOME"
+use_apps="adguard=adguard homepage=homepage kuma=kuma caddy=caddy qbittorrent=media-stack/config/qbittorrent prowlarr=media-stack/config/prowlarr sonarr=media-stack/config/sonarr radarr=media-stack/config/radarr seerr=media-stack/config/seerr beszel=beszel whisper=whisper piper=piper ears=ears jarvis=jarvis jellyfin=jellyfin"
+use_stats_most=20
+use_docker_most=40
+use_media_most=40
+use_folder_most=30
+use_all_most=100
 apply_most=20
 apply_bytes=1024
 apply_changes=()
@@ -101,6 +108,8 @@ limit_for() {
   fi
   case "$1" in
     runner-can) echo 30 ;;
+    memory-use) echo 30 ;;
+    disk-use) echo 120 ;;
     bluetooth-look) echo 90 ;;
     bluetooth-on) echo 90 ;;
     bluetooth-pair) echo 300 ;;
@@ -1000,6 +1009,169 @@ write_can() {
   ( umask 077 && rm -f -- "$results/.runner-can.json.tmp" && printf '{"at":"%s","restart":[%s]}\n' "$(now)" "${list%,}" > "$results/.runner-can.json.tmp" ) && mv -f "$results/.runner-can.json.tmp" "$results/runner-can.json"
 }
 
+write_use() {
+  ( umask 077 && rm -f -- "$results/.$1.tmp" && printf '%s\n' "$2" > "$results/.$1.tmp" ) && mv -f -- "$results/.$1.tmp" "$results/$1"
+}
+
+memory_use() {
+  local body status
+  body=$(timeout --kill-after=2 25 python3 -I -c 'import datetime, json, re, subprocess, sys
+
+def stop(why):
+    print(why, file=sys.stderr)
+    sys.exit(78)
+
+try:
+    got = subprocess.run(["docker", "stats", "--no-stream", "--format", "json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=int(sys.argv[1]))
+except subprocess.TimeoutExpired:
+    stop("Docker took too long to say what memory each app uses")
+except OSError:
+    stop("Docker could not be started")
+if got.returncode != 0:
+    stop("Docker could not say what memory each app uses")
+units = {"B": 1, "KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3, "TiB": 1024 ** 4}
+apps = {}
+lines = got.stdout.splitlines()
+for line in lines:
+    try:
+        one = json.loads(line)
+        name, used = one["Name"], one["MemUsage"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        continue
+    if type(name) is not str or type(used) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+        continue
+    size = re.fullmatch(r"([0-9]{1,7}(?:\.[0-9]{1,6})?)(B|KiB|MiB|GiB|TiB) / [0-9.]+[A-Za-z]+", used, re.ASCII)
+    count = round(float(size[1]) * units[size[2]]) if size else 0
+    if count > 0:
+        apps[name] = count
+if lines and not apps:
+    stop("Docker answered with nothing that could be read as an app and its memory")
+most = sorted(apps.items(), key=lambda app: (-app[1], app[0]))[:60]
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+print(json.dumps({"at": now, "apps": [{"name": name, "bytes": count} for name, count in most]}, separators=(",", ":")))
+print("measured the memory of %d of %d running containers" % (len(most), len(lines)), file=sys.stderr)' "$use_stats_most")
+  status=$?
+  if [ "$status" != 0 ]; then
+    echo "the memory each app uses couldn't be measured, so the last measure was left as it was"
+    return "$status"
+  fi
+  write_use memory-use.json "$body" || { echo "couldn't write what uses the memory"; return 72; }
+}
+
+disk_use() {
+  local body status home
+  home=$(setting HUB_HOME "$hub/.env")
+  [[ "$home" == /* ]] || home=$HOME
+  body=$(LC_ALL=C timeout --kill-after=3 110 python3 -I -c 'import datetime, json, os, re, stat, subprocess, sys, time
+
+docker_most, media_most, folder_most, all_most = map(int, sys.argv[4:8])
+ends = time.monotonic() + all_most
+missed = []
+
+def ask(command, most):
+    left = min(most, ends - time.monotonic())
+    if left < 1:
+        return None
+    try:
+        got = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=left)
+        return got.returncode, got.stdout, got.stderr
+    except subprocess.TimeoutExpired as slow:
+        return None, slow.stdout or b"", slow.stderr or b""
+    except OSError:
+        return None
+
+units = {"B": 1, "kB": 10 ** 3, "MB": 10 ** 6, "GB": 10 ** 9, "TB": 10 ** 12, "PB": 10 ** 15}
+
+def count(text):
+    size = re.fullmatch(r"([0-9]{1,7}(?:\.[0-9]{1,6})?)(B|kB|MB|GB|TB|PB)(?: \([0-9]{1,3}%\))?", text, re.ASCII) if type(text) is str else None
+    return round(float(size[1]) * units[size[2]]) if size else None
+
+def docker():
+    got = ask(["docker", "system", "df", "--format", "json"], docker_most)
+    kinds = {}
+    for line in got[1].splitlines() if got and got[0] == 0 else []:
+        try:
+            one = json.loads(line)
+            kinds[one["Type"]] = count(one["Size"]), count(one["Reclaimable"])
+        except (ValueError, KeyError, TypeError, RecursionError):
+            pass
+    none = None, None
+    size, spare = kinds.get("Images", none)
+    images = max(0, size - spare) if size is not None and spare is not None else None
+    old = spare if images is not None else None
+    return {"images": images, "oldImages": old, "buildLeftovers": kinds.get("Build Cache", none)[1], "volumes": kinds.get("Local Volumes", none)[0]}
+
+def folder(base, path):
+    here = base
+    try:
+        for part in path.split("/"):
+            here = os.path.join(here, part)
+            seen = os.lstat(here)
+            if not stat.S_ISDIR(seen.st_mode):
+                return None
+        return here if seen.st_dev == disk else None
+    except OSError:
+        return None
+
+def du(pairs, most, skip=()):
+    sizes, partly = {}, set()
+    if not pairs:
+        return
+    out = ["--exclude=" + re.sub(r"[\\*?\[]", lambda found: "?" if found[0] == "\\" else "[" + found[0] + "]", path) for path in skip]
+    got = ask(["nice", "-n", "19", "ionice", "-c", "2", "-n", "7", "du", "-x", "-s", "-B1", "-0", *out, "--", *(path for name, path in pairs)], most)
+    code, said, wrong = got or (None, b"", b"")
+    for line in said.split(b"\0")[:-1]:
+        size, tab, path = line.partition(b"\t")
+        if re.fullmatch(rb"[0-9]{1,16}", size):
+            sizes[os.fsdecode(path)] = int(size)
+    for line in os.fsdecode(wrong).splitlines():
+        if line.endswith(": No such file or directory"):
+            continue
+        whose = [name for name, path in pairs if path in line]
+        partly.update(whose[:1] or [name for name, path in pairs])
+    if code not in (0, None) and not wrong:
+        partly.update(name for name, path in pairs)
+    for name in dict.fromkeys(name for name, path in pairs):
+        mine = [path for other, path in pairs if other == name]
+        if all(path in sizes for path in mine):
+            folders.append({"id": name, "bytes": sum(sizes[path] for path in mine), "whole": name not in partly})
+        else:
+            missed.append(name)
+
+hub, home = os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2])
+try:
+    disk = os.lstat(hub).st_dev
+except OSError:
+    sys.exit(78)
+folders = []
+answer = docker()
+missed += [name for name, size in answer.items() if size is None]
+shows = [folder(home, "media/library/" + name) for name in ("shows", "Shows", "tv", "TV", "tv-shows", "tvshows", "TV Shows", "TV shows", "tv shows", "series", "Series", "programmes", "Programmes")]
+media = [("shows", path) for path in shows] + [("films", folder(home, "media/library")), ("downloads", folder(home, "media/downloads"))]
+media = [(name, path) for name, path in media if path]
+du(media, media_most)
+places = [pair.split("=", 1) for pair in sys.argv[3].split()]
+du([("app-hub", hub)], folder_most, [os.path.join(hub, path) for name, path in places] + [path for name, path in media])
+for name, path in places:
+    here = folder(hub, path)
+    if here:
+        du([("app-" + name, here)], folder_most)
+if not folders and all(size is None for size in answer.values()):
+    print("neither Docker nor a folder could be measured", file=sys.stderr)
+    sys.exit(78)
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+print(json.dumps({"at": now, **answer, "folders": folders, "missed": missed}, separators=(",", ":")))
+print("measured %d folders, %d of them only in part" % (len(folders), sum(not one["whole"] for one in folders)), file=sys.stderr)
+if missed:
+    print("not measured: " + ", ".join(missed), file=sys.stderr)' "$hub" "$home" "$use_apps" "$use_docker_most" "$use_media_most" "$use_folder_most" "$use_all_most")
+  status=$?
+  if [ "$status" != 0 ]; then
+    echo "what uses the disk couldn't be measured, so the last measure was left as it was"
+    return "$status"
+  fi
+  write_use disk-use.json "$body" || { echo "couldn't write what uses the disk"; return 72; }
+}
+
 test_package() {
   (
     set -o pipefail
@@ -1048,6 +1220,12 @@ run_job() {
     runner-can)
       write_can && echo "wrote which apps this runner can restart"
       ;;
+    memory-use)
+      memory_use
+      ;;
+    disk-use)
+      disk_use
+      ;;
     bluetooth-look)
       bt_begin
       bluetooth_look
@@ -1090,9 +1268,19 @@ tidy_output() {
 }
 
 prune() {
-  local old
+  local old all job only="" others
   rm -rf -- "$results"/.request-* "$results"/.facts-* "$results"/.apply-*
-  old=$(cd "$results" && ls -t -- *.json 2>/dev/null | grep -E '^[0-9a-f]{16}\.json$' | tail -n +$((kept_results + 1)))
+  all=$(cd "$results" && ls -t -- *.json 2>/dev/null | grep -E '^[0-9a-f]{16}\.json$')
+  others=$all
+  old=""
+  for job in $newest_only; do
+    [ -n "$others" ] || break
+    only=$(cd "$results" && grep -l -F -- "\"job\":\"$job\"" $others /dev/null)
+    [ -n "$only" ] || continue
+    old+=" $(tail -n +2 <<< "$only")"
+    others=$(grep -v -x -F -- "$only" <<< "$others")
+  done
+  old+=" $(tail -n +$((kept_results + 1)) <<< "$others")"
   for file in $old; do
     rm -f -- "$results/$file" "$results/${file%.json}.out"
   done

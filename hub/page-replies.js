@@ -86,6 +86,17 @@ function eachReply() {
   const session = fixture("devices-card", "phone");
   return {
     "/api/system/status": { uptimeSeconds: 412_000, memoryTotalMB: 7820, memoryAvailableMB: 2310, diskTotalGB: 466, diskAvailableGB: 301 },
+    "/api/system/use": {
+      memory: { at: away(-1 * minute), totalMB: 7820, freeMB: 2310, alertMB: 782, parts: [["kokoro", "Kokoro", 920], ["jellyfin", "Jellyfin", 710], ["whisper", "Whisper", 610], ["api", "Hub API", 400]].map(([id, name, mb]) => ({ id, name, mb, atLeast: false, inside: [] })).concat(/** @type {any} */ ([{ id: "others", name: "3 more", mb: 416, atLeast: false, inside: [{ name: "Sonarr", mb: 190 }, { name: "Radarr", mb: 122 }, { name: "AdGuard", mb: 104 }] }, { id: "rest", name: "System and the rest", mb: 2454, atLeast: false, inside: [] }])) },
+      disk: { at: away(-5 * minute), totalMB: 477184, freeMB: 308224, alertMB: 47718, parts: [
+        { id: "films", name: "Films and shows", mb: 61440, atLeast: false, inside: [{ name: "Films", mb: 40960 }, { name: "Shows", mb: 20480 }] },
+        { id: "apps", name: "Apps in use", mb: 31744, atLeast: false, inside: [] },
+        { id: "data", name: "App data", mb: 14336, atLeast: true, inside: [{ name: "Jellyfin", mb: 6144 }, { name: "The rest", mb: 8192 }] },
+        { id: "rest", name: "System and the rest", mb: 61440, atLeast: false, inside: [] },
+      ] },
+      measuring: { memory: false, disk: false },
+      why: { memory: null, disk: null },
+    },
     "/api/system/backup": { lastRun: { time: away(-5 * hour), problem: null }, lastSuccess: away(-5 * hour) },
     "/api/system/alerts": { ok: false, problems: [{ code: "disk", message: "Jellyfin's transcode folder is over 20 GB." }] },
     "/api/system/doctor": { state: "warn", summary: "1 thing to look at, 17 fine, 4 switched off.", checkedAt: away(-3 * minute), checks: [...["Caddy", "AdGuard", "Tailscale", "API", "Jarvis", "Ears"].map((name) => check(name)), check("Jellyfin", "warn", "Transcode folder is 23 GB.", "Clear old transcodes in Jellyfin's dashboard."), ...["Whisper", "Kokoro", "qBittorrent", "Sonarr", "Radarr", "Seerr", "Uptime Kuma", "Beszel", "Heartbeat", "Backup", "Disk"].map((name) => check(name)), ...["Projector", "Train explorer", "Shared", "Lab"].map((name) => check(name, "off", "switched off"))] },

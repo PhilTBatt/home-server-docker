@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { readdir, readFile, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { switchKeys } from "../../config.js";
 import { isBluetoothJob } from "../gadgets/bluetooth.js";
 import { isImageJob } from "../imagewatch/images.js";
+import { isUseJob, useLimitSeconds } from "../use/jobs.js";
 import { isRestartJob } from "./restart.js";
 
 export const choreJobs = ["rebuild-api", "run-tests", "pull-images"] as const;
@@ -41,6 +42,7 @@ export const pickUpMs = 2 * 60 * 1000;
 export const runningSlackMs = 2 * 60 * 1000;
 const takenMs = 10 * 1000;
 export const outputMostBytes = 4_000;
+export const steppedAside = "another chore came first";
 
 export type ChoreState = "waiting" | "running" | "done" | "refused" | "dropped";
 export type ChoreResult = {
@@ -110,7 +112,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job) || isBluetoothJob(parsed.job)) ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job) || isBluetoothJob(parsed.job) || isUseJob(parsed.job)) ? parsed.job : null;
   return {
     id,
     state,
@@ -139,6 +141,7 @@ export function outputLines(text: string): string[] {
 const droppedByDir = new Map<string, Map<string, string>>();
 const askedByDir = new Map<string, Map<string, number>>();
 const turnByDir = new Map<string, Promise<unknown>>();
+const measuredByDir = new Map<string, { id: string; job: string; at: number }>();
 
 export function createChores(options: { dir: string; jobs?: (job: string) => boolean; apply?: boolean; makeId?: () => string; log?: ChoreLog }): Chores {
   const requests = join(options.dir, "requests");
@@ -168,6 +171,24 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
     dropped.set(id, "the runner didn't pick it up within 2 minutes: is home-hub-runner@<user>.path enabled?");
     log?.warn?.({ id, waitedSeconds: Math.round((now.getTime() - made) / 1000) }, "a chore request the runner never picked up was removed");
     return false;
+  }
+
+  async function stepAside(id: string): Promise<boolean> {
+    const path = join(requests, `${id}.job`);
+    const job = measuredByDir.get(dir)?.id === id ? measuredByDir.get(dir)?.job : (await readFile(path, "utf8").catch(() => "")).trim();
+    if (job === undefined || !isUseJob(job)) return false;
+    if (!(await unlink(path).then(() => true, () => false))) return !(await stat(path).then(() => true, () => false));
+    measuredByDir.delete(dir);
+    dropped.set(id, steppedAside);
+    log?.info?.({ id, job }, "a measurement that was waiting made way for a chore");
+    return true;
+  }
+
+  async function justTaken(now: Date): Promise<number> {
+    const last = measuredByDir.get(dir);
+    if (last === undefined || now.getTime() - last.at >= takenMs) return 0;
+    const begun = await stat(join(results, `${last.id}.json`)).then(() => true, () => false);
+    return begun ? 0 : now.getTime() + (useLimitSeconds[last.job] ?? 0) * 1000;
   }
 
   async function waiting(now: Date): Promise<string | null> {
@@ -214,13 +235,15 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
       return { refused: choresLockedWhy, status: 409 };
     }
     if (lines === null) return { refused: "That isn't a chore", status: 409 };
+    const measures = isUseJob(job);
     const pending = await waiting(now);
-    if (pending !== null) {
+    if (pending !== null && (measures || !(await stepAside(pending)))) {
       log?.info?.({ job, waiting: pending }, "chore refused: one is waiting for the runner");
       return { refused: "A chore is already waiting for the runner to pick it up", status: 409 };
     }
     const busy = await running(now);
-    if (busy !== null) {
+    const after = measures ? 0 : busy === null ? await justTaken(now) : busy.job !== null && isUseJob(busy.job) ? Date.parse(busy.startedAt ?? "") + (busy.limitSeconds ?? 0) * 1000 : 0;
+    if (busy !== null && after === 0) {
       log?.info?.({ job, running: busy.id, runningJob: busy.job }, "chore refused: one is running");
       return { refused: `${busy.job ?? "A chore"} is already running, since ${busy.startedAt}: one at a time`, status: 409 };
     }
@@ -229,13 +252,15 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
     const writing = join(requests, `.${id}.tmp`);
     try {
       await writeFile(writing, [job, ...lines, ""].join("\n"), { mode: 0o600, flag: "wx" });
+      if (after > now.getTime()) await utimes(writing, new Date(after), new Date(after));
       await rename(writing, join(requests, `${id}.job`));
     } catch {
       await unlink(writing).catch(() => {});
       log?.warn?.({ job }, "a chore request couldn't be written");
       return { refused: "Couldn't write the request: is chores/requests there and mounted?", status: 500 };
     }
-    asked.set(id, now.getTime());
+    if (measures) measuredByDir.set(dir, { id, job, at: now.getTime() });
+    asked.set(id, Math.max(now.getTime(), after));
     log?.info?.({ id, job }, "chore requested");
     return { id, job, requestedAt: now.toISOString() };
   }

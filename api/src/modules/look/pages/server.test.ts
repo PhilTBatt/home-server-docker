@@ -415,3 +415,34 @@ test("Home is told exactly the names Health gives, and nothing when the server c
   assert.equal(await names({ doctor: async () => { throw new Error("no"); } }), null);
   assert.equal(serverLooks({}), undefined);
 });
+
+const measured = [{ id: "whisper", name: "Whisper", mb: 1640 }, { id: "openscad", name: "openscad", mb: 1200 }, { id: "jarvis", name: "Jarvis", mb: 1100 }, { id: "jellyfin", name: "Jellyfin", mb: 300 }, { id: "stray", name: "stray", mb: 400 }];
+
+test("with no Beszel, Memory is split by what the server measured, and the city and Health are as they were", async () => {
+  let asked = 0;
+  const memoryUse = async () => (asked++, { apps: measured, measuring: true });
+  for (const read of [undefined, async () => failed]) {
+    const all = await page({ beszel: read, memoryUse });
+    const bands = drawn(all, "memory").bands;
+    assert.deepEqual(bands.map((band) => band.name), ["Whisper", "openscad", "Jarvis", "Media", "The rest", "Free"], "one the hub doesn't know is named when it's big, and in the rest when it's small");
+    assert.ok(Math.abs(bands.reduce((sum, band) => sum + band.share, 0) - 1) < 1e-9);
+    assert.equal(bodyOn(all, "memory").sub, "Whisper is the hungry one.");
+    const before = await page({ beszel: read });
+    for (const id of ["server", "health"]) assert.deepEqual(bodyOn(all, id), bodyOn(before, id), id);
+  }
+  assert.equal(asked, 2);
+  assert.equal(bodyOn(await page({ memoryUse }), "memory").sub, "Whisper is the hungry one.");
+  await page({ beszel: undefined, memoryUse }, { guest: true });
+  assert.equal(asked, 2, "nothing is measured while Beszel answers, or for guests");
+});
+
+test("Memory draws no split when what was measured comes to more than is in use, and says so when nothing was", async () => {
+  const over = await page({ beszel: undefined, memoryUse: async () => ({ apps: [{ id: "jarvis", name: "Jarvis", mb: 5_700 }], measuring: false }) });
+  assert.deepEqual(drawn(over, "memory").bands.map((band) => band.name), ["In use", "Free"]);
+  for (const [measuring, says] of [[true, "Finding out what’s using it."], [false, "The hub couldn’t see what’s using it just now."]] as const) {
+    const none = await page({ beszel: undefined, memoryUse: async () => ({ apps: null, measuring }) });
+    assert.equal(bodyOn(none, "memory").sub, says);
+    assert.ok(says.length <= subMost);
+  }
+  assert.equal(bodyOn(await page({ beszel: undefined }), "memory").sub, "The hub needs Beszel’s login to see what’s using it.");
+});

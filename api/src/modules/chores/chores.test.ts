@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { switchKeys, type Features } from "../../config.js";
-import { choreJobFor, choresLockedWhy, createChores, outputLines, pauseChoresWith, pickUpMs, readResult, switchJobOf, switchOfJob } from "./chores.js";
+import { choreJobFor, choresLockedWhy, createChores, outputLines, pauseChoresWith, pickUpMs, readResult, steppedAside, switchJobOf, switchOfJob } from "./chores.js";
+import { isUseJob } from "../use/jobs.js";
 import { chores } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -361,5 +362,55 @@ test("the latest run of twenty jobs asked for together reads the results once, a
   } finally {
     fs.promises.readFile = real;
     syncBuiltinESMExports();
+  }
+});
+
+const measurer = (dir: string, id = "00000000000000bb") => createChores({ dir, jobs: isUseJob, makeId: () => id });
+
+test("a measurement waiting for the runner makes way for a chore, and one behind a chore is refused", async () => {
+  const dir = await folder();
+  const { kept } = setUp(dir);
+  const uses = measurer(dir);
+  await uses.request("memory-use", new Date());
+  assert.ok("id" in (await kept.request("rebuild-api", new Date())));
+  assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
+  const gone = await uses.result("00000000000000bb");
+  assert.deepEqual([gone?.state, gone?.why], ["dropped", steppedAside]);
+  for (const job of ["memory-use", "disk-use"]) assert.equal("refused" in (await uses.request(job, new Date())), true, job);
+  assert.deepEqual(await readdir(join(dir, "requests")), ["0123456789abcdef.job"]);
+});
+
+test("a chore asked for in the moment the runner has taken a measurement and not said so yet waits for it too", async () => {
+  const dir = await folder();
+  const { kept } = setUp(dir);
+  const uses = measurer(dir);
+  await uses.request("disk-use", now);
+  await unlink(join(dir, "requests", "00000000000000bb.job"));
+  assert.ok("id" in (await kept.request("rebuild-api", now)));
+  const end = now.getTime() + 120_000;
+  assert.equal((await stat(join(dir, "requests", "0123456789abcdef.job"))).mtimeMs, end);
+  assert.equal((await kept.result("0123456789abcdef", new Date(end + pickUpMs - 1000)))?.state, "waiting");
+});
+
+test("a chore asked for while a measurement runs waits for it, and isn't called late until it has had its two minutes after", async () => {
+  const dir = await folder();
+  const { kept } = setUp(dir);
+  const uses = measurer(dir);
+  const running = (job: string) => writeFile(join(dir, "results", "00000000000000cc.json"), JSON.stringify({ id: "00000000000000cc", job, state: "running", startedAt: "2026-11-27T11:59:50Z", limitSeconds: 180 }));
+  await running("run-tests");
+  assert.equal("refused" in (await kept.request("rebuild-api", now)), true, "one of the owner's is still one at a time");
+  await running("disk-use");
+  assert.equal("refused" in (await uses.request("memory-use", now)), true, "a measurement never waits behind anything");
+  assert.ok("id" in (await kept.request("rebuild-api", now)));
+  const end = Date.parse("2026-11-27T12:02:50Z");
+  assert.equal((await stat(join(dir, "requests", "0123456789abcdef.job"))).mtimeMs, end);
+  assert.equal((await kept.result("0123456789abcdef", new Date(end + pickUpMs - 1000)))?.state, "waiting");
+  assert.equal((await kept.result("0123456789abcdef", new Date(end + pickUpMs + 1000)))?.state, "dropped");
+});
+
+test("the two measurements are read back by name, and never asked for as a chore", async () => {
+  for (const job of ["memory-use", "disk-use"]) {
+    assert.equal(readResult("0123456789abcdef", JSON.stringify({ id: "0123456789abcdef", job, state: "done", exit: 0 }))?.job, job);
+    assert.equal(choreJobFor(true, true)(job), false);
   }
 });

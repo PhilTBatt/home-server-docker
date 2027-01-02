@@ -121,7 +121,7 @@ test("what's checked: every request that isn't a GET or a HEAD, and the three re
     assert.equal(loginChecked(method, undefined), null, method);
     for (const route of loginReadsThatChange) assert.equal(loginChecked(method, route), "read", `${method} ${route}`);
   }
-  assert.deepEqual([...loginReadsThatChange].sort(), ["/talk/next", "/wall/maze", "/wall/wand"]);
+  assert.deepEqual([...loginReadsThatChange].sort(), ["/system/use", "/talk/next", "/wall/maze", "/wall/wand"]);
   assert.equal(loginChecked("POST", undefined), "change", "a route that doesn't exist is checked like any other");
 
   for (const own of [hubPage, namePage, { origin: "https://hub.home" }, { origin: "https://home-server" }]) assert.equal(loginFromElsewhere("POST", "/mode", own, origins), false, JSON.stringify(own));

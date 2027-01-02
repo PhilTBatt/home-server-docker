@@ -370,6 +370,9 @@ import { createRestarts, isRestartJob, restartApps, restartJobOf, type Restarts 
 import { slowestConnection } from "./modules/connections/answer-times.js";
 import type { SwitchChanges } from "./modules/settings/switch-changes.js";
 import { restartRoutes } from "./modules/chores/restart-routes.js";
+import { isUseJob } from "./modules/use/jobs.js";
+import { useRoutes } from "./modules/use/routes.js";
+import { createServerUse } from "./modules/use/use.js";
 import { createDogLog, type DogLog } from "./modules/dogs/log.js";
 import { dogRoutes } from "./modules/dogs/routes.js";
 import { createPrivacyStores, type PersonalStore } from "./modules/privacy/stores.js";
@@ -1011,6 +1014,15 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     tiles: async () => ((await pageDetails.health?.()) as HealthPage | undefined)?.groups.flatMap((group) => group.tiles) ?? null,
     log: { info: (fields, message) => app.log.info({ restarts: fields }, message), warn: (fields, message) => app.log.warn({ restarts: fields }, message) },
   }));
+  const useLog = { info: (fields: Record<string, unknown>, message: string) => app.log.info({ use: fields }, message), warn: (fields: Record<string, unknown>, message: string) => app.log.warn({ use: fields }, message) };
+  const serverUse = !features.chores || options.chores === undefined ? undefined : createServerUse({
+    chores: createChores({ dir: restartsDir, jobs: isUseJob, log: useLog }),
+    results: join(restartsDir, "results"),
+    status: options.status ?? readStatus,
+    guest: () => guestNow(),
+    locked: () => lockdownStore?.locked() === true,
+    log: useLog,
+  });
   setUpBluetooth(app, { prefix: "/gadgets", dir: features.chores && options.chores !== undefined ? restartsDir : null, origins: ownOrigins(options.config.hubHostname), guest: guestNow, locked: () => lockdownStore?.locked() === true, heard: gadgetSet.padsHeard, service: gadgetSet.padService, now: options.gadgets?.now });
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow(), binnedPage) : undefined,
@@ -1411,6 +1423,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(phrasesRoutes, { prefix: "/phrases", phrases: phrasesStore });
   app.register(spendRoutes, { prefix: "/spend", spend: spendStore, send: options.spendSend ?? (options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification)), events: feed });
   app.register(patternRoutes, { prefix: "/patterns", patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined });
+  app.register(useRoutes, { prefix: "/system/use", use: serverUse, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   app.register(restartRoutes, { prefix: "/restart", restarts, guest: guestNow, locked: () => lockdownStore?.locked() === true });
   app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
   const wallThere = (id: string) => features.wall && nameThere(id, pageDetails) && !binnedPage(id);
@@ -1735,6 +1748,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       backupExpected: options.config.backupExpected !== undefined,
       updates: updatesRead,
       restarts,
+      memoryUse: serverUse === undefined ? undefined : () => serverUse.apps(),
       since: options.downs === undefined ? undefined : (id) => (options.downs as Downs).since(id),
       network: networkReader === undefined ? undefined : () => networkReader.page(false),
       kinds: networkReader?.lookups === undefined ? undefined : async () => (await networkReader.lookups?.())?.kinds ?? null,

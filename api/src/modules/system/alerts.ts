@@ -13,7 +13,7 @@ export type Problem = {
   message: string;
 };
 
-const lowFraction = 0.1;
+export const lowFraction = 0.1;
 const dayMs = 24 * 60 * 60 * 1000;
 
 export function findProblems(status: Status, reconnectTimes: string[], lastBackupRun: BackupRun | null, now: Date): Problem[] {
