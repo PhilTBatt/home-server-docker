@@ -17,7 +17,7 @@ services:
       - ./adguard/conf:/opt/adguardhome/conf
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+    image: ghcr.io/gethomepage/homepage:latest@sha256:65d652fe02e7372763dbb75cd0d2f537cdbf9c0e9faf2803b27111f0212f4b76
     container_name: homepage
     restart: unless-stopped
     security_opt:
@@ -71,7 +71,7 @@ services:
       - ./try:/srv/try:ro
 
   jellyfin:
-    image: jellyfin/jellyfin:latest@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db
+    image: jellyfin/jellyfin:latest@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
     container_name: jellyfin
     restart: unless-stopped
     user: 1000:1000
@@ -97,7 +97,7 @@ services:
       - /dev/dri/renderD128:/dev/dri/renderD128
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest@sha256:1ea873647c43d566f251a7122aee330b184509c57ee3257ed19f62dac0f8f24b
+    image: lscr.io/linuxserver/qbittorrent:latest@sha256:868760f6cfd3c2c5ecb759ddf95767f054cd2d04a4bae5bc5968274b171c6754
     container_name: qbittorrent
     restart: unless-stopped
     security_opt:
@@ -120,7 +120,7 @@ services:
       - "6881:6881/udp"
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f
+    image: lscr.io/linuxserver/prowlarr:latest@sha256:1e7ebf860496bf38d1fd2886a8589ec13b833f56f41e5a02f2ced826292673ae
     container_name: prowlarr
     restart: unless-stopped
     security_opt:
@@ -136,7 +136,7 @@ services:
       - byparr
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
+    image: lscr.io/linuxserver/sonarr:latest@sha256:d6bac2bcea29983e4588289bfcea8264639a7f2fce5d2a71af2c4283c15e9293
     container_name: sonarr
     restart: unless-stopped
     security_opt:
@@ -154,7 +154,7 @@ services:
           create_host_path: false
 
   radarr:
-    image: lscr.io/linuxserver/radarr:latest@sha256:70ac2568d013c5dbdd19c4d44096aa21bf6bd4f72df1c0acbb5a032074b3ca3d
+    image: lscr.io/linuxserver/radarr:latest@sha256:19c62708aa10459ab1a71261e0b3d4827f619a08a6b0d9b10deea854b587f25a
     container_name: radarr
     restart: unless-stopped
     security_opt:
@@ -200,7 +200,7 @@ services:
       - ./media-stack/config/seerr:/app/config
 
   beszel:
-    image: henrygd/beszel:0.21.2@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
+    image: henrygd/beszel:0.22.0@sha256:656c76dd6673ad5ae6455b1eb467f681145822bcaa9269bf7c6841e6241a9fe4
     container_name: beszel
     restart: unless-stopped
     cap_drop:
@@ -217,7 +217,7 @@ services:
       - ./beszel/socket:/beszel_socket
 
   beszel-agent:
-    image: henrygd/beszel-agent:0.21.2@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
+    image: henrygd/beszel-agent:0.22.0@sha256:9f53c40dc1582e70e756a116b05de91a2fea0e0d418c79795230bb2e047af2f7
     container_name: beszel-agent
     restart: unless-stopped
     network_mode: host
@@ -396,7 +396,7 @@ services:
       - jarvis
 
   kokoro:
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0@sha256:f54c5960c2b9387f6349080a9944f8bc7e8cdb98a4ef9238cb0b0f9ff9795f44
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.12.0@sha256:59a3840738b8696b2e37937db17f9639bc191e2349df635e5277887b93cc9c78
     container_name: kokoro
     profiles:
       - kokoro
@@ -422,7 +422,7 @@ services:
       start_interval: 2s
 
   piper:
-    image: rhasspy/wyoming-piper:2.5.2@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a
+    image: rhasspy/wyoming-piper:2.5.7@sha256:c20e2b4db66e4deafab706bc9200243f6848e87d42e17aa9c7c22b7f8b9d7020
     container_name: piper
     profiles:
       - piper
@@ -483,7 +483,7 @@ services:
       start_interval: 2s
 
   whisper:
-    image: rhasspy/wyoming-whisper:3.8.1@sha256:ba6fcb6056ebe237d15a325381763a80af2fc8fcedaa04f6a714a7375eb20d80
+    image: rhasspy/wyoming-whisper:3.13.0@sha256:7f7a34703ccf5ba6bb9343be6c9194caa9422ef2be0cdadb2ea577f092b3dfdd
     container_name: whisper
     restart: unless-stopped
     profiles:
