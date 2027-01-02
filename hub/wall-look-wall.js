@@ -81,6 +81,11 @@ function ringingOf(jarvis) {
   return typeof one === "object" && one !== null && !Array.isArray(one) ? /** @type {Record<string, unknown>} */ (one) : null;
 }
 
+/** @param {string} search @returns {boolean} */
+export function fitAsked(search) {
+  return new URLSearchParams(search).get("fit") === "on";
+}
+
 /** @param {WallLookParts} parts */
 export function createWallLook(parts) {
   const box = part("look");
@@ -116,6 +121,7 @@ export function createWallLook(parts) {
     later: (run, ms) => setTimeout(run, ms),
     unlater: (timer) => clearTimeout(timer),
     places: true,
+    screen: () => (fitAsked(parts.search) ? Math.min(window.innerWidth / 1280, window.innerHeight / 720) * (window.devicePixelRatio || 1) : 0),
     goes: parts.touching ? (id) => parts.post(pageAskPath, { page: id, by: "wand" }) : parts.goes,
     mail: parts.mail,
     says: parts.says,
@@ -124,6 +130,7 @@ export function createWallLook(parts) {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) show.stage?.again();
   });
+  window.addEventListener("resize", wake);
   if (!parts.touching) {
     box.addEventListener("click", (event) => {
       if (!covering || !tinyUp(show.now())) return;

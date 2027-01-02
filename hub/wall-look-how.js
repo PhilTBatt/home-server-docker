@@ -207,6 +207,36 @@ function paintBrain(pen, draw, t, a, spin) {
   });
 }
 
+/** @type {WeakMap<object, { spin: number, box: [number, number, number, number] }>} */
+const boxes = new WeakMap();
+
+/** @param {Brain} draw @param {number} spin @returns {[number, number, number, number]} */
+function brainBox(draw, spin) {
+  const kept = boxes.get(draw);
+  if (kept !== undefined && kept.spin === spin) return kept.box;
+  const { dots, middles: mids } = layBrain(draw);
+  const bow = draw.links.reduce((most, link) => Math.max(most, (link.strands - 1) * 10), 0);
+  const round = Math.max(54, bow + 12);
+  let x0 = 696, y0 = 178, x1 = 1828, y1 = 900;
+  for (let i = -32; i <= 32; i++) {
+    const turn = 0.01 * i + spin, c = Math.cos(turn), s = Math.sin(turn);
+    /** @param {number} x @param {number} y @param {number} z @param {number} reach */
+    const hold = (x, y, z, reach) => {
+      const X = 1250 + (x * c - y * s) * 366, Y = 540 - (z * 0.92 - (x * s + y * c) * 0.2) * 300;
+      x0 = Math.min(x0, X - reach);
+      x1 = Math.max(x1, X + reach);
+      y0 = Math.min(y0, Y - reach);
+      y1 = Math.max(y1, Y + reach);
+    };
+    for (const [x, y, z] of mids) hold(x, y, z, round);
+    for (const dot of dots) hold(dot.x, dot.y, dot.z, 50);
+  }
+  /** @type {[number, number, number, number]} */
+  const box = [Math.max(0, x0), Math.max(0, y0), Math.min(1920, x1), Math.min(1080, y1)];
+  boxes.set(draw, { spin, box });
+  return box;
+}
+
 /** @param {{ half: number, x: number, y: number }[]} labels */
 export function spread(labels) {
   for (let pass = 0; pass < 12; pass++) {
@@ -232,6 +262,12 @@ export const look = {
     const draw = /** @type {Record<string, any>} */ (f.draw);
     if (isWire(draw)) paintWire(pen, draw, f.t, f.a, f.still);
     else if (isBrain(draw)) paintBrain(pen, draw, f.still ? 1 : f.t, f.a, f.spin);
+  },
+  moves(f) {
+    const draw = /** @type {Record<string, any>} */ (f.draw ?? {});
+    if (isWire(draw)) return [draw.waves === "in" ? 676 : 712, 362, draw.waves === "out" ? 1918 : 1860, 724];
+    if (isBrain(draw)) return brainBox(draw, f.spin);
+    return null;
   },
   bare(pen, f) {
     pen.line(path, "stone", 2, 0.7 * f.a);

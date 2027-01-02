@@ -44,3 +44,18 @@ test("a drawing it can't read is turned down, and the grey outline says nothing"
   for (const bad of [{}, { ...good, tiles: [] }, { ...good, tiles: [...good.tiles, good.tiles[0]] }, { ...good, tiles: [{ ...good.tiles[0], thing: "cannon" }] }, { ...good, example: null }, { ...good, tiles: [{ ...good.tiles[0], open: 3 }] }, { ...good, top: "Say this" }, { ...good, tiles: [{ ...good.tiles[0], ask: "delete everything" }] }]) assert.equal(look.fits("ask", bad), false);
   assert.deepEqual(drawn(look, fixtures.full, "ask", { a: -1 }).words, []);
 });
+
+test("at rest only the top line and the tiles with a little model are drawn again, and nothing when he's not listening and no model sways", () => {
+  const f = (/** @type {any} */ draw) => /** @type {any} */ ({ t: 6, tab: "ask", from: "ask", e: 1, a: 1, draw, spin: 0, flip: false, pick: null, still: false, look: null });
+  const boxOf = (/** @type {any} */ page, /** @type {string} */ id) => look.moves?.(f(page.tabs.find((/** @type {any} */ tab) => tab.id === id).body.draw));
+  assert.deepEqual(boxOf(fixtures.full, "ask"), [688, 166, 1920, 888]);
+  assert.deepEqual(boxOf(fixtures.full, "doit"), [688, 166, 1920, 322]);
+  assert.deepEqual(boxOf(fixtures.few, "ask"), [688, 166, 1920, 602]);
+  assert.deepEqual(boxOf(fixtures.quiet, "ask"), [688, 166, 1920, 888]);
+  assert.deepEqual(boxOf(fixtures.quiet, "doit"), [0, 0, 0, 0]);
+  const good = /** @type {any} */ (fixtures.full.tabs[1].body.draw);
+  assert.deepEqual(look.moves?.(f({ ...good, tiles: [{ ...good.tiles[0], thing: "moon" }, { ...good.tiles[0], thing: "record" }] })), [688, 166, 1920, 322]);
+  assert.deepEqual(look.moves?.(f({ ...good, tiles: [good.tiles[0], { ...good.tiles[0], thing: "train" }, good.tiles[0], good.tiles[0]] })), [688, 166, 1920, 602]);
+  assert.equal(look.moves?.(f(null)), null);
+  assert.equal(look.moves?.(f({ kind: "other" })), null);
+});

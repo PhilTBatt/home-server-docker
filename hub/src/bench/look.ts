@@ -956,6 +956,12 @@ export const look: Look = {
   turns: true,
   left: pictureLeft,
   rests: (f) => (f.draw?.thing === "picture" && pictureRests()) || liveRests(f) || (f.draw === assembly.draw && state.cost > 9 && togetherRests(f)),
+  moves(f) {
+    const draw = f.draw as unknown as Draw;
+    const build = draw.thing === "words" ? null : buildOf(draw);
+    if (draw.thing === "none" || (build === null && (draw.thing === "words" || draw.thing === "diagram"))) return draw.listening && draw.heard === null ? [690, 0, 1834, 1080] : [0, 0, 0, 0];
+    return build?.live ? null : [692, 172, 1832, 908];
+  },
   fits(_tab, draw) {
     if (!isDraw(draw)) return false;
     if (draw.thing === "none" || draw.thing === "words" || draw.thing === "picture") return true;

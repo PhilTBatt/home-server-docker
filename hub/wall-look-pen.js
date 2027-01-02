@@ -7,7 +7,7 @@
 /** @typedef {{ kind: "look", id: string, title: string, under: string, bar: "tabs" | "toggle" | "steps", at: string, opens: string, guest: boolean, tabs: LookTab[] }} LookPage */
 /** @typedef {{ key: string, box: [number, number, number, number], tab?: string, pick?: string, open?: string, say?: { id: string, words: string } }} LookSpot */
 /** @typedef {{ t: number, tab: string, from: string, e: number, a: number, draw: Record<string, any> | null, draws: Record<string, Record<string, any> | null>, body: LookBody, page: LookPage, flip: boolean, pick: string | null, still: boolean, spin: number, look: { yaw: number, pitch: number, zoom: number } | null }} LookFrame */
-/** @typedef {{ cont: 0 | 1 | 2, fits: (tab: string, draw: Record<string, any>) => boolean, paint: (pen: Pen, f: LookFrame) => void, bare?: (pen: Pen, f: LookFrame) => void, spots?: (f: LookFrame) => LookSpot[], rests?: (f: LookFrame) => boolean, left?: () => void, turns?: boolean, zooms?: boolean }} Look */
+/** @typedef {{ cont: 0 | 1 | 2, fits: (tab: string, draw: Record<string, any>) => boolean, paint: (pen: Pen, f: LookFrame) => void, bare?: (pen: Pen, f: LookFrame) => void, spots?: (f: LookFrame) => LookSpot[], rests?: (f: LookFrame) => boolean, moves?: (f: LookFrame) => [number, number, number, number] | null, left?: () => void, turns?: boolean, zooms?: boolean }} Look */
 /** @typedef {number[]} Point */
 /** @typedef {{ f?: Point[], l?: Point[], b?: Point, r?: number, w?: number, c: string, n?: number[] | 0, m?: Point, L?: number, up?: number, a?: number, sh?: number, fl?: number, ed?: number, see?: number, hot?: number, two?: number, bare?: number, nb?: number, win?: number, lit?: number, hh?: number, ww?: number, glow?: number, plain?: number, shut?: number, flow?: number, gap?: number, id?: number, z?: number }} Shape */
 /** @typedef {Partial<Shape>} Extras */
@@ -39,6 +39,7 @@ const grainMask = 4095;
 const sheetsHeld = 4;
 const floorsHeld = 2;
 const unseen = 0.002;
+const near = 0.001;
 export const bareFill = 0.5;
 export const keptGlowFrom = 100;
 export const keptGlowPixels = 5_000_000;
@@ -97,6 +98,8 @@ export class Pen {
    */
   constructor(context, makeCanvas) {
     this.k = context;
+    this.main = context;
+    this.fitted = { s: 1, x: 0, y: 0 };
     this.makeCanvas = makeCanvas;
     this.theme = lookTheme;
     const roll = noiseFrom(11);
@@ -150,6 +153,36 @@ export class Pen {
     this.floors = [];
   }
 
+  /** @param {number} s @param {number} x @param {number} y @returns {boolean} */
+  fit(s, x, y) {
+    const now = this.fitted;
+    if (now.s === s && now.x === x && now.y === y) return false;
+    this.fitted = { s, x, y };
+    this.floors = [];
+    for (const one of this.glows.values()) one.canvas.width = 0;
+    this.glows.clear();
+    this.glowsAsked.clear();
+    return true;
+  }
+
+  /** @returns {boolean} */
+  fits() {
+    const { s, x, y } = this.fitted;
+    return this.k === this.main && (s !== 1 || x !== 0 || y !== 0);
+  }
+
+  home() {
+    const { s, x, y } = this.fitted;
+    this.main.setTransform(s, 0, 0, s, x, y);
+  }
+
+  /** @returns {boolean} */
+  atHome() {
+    const { s, x, y } = this.fitted;
+    const now = this.k.getTransform();
+    return Math.abs(now.a - s) < near && Math.abs(now.d - s) < near && now.b === 0 && now.c === 0 && Math.abs(now.e - x) < near && Math.abs(now.f - y) < near;
+  }
+
   /** @param {string} hex @param {number} by @returns {string} */
   shade(hex, by) {
     const step = Math.round(by * 40) / 40;
@@ -185,9 +218,15 @@ export class Pen {
     });
   }
 
-  /** @param {string} hex @param {number} x @param {number} y @param {number} r @returns {{ canvas: HTMLCanvasElement, left: number, top: number } | null} */
-  glowAt(hex, x, y, r) {
-    const key = `${hex}/${x}/${y}/${r}`;
+  /** @param {string} hex @param {number} x @param {number} y @param {number} r @param {boolean} [fitted] @returns {{ canvas: HTMLCanvasElement, left: number, top: number } | null} */
+  glowAt(hex, x, y, r, fitted = false) {
+    const key = `${fitted ? "f" : ""}${hex}/${x}/${y}/${r}`;
+    if (fitted) {
+      const { s, x: fx, y: fy } = this.fitted;
+      x = x * s + fx;
+      y = y * s + fy;
+      r *= s;
+    }
     const had = this.glows.get(key);
     if (had !== undefined) {
       this.glows.delete(key);
@@ -221,10 +260,15 @@ export class Pen {
     if (a <= 0.004 || this.bare) return;
     const k = this.k;
     const hex = this.colour(c);
-    const kept = r >= keptGlowFrom ? this.glowAt(hex, x, y, r) : null;
+    const fitted = r >= keptGlowFrom && this.fits() && this.atHome();
+    const kept = r >= keptGlowFrom ? this.glowAt(hex, x, y, r, fitted) : null;
     k.globalAlpha = Math.min(1, a);
     if (kept === null) k.drawImage(this.glow(hex), x - r, y - r, r * 2, r * 2);
-    else k.drawImage(kept.canvas, kept.left, kept.top);
+    else if (fitted) {
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.drawImage(kept.canvas, kept.left, kept.top);
+      this.home();
+    } else k.drawImage(kept.canvas, kept.left, kept.top);
     k.globalAlpha = 1;
   }
 
@@ -487,11 +531,14 @@ export class Pen {
   /** @param {string} from @param {string} to @param {number} e */
   ground(from, to, e) {
     const k = this.k;
+    const fitted = this.fits();
     k.imageSmoothingEnabled = true;
     k.globalAlpha = 1;
+    if (fitted) k.setTransform(1, 0, 0, 1, 0, 0);
     if (from === to || e >= 1 || e < unseen) {
       this.under = { first: this.settledGround(e < unseen ? from : to), over: null, share: 0 };
       k.drawImage(this.under.first, 0, 0);
+      if (fitted) this.home();
       return;
     }
     const first = this.settledGround(from);
@@ -501,6 +548,7 @@ export class Pen {
     k.globalAlpha = e;
     k.drawImage(over, 0, 0);
     k.globalAlpha = 1;
+    if (fitted) this.home();
   }
 
   /** @param {number} a */
@@ -510,24 +558,34 @@ export class Pen {
     const { first, over, share } = this.under;
     const all = Math.min(1, a);
     const second = all * share;
+    const fitted = this.fits() && this.atHome();
+    const { s, x, y } = this.fitted;
+    const unfit = !fitted && (s !== 1 || x !== 0 || y !== 0);
+    if (fitted) k.setTransform(1, 0, 0, 1, 0, 0);
+    /** @param {HTMLCanvasElement} floor */
+    const lay = (floor) => (unfit ? k.drawImage(floor, -x / s, -y / s, floor.width / s, floor.height / s) : k.drawImage(floor, 0, 0));
     if (second < 1) {
       k.globalAlpha = (all - second) / (1 - second);
-      k.drawImage(first, 0, 0);
+      lay(first);
     }
     if (over !== null) {
       k.globalAlpha = second;
-      k.drawImage(over, 0, 0);
+      lay(over);
     }
     k.globalAlpha = 1;
+    if (fitted) this.home();
   }
 
   /** @param {string} tone @returns {HTMLCanvasElement} */
   settledGround(tone) {
     const had = this.floors.find((one) => one.tone === tone);
-    const canvas = had?.canvas ?? (this.floors.length < floorsHeld ? this.makeCanvas(lookWide, lookTall) : this.floors[floorsHeld - 1].canvas);
+    const fitted = this.fits();
+    const { s, x, y } = this.fitted;
+    const canvas = had?.canvas ?? (this.floors.length < floorsHeld ? this.makeCanvas(fitted ? this.main.canvas.width : lookWide, fitted ? this.main.canvas.height : lookTall) : this.floors[floorsHeld - 1].canvas);
     if (had === undefined) {
       const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
       g.imageSmoothingEnabled = true;
+      if (fitted) g.setTransform(s, 0, 0, s, x, y);
       g.drawImage(this.wash(tone), 0, 0, lookWide, lookTall);
     }
     this.floors = [{ tone, canvas }, ...this.floors.filter((one) => one.canvas !== canvas)];

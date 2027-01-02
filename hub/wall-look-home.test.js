@@ -123,3 +123,66 @@ test("another timer that goes off the same minute keeps its note", () => {
   assert.deepEqual(left("potatoes and the second tra…", [note("Timer: pasta"), { ...note("Timer: potatoes and…"), whole: { what: `Timer: ${long}`, since: "" } }, note(`Timer: ${long}`), note("bread", "reminder")]), ["Timer: pasta", "bread"]);
   assert.deepEqual([left("Timer", [note("Timer")]), left("", [note("Timer")])], [[], []]);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {string[]} */
+const strays = (page, tab, more = {}) => {
+  const box = look.moves?.(resting(page, tab, more));
+  if (box === null || box === undefined) return [];
+  const first = drawn(look, page, tab, { t: 0, still: false, ...more }).written;
+  return [2.6, 5.2, 7.9, 10.5, 13.1, 15.7, 18.3].flatMap((t) => drawn(look, page, tab, { t, still: false, ...more }).written.flatMap((one, i) => {
+    const was = first[i]?.box ?? [0, 0, 0, 0];
+    const same = one.box.every((value, at) => value === was[at]);
+    const held = [one.box, was].every(([x, y, X, Y]) => x >= box[0] && y >= box[1] && X <= box[2] && Y <= box[3]);
+    return same || held ? [] : [`${one.words} at ${t}`];
+  }));
+};
+
+/** @param {number[] | null | undefined} box @returns {boolean} */
+const clearOfRing = (box) => box === null || box === undefined || box[2] <= box[0] || box[0] >= 193 + 96 || box[1] >= 123 + 96;
+
+test("at rest Home's box is the day line and whatever is up: a whole ring, a swaying scene with its pins, or a print on its bed", () => {
+  /** @param {string} name @param {string} tab @param {Record<string, any>} [more] */
+  const box = (name, tab, more = {}) => {
+    drawn(look, sets[name].home, tab);
+    return look.moves?.(resting(sets[name].home, tab, more));
+  };
+  assert.deepEqual(box("clock", "next"), [670, 173, 1844, 928]);
+  assert.deepEqual(box("nothing", "next"), [670, 173, 1844, 928]);
+  assert.deepEqual(box("timer", "timer"), [670, 170, 1844, 928]);
+  assert.deepEqual(box("full", "next"), [670, 36, 1844, 928]);
+  assert.deepEqual(box("full", "outside"), [670, 0, 1844, 928]);
+  assert.deepEqual(box("full", "train"), [670, 8, 1844, 928]);
+  assert.deepEqual(box("full", "server"), [670, 87, 1844, 928]);
+  assert.deepEqual(box("full", "print"), [670, 5, 1844, 928]);
+  assert.deepEqual(box("printed", "print"), [670, 5, 1844, 928]);
+  assert.deepEqual(box("unshaped", "print"), [670, 68, 1844, 928]);
+  assert.deepEqual(box("guest", "outside"), [617, 109, 1844, 928]);
+  assert.equal(box("full", "server", { spin: 0.2 }), null);
+  assert.equal(box("full", "server", { draw: null }), null);
+  const unseen = { ...sets.full.home, tabs: [...sets.full.home.tabs] };
+  assert.equal(look.moves?.(resting(unseen, "server")), null, "a page that has never been drawn has no seats to measure");
+  const undated = { ...sets.clock.home, at: "no" };
+  drawn(look, undated, "next");
+  assert.deepEqual(look.moves?.(resting(undated, "next")), [1000, 173, 1520, 751]);
+  const away = { ...sets.full.home };
+  drawn(look, away, "next");
+  assert.deepEqual(look.moves?.(resting(away, "next", { tab: "elsewhere" })), [670, 776, 1844, 928], "with nothing up, only the day line is left to move");
+});
+
+test("no Home in the fixtures has a box that touches the ring, and every word that sways is inside it", () => {
+  for (const [name, home] of Object.entries(sets)) {
+    for (const tab of home.home.tabs) {
+      if (tab.body.draw === null) continue;
+      drawn(look, home.home, tab.id);
+      const box = look.moves?.(resting(home.home, tab.id));
+      assert.ok(Array.isArray(box) && clearOfRing(box), `${name} ${tab.id}`);
+      assert.deepEqual(strays(home.home, tab.id), [], `${name} ${tab.id}`);
+    }
+  }
+});

@@ -263,5 +263,11 @@ export const look = {
     const { rows, parked } = layOut(f.draw);
     return [...rows.flatMap((row) => row.dots), ...parked.flatMap((spot) => spot.dots)].map((one) => ({ key: `deal-${one.key}`, pick: one.key, box: /** @type {[number, number, number, number]} */ ([one.x - 24, one.y - 22, one.x + 24, one.y + 22]) }));
   },
+  moves(f) {
+    if (f.draw === null) return null;
+    if (opened(f) !== null || f.draw.kind === "best") return [0, 0, 0, 0];
+    if (f.draw.kind !== "all") return null;
+    return layOut(f.draw).rows.some((row) => row.dots.length > 0) ? [560, 0, 1850, 960] : [0, 0, 0, 0];
+  },
   rests: (f) => f.still || f.draw === null || f.draw.kind === "best" || f.draw.kind === "one" || f.pick !== null,
 };

@@ -6,7 +6,7 @@ import { createLookFeed, roomLights } from "./wall-look-feed.js";
 import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
 import { drawThumb, thumbEveryMs, thumbSize } from "./wall-look-thumbs.js";
-import { hostOf, onWall, orbAt, placeOf, placesView } from "./wall-look-seats.js";
+import { grow, hostOf, lift, onWall, orbAt, placeOf, placesView } from "./wall-look-seats.js";
 import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep, keptStep, lookScale, notesNow, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
@@ -28,7 +28,7 @@ import { askNow, barTabs, captionLine, captionNow, hintNow, homeTabNow, keepStep
  *   makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean,
  *   picked: (page: string, tab: string) => void, again: () => void, fonts?: () => Promise<unknown>, opens?: (id: string) => void, failed?: (page: string, how: "not drawn" | "not read") => void,
  *   places?: boolean, goes?: (id: string, aside: boolean) => void, mail?: () => void, says?: (id: string) => void,
- *   later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void,
+ *   later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void, screen?: () => number,
  * }} ShowParts
  */
 
@@ -38,6 +38,14 @@ export const fontsMs = 1_500;
 export const viewsAgainMs = 5_000;
 export const pickSettlesMs = 1_500;
 export const wantMs = 6_000;
+export const narrowest = 640;
+
+/** @param {number} by @param {boolean} grown @returns {{ wide: number, tall: number, s: number, x: number, y: number }} */
+export function fitFor(by, grown) {
+  const wide = Math.min(lookWide, Math.max(narrowest, Math.round((lookWide * lookScale * by) / 16) * 16));
+  const q = wide / lookWide;
+  return { wide, tall: (wide * lookTall) / lookWide, s: grown ? q * grow : q, x: grown ? q * lift.x : 0, y: grown ? q * lift.y : 0 };
+}
 
 /** @type {LookNote[]} */
 const noNotes = [];
@@ -69,6 +77,18 @@ export function createLookShow(parts) {
     parts.failed?.(key, "not drawn");
     parts.again();
   }, later: parts.later, unlater: parts.unlater }, keptStep(parts.storage, parts.now()));
+  /** @param {boolean} grown */
+  const fitTo = (grown) => {
+    const by = parts.screen?.() ?? 0;
+    if (stage === null || !(by > 0)) return;
+    const { wide, tall, s, x, y } = fitFor(by, grown);
+    if (parts.canvas.width !== wide || parts.canvas.height !== tall) {
+      Object.assign(parts.canvas, { width: wide, height: tall });
+      stage.again();
+    }
+    parts.box.classList?.toggle("lk-fit", true);
+    stage.fit(s, x, y);
+  };
   const feed = createLookFeed(parts.ask, parts.now, parts.again);
   let shown = false;
   let fontsAskedAt = Infinity;
@@ -408,6 +428,7 @@ export function createLookShow(parts) {
       if (places === null) placed = null;
       parts.box.classList?.toggle("lk-on-places", places !== null);
       parts.box.classList?.toggle("lk-on-code", body.draw?.kind === "code");
+      fitTo(places !== null && body.draw?.kind !== "code");
       const look = drawingOf(now.key === "home" || now.key === now.page.id ? now.page.id : now.key);
       stage?.feel({ still: at.still, dim: at.dim, awake: at.awake, spin: at.spin, turn: at.turn, ...(places === null ? {} : { orb: orbAt }) });
       stage?.show({ key: now.key, page: now.page, tab: face.id, body, look, flip: open.flip, pick: open.pick });

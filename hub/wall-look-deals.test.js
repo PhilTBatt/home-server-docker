@@ -68,3 +68,28 @@ test("a drawing it doesn't know is refused, never half drawn", () => {
   const good = /** @type {any} */ (sets.full.tabs[0].body.draw);
   for (const bad of [{}, { ...good, rows: [] }, { ...good, rows: [{ key: "a" }] }, { ...good, ones: null }, { ...good, ones: { a: { name: "a" } } }, { kind: "one", one: null }, { ...sets.full.tabs[1].body.draw, groups: [{ name: "x", dots: [{ key: 5 }] }] }]) assert.equal(look.fits("dealwatch", /** @type {any} */ (bad)), false, JSON.stringify(bad).slice(0, 60));
 });
+
+test("at rest the list of every deal is drawn again as far as its big glow reaches, so nothing is cut at an edge, and nothing on a page that stands still", () => {
+  let lists = 0;
+  for (const [name, page] of Object.entries(sets)) {
+    for (const tab of page.tabs) {
+      const draw = tab.body.draw;
+      if (draw === null) {
+        assert.equal(look.moves?.(frameOf(page, tab.id, { still: false })), null, `${name} ${tab.id}`);
+        continue;
+      }
+      const box = look.moves?.(frameOf(page, tab.id, { still: false }));
+      const dots = draw.kind === "all" ? layOut(draw).rows.flatMap((row) => row.dots) : [];
+      if (dots.length === 0) {
+        assert.deepEqual(box, [0, 0, 0, 0], `${name} ${tab.id}`);
+        continue;
+      }
+      lists += 1;
+      assert.deepEqual(box, [560, 0, 1850, 960], `${name} ${tab.id}`);
+      for (const one of dots) assert.ok(one.x - one.r * 3 - 8 >= 560 && one.x <= 1824 && one.y - 2 - one.r * 3 - 8 >= 0 && one.y + 2 + one.r * 3 + 8 <= 960, `${name} ${tab.id} ${one.key}`);
+      for (const pick of Object.keys(draw.ones ?? {}).slice(0, 3)) assert.deepEqual(look.moves?.(frameOf(page, tab.id, { still: false, pick })), [0, 0, 0, 0], `${name} ${tab.id} ${pick}`);
+    }
+  }
+  assert.ok(lists >= 5);
+  assert.equal(look.moves?.(frameOf(sets.full, "everydeal", { still: false, draw: { kind: "else" } })), null);
+});

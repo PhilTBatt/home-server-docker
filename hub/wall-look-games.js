@@ -132,6 +132,56 @@ function playing(pen, f, draw, whole) {
   pen.text(draw.label, x, y + 377, 38, lookTheme.soft, a * whole, "center", 500, true);
 }
 
+/** @param {{ days: Day[], games: Game[] }} draw @param {number} spin @returns {[number, number, number, number]} */
+function weekBox({ days, games }, spin) {
+  const scale = hourHeight(days);
+  const tops = days.map((day) => day.parts.reduce((sum, hours) => sum + (hours > 0 ? Math.max(0.06, hours * scale) : 0), 0));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = -4; i <= 4; i++) {
+    const yaw = 0.36 + spin + (0.05 * i) / 4, c = Math.cos(yaw), s = Math.sin(yaw);
+    /** @param {number} x @param {number} y @param {number} z @param {number} wide @param {number} up @param {number} down */
+    const hold = (x, y, z, wide, up, down) => {
+      const X = 1255 + (x * c - y * s) * 64, Y = 690 + ((x * s + y * c) * Math.sin(0.5) - z * Math.cos(0.5)) * 64;
+      x0 = Math.min(x0, X - wide);
+      x1 = Math.max(x1, X + wide);
+      y0 = Math.min(y0, Y - up);
+      y1 = Math.max(y1, Y + down);
+    };
+    for (const x of [-7.4, 7.4]) for (const y of [-1.5, 1.5]) for (const z of [-0.3, 0]) hold(x, y, z, 16, 16, 16);
+    days.forEach((day, d) => {
+      for (const x of [-6.8, -5.2]) for (const y of [-0.8, 0.8]) hold(x + d * 2, y, tops[d], 16, 16, 16);
+      hold(-6 + d * 2, 1.9, 0, day.name.length * 20 + 16, 2, 58);
+      hold(-6 + d * 2, 0, tops[d], day.label.length * 21 + 16, 94, 0);
+    });
+  }
+  const names = namesOnRight(days) ? 1530 : 700;
+  if (games.length > 0 && x0 < names + 34 && x1 > names - 8 && y0 < 218 + (games.length - 1) * 50) {
+    x0 = Math.min(x0, names - 8);
+    x1 = Math.max(x1, names + 34);
+    y0 = Math.min(y0, 176);
+    y1 = Math.max(y1, 218 + (games.length - 1) * 50);
+  }
+  return [Math.max(0, x0), Math.max(0, y0), Math.min(1920, x1), Math.min(1080, y1)];
+}
+
+/** @param {{ rows: Band[] }} draw @returns {[number, number, number, number]} */
+function splitBox({ rows }) {
+  const tall = 470;
+  const sum = rows.reduce((all, one) => all + one.share, 0);
+  const slots = slotsOf(rows.map((one) => one.share / sum), tall);
+  let y0 = 530 - tall / 2, y1 = 540 - slots.reduce((all, one) => all + one, 0) / 2;
+  let low = Infinity, high = -Infinity;
+  rows.forEach((one, j) => {
+    const h = (one.share / sum) * tall;
+    const from = y0 + h / 2, to = y1 + slots[j] / 2;
+    low = Math.min(low, from - h / 2, to - h / 2);
+    high = Math.max(high, from + h / 2, to + h / 2);
+    y0 += h;
+    y1 += slots[j];
+  });
+  return [850, Math.max(0, low - 20), 1500, Math.min(1080, high + 20)];
+}
+
 /** @param {unknown} value @returns {boolean} */
 const isWords = (value) => typeof value === "string";
 /** @param {unknown} value @returns {boolean} */
@@ -151,6 +201,13 @@ export const look = {
     if (draw.look === "days") week(pen, f, draw, whole);
     else if (draw.look === "split") split(pen, f, draw, whole);
     else playing(pen, f, draw, whole);
+  },
+  moves(f) {
+    const draw = /** @type {any} */ (f.draw);
+    if (draw?.look === "days") return weekBox(draw, f.spin);
+    if (draw?.look === "split") return splitBox(draw);
+    if (draw?.look === "now") return [884, 149, 1616, 920];
+    return null;
   },
   bare(pen, f) {
     pen.camera(0.36, 0.5, 64, 1255, 690);

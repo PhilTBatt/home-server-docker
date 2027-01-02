@@ -140,4 +140,10 @@ export const look = {
     else way(pen, f, draw);
   },
   bare: (pen, f) => pen.arc(1250, 545, 350, 0, Math.PI * 2, "slab", 3, f.a * 0.6),
+  moves(f) {
+    const draw = f.draw;
+    if (draw?.kind === "ring") return draw.share > 0 ? [0, 0, 0, 0] : [880, 175, 1620, 915];
+    if (draw?.kind === "way") return draw.shape === null ? [680, 165, 1810, 835] : [670, 165, 1810, 945];
+    return null;
+  },
 };

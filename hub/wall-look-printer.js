@@ -3,7 +3,7 @@ import { finished, within } from "./finished.js";
 import { lapseFrameAddress } from "./lapse.js";
 import { ease, lookTheme } from "./wall-look-pen.js";
 import { createEased, radians } from "./wall-turned.js";
-import { drawAbove, drawPrint, dropShapes, printBed, shapeKeyPattern, shapeOf, shapesKept, solidOf } from "./wall-look-print.js";
+import { drawAbove, drawPrint, dropShapes, pictureSize, printBed, printedOf, shapeKeyPattern, shapeOf, shapesKept, solidOf } from "./wall-look-print.js";
 
 export { drawPrint, holdShape, isOutline, printThing, shapeOf } from "./wall-look-print.js";
 
@@ -188,6 +188,8 @@ function readDraw(draw) {
 }
 
 const eased = createEased();
+/** @type {{ shape: string, outline: import("./wall-look-print.js").Outline, turned: { yaw: number, pitch: number, zoom: number } } | null} */
+let modelled = null;
 
 /** @param {Pen} pen @param {LookFrame} f @param {number} x */
 function paintBare(pen, f, x) {
@@ -224,9 +226,13 @@ function paintPrint(pen, f, draw) {
   if (outline !== null) {
     const tall = solidOf(outline).tall * 62 * Math.cos(0.62);
     const turned = eased(radians(f.look), f.t, f.still);
+    modelled = { shape: draw.shape, outline, turned };
     drawPrint(pen, outline, share, f.t, x, Math.max(560, Math.min(700, 470 + tall / 2)), 62 * turned.zoom, f.a, { yaw: 0.74 + f.spin - turned.yaw, pitch: Math.max(0.12, Math.min(1.45, 0.62 + turned.pitch)), nozzle: draw.kind === "printing" && !f.still });
-  } else if (draw.kind === "idle") paintBare(pen, f, x);
-  else {
+  } else if (draw.kind === "idle") {
+    modelled = null;
+    paintBare(pen, f, x);
+  } else {
+    modelled = null;
     paintBed(pen, f, x);
     if (typeof draw.share === "number") {
       pen.meter(x - 260, 372, 520, 20, share, "media", f.a * faded);
@@ -321,6 +327,69 @@ function paintModels(pen, f, draw) {
   });
 }
 
+/** @param {[number, number, number, number] | null} one @param {[number, number, number, number]} other @returns {[number, number, number, number]} */
+function both(one, other) {
+  return one === null ? other : [Math.min(one[0], other[0]), Math.min(one[1], other[1]), Math.max(one[2], other[2]), Math.max(one[3], other[3])];
+}
+
+/** @param {readonly [number, number, number, number]} panel @returns {[number, number, number, number]} */
+function around([x, y, w, h]) {
+  return [x - 10, y - 10, x + w + 10, y + h + 10];
+}
+
+/** @param {[number, number, number, number]} box @param {[number, number, number, number][]} cards @returns {[number, number, number, number]} */
+function wholeCards(box, cards) {
+  for (let pass = 0; pass <= cards.length; pass++) {
+    for (const card of cards) {
+      const apart = box[2] <= card[0] || box[0] >= card[2] || box[3] <= card[1] || box[1] >= card[3];
+      if (!apart) box = both(box, card);
+    }
+  }
+  return [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(1920, box[2]), Math.min(1080, box[3])];
+}
+
+/** @param {LookFrame} f @param {Record<string, any>} draw @returns {[number, number, number, number] | null} */
+function printMoves(f, draw) {
+  const { camera, share } = readDraw(draw);
+  const live = draw.kind !== "idle" && camera !== null && camera.kind === "live" ? around(small.camera) : null;
+  if (typeof draw.shape !== "string") return live ?? [0, 0, 0, 0];
+  const want = radians(f.look);
+  if (modelled === null || modelled.shape !== draw.shape) return null;
+  const { turned, outline } = modelled;
+  if (turned.yaw !== want.yaw || turned.pitch !== want.pitch || turned.zoom !== want.zoom) return null;
+  if (draw.kind === "idle") return [0, 0, 0, 0];
+  const solid = solidOf(outline);
+  const printed = printedOf(solid, share);
+  const slab = draw.kind === "printing" && printed > 0 && printed < solid.slabs.length ? solid.slabs[printed - 1] : null;
+  if (slab === null && live === null) return [0, 0, 0, 0];
+  const size = 62 * turned.zoom;
+  const yaw = 0.74 + f.spin - turned.yaw;
+  const pitch = Math.max(0.12, Math.min(1.45, 0.62 + turned.pitch));
+  const c = Math.cos(yaw), s = Math.sin(yaw), p = Math.sin(pitch), q = Math.cos(pitch);
+  const y = Math.max(560, Math.min(700, 470 + (solid.tall * 62 * Math.cos(0.62)) / 2));
+  const by = size / pictureSize;
+  const round = Math.ceil(5.6 * 0.75 * pictureSize) + 20, high = Math.ceil(solid.tall * q * pictureSize) + 20, low = Math.ceil(5.6 * 0.75 * p * pictureSize) + 20;
+  /** @type {[number, number, number, number]} */
+  let model = [1040 - round * by - 12, y - (high + low) * by - 12, 1040 + round * by + 12, y + low * by + 12];
+  /** @param {number} ax @param {number} ay @param {number} az @param {number} reach */
+  const hold = (ax, ay, az, reach) => {
+    const X = 1040 + (ax * c - ay * s) * size, Y = y + ((ax * s + ay * c) * p - az * q) * size;
+    model = both(model, [X - reach, Y - reach, X + reach, Y + reach]);
+  };
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) for (const z of [-0.5, 0.02]) hold(solid.bedX + dx * solid.tile, solid.bedY + dy * solid.tile, z, 16);
+  if (slab !== null) {
+    const glow = 0.12 * size * 9 + 16;
+    for (const [px, py] of slab.rings[0].points) {
+      hold(px, py, slab.z, glow);
+      for (const dx of [-0.45, 0.45]) for (const dy of [-0.45, 0.45]) for (const dz of [0.6, 1.8]) hold(px + dx, py + dy, slab.z + dz, 24);
+    }
+  }
+  const cards = [around(small.plate)];
+  if (camera !== null) cards.push(around(small.camera));
+  if (slab !== null) return wholeCards(live === null ? model : both(model, live), cards);
+  return wholeCards(/** @type {[number, number, number, number]} */ (live), [model, ...cards]);
+}
+
 /** @param {unknown} value @returns {boolean} */
 function isCamera(value) {
   if (value === null) return true;
@@ -352,6 +421,14 @@ export const look = {
     else if (f.tab === "plate") paintPlate(pen, f, draw);
     else if (f.tab === "frame") paintFrame(pen, f, draw);
     else paintPrint(pen, f, draw);
+  },
+  moves(f) {
+    const draw = f.draw;
+    if (draw === null) return null;
+    if (f.tab === "models" || f.tab === "plate") return [0, 0, 0, 0];
+    if (f.tab !== "frame") return printMoves(f, draw);
+    const { camera } = readDraw(draw);
+    return (draw.lapse ?? null) !== null || (camera !== null && camera.kind === "live") ? [688, 178, 1836, 892] : [0, 0, 0, 0];
   },
   spots(f) {
     if (f.tab !== "printer" || f.draw === null) return [];

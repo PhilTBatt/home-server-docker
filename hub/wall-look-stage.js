@@ -22,10 +22,17 @@ const barelyBegun = 0.3;
 const spinLeast = 0.002;
 export const settlingMs = 3_000;
 export const loadingMs = 8_000;
+export const wholeEvery = 48;
+export const orbReach = 96;
 
 /** @param {Scene} scene @returns {string} */
 function sceneKey(scene) {
   return `${scene.key}/${scene.tab}/${scene.flip}/${scene.pick ?? ""}`;
+}
+
+/** @param {Scene} one @param {Scene} other @returns {boolean} */
+function sameScene(one, other) {
+  return one === other || (sceneKey(one) === sceneKey(other) && one.body === other.body && one.page === other.page && one.look === other.look);
 }
 
 /** @param {Mood["turn"]} one @param {Mood["turn"]} other @returns {boolean} */
@@ -97,6 +104,11 @@ export function createStage(context, parts, firstStep = 0) {
   let spots = [];
   /** @type {Set<string>} */
   const broken = new Set();
+  /** @type {{ canvas: HTMLCanvasElement, left: number, top: number, scene: Scene, at: string } | null} */
+  let underOrb = null;
+  /** @type {HTMLCanvasElement | null} */
+  let orbSheet = null;
+  let parts_ = 0;
 
   const still = () => mood.still || step >= 3;
 
@@ -133,16 +145,44 @@ export function createStage(context, parts, firstStep = 0) {
     if (!f.still && pen.grains > 0) pen.swarm(1250, 520, 150, t, a, { s: 0.5, w: 0.18, j: 0.12, n: 5200 });
   };
 
-  const draw = () => {
+  /** @returns {{ left: number, top: number, wide: number, tall: number }} */
+  const orbBox = () => {
+    const [x, y] = mood.orb ?? [132, 96];
+    const { s, x: fx, y: fy } = pen.fitted;
+    const left = Math.floor((x - orbReach) * s + fx), top = Math.floor((y - orbReach) * s + fy);
+    return { left, top, wide: Math.ceil((x + orbReach) * s + fx) - left, tall: Math.ceil((y + orbReach) * s + fy) - top };
+  };
+
+  /** @returns {string} */
+  const orbKey = () => `${mood.orb?.join("/") ?? ""}/${mood.dim}/${mood.awake}/${step}/${pen.fitted.s}/${pen.fitted.x}/${pen.fitted.y}`;
+
+  /** @param {number} t @returns {[number, number, number, number] | null} */
+  const restBox = (t) => {
+    if (scene === null || underOrb === null || !sameScene(underOrb.scene, scene) || underOrb.at !== orbKey()) return null;
+    if (parts_ >= wholeEvery || scene.look?.moves === undefined || !fits(scene) || broken.has(sceneKey(scene))) return null;
+    try {
+      const box = scene.look.moves(frameOf(scene, t, scene.tab, 1, 1));
+      if (box === null) return null;
+      const [x, y] = mood.orb ?? [132, 96];
+      const apart = box[2] <= box[0] || box[3] <= box[1] || box[2] <= x - orbReach || box[0] >= x + orbReach || box[3] <= y - orbReach || box[1] >= y + orbReach;
+      return apart ? box : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /** @param {boolean} [whole] */
+  const draw = (whole = true) => {
     if (scene === null) return;
     const now = parts.now();
     const quiet = still();
     const spinTo = mood.spin ?? 0;
+    const spun = spin;
     spin = quiet || Math.abs(spinTo - spin) < spinLeast ? spinTo : spin + (spinTo - spin) * 0.3;
     const p = quiet ? 1 : Math.min(1, (now - changedAt) / changeMs);
     const t = quiet ? 6 : (now / 1000) % 86_400;
     const k = pen.k;
-    k.setTransform(1, 0, 0, 1, 0, 0);
+    pen.home();
     k.globalCompositeOperation = "source-over";
     k.globalAlpha = 1;
     pen.grains = step === 0 ? 1 : step === 1 ? 0.4 : 0;
@@ -151,6 +191,44 @@ export function createStage(context, parts, firstStep = 0) {
     const e = ease(p);
     const was = from;
     const changing = p < 1 && was !== null;
+    const box = whole || changing || was !== null || spun !== spin || quiet ? null : restBox(t);
+    if (box !== null) {
+      parts_ += 1;
+      const { s, x: fx, y: fy } = pen.fitted;
+      if (box[2] > box[0] && box[3] > box[1]) {
+        const left = Math.floor(box[0] * s + fx), top = Math.floor(box[1] * s + fy);
+        k.save();
+        k.setTransform(1, 0, 0, 1, 0, 0);
+        k.beginPath();
+        k.rect(left, top, Math.ceil(box[2] * s + fx) - left, Math.ceil(box[3] * s + fy) - top);
+        k.clip();
+        pen.home();
+        pen.ground(scene.body.tone, scene.body.tone, 1);
+        paint(scene, t, scene.tab, 1, 1);
+        pen.scatter = 0;
+        pen.bare = false;
+        if (mood.dim) {
+          k.globalAlpha = 0.55;
+          k.fillStyle = "#040409";
+          k.fillRect(0, 0, lookWide, lookTall);
+          k.globalAlpha = 1;
+        }
+        k.restore();
+      }
+      const under = /** @type {NonNullable<typeof underOrb>} */ (underOrb);
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalAlpha = 1;
+      k.drawImage(under.canvas, under.left, under.top);
+      pen.home();
+      try {
+        spots = scene.look?.spots !== undefined ? scene.look.spots(frameOf(scene, t, scene.tab, 1, 1)) : [];
+      } catch {
+        spots = [];
+      }
+      pen.ring(t, mood.awake, mood.orb);
+      return;
+    }
+    parts_ = 0;
     pen.ground(changing ? was.body.tone : scene.body.tone, scene.body.tone, changing ? e : 1);
     const same = changing && was.look === scene.look && was.key === scene.key && fits(was) && fits(scene);
     const cont = same ? /** @type {Look} */ (scene.look).cont : 0;
@@ -186,6 +264,16 @@ export function createStage(context, parts, firstStep = 0) {
       k.fillStyle = "#040409";
       k.fillRect(0, 0, lookWide, lookTall);
       k.globalAlpha = 1;
+    }
+    underOrb = null;
+    if (!changing && !quiet && spun === spin && scene.look?.moves !== undefined && k.canvas !== undefined) {
+      const at = orbBox();
+      if (orbSheet === null || orbSheet.width !== at.wide || orbSheet.height !== at.tall) orbSheet = parts.makeCanvas(at.wide, at.tall);
+      const sheet = orbSheet.getContext("2d");
+      if (sheet !== null) {
+        sheet.drawImage(k.canvas, at.left, at.top, at.wide, at.tall, 0, 0, at.wide, at.tall);
+        underOrb = { canvas: orbSheet, left: at.left, top: at.top, scene, at: orbKey() };
+      }
     }
     pen.ring(t, mood.awake, mood.orb);
     if (p >= 1) from = null;
@@ -239,10 +327,11 @@ export function createStage(context, parts, firstStep = 0) {
       return rest(heldAgainMs);
     }
     if (owed || (moving() && now - drawnAt >= gapNow())) {
+      const whole = owed;
       owed = false;
       const gap = now - drawnAt - waited;
       drawnAt = now;
-      draw();
+      draw(whole);
       const took = parts.now() - now;
       cost = cost * 0.8 + took * 0.2;
       parts.ask(() => {
@@ -324,6 +413,12 @@ export function createStage(context, parts, firstStep = 0) {
       owed = true;
       wake();
     },
+    /** @param {number} s @param {number} x @param {number} y */
+    fit(s, x, y) {
+      if (!pen.fit(s, x, y)) return;
+      owed = true;
+      wake();
+    },
     blank() {
       unrest();
       scene?.look?.left?.();
@@ -344,6 +439,6 @@ export function createStage(context, parts, firstStep = 0) {
     changing: () => from !== null,
     settled: () => scene !== null && from === null && !owed,
     cost: () => cost,
-    draw,
+    draw: () => draw(),
   };
 }

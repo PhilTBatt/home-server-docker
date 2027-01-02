@@ -195,6 +195,51 @@ const isWeek = (draw) => Array.isArray(draw.days) && draw.days.length >= 1 && dr
 /** @param {any} draw */
 const isMonth = (draw) => Number.isInteger(draw.weeks) && draw.weeks >= 4 && draw.weeks <= 6 && Array.isArray(draw.cells) && draw.cells.length === draw.weeks * 7 && isKinds(draw.kinds) && draw.cells.every((/** @type {any} */ cell) => typeof cell.key === "string" && typeof cell.date === "string" && Array.isArray(cell.blocks) && cell.blocks.length <= 3 && Array.isArray(cell.list) && cell.list.every(isItem));
 
+/** @param {number} yaw @param {number} sway @param {number} pitch @param {number} size @param {number} ox @param {number} oy @param {number[]} room @param {number} pad @returns {[number, number, number, number]} */
+function reach(yaw, sway, pitch, size, ox, oy, [x0, y0, z0, x1, y1, z1], pad) {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const turn of [yaw - sway, yaw, yaw + sway]) for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+    const X = ox + (x * Math.cos(turn) - y * Math.sin(turn)) * size;
+    const Y = oy + ((x * Math.sin(turn) + y * Math.cos(turn)) * Math.sin(pitch) - z * Math.cos(pitch)) * size;
+    l = Math.min(l, X);
+    r = Math.max(r, X);
+    t = Math.min(t, Y);
+    b = Math.max(b, Y);
+  }
+  return [Math.floor(l - pad), Math.floor(t - pad), Math.ceil(r + pad), Math.ceil(b + pad)];
+}
+
+/** @param {number[] | null} box @returns {[number, number, number, number] | null} */
+const onScreen = (box) => (box === null ? null : [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(1920, box[2]), Math.min(1080, box[3])]);
+
+/** @param {[number, number, number, number]} a @param {number[]} b @returns {[number, number, number, number]} */
+const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
+/** @param {LookFrame} f @returns {[number, number, number, number] | null} */
+function monthMoves(f) {
+  const { weeks, cells, kinds } = /** @type {{ weeks: number, cells: Cell[], kinds: [string, string][] }} */ (/** @type {unknown} */ (f.draw));
+  const lifted = cells.some((cell) => cell.inside && cell.key === f.pick);
+  const long = Math.max(2, ...cells.map((cell) => Math.max(String(cell.date).length, String(cell.more).length + 1)));
+  const box = reach(0.34 + f.spin, 0.03, 0.98, monthSize(weeks) * (lifted ? 0.82 : 1), lifted ? 1092 : 1262, 554, [-7, -weeks - 0.7, -0.22, 7, weeks, 2.3], 14 + long * 18);
+  if (lifted) return join(box, [listX - 60, 240, listX, 910]);
+  const half = kinds.reduce((sum, [name]) => sum + 84 + name.length * 34, -40) / 2 + 12;
+  return kinds.length === 0 ? box : join(box, [1150 - half, 856, 1150 + half, 908]);
+}
+
+/** @param {LookFrame} f @returns {[number, number, number, number] | null} */
+function weekMoves(f) {
+  const all = weekOf(f);
+  if (all === null || all.days.some((day) => day.blocks.some((one) => one.lane < 0 || one.lane > one.lanes - 1))) return null;
+  const lift = all.on === null ? 0 : 1.1;
+  const tall = Math.max(0.75, ...all.days.map((day) => (day.allDay.length - 1) * 0.3 + 0.26));
+  const side = Math.max(2, ...all.days.map((day) => Math.max(String(day.name).length, String(day.date).length))) * 16 + 16;
+  const [x0, y0, x1, y1] = reach(0.6 + f.spin, 0.03, 0.74, all.on === null ? 52 : 42, all.on === null ? 1250 : 1134, all.on === null ? 538 : 560, [-7.4, back - 1.25, -0.25, 7, front + 0.6, lift + tall], 16);
+  /** @type {[number, number, number, number]} */
+  const box = [x0 - Math.max(170, side), y0, x1 + side, y1 + 80];
+  if (all.on !== null) return join(box, [listX - 60, 240, listX, 910]);
+  return all.kinds.length === 0 ? box : join(box, [1628, 210, 1680, 210 + all.kinds.length * 56]);
+}
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 0,
@@ -204,6 +249,11 @@ export const look = {
     return tab === "calendar" ? isWeek(draw) : Number.isInteger(draw.on);
   },
   rests: (f) => f.tab === "reminder",
+  moves(f) {
+    if (f.tab === "reminder") return [0, 0, 0, 0];
+    if (f.draw === null) return null;
+    return onScreen(f.tab === "month" ? monthMoves(f) : weekMoves(f));
+  },
   paint(pen, f) {
     const draw = /** @type {any} */ (f.draw);
     if (f.tab === "reminder") return reminders(pen, f, draw.cards);

@@ -79,3 +79,30 @@ test("while the framed page is getting ready the wall says so; on a screen that 
   assert.doesNotThrow(() => look.left?.());
   assert.match(cantWords, /can’t draw them moving/);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+test("at rest the growing tree moves only inside its own box, with every dot and both lines of words in it, and a finished, framed or empty one not at all", () => {
+  for (const name of ["going", "upto", "long"]) {
+    const page = sets[name];
+    const draw = page.tabs[0].body.draw;
+    const box = look.moves?.(resting(page, page.tabs[0].id)) ?? [0, 0, 0, 0];
+    assert.deepEqual(box, draw.upto === 0 ? [0, 0, 0, 0] : [760, 180, 1800, 895], name);
+    if (draw.upto === 0) continue;
+    for (const node of draw.nodes) {
+      const [x, y] = placeOf(draw, node);
+      assert.ok(x - 30 >= box[0] && x + 30 <= box[2] && y - 30 >= box[1] && y + 30 <= box[3], `${name} ${node}`);
+    }
+    for (const { box: [x, y, X, Y] } of drawn(look, page, page.tabs[0].id).written) assert.ok(x - 8 >= box[0] && y - 8 >= box[1] && X + 8 <= box[2] && Y + 8 <= box[3], name);
+  }
+  assert.deepEqual(look.moves?.(resting(sets.first, "familytree")), [760, 180, 1800, 895]);
+  assert.deepEqual(look.moves?.(resting({ tabs: [{ id: "familytree", body: { draw: { ...family, upto: 0 } } }] }, "familytree")), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(resting(sets.walking, "robots")), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(resting(sets.driving, "robots")), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(resting(sets.walking, "familytree")), [760, 180, 1800, 895]);
+  assert.deepEqual(look.moves?.(resting(sets.none, "familytree")), [0, 0, 0, 0]);
+});

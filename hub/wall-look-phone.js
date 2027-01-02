@@ -90,4 +90,10 @@ export const look = {
     pen.text(draw.words, note[0], note[1], size * 0.33, lookTheme.ink, words, "center", 700);
     if (draw.how === "found") pen.lock(1250, 560, 420, 620, draw.tone, a, a);
   },
+  moves(f) {
+    const draw = f.draw;
+    if (draw === null || draw.words.length > 24 || draw.clock.length > 8) return null;
+    if (draw.how === "over") return [0, 0, 0, 0];
+    return draw.how === "ringing" || draw.how === "once" ? [694, 250, 1806, 978] : [694, 230, 1806, 890];
+  },
 };

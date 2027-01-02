@@ -769,7 +769,8 @@ body.lk-behind #stage > :is(.wx-top, .ns-back, .top, .clock, .system, .jarvis, .
   transform: translate(-83.27px, -35.3px) scale(1.09123);
 }
 
-#look.lk-on-places.lk-on-code .lk-canvas {
+#look.lk-on-places.lk-on-code .lk-canvas,
+#look.lk-fit.lk-on-places .lk-canvas {
   transform: none;
 }
 

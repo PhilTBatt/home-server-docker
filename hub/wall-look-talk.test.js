@@ -162,3 +162,28 @@ test("over a page, what he's waiting on an answer to and how to give it", () => 
   for (const over of [{ activity: "waiting", said: "Shall I?", saidAgeMs: 0 }, { activity: "speaking", said: "Shall I?", saidAgeMs: 0 }, { activity: "listening", said: "It’s dry.", saidAgeMs: 0 }, { activity: "needs", running: false }]) assert.equal(now(over), null, JSON.stringify(over));
   assert.equal(askingNow(null), null);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+test("at rest each thing he's doing moves only round its own middle, never under the ring in the corner, and wider when four things are being looked at", () => {
+  /** @param {string} name @returns {any} */
+  const box = (name) => look.moves?.(resting(/** @type {Record<string, any>} */ (fixtures)[name], /** @type {Record<string, any>} */ (fixtures)[name].tabs[0].id));
+  assert.deepEqual(box("full"), [786, 36, 1714, 964]);
+  assert.deepEqual(box("waiting"), [786, 36, 1714, 964]);
+  assert.deepEqual(box("muted"), [953, 203, 1547, 797]);
+  assert.deepEqual(box("talking"), [710, 0, 1790, 1040]);
+  assert.deepEqual(box("long"), [710, 0, 1790, 1040]);
+  for (const name of ["asking", "tapping", "typing", "older"]) assert.deepEqual(box(name), [860, 20, 1640, 800], name);
+  for (const name of ["thinking", "none", "phone"]) assert.deepEqual(box(name), [805, 260, 1695, 750], name);
+  for (const name of ["four", "web"]) assert.deepEqual(box(name), [796, 260, 1704, 750], name);
+  const many = structuredClone(fixtures.four);
+  many.tabs[0].body.draw.things = Array.from({ length: 7 }, () => ({ name: "Calendar", state: "looking" }));
+  const wide = look.moves?.(resting(many, "thinking")) ?? [0, 0, 0, 0];
+  assert.ok(wide[0] <= thingAt(0, 7) - 34 && wide[2] >= thingAt(6, 7) + 34, String(wide));
+  for (const name of Object.keys(fixtures)) assert.ok(box(name)[0] >= 132 + 96, name);
+  assert.equal(look.moves?.(resting({ tabs: [{ id: "listening", body: { draw: { thing: "singing" } } }] }, "listening")), null);
+});

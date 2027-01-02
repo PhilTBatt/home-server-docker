@@ -443,6 +443,14 @@ export const look = {
     else if (f.flip && draw.split !== undefined) split(pen, f, draw.split);
     else network(pen, f, draw);
   },
+  moves(f) {
+    const draw = f.draw;
+    if (draw?.kind === "city") return [850, 150, 1700, 850];
+    if (draw?.kind === "health") return [680, 455, 1840, 650];
+    if (draw?.kind === "split" || (draw?.kind === "ring" && f.flip && draw.split !== undefined)) return [870, 180, 1490, 900];
+    if (draw?.kind === "ring") return [720, 80, 1640, 1000];
+    return null;
+  },
   rests(f) {
     const draw = f.draw;
     if (draw?.kind === "code") return true;

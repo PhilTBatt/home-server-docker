@@ -52,3 +52,19 @@ test("it only moves while something's playing, and the wrong things aren't drawn
   for (const draw of [{}, { look: "queue", songs: [] }, { look: "queue", songs: [{ title: "a" }] }, { ...sets.full.tabs[0].body.draw, progressMs: "9" }, { ...sets.full.tabs[0].body.draw, cover: 4 }]) assert.equal(look.fits("music", draw), false, JSON.stringify(draw));
   for (const tab of ["music", "upnext"]) assert.deepEqual(drawn(look, sets.noqueue, tab, { a: -1 }).words, []);
 });
+
+test("at rest a playing record draws again only its rings and its counting bar, and nothing at all when paused or on the queue", () => {
+  const f = (/** @type {any} */ draw) => /** @type {any} */ ({ t: 6, tab: "music", from: "music", e: 1, a: 1, draw, spin: 0, flip: false, pick: null, still: false, look: null });
+  const record = sets.full.tabs[0].body.draw;
+  assert.deepEqual(look.moves?.(f(record)), [868 - clock(record.durationMs).length * 32, 118, 1632, 904]);
+  assert.deepEqual(look.moves?.(f(sets.podcast.tabs[0].body.draw)), [868 - 7 * 32, 118, 1632, 904]);
+  assert.deepEqual(look.moves?.(f({ ...record, durationMs: null })), [868, 118, 1632, 904]);
+  assert.deepEqual(look.moves?.(f({ ...record, progressMs: null })), [868, 118, 1632, 882]);
+  assert.deepEqual(look.moves?.(f(sets.paused.tabs[0].body.draw)), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(f(sets.full.tabs[1].body.draw)), [0, 0, 0, 0]);
+  assert.equal(look.moves?.(f(null)), null);
+  const times = drawn(look, sets.full, "music").written.filter((one) => /^\d+:\d\d$/.test(one.words));
+  const [x0, y0, x1, y1] = /** @type {number[]} */ (look.moves?.(f(record)));
+  assert.equal(times.length, 2);
+  assert.ok(times[0].box[0] >= x0 + 8 && times[0].box[1] >= y0 + 8 && times[0].box[2] <= x1 && times[0].box[3] <= y1 - 8, JSON.stringify(times[0]));
+});

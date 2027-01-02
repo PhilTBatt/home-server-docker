@@ -47,6 +47,8 @@ const sheet = { x: left - 20, y: top - 6, w: wide + 34, h: Math.ceil(foot - top)
 const listed = new WeakMap();
 /** @type {WeakMap<Draw, HomeThing>} */
 const cardThings = new WeakMap();
+/** @type {WeakMap<LookPage, Held>} */
+const shown = new WeakMap();
 /** @type {WeakMap<Pen, { t: number, up: Map<string, number> }>} */
 const moves = new WeakMap();
 
@@ -98,10 +100,14 @@ function fitted([across, up, down], x, y, w, h) {
 function heldFor(pen, page) {
   const kept = /** @type {WeakMap<LookPage, Held>} */ (pen.keep("home/held", () => new WeakMap()));
   const had = kept.get(page);
-  if (had !== undefined) return had;
+  if (had !== undefined) {
+    shown.set(page, had);
+    return had;
+  }
   const all = thingsOf(page);
   const made = { all, seats: all.map(() => null), minute: -1, day: null };
   kept.set(page, made);
+  shown.set(page, made);
   return made;
 }
 
@@ -446,6 +452,84 @@ function paintCards(pen, f, cards) {
   });
 }
 
+/** @typedef {[number, number, number, number]} Box */
+
+/** @param {number} yaw @param {number} sway @param {number} pitch @param {number} size @param {number} ox @param {number} oy @param {number[]} room @param {number} pad @returns {Box} */
+function reach(yaw, sway, pitch, size, ox, oy, [x0, y0, z0, x1, y1, z1], pad) {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const turned of [yaw - sway, yaw, yaw + sway]) for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+    const X = ox + (x * Math.cos(turned) - y * Math.sin(turned)) * size;
+    const Y = oy + ((x * Math.sin(turned) + y * Math.cos(turned)) * Math.sin(pitch) - z * Math.cos(pitch)) * size;
+    l = Math.min(l, X);
+    r = Math.max(r, X);
+    t = Math.min(t, Y);
+    b = Math.max(b, Y);
+  }
+  return [Math.floor(l - pad), Math.floor(t - pad), Math.ceil(r + pad), Math.ceil(b + pad)];
+}
+
+/** @param {number[] | null} box @returns {[number, number, number, number] | null} */
+const onScreen = (box) => (box === null ? null : [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(1920, box[2]), Math.min(1080, box[3])]);
+
+/** @param {Box} a @param {number[]} b @returns {Box} */
+const join = (a, b) => (a[2] <= a[0] ? [b[0], b[1], b[2], b[3]] : b[2] <= b[0] ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+/** @param {Box} box @returns {Box} */
+const pinned = (box) => [box[0], Math.min(box[1], top + 16), Math.max(box[2], right), box[3]];
+/** @type {Box} */
+const nothing = [0, 0, 0, 0];
+/** @type {Box} */
+const railMoves = [left - 20, Math.floor(rail - 48), right + 14, foot + 16];
+
+/** @param {Draw} draw @param {number} yaw @param {number} sway @param {number} pitch @param {number} size @param {number} x @param {number} y @returns {Box} */
+function skyMoves(draw, yaw, sway, pitch, size, x, y) {
+  const box = reach(yaw, sway, pitch, size, x, y, [-5.8, -5.8, -0.4, 5.8, 5.8, 7.4], 0.7 * size + 12);
+  return draw.sun && (draw.cloud ?? 1) < 1 ? join(box, reach(yaw, sway, pitch, size, x, y, [-0.5, 0, 5.7, -0.3, 0, 6.2], 3.45 * size + 12)) : box;
+}
+
+/** @param {HomeThing} one @param {Seat} seat @returns {Box | null} */
+function sceneMoves(one, { outline, x, y, size }) {
+  const { draw, grey } = one;
+  const { thing } = draw;
+  if (thing === "clock" || thing === "timer") {
+    const r = size * 1.04;
+    const out = r + 2 * Math.max(5, r * 0.09) + 10;
+    /** @type {Box} */
+    const ring = [Math.floor(x - out), Math.floor(y - out), Math.ceil(x + out), Math.ceil(y + out)];
+    return thing === "clock" && underClock(one) !== "" ? [ring[0], ring[1], ring[2], Math.ceil(y + r + 106)] : ring;
+  }
+  if (thing === "print" && outline !== null) {
+    const { tile, bedX, bedY, tall } = solidOf(outline);
+    const bed = reach(pitchOf, 0, pitchOf, size, x, y, [bedX - tile, bedY - tile, -0.5, bedX + tile, bedY + tile, 0.02], 16);
+    return pinned(join(bed, reach(pitchOf, 0, pitchOf, size, x, y, [-3.25, -3.25, 0, 3.25, 3.25, tall + 1.8], 1.08 * size + 12)));
+  }
+  const yaw = yaws[thing] ?? pitchOf;
+  /** @param {number[]} room @param {number} pad */
+  const swayed = (room, pad) => reach(yaw, 0.05, pitchOf, size, x, y, room, pad);
+  if (thing === "football") {
+    const box = swayed([-6.6, -4.3, -0.4, 6.6, 4.3, 4.6], 1.4 * size + 12);
+    return grey ? box : pinned(box);
+  }
+  if (thing === "outside") return skyMoves(draw, yaw, 0.05, pitchOf, size, x, y);
+  if (thing === "server") {
+    const box = swayed([-4, -4, -0.4, 4, 4, 4.9], 0.7 * size + 12);
+    return grey ? box : pinned(box);
+  }
+  if (thing === "print") {
+    const box = swayed([-4, -4, -0.5, 4, 4, 4.6], 16);
+    return grey ? box : pinned(box);
+  }
+  if (thing !== "train") return null;
+  let box = swayed([-6.8, -2, -0.4, 6.8, 3.5, 3], 1.2 * size + 12);
+  if (grey) return box;
+  const { from, known, under } = trainOf(one);
+  const yours = swayed([...stopAt.yours, ...stopAt.yours], 0);
+  const half = Math.max(260, under.length * 17) + 10;
+  box = join(box, [yours[0] - half, yours[1], yours[2] + half, yours[3] + 128]);
+  if (!known || from === null) return box;
+  const theirs = swayed([...stopAt.theirs, ...stopAt.theirs], 0);
+  return join(box, [Math.min(theirs[0] - 165, left - 8), theirs[1], Math.max(theirs[2] + 165, left + 320), theirs[3] + 82]);
+}
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 1,
@@ -455,6 +539,29 @@ export const look = {
     const cards = cardsOf(f.page);
     if (cards !== null) paintCards(pen, f, cards);
     else paintThings(pen, f);
+  },
+  moves(f) {
+    if (f.spin !== 0 || f.draw === null) return null;
+    const rails = Number.isFinite(Date.parse(f.page.at)) ? railMoves : nothing;
+    const cards = cardsOf(f.page);
+    if (cards !== null) {
+      /** @type {Box} */
+      let box = [left - 20, top - 10, right + 14, foot + 16];
+      cards.slice(0, 3).forEach((card, i, all) => {
+        if (card.thing === "moon" || card.thing === "clock") return;
+        const [x, w] = cardSeat(i, all.length);
+        box = join(box, skyMoves(card, 0.74, 0.08, 0.62, 27.5, x + w / 2, top + 262));
+      });
+      return onScreen(box);
+    }
+    const held = shown.get(f.page);
+    if (held === undefined) return null;
+    const at = held.all.findIndex((one) => one.id === f.tab);
+    if (at === -1) return rails;
+    const seat = held.seats[at];
+    if (seat === null) return null;
+    const box = sceneMoves(held.all[at], seat);
+    return box === null ? null : onScreen(join(rails, box));
   },
   bare(pen, f) {
     this.paint(pen, f);

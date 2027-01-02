@@ -275,3 +275,60 @@ test("the print turns, tips and comes nearer with the Nunchuk, and goes straight
   assert.deepEqual([seen(null), seen({ yaw: 90, pitch: 62, zoom: 2 })], [[0.74, 0.62, 62], [-0.83, 1.14, 124]]);
   dropShapes();
 });
+
+test("at rest the printer draws again only the live camera and the nozzle's round, a whole picture while the print is still turning, and nothing on the plate or the models", () => {
+  camera();
+  dropShapes();
+  holdShape("p0123abcd01", shapes.lampshade);
+  holdShape("p0000000a01", shapes.clips);
+  holdShape("p0000000b01", shapes.sensorCase);
+  const moving = { still: false, t: 100 };
+  const cameraBox = [1442, 180, 1834, 500];
+  /** @param {number[]} inner @param {number[]} outer */
+  const inside = (inner, outer) => inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
+  for (const name of ["full", "early", "flat", "several"]) {
+    const page = /** @type {any} */ (sets)[name];
+    const f = frameOf(page, "printer", moving);
+    const { pen } = paper();
+    look.paint(pen, { ...f, still: true });
+    look.paint(pen, f);
+    const box = look.moves?.(f) ?? assert.fail(`${name}: no box`);
+    assert.ok(inside(cameraBox, box) && inside([1442, 550, 1834, 870], box) && box[0] >= 289 && box[0] < 1040 && box[2] <= 1840 && box[3] <= 1000 && box[1] >= 0, `${name} ${box}`);
+    const solid = solidOf(shapeOf(f.draw.shape) ?? assert.fail());
+    const slab = solid.slabs[printedOf(solid, f.draw.share) - 1];
+    pen.camera(0.74, 0.62, 62, 1040, Math.max(560, Math.min(700, 470 + (solid.tall * 62 * Math.cos(0.62)) / 2)));
+    for (let t = 0; t < 12; t += 0.05) {
+      const [X, Y] = alongSlab(slab, t);
+      for (const [x, y, z, reach] of [[X, Y, slab.z, 67 + 8], [X - 0.45, Y - 0.45, slab.z + 1.8, 14], [X + 0.45, Y + 0.45, slab.z + 0.6, 14], [X + 0.45, Y - 0.45, slab.z + 1.8, 14], [X - 0.45, Y + 0.45, slab.z + 0.6, 14]]) {
+        const [px, py] = pen.project([x, y, z]);
+        assert.ok(inside([px - reach, py - reach, px + reach, py + reach], box), `${name} the nozzle at ${t}: ${[px, py]} in ${box}`);
+      }
+    }
+  }
+  const f = frameOf(sets.full, "printer", moving);
+  const { pen } = paper();
+  look.paint(pen, { ...f, look: { yaw: 40, pitch: 50, zoom: 1.5 }, t: 100 });
+  look.paint(pen, { ...f, look: { yaw: 90, pitch: 62, zoom: 2 }, t: 100.05 });
+  assert.equal(look.moves?.({ ...f, look: { yaw: 90, pitch: 62, zoom: 2 } }), null, "still easing towards where the hand turned it");
+  for (let i = 1; i < 200; i++) look.paint(pen, { ...f, look: { yaw: 90, pitch: 62, zoom: 2 }, t: 100.05 + i * 0.05 });
+  const turned = look.moves?.({ ...f, look: { yaw: 90, pitch: 62, zoom: 2 } }) ?? assert.fail("it never settled");
+  assert.ok(inside(cameraBox, turned) && turned[0] < 1040 - 500, `nearer, the print takes more room: ${turned}`);
+  assert.equal(look.moves?.(f), null, "the turn's been let go but the print hasn't been drawn there yet");
+  look.paint(pen, { ...f, still: true });
+  const spun = look.moves?.({ ...f, spin: 1.3 }) ?? assert.fail();
+  assert.ok(inside(cameraBox, spun));
+  assert.deepEqual(look.moves?.(frameOf(sets.paused, "printer", moving)), cameraBox, "paused: the shape's there but no nozzle goes round");
+  look.paint(pen, frameOf(sets.noshape, "printer", moving));
+  assert.deepEqual(look.moves?.(frameOf(sets.noshape, "printer", moving)), cameraBox);
+  assert.deepEqual(look.moves?.(frameOf(sets.broken, "printer", moving)), null, "a shape that hasn't been drawn yet could turn up anywhere");
+  look.paint(pen, frameOf(sets.broken, "printer", moving));
+  assert.deepEqual(look.moves?.(frameOf(sets.broken, "printer", moving)), [0, 0, 0, 0], "the last picture never changes");
+  assert.deepEqual(look.moves?.(frameOf(sets.idle, "printer", moving)), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(frameOf(sets.full, "frame", moving)), [688, 178, 1836, 892]);
+  assert.deepEqual(look.moves?.(frameOf(sets.ended, "frame", moving)), [688, 178, 1836, 892], "the timelapse steps by the clock");
+  assert.deepEqual(look.moves?.(frameOf(sets.noshape, "frame", moving)), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(frameOf(sets.full, "plate", moving)), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(frameOf(sets.full, "models", moving)), [0, 0, 0, 0]);
+  assert.equal(look.moves?.(frameOf(sets.failed, "printer", moving)), null);
+  dropShapes();
+});

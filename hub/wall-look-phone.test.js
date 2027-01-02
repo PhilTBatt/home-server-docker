@@ -45,3 +45,24 @@ test("anything else puts nothing up", () => {
 test("the wall finds this drawing by its page", async () => {
   assert.equal((await lookPages.phone()).look, look);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+test("at rest the rings and the phone move while it rings or buzzes, only the phone once it's found, nothing when time's up, and never under the ring in the corner", () => {
+  assert.deepEqual(look.moves?.(resting(fixtures.full, "ringing")), [694, 250, 1806, 978]);
+  assert.deepEqual(look.moves?.(resting(fixtures.lost, "ringing")), [694, 250, 1806, 978]);
+  assert.deepEqual(look.moves?.(resting(fixtures.once, "once")), [694, 250, 1806, 978]);
+  assert.deepEqual(look.moves?.(resting(fixtures.found, "found")), [694, 230, 1806, 890]);
+  assert.deepEqual(look.moves?.(resting(fixtures.over, "over")), [0, 0, 0, 0]);
+  for (const [name, page] of Object.entries(fixtures)) {
+    const box = look.moves?.(resting(page, page.tabs[0].id)) ?? [0, 0, 0, 0];
+    assert.ok(box[0] >= 132 + 96 || box[2] === 0, name);
+  }
+  const wordy = structuredClone(fixtures.full);
+  wordy.tabs[0].body.draw.words = "x".repeat(25);
+  assert.equal(look.moves?.(resting(wordy, "ringing")), null, "words too long to be sure of are drawn whole");
+});

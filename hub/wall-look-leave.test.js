@@ -39,3 +39,26 @@ test("the pitch, the marker and the station are only drawn when asked for, and a
   assert.equal(look.fits("theway", { ...draw, shape: [["a", 1]] }), false);
   assert.equal(look.fits("howlong", { kind: "ring", minutes: 16, share: 2 }), false);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+test("at rest the ring only moves when it's time to go, and the way moves over its two ends and, with a real way, along it", () => {
+  assert.deepEqual(look.moves?.(resting(fixtures.full, "howlong")), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(resting(fixtures.longnames, "howlong")), [0, 0, 0, 0]);
+  assert.deepEqual(look.moves?.(resting(fixtures.train, "howlong")), [880, 175, 1620, 915]);
+  for (const [name, page] of Object.entries(fixtures)) {
+    const draw = page.tabs[1].body.draw;
+    const box = look.moves?.(resting(page, "theway")) ?? [0, 0, 0, 0];
+    assert.deepEqual(box, draw.shape === null ? [680, 165, 1810, 835] : [670, 165, 1810, 945], name);
+    const way = draw.shape === null ? null : wayOnto(draw.shape);
+    assert.ok((way ?? []).every(([x, y]) => x - 86 >= box[0] && x + 86 <= box[2] && y - 86 >= box[1] && y + 86 <= box[3]), name);
+  }
+  for (const shape of [[[0, 0], [500, 280], [1000, 560]], [[952, 512], [700, 48], [300, 500], [48, 48]], [[500, 48], [40, 300], [960, 300], [500, 512]], [[0, 0], [-400, 900], [1400, -700], [1000, 560]]]) {
+    assert.ok((wayOnto(shape) ?? []).every(([x, y]) => x - 86 >= 670 && x + 86 <= 1810 && y - 86 >= 165 && y + 86 <= 945), JSON.stringify(shape));
+  }
+  assert.equal(look.moves?.(resting({ tabs: [{ id: "howlong", body: { draw: null } }] }, "howlong")), null);
+});

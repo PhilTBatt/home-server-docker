@@ -102,3 +102,57 @@ test("this month is one dot for each journey, the way in and the way home on lin
   assert.deepEqual([words.filter((word) => word === "Going in" || word === "Coming home").length, words.filter((word) => / min$/.test(word)).sort()], [2, ["12 min", "26 min"]]);
   assert.equal(look.fits("commute", { kind: "days", marks: Array.from({ length: 41 }, () => ({})) }), false);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {string[]} */
+const strays = (page, tab, more = {}) => {
+  const box = look.moves?.(resting(page, tab, more));
+  if (box === null || box === undefined) return [];
+  const first = drawn(look, page, tab, { t: 0, still: false, ...more }).written;
+  return [2.6, 5.2, 7.9, 10.5, 13.1, 15.7, 18.3].flatMap((t) => drawn(look, page, tab, { t, still: false, ...more }).written.flatMap((one, i) => {
+    const was = first[i]?.box ?? [0, 0, 0, 0];
+    const same = one.box.every((value, at) => value === was[at]);
+    const held = [one.box, was].every(([x, y, X, Y]) => x >= box[0] && y >= box[1] && X <= box[2] && Y <= box[3]);
+    return same || held ? [] : [`${one.words} at ${t}`];
+  }));
+};
+
+/** @param {number[] | null | undefined} box @returns {boolean} */
+const clearOfRing = (box) => box === null || box === undefined || box[2] <= box[0] || box[0] >= 193 + 96 || box[1] >= 123 + 96;
+
+test("at rest the month of journeys moves only along its rails, one strip or two", () => {
+  assert.deepEqual(look.moves?.(resting(fixtures.monthtab, "commute")), [600, 370, 1840, 720]);
+  assert.deepEqual(look.moves?.(resting(fixtures.monthone, "commute")), [600, 520, 1840, 600]);
+  assert.deepEqual(look.moves?.(resting(fixtures.monthempty, "commute")), [600, 520, 1840, 600]);
+  assert.deepEqual(look.moves?.(resting(fixtures.monthtab, "commute", { spin: 0.4 })), [600, 370, 1840, 720]);
+});
+
+test("at rest a line and the waiting trains sway as one, so their box holds the track, every label and the words over the train", () => {
+  assert.deepEqual(look.moves?.(resting(fixtures.full, "train")), [574, 251, 1920, 940]);
+  assert.deepEqual(look.moves?.(resting(fixtures.change, "train")), [586, 160, 1900, 940]);
+  assert.deepEqual(look.moves?.(resting(fixtures.full, "nexttrains")), [614, 270, 1893, 923]);
+  assert.deepEqual(look.moves?.(resting(pageOf(lineOf(5, 1, null)), "train")), [574, 251, 1920, 940]);
+  assert.deepEqual(look.moves?.(resting(pageOf(lineOf(5, 1, 2)), "train")), [574, 251, 1920, 940]);
+  const one = fixtures.full.tabs[1].body.draw;
+  const wordy = /** @type {number[]} */ (look.moves?.(resting(fixtures.full, "nexttrains", { draw: { ...one, trains: one.trains.map((/** @type {any} */ each) => ({ ...each, word: "w".repeat(60) })) } })));
+  assert.ok(wordy[0] < 614 && wordy[2] > 1893, "longer words under a waiting train widen its box");
+  for (const tab of ["train", "nexttrains"]) assert.equal(look.moves?.(resting(fixtures.full, tab, { spin: 0.3 })), null, tab);
+  assert.equal(look.moves?.(resting(fixtures.full, "train", { draw: null })), null);
+});
+
+test("no train page in the fixtures has a box that touches the ring, and every word that sways is inside it", () => {
+  for (const [name, page] of Object.entries(fixtures)) {
+    for (const tab of page.tabs) {
+      if (tab.body.draw === null) continue;
+      assert.ok(clearOfRing(look.moves?.(resting(page, tab.id))), `${name} ${tab.id}`);
+      assert.deepEqual(strays(page, tab.id), [], `${name} ${tab.id}`);
+    }
+  }
+  for (const count of [2, 9, 25, 60]) assert.deepEqual(strays(pageOf(lineOf(count, 1, 0)), "train"), [], `${count} stops`);
+  assert.deepEqual(strays(pageOf(lineOf(6, 2, 3), lineOf(7, 3, null)), "train"), []);
+});

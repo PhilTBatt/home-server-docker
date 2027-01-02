@@ -110,6 +110,26 @@ function week(pen, days, on, a, bare) {
   });
 }
 
+/** @param {number} yaw @param {number} sway @param {number} pitch @param {number} size @param {number} ox @param {number} oy @param {number[]} room @param {number} pad @returns {[number, number, number, number]} */
+function reach(yaw, sway, pitch, size, ox, oy, [x0, y0, z0, x1, y1, z1], pad) {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const turn of [yaw - sway, yaw, yaw + sway]) for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+    const X = ox + (x * Math.cos(turn) - y * Math.sin(turn)) * size;
+    const Y = oy + ((x * Math.sin(turn) + y * Math.cos(turn)) * Math.sin(pitch) - z * Math.cos(pitch)) * size;
+    l = Math.min(l, X);
+    r = Math.max(r, X);
+    t = Math.min(t, Y);
+    b = Math.max(b, Y);
+  }
+  return [Math.floor(l - pad), Math.floor(t - pad), Math.ceil(r + pad), Math.ceil(b + pad)];
+}
+
+/** @param {number[] | null} box @returns {[number, number, number, number] | null} */
+const onScreen = (box) => (box === null ? null : [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(1920, box[2]), Math.min(1080, box[3])]);
+
+/** @param {[number, number, number, number]} a @param {number[]} b @returns {[number, number, number, number]} */
+const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 0,
@@ -118,6 +138,16 @@ export const look = {
     return Array.isArray(draw.hours) && draw.hours.length <= mostHours && typeof draw.cloud === "number" && typeof draw.wet === "number" && draw.hours.every((/** @type {any} */ hour) => typeof hour.hour === "string" && numberOrNone(hour.temp) && numberOrNone(hour.rain));
   },
   rests: (f) => f.tab === "week",
+  moves(f) {
+    const draw = f.draw;
+    if (f.tab === "week") return [0, 0, 0, 0];
+    if (draw === null) return null;
+    let box = reach(0.74 + f.spin, 0.08, 0.62, 37, 1250, 455, [-4, -4, -0.5, 4, 4, 7.5], 60);
+    if (draw.sun && draw.cloud < 1) box = join(box, reach(0.74 + f.spin, 0.08, 0.62, 37, 1250, 455, [-0.5, 0, 7.4, -0.3, 0, 7.4], 140));
+    if (draw.night && draw.cloud < 1) box = join(box, [752, 184, 1783, 460]);
+    if (draw.wet > 0) box = join(box, [960, 255, 1510, 605]);
+    return onScreen(box);
+  },
   paint(pen, f) {
     const draw = /** @type {Record<string, any>} */ (f.draw);
     if (f.tab === "week") return week(pen, draw.days, draw.on, f.a, false);

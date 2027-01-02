@@ -248,6 +248,65 @@ const isStop = (stop) => typeof stop?.name === "string" && (stop.time === null |
 /** @param {any} line */
 const isLine = (line) => Array.isArray(line?.stops) && line.stops.length >= 2 && line.stops.length <= mostStops && line.stops.every(isStop) && (line.at === null || (typeof line.at === "number" && line.at >= 0 && line.at <= line.stops.length - 1)) && (line.mark === null || (typeof line.mark.head === "string" && typeof line.mark.under === "string"));
 
+/** @param {number} yaw @param {number} sway @param {number} pitch @param {number} size @param {number} ox @param {number} oy @param {number[]} room @param {number} pad @returns {[number, number, number, number]} */
+function reach(yaw, sway, pitch, size, ox, oy, [x0, y0, z0, x1, y1, z1], pad) {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const turn of [yaw - sway, yaw, yaw + sway]) for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+    const X = ox + (x * Math.cos(turn) - y * Math.sin(turn)) * size;
+    const Y = oy + ((x * Math.sin(turn) + y * Math.cos(turn)) * Math.sin(pitch) - z * Math.cos(pitch)) * size;
+    l = Math.min(l, X);
+    r = Math.max(r, X);
+    t = Math.min(t, Y);
+    b = Math.max(b, Y);
+  }
+  return [Math.floor(l - pad), Math.floor(t - pad), Math.ceil(r + pad), Math.ceil(b + pad)];
+}
+
+/** @param {number[] | null} box @returns {[number, number, number, number] | null} */
+const onScreen = (box) => (box === null ? null : [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(1920, box[2]), Math.min(1080, box[3])]);
+
+/** @param {[number, number, number, number]} a @param {number[]} b @returns {[number, number, number, number]} */
+const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
+/** @param {number} middle @param {number[]} room @param {number} pad */
+const swayed = (middle, room, pad) => reach(yaw, 0.03, pitch, size, 1255, middle, room, pad);
+/** @param {number} middle @param {number[]} at */
+const spotOf = (middle, at) => swayed(middle, [...at, ...at], 0);
+
+/** @param {{ station: string | null, trains: Waiting[] }} draw @returns {[number, number, number, number]} */
+function queueMoves(draw) {
+  let box = swayed(610, [-10.8, -2.6, -0.4, 10.8, 2.8, 2.6], 60);
+  draw.trains.forEach((one, i) => {
+    const place = [1.9, -3.1, -8.1][i];
+    const over = spotOf(610, [place, 0, 2]);
+    const half = Math.max(one.time.length * 24, one.word.length * 17) + 14;
+    box = join(box, [Math.max(leftEdge + 110, over[0]) - half, over[1] - 130, Math.max(leftEdge + 110, over[2]) + half, over[3]]);
+    if (one.under === null) return;
+    const under = spotOf(610, [place, 2.8, 0]);
+    box = join(box, [Math.max(leftEdge + 118, under[0]) - 132, under[1], Math.max(leftEdge + 118, under[2]) + 132, under[3] + 88]);
+  });
+  if (draw.station === null) return box;
+  const name = spotOf(610, [7.5, 2.8, 0]);
+  return join(box, [Math.min(name[0] - 174, rightEdge - 334), name[1], name[2] + 174, name[3] + 172]);
+}
+
+/** @param {Line[]} lines @returns {[number, number, number, number]} */
+function lineMoves(lines) {
+  const middle = middleOf(lines.length);
+  const times = Math.max(0, ...lines.flatMap((line) => line.stops.map((stop) => (stop.time ?? "").length)));
+  /** @type {[number, number, number, number]} */
+  let box = [leftEdge - 16, 900, Math.max(rightEdge + 2, leftEdge - 2 + (times + 5) * 48) + 14, 940];
+  tracksOf(lines.length).slice(0, lines.length).forEach((track, j) => {
+    const from = Math.min(track.left, track.x0 - 2.6), to = Math.max(track.right, track.x1 + 2.6);
+    box = join(box, swayed(middle, [from, track.back, -0.4, to, track.front, 2.6], 60));
+    const { at, mark } = lines[j];
+    if (at === null || mark === null) return;
+    const over = swayed(middle, [from, track.y - 0.62, 1.8, to, track.y + 0.62, 1.8], 0);
+    box = join(box, [leftEdge - 12, over[1] - 140, Math.max(rightEdge, leftEdge + Math.max(mark.head.length * 44, mark.under.length * 34)) + 12, over[1]]);
+  });
+  return box;
+}
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 0,
@@ -255,6 +314,14 @@ export const look = {
     if (draw.kind === "days") return Array.isArray(draw.marks) && draw.marks.length <= marksMost;
     if (draw.kind === "queue") return (draw.station === null || typeof draw.station === "string") && Array.isArray(draw.trains) && draw.trains.length <= 3 && draw.trains.every((/** @type {any} */ one) => typeof one.time === "string" && typeof one.word === "string" && typeof one.tone === "string" && (one.under === null || typeof one.under === "string"));
     return draw.kind === "line" && Array.isArray(draw.lines) && draw.lines.length >= 1 && draw.lines.length <= 2 && draw.lines.every(isLine);
+  },
+  moves(f) {
+    const draw = /** @type {any} */ (f.draw);
+    if (draw?.kind === "days") return ["morning", "evening"].filter((way) => draw.marks.some((/** @type {any} */ mark) => mark.way === way)).length > 1 ? [600, 370, 1840, 720] : [600, 520, 1840, 600];
+    if (f.spin !== 0) return null;
+    if (draw?.kind === "queue") return onScreen(queueMoves(draw));
+    if (draw?.kind === "line") return onScreen(lineMoves(draw.lines));
+    return null;
   },
   paint(pen, f) {
     const draw = /** @type {any} */ (f.draw);

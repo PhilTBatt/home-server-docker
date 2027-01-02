@@ -63,3 +63,28 @@ test("half way between two bits of the day it draws both ends without breaking, 
   assert.equal(look.fits("goodnight", { kind: "night", out: [{ time: "09:30" }], in: [] }), false);
   assert.deepEqual(drawn(look, fixtures.failed, "stopa", { a: -1 }).words, []);
 });
+
+/** @param {any} page @param {string} tab @param {Record<string, any>} [more] @returns {any} */
+const resting = (page, tab, more = {}) => {
+  const body = page.tabs.find((/** @type {any} */ one) => one.id === tab).body;
+  return { t: 6, tab, from: tab, e: 1, a: 1, draw: body.draw, draws: Object.fromEntries(page.tabs.map((/** @type {any} */ one) => [one.id, one.body?.draw ?? null])), body, page, flip: false, pick: null, still: false, spin: 0, look: null, ...more };
+};
+
+test("at rest the map moves only inside the drawing, and only once it's known every line of it is in there; the hills move across the whole screen, and the night could be anywhere", () => {
+  const page = structuredClone(fixtures.full);
+  assert.equal(look.moves?.(resting(page, "stopd")), null, "before the map has been laid out once there's no saying where its lines are");
+  assert.deepEqual(look.moves?.(resting(page, "stopa")), [0, 0, 0, 0], "on the train, with no place lit, nothing moves");
+  for (const [name, set] of Object.entries({ full: page, one: structuredClone(fixtures.one), longnames: structuredClone(fixtures.longnames), empty: structuredClone(fixtures.empty) })) {
+    for (const tab of set.tabs.filter((/** @type {any} */ one) => one.body.draw?.kind === "map" && one.body.draw.at !== null)) {
+      drawn(look, set, tab.id);
+      assert.deepEqual(look.moves?.(resting(set, tab.id)), [670, 160, 1860, 920], `${name} ${tab.id}`);
+    }
+  }
+  const far = structuredClone(fixtures.full);
+  far.tabs.find((/** @type {any} */ one) => one.body.draw?.map !== undefined).body.draw.map.pieces[0].p[0] = [-4000, 280];
+  drawn(look, far, "stopb");
+  assert.equal(look.moves?.(resting(far, "stopb")), null, "a way that runs off the drawing is drawn whole");
+  for (const tab of ["today", "stopa"]) assert.deepEqual(look.moves?.(resting(tab === "today" ? fixtures.full : fixtures.nomap, tab)), [0, 395, 1920, 1080], tab);
+  assert.equal(look.moves?.(resting(fixtures.full, "goodnight")), null);
+  assert.equal(look.moves?.(resting(fixtures.failed, "stopa")), null);
+});

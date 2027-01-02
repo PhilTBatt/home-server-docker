@@ -164,5 +164,13 @@ export const look = {
     }
     for (const r of [label, ...radii]) pen.arc(middle[0], middle[1], r, 0, full, "slab", 2, f.a * 0.6);
   },
+  moves(f) {
+    const draw = /** @type {any} */ (f.draw);
+    if (draw?.look === "queue" || draw?.playing === false) return [0, 0, 0, 0];
+    if (draw?.look !== "record") return null;
+    if (draw.progressMs === null) return [868, 118, 1632, 882];
+    if (draw.durationMs === null) return [868, 118, 1632, 904];
+    return [Math.max(0, 868 - clock(draw.durationMs).length * 32), 118, 1632, 904];
+  },
   rests: (f) => f.draw?.look === "queue" || f.draw?.playing === false,
 };

@@ -10,6 +10,7 @@ import { city, fullMoon, outside, trainStop } from "./wall-look-things.js";
 export const mostTiles = 6;
 export const lettersASecond = 16;
 const things = ["outside", "city", "print", "train", "week", "moon", "films", "game", "record"];
+const fixed = ["record", "moon"];
 const blinkOn = 0.55;
 
 /** @param {unknown} value @returns {value is Record<string, any>} */
@@ -137,6 +138,13 @@ export const look = {
       pen.text(tile.head, x + 180, y + 188, 38, lookTheme.ink, g * whole, "center", 700);
       pen.text(tile.say, x + 180, y + 232, 28, j === 0 && !draw.grey ? tone : lookTheme.soft, g * whole, "center", 500, true);
     });
+  },
+  moves(f) {
+    const draw = /** @type {Record<string, any>} */ (f.draw ?? {});
+    if (!isAsk(draw)) return null;
+    const last = draw.tiles.reduce((most, tile, j) => (tile.thing === null || fixed.includes(tile.thing) ? most : j), -1);
+    if (last < 0) return draw.grey ? [0, 0, 0, 0] : [688, 166, 1920, 322];
+    return [688, 166, 1920, tileAt(last)[1] + 272];
   },
   bare(pen, f) {
     pen.card(700, 190, 1124, 108, f.a, { r: 54, f: 0.4 });

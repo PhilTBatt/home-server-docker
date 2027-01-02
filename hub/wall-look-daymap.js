@@ -126,6 +126,18 @@ function layTrail(pen, trail) {
   return made;
 }
 
+/** @type {WeakMap<object, boolean>} */
+const held = new WeakMap();
+
+/** @param {{ laid: Laid[], seats: Seat[] }} made @returns {boolean} */
+function heldIn(made) {
+  const had = held.get(made);
+  if (had !== undefined) return had;
+  const fits = made.laid.every((piece) => piece.q.every(([x, y]) => x >= 702 && x <= 1828 && y >= 192 && y <= 888)) && made.seats.every(({ x, y }) => x >= 731 && x <= 1799 && y >= 221 && y <= 859);
+  held.set(made, fits);
+  return fits;
+}
+
 /** @param {Laid} piece @param {number} share @returns {Point[]} */
 export function partOf(piece, share) {
   if (share >= 1) return piece.q;
@@ -415,5 +427,14 @@ export const look = {
     dayCamera(pen);
     pen.line(edgeOf(pen), "slab", 2, f.a * 0.7, { shut: 1 });
     for (const level of [2.4, 4.8]) contour(pen, level, "slab", f.a * 0.4, 1.5);
+  },
+  moves(f) {
+    const kind = drawOf(f, f.tab).kind;
+    if (kind === "line" || kind === "beads") return [0, 395, 1920, 1080];
+    if (kind !== "map") return null;
+    const trail = trailOf(f);
+    if (trail.places[drawOf(f, f.tab).at] === undefined) return [0, 0, 0, 0];
+    const laid = laidOut.get(trail);
+    return laid !== undefined && heldIn(laid) ? [670, 160, 1860, 920] : null;
   },
 };

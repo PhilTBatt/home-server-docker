@@ -145,4 +145,5 @@ export const look = {
     rails(pen, 3, f.a);
   },
   rests: (f) => f.still || f.draw?.upto === 0 || (f.draw !== null && moves(f.draw)),
+  moves: (f) => (f.draw === null || f.draw.upto === 0 || moves(f.draw) ? [0, 0, 0, 0] : [760, 180, 1800, 895]),
 };

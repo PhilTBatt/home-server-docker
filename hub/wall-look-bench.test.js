@@ -253,6 +253,34 @@ test("the bar holds a walk-through of any length the hub has, with the parts bef
   }
 });
 
+test("at rest only the drawing's own area is drawn again, nothing where the page is words, and the whole screen while his board is on it", () => {
+  const area = [692, 172, 1832, 908];
+  const kinds = { circuit: area, pc: area, outline: area, none: [0, 0, 0, 0], words: [0, 0, 0, 0], diagram: [0, 0, 0, 0] };
+  const seen = new Set();
+  for (const [name, page] of Object.entries(fixtures)) {
+    const draw = page.tabs.find((/** @type {any} */ tab) => tab.id === "bench")?.body?.draw;
+    if (draw === null || draw === undefined) continue;
+    seen.add(draw.thing);
+    assert.deepEqual(drawing.look.moves(frame(page, { still: false })), /** @type {any} */ (kinds)[draw.thing], name);
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(kinds).sort());
+  /** @param {any} page @param {(draw: any) => void} change */
+  const changed = (page, change) => {
+    const copy = structuredClone(page);
+    change(copy.tabs.find((/** @type {any} */ tab) => tab.id === "bench").body.draw);
+    return drawing.look.moves(frame(copy, { still: false }));
+  };
+  assert.deepEqual(changed(fixtures.opener, (draw) => Object.assign(draw, { listening: true, heard: null })), [690, 0, 1834, 1080]);
+  assert.deepEqual(changed(fixtures.strips, (draw) => Object.assign(draw, { listening: true, heard: null })), [690, 0, 1834, 1080]);
+  assert.deepEqual(changed(fixtures.opener, (draw) => Object.assign(draw, { listening: true, heard: "18:22" })), [0, 0, 0, 0]);
+  assert.deepEqual(changed(fixtures.empty, (draw) => Object.assign(draw, { thing: "picture", id: "picture 0123abcd", film: true })), area);
+  const step = { kind: "wire", need: null, mark: null, live: null, note: null, saw: null };
+  assert.deepEqual(changed(fixtures.full, (draw) => Object.assign(draw, { build: step })), area);
+  assert.deepEqual(changed(fixtures.strips, (draw) => Object.assign(draw, { build: step })), area);
+  assert.equal(changed(fixtures.full, (draw) => Object.assign(draw, { build: { ...step, live: { board: "half", rails: { top: null, bottom: null }, at: 1 } } })), null);
+  assert.equal(changed(fixtures.strips, (draw) => Object.assign(draw, { build: { ...step, live: { board: "half", rails: { top: null, bottom: null }, at: 1 } } })), null);
+});
+
 test("the drawing is built as a file of its own, and never brings in three", async () => {
   const scripts = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).scripts;
   for (const script of [scripts.build, scripts.watch]) assert.ok(script.includes(" src/wall-look-bench.ts "));

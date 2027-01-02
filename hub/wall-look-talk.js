@@ -299,4 +299,13 @@ export const look = {
     else if (draw.thing === "talking") drawTalking(pen, f.t, f.a);
     else drawYes(pen, f.t, f.a, draw, f.still);
   },
+  moves(f) {
+    const draw = f.draw;
+    if (draw?.thing === "listening") return draw.quiet === true ? [953, 203, 1547, 797] : [786, 36, 1714, 964];
+    if (draw?.thing === "talking") return [710, 0, 1790, 1040];
+    if (draw?.thing === "yes") return [860, 20, 1640, 800];
+    if (draw?.thing !== "thinking") return null;
+    const reach = Math.max(445, middle[0] - thingAt(0, Math.max(1, draw.things.length)) + 34);
+    return [middle[0] - reach, 260, middle[0] + reach, 750];
+  },
 };

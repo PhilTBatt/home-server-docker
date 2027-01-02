@@ -88,6 +88,7 @@ export const look = {
       pen.text(pen.clip(words, 214, size, 700), 1707, y + 104, size, tone, g, "center", 700);
     });
   },
+  moves: (f) => (finished(roomAddresses(f.draw?.picture ?? null), nobody).state === "missing" ? null : [0, 0, 0, 0]),
   rests: (f) => finished(roomAddresses(f.draw?.picture ?? null), nobody).state === "ready",
   bare(pen, f) {
     pen.model((/** @type {import("./wall-look-pen.js").Pen} */ one, /** @type {number} */ at) => bedroom(one, at, { lamp: 0, big: 0 }), 6, 1130, 660, 62, f.a, { flat: true, yaw: 0.78, sway: 0 });
