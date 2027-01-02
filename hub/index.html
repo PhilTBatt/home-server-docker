@@ -1950,6 +1950,30 @@
             <div id="modellib-pad" class="gd-pad" aria-label="Drag here to turn it on the wall, pinch to zoom"><span aria-hidden="true">Drag to turn it. Pinch to zoom.</span></div>
             <button id="modellib-straighten" class="modellib-button" type="button">Straighten</button>
           </div>
+          <section id="renders-box" class="renders-box" aria-label="Blender pictures of this model" hidden>
+            <div id="renders-start" class="renders-start">
+              <button id="renders-still" class="modellib-button" type="button">Blender picture</button>
+              <button id="renders-turn" class="modellib-button" type="button">Blender film</button>
+            </div>
+            <div id="renders-making" class="renders-making" hidden>
+              <p id="renders-making-words"></p>
+              <button id="renders-stop" class="modellib-button" type="button">Stop</button>
+              <progress id="renders-bar" class="email-bar" aria-label="Frames made" hidden></progress>
+            </div>
+            <p id="renders-note" class="small" aria-live="polite" hidden></p>
+            <div id="renders-kept" hidden>
+              <img id="renders-picture" class="renders-shown" alt="" hidden>
+              <video id="renders-film" class="renders-shown" controls loop muted playsinline preload="auto" hidden></video>
+              <p id="renders-about" class="small"></p>
+              <ul id="renders-strip" class="renders-strip" hidden></ul>
+              <div class="shared-buttons">
+                <button id="renders-wall" class="modellib-button" type="button">On the wall</button>
+                <a id="renders-save" class="button-link modellib-button" download>Save</a>
+                <button id="renders-delete" class="modellib-button" type="button">Delete</button>
+              </div>
+            </div>
+            <p id="renders-line" class="small" aria-live="polite"></p>
+          </section>
           <ul id="modellib-sheet-rules" class="design-chips" hidden></ul>
           <label for="modellib-which">Which model is this?</label>
           <div class="lists-add-row">

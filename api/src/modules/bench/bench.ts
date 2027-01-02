@@ -11,6 +11,7 @@ import { caseById, caseNamed, caseSource, fromCase } from "./cases.js";
 import { fromCircuit } from "./from-circuit.js";
 import { fromModel, modelShape, type ModelShape } from "./from-model.js";
 import { fromPc, pcSource } from "./from-pc.js";
+import { fromPicture, type BenchPicture } from "./from-picture.js";
 import { fromWalk, type Adapted } from "./from-walk.js";
 import { counted, mostStops, type Bench, type BenchKind, type Outline } from "./types.js";
 
@@ -23,6 +24,7 @@ export type BenchDeps = {
   total?: (build: Build) => Promise<PcTotal | null>;
   library: Pick<ModelLibrary, "list" | "get" | "find" | "mesh" | "path">;
   views: Pick<ModelViews, "view" | "show">;
+  pictures?: { get(id: string): Promise<BenchPicture | null>; newest(): Promise<BenchPicture | null> };
   colours?: () => Promise<ReadonlyMap<string, string>>;
   outline?: (model: string) => Promise<Outline | null>;
   heard?: (id: string) => string | null | undefined;
@@ -33,16 +35,17 @@ export type BenchMove = { to: Move; step?: number };
 export type BenchDesk = {
   view(guest: boolean): Promise<Bench>;
   showOnBench(what: BenchKind, id: string | null): Promise<Shown>;
-  picked(what: "circuit" | "pc" | "model", id: string | null): void;
+  picked(what: "circuit" | "pc" | "model" | "picture", id: string | null): void;
   start(name: string): Promise<Moved | null>;
   move(asked: BenchMove, guest: boolean): Promise<{ say: string; stop: string } | null>;
   key(): number;
   up(): BenchKind;
   modelPlates(): Promise<number[]>;
+  modelUp(): Promise<string | null>;
   forget(): void;
 };
 
-export const benchKinds: readonly BenchKind[] = ["walk", "circuit", "pc", "case", "model"];
+export const benchKinds: readonly BenchKind[] = ["walk", "circuit", "pc", "case", "model", "picture"];
 export const nothingTitle = "The workbench";
 export const heardSteps = 2;
 
@@ -69,7 +72,7 @@ function stopsOf(bench: Adapted): Bench["stops"] {
 
 export function createBench(deps: BenchDeps): BenchDesk {
   const { walk } = deps;
-  let asked: { what: "circuit" | "pc" | "model"; id: string | null } | null = null;
+  let asked: { what: "circuit" | "pc" | "model" | "picture"; id: string | null } | null = null;
   let stop = 0;
   let stopFor = "";
   let moves = 0;
@@ -87,6 +90,8 @@ export function createBench(deps: BenchDeps): BenchDesk {
     const all = await deps.library.list().catch(() => []);
     return [...all].sort((a, b) => b.added.localeCompare(a.added))[0] ?? null;
   }
+
+  const pictureOf = async (id: string | null): Promise<BenchPicture | null> => (id === null ? deps.pictures?.newest() : deps.pictures?.get(id))?.catch(() => null) ?? null;
 
   function shapeOf(model: LibraryModel, plate: number | null): Promise<ModelShape> {
     const key = `${model.id} ${plate ?? "first"} ${model.files[0].sha256}`;
@@ -137,6 +142,10 @@ export function createBench(deps: BenchDeps): BenchDesk {
         const view = deps.views.view();
         return { made: fromModel(model, await shapeOf(model, view.id === model.id ? view.plate : null), (await deps.colours?.().catch(() => null))?.get(model.id) ?? null), heard: null };
       }
+    }
+    if (asked?.what === "picture") {
+      const picture = await pictureOf(asked.id);
+      return picture === null ? null : { made: fromPicture(picture), heard: null };
     }
     const circuit = asked === null || asked.what === "circuit" ? await pick(deps.circuits, asked?.id ?? null) : null;
     const build = asked === null || asked.what === "pc" ? await pick(deps.pcs, asked?.id ?? null) : null;
@@ -208,6 +217,12 @@ export function createBench(deps: BenchDeps): BenchDesk {
       }
       if (what === "circuit" && (await pick(deps.circuits, id)) === null) return notThere(deps.circuits);
       if (what === "model" && (await modelOf(id)) === null) return "missing";
+      if (what === "picture") {
+        const picture = await pictureOf(id);
+        if (picture === null) return "missing";
+        bench.picked(what, picture.id);
+        return "shown";
+      }
       if (what === "model" && id !== null) {
         const model = await modelOf(id);
         if (model !== null && deps.views.view().id !== model.id) deps.views.show(model.id);
@@ -255,6 +270,12 @@ export function createBench(deps: BenchDeps): BenchDesk {
     async modelPlates() {
       if (asked?.what !== "model" || walk.place() !== null) return [];
       return (await modelOf(asked.id))?.files[0].plates ?? [];
+    },
+    async modelUp() {
+      const walked = walk.place()?.guide ?? null;
+      if (walked?.model !== undefined) return walked.id.slice("model-".length);
+      if (asked?.what === "picture") return (await pictureOf(asked.id))?.model ?? null;
+      return asked?.what === "model" ? ((await modelOf(asked.id))?.id ?? null) : deps.views.view().id;
     },
     forget() {
       asked = null;

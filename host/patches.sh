@@ -730,6 +730,7 @@ step_words() {
     rebuild) echo "rebuilding what changed" ;;
     hub-image) echo "building the hub" ;;
     designer-image) echo "building the designer" ;;
+    blender-image) echo "building Blender" ;;
     robots-image) echo "building the robots' evolver" ;;
     hub-settings) echo "checking the settings in the new hub" ;;
     start) echo "starting what changed" ;;

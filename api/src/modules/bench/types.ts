@@ -2,7 +2,7 @@ import type { Circuit } from "../circuits/model.js";
 import type { Frame } from "../circuits/live.js";
 import type { Build } from "../pc/model.js";
 
-export type BenchKind = "walk" | "circuit" | "pc" | "case" | "model";
+export type BenchKind = "walk" | "circuit" | "pc" | "case" | "model" | "picture";
 export type Fact = [string, string];
 export type OutlineBox = { role: "wall" | "floor" | "lid" | "rail" | "hole" | "round" | "board" | "metal" | "chip" | "sensor"; at: [number, number, number]; size: [number, number, number] };
 export type OutlineLayer = { z: number; loops: number[][] };
@@ -13,6 +13,7 @@ export type BenchDraw =
   | { by: "pc"; build: Build }
   | { by: "outline"; outline: Outline }
   | { by: "diagram"; circuit: Circuit }
+  | { by: "picture"; id: string; film: boolean }
   | { by: "words" };
 export type BenchPart = { id: string; name: string; facts: Fact[] };
 export type BenchJoin = { id: string; colour: string; from: string; to: string; fromPin: number | null };

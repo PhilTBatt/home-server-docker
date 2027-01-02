@@ -41,7 +41,7 @@ import { achievementSay, guestAchievementsNote, type AchievementEvent, type Achi
 import { onGadgetButton, type GadgetButtons, type GadgetEvent } from "./gadget-buttons.js";
 import { orPressed, pressedNote, type ButtonYes } from "./button-yes.js";
 import { guestPrintNote, printSay, whyPrint, type PrintEvent, type PrintNews } from "./print-news.js";
-import { filmSay, guestFilmNote, whyFilm, type FilmEvent, type FilmNews } from "./film-news.js";
+import { filmSay, guestFilmNote, whyFilm, type EndedNews, type FilmEvent, type FilmNews } from "./film-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
 import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voice.js";
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
@@ -72,6 +72,8 @@ import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkDoes, walkStarts, type BuildWalk, type WalkReply } from "./build-walk.js";
 import { benchFollowsInARow, benchLookingSay, guestBenchNote, withBench, type Bench, type BenchEvent } from "./benchcam.js";
 import { benchDoes, type BenchWord } from "./benchcam-words.js";
+import { renderDoes, renderWordIn, type RenderWord } from "./render-words.js";
+import { guestRenderNote, whyRender, type RenderEvent, type RenderNews } from "./render-news.js";
 import { pieceDoes, pieceWordIn, type PieceWord } from "./piece-words.js";
 import { printerDoes, printerWordIn, type PrinterWord } from "./printer-words.js";
 import { driveDoes, driveNotYoursSay, driveTimedSay, driveWordIn, type DriveWord } from "./drive-words.js";
@@ -443,6 +445,7 @@ export type ChatDeps = {
   favouritePages?: (word: FavouriteWord, signal: AbortSignal) => Promise<CodeWordReply>;
   printList?: (word: PrintWord, signal: AbortSignal) => Promise<CodeWordReply>;
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
+  renders?: (word: RenderWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   pieces?: (word: PieceWord, signal: AbortSignal) => Promise<WalkReply | null>;
   buildWalk?: BuildWalk;
   bench?: Bench;
@@ -499,6 +502,7 @@ export type ChatDeps = {
   gadgetButtons?: GadgetButtons;
   printNews?: PrintNews;
   filmNews?: FilmNews;
+  renderNews?: RenderNews;
   recap?: RecapNews;
   tour?: TourVoice;
   disruptions?: DisruptionNews;
@@ -1529,7 +1533,7 @@ async function dropListening(deps: ChatDeps & { talk: Talk }, state: ChatState):
 }
 
 type ModeRetry = { kind: "mode retry" };
-type NewsEvent = HimselfEvent | BenchEvent | TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | GadgetEvent | PrintEvent | FilmEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
+type NewsEvent = HimselfEvent | BenchEvent | TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | GadgetEvent | PrintEvent | FilmEvent | RenderEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
 export type ChatInput = { kind: "line"; text: string } | WakeEvent | NewsEvent;
 
 export async function* chatInputs(lines: AsyncIterable<string>, events?: AsyncIterable<WakeEvent>, closing?: AbortSignal, news?: AsyncIterable<NewsEvent>): AsyncGenerator<ChatInput> {
@@ -1730,7 +1734,7 @@ function unheard(answer: EarsAnswer): boolean {
 }
 
 const haltsKept = 8;
-const saysUnasked: ReadonlySet<string> = new Set(["reminders", "snooze", "morning", "sessions", "achievements", "prints", "films", "bench", "himself", "recap", "tour", "disruption", "house sounds", "bins", "routine due", "looked up", "trains"]);
+const saysUnasked: ReadonlySet<string> = new Set(["reminders", "snooze", "morning", "sessions", "achievements", "prints", "films", "renders", "bench", "himself", "recap", "tour", "disruption", "house sounds", "bins", "routine due", "looked up", "trains"]);
 
 function typedHalt(deps: ChatDeps, state: ChatState): void {
   const next = deps.phone?.news.peek?.();
@@ -2440,6 +2444,18 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       state.turn++;
       await hush(deps, state);
       await sayLine(deps, state, modelWord.kind === "show" ? atHome(modelReply) : modelReply, !refused && modelWord.kind === "show" ? "outside" : "own");
+      return "go";
+    }
+  }
+  const renderWord = state.questions === null && deps.renders !== undefined ? renderWordIn(sent.heard.text) : null;
+  if (renderWord !== null && deps.renders !== undefined) {
+    const refused = state.guest || heldForGuest(state);
+    const renderReply = refused ? (renderWord.sure ? { say: state.guest ? notInGuestSay : guestHeldSay } : null) : await deps.renders(renderWord, deps.closing ?? new AbortController().signal);
+    if (renderReply !== null) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, renderReply);
       return "go";
     }
   }
@@ -4195,6 +4211,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (printWord !== null) return { does: printDoes(printWord) };
   const modelWord = deps.modelPage === undefined ? null : modelWordIn(text);
   if (modelWord !== null) return { does: modelDoes(modelWord) };
+  const renderWord = deps.renders === undefined ? null : renderWordIn(text);
+  if (renderWord !== null && renderWord.sure) return { does: renderDoes(renderWord) };
   const benchWord = deps.bench === undefined ? null : benchKept(deps, state, deps.bench.wordIn(text), text);
   if (benchWord !== null && deps.bench?.takes(benchWord) === true) return { does: benchDoes(benchWord), asks: true };
   const pieceWord = deps.pieces === undefined ? null : pieceKept(deps, state, pieceWordIn(text));
@@ -4377,20 +4395,32 @@ async function onPrints(deps: ChatDeps, state: ChatState, event: PrintEvent): Pr
 }
 
 async function onFilms(deps: ChatDeps, state: ChatState, event: FilmEvent): Promise<void> {
-  if (event.kind === "films note") {
+  await onEnded(deps, state, event, deps.filmNews, guestFilmNote, async (said) => {
+    await sayLine(deps, state, { say: said }, "own", whyFilm);
+  });
+}
+
+async function onRenders(deps: ChatDeps, state: ChatState, event: RenderEvent): Promise<void> {
+  await onEnded(deps, state, event, deps.renderNews, guestRenderNote, async (said) => {
+    await sayLine(deps, state, { say: said }, "own", whyRender);
+  });
+}
+
+async function onEnded(deps: ChatDeps, state: ChatState, event: FilmEvent | RenderEvent, news: Pick<EndedNews<unknown>, "take"> | undefined, guestNote: string, tell: (said: string) => Promise<void>): Promise<void> {
+  if ("line" in event) {
     if (state.guest) return;
     deps.interrupt?.();
     deps.write(`  (${printable(event.line)})\n`);
     deps.prompt();
     return;
   }
-  if (deps.filmNews === undefined || !quiet(state)) return;
-  const { got, quiet: hubQuiet } = deps.filmNews.take();
+  if (news === undefined || !quiet(state)) return;
+  const { got, quiet: hubQuiet } = news.take();
   if (got.length === 0) return;
   const mode = policyMode(state);
   deps.interrupt?.();
   if (state.guest || mode === "guest") {
-    deps.write(`  (${guestFilmNote})\n`);
+    deps.write(`  (${guestNote})\n`);
     deps.prompt();
     return;
   }
@@ -4401,7 +4431,7 @@ async function onFilms(deps: ChatDeps, state: ChatState, event: FilmEvent): Prom
     return;
   }
   await settle(deps, state);
-  await sayLine(deps, state, { say: said }, "own", whyFilm);
+  await tell(said);
   deps.prompt();
 }
 
@@ -5363,7 +5393,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
   try {
     current.prompt();
     const modeEvents = current.modes === undefined ? undefined : eager(current.modes.events, (event) => guestsSeen(current, state, event));
-    const news = [current.features, current.trains?.events, found?.events, modeEvents, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone === undefined ? undefined : eager(current.phone.news.events, () => typedHalt(current, state)), current.achievements?.events, current.gadgetButtons?.events, current.printNews?.events, current.filmNews?.events, current.bench?.events, himselfSays?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
+    const news = [current.features, current.trains?.events, found?.events, modeEvents, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone === undefined ? undefined : eager(current.phone.news.events, () => typedHalt(current, state)), current.achievements?.events, current.gadgetButtons?.events, current.printNews?.events, current.filmNews?.events, current.renderNews?.events, current.bench?.events, himselfSays?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
     for await (const input of readied(chatInputs(current.lines, current.wake === undefined ? undefined : eager(current.wake, (event) => (himselfHeard(state, event), event.kind === "done" ? haltNow(current, state, event.answer.last?.text ?? "", event.id) : undefined)), current.closing, news.length === 0 ? undefined : news.length === 1 ? news[0] : merged<NewsEvent>(...news)), (yes) => ((idle = yes), deps.ready?.(yes)))) {
       if (saysUnasked.has(input.kind)) state.lastOwn = null;
       if (input.kind === "reminders" || input.kind === "reminders note") {
@@ -5407,6 +5437,10 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       if (input.kind === "prints" || input.kind === "prints note") {
         await onPrints(current, state, input);
+        continue;
+      }
+      if (input.kind === "renders" || input.kind === "renders note") {
+        await onRenders(current, state, input);
         continue;
       }
       if (input.kind === "films" || input.kind === "films note") {

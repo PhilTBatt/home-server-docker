@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { listWordIn } from "./lists.js";
 import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
-import { modelDoes, modelFailedSay, modelGuestSay, modelNoLinkSay, modelNotKeptSay, modelNotOnListSay, modelOnePlateSay, modelSeveralSay, modelShowFailedSay, modelStepSays, modelSteps, modelStepWords, modelWordIn, onModelWord, readLinked } from "./model-words.js";
+import { modelDoes, modelFailedSay, modelFlatSay, modelGuestSay, modelNoLinkSay, modelNotKeptSay, modelNotOnListSay, modelOnePlateSay, modelSeveralSay, modelShowFailedSay, modelStepSays, modelSteps, modelStepWords, modelWordIn, onModelWord, readLinked } from "./model-words.js";
 import { wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 import { printWordIn } from "./print-list.js";
@@ -71,6 +71,9 @@ test("a turn is taken only while the wall's model page is open: otherwise the wo
   const guest = await hubWith(() => ({ status: 409, body: { error: "The hub's in guest mode, so the model library stays hidden until that's off" } }));
   assert.deepEqual(await onModelWord("token", { kind: "step", step: "left" }, signal, guest.url), { say: modelGuestSay });
   await guest.close();
+  const flat = await hubWith(() => ({ status: 409, body: { error: "That's a picture, so it doesn't turn" } }));
+  assert.deepEqual(await onModelWord("token", { kind: "step", step: "left" }, signal, flat.url), { say: modelFlatSay });
+  await flat.close();
   const locked = await hubWith(() => ({ status: 423, body: { error: "The hub's locked down" } }));
   assert.deepEqual(await onModelWord("token", { kind: "step", step: "left" }, signal, locked.url), { say: failed(modelFailedSay, hubErrorWhy), note: "the hub said: The hub's locked down" });
   await locked.close();

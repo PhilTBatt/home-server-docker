@@ -169,10 +169,12 @@ fi
 steps=()
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose build api"); fi
 if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose build openscad"); fi
+if grep -q '^blender/' <<< "$changed"; then steps+=("docker compose build blender"); fi
 if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose build robots"); fi
 if grep -q -e '^api/' -e '^docker-compose\.yaml$' <<< "$changed" && git cat-file -e "$after:host/settings-check.sh" 2> /dev/null && git cat-file -e "$after:api/src/check-settings.ts" 2> /dev/null; then steps+=("bash host/settings-check.sh hub"); fi
 if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("${hold_apps[@]}" "docker compose up -d"); fi
 if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose up -d openscad"); fi
+if grep -q '^blender/' <<< "$changed"; then steps+=("docker compose up -d blender"); fi
 if grep -q '^robots/' <<< "$changed"; then steps+=("docker compose up -d robots"); fi
 if grep -qE '^(api/|docker-compose\.yaml$)' <<< "$changed"; then steps+=("docker compose up -d --wait api"); fi
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
@@ -188,6 +190,7 @@ part_of() {
   case "$1" in
     "docker compose build api") echo hub-image ;;
     "docker compose build openscad") echo designer-image ;;
+    "docker compose build blender") echo blender-image ;;
     "docker compose build robots") echo robots-image ;;
     "docker compose build mcp") echo tools-image ;;
     "bash host/hub-mcp.sh check") echo tools-image ;;

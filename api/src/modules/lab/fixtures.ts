@@ -1,9 +1,10 @@
 import { labDoor, pretendOpenerHost, pretendSensorHost } from "../door/stand-in.js";
+import { labJpg, labMp4 } from "./blender-files.js";
 import { createStandInPlug } from "../printer/plug-stand-in.js";
 
 export type StandinAsk = { method: string; host: string; path: string; query: URLSearchParams; body: string };
 
-export type StandinAnswer = { status: number; body?: unknown; text?: string };
+export type StandinAnswer = { status: number; body?: unknown; text?: string; bytes?: { type: string; data: Buffer } };
 
 export type Fixture = (ask: StandinAsk, now: Date) => StandinAnswer;
 
@@ -139,6 +140,14 @@ function designer(ask: StandinAsk): StandinAnswer {
   return notInLab;
 }
 
+function blender(ask: StandinAsk): StandinAnswer {
+  if (ask.method === "GET" && ask.path === "/health") return { status: 200, body: { ok: true } };
+  if (ask.method === "GET" && ask.path === "/progress") return { status: 200, body: { busy: false, done: 0, of: 1 } };
+  const kind = ask.query.get("kind");
+  if (ask.method !== "POST" || ask.path !== "/render" || (kind !== "still" && kind !== "turn")) return notInLab;
+  return { status: 200, bytes: kind === "still" ? { type: "image/jpeg", data: labJpg } : { type: "video/mp4", data: labMp4 } };
+}
+
 export const labPlugHost = "192.168.1.42";
 export const labPlugWatts = 85;
 const plugClock = { now: 0 };
@@ -162,6 +171,7 @@ export const fixtures: Record<string, Fixture> = {
   [pretendOpenerHost]: labDoor,
   [pretendSensorHost]: labDoor,
   openscad: designer,
+  blender,
   [labPlugHost]: printerPlug,
 };
 

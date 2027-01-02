@@ -64,6 +64,8 @@ import { onBuildWord } from "./build-list.js";
 import { onFavouriteWord } from "./favourite-words.js";
 import { onPrintWord } from "./print-list.js";
 import { onModelWord } from "./model-words.js";
+import { askHubForRenderNews, rendersHeardFile, watchRenderNews, type RenderNews } from "./render-news.js";
+import { onRenderWord } from "./render-words.js";
 import { pieceLooker } from "./piece-look.js";
 import { onPieceWord } from "./piece-words.js";
 import { stepsDesk, stepsLook, stepsModel, watchPieces } from "./pieces-steps.js";
@@ -292,6 +294,7 @@ try {
   researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
   const filmStarter: FilmStarter | undefined = config.hubToken === null ? undefined : createFilmStarter({ ask: askHubForFilm(config.hubToken), now, signal: closing.signal, secrets: [config.apiKey, config.hubToken, ...(config.webToken === null ? [] : [config.webToken]), ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], guest: () => guestNow, shut: () => lockdownWatch?.shut() ?? true, outside: () => researchOutsideNow(), opened: () => filmNews?.atHand() === true, note: noteLine });
   const filmNews: FilmNews | undefined = config.hubToken === null ? undefined : watchFilmNews({ ask: askHubForFilmNews(config.hubToken), heard: filmsHeardIn(), made: () => filmStarter?.made(), signal: closing.signal });
+  const renderNews: RenderNews | undefined = config.hubToken === null ? undefined : watchRenderNews({ ask: askHubForRenderNews(config.hubToken), heard: filmsHeardIn(rendersHeardFile), signal: closing.signal });
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
@@ -621,6 +624,7 @@ try {
     gadgetButtons: config.hubToken !== null ? watchGadgetButtons({ ask: askHubForButtons(config.hubToken, earsCall !== null && config.ears === "wake"), tell: tellHubButtonDone(config.hubToken), ears: config.ears === "wake" ? earsCall : null, yes: buttonYes, signal: closing.signal }) : undefined,
     printNews: config.hubToken !== null ? watchPrints({ ask: askHubForPrints(config.hubToken), signal: closing.signal }) : undefined,
     filmNews,
+    renderNews,
     tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     bins: config.bins === true && config.hubToken !== null ? watchBins({ ask: askHubForBins(config.hubToken), tell: tellHubBinsSaid(config.hubToken), signal: closing.signal }) : undefined,
@@ -652,6 +656,7 @@ try {
     favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
+    renders: config.hubToken === null ? undefined : (word, signal) => onRenderWord(config.hubToken, word, signal),
     pieces: config.hubToken === null ? undefined : (word, signal) => onPieceWord(config.hubToken, word, signal),
     buildWalk,
     bench,

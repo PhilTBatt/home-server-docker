@@ -22,7 +22,7 @@ merge_lock="$(dirname "$root")/merge-log/.lock"
 docker_seconds=30
 login_seconds=${LOOK_LOGIN_SECONDS:-60}
 timer="home-hub-look@$(id -un).timer"
-errors_of=" api beszel beszel-agent byparr caddy homepage jellyfin kuma openscad prowlarr qbittorrent radarr robots seerr sonarr "
+errors_of=" api beszel beszel-agent blender byparr caddy homepage jellyfin kuma openscad prowlarr qbittorrent radarr robots seerr sonarr "
 
 usage() {
   echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh | notes [on | off | key] | picture [on | off]]" >&2

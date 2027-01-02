@@ -6,11 +6,12 @@ import type { Readable } from "node:stream";
 
 export type FileStoreOptions = { dir: string; mostBytes: number; mostFiles: number; mostFileBytes: number; now?: () => Date };
 export type StoredFile = { name: string; bytes: number; at: string };
+export type FilePart = { start: number; end: number };
 export type FileRefusal = "name" | "big" | "link" | "folder";
 export type FileStore = {
   put(name: string, data: Buffer | AsyncIterable<Buffer | Uint8Array>, keep?: ReadonlySet<string>): Promise<StoredFile>;
   read(name: string): Promise<Buffer | null>;
-  stream(name: string): Promise<{ bytes: number; at: string; stream: Readable } | null>;
+  stream(name: string, part?: FilePart): Promise<{ bytes: number; at: string; stream: Readable } | null>;
   has(name: string): Promise<boolean>;
   list(): Promise<StoredFile[]>;
   remove(name: string): Promise<boolean>;
@@ -203,11 +204,11 @@ export function createFileStore(options: FileStoreOptions): FileStore {
         await handle.close();
       }
     },
-    async stream(name) {
+    async stream(name, part) {
       const handle = await plain(name);
       if (handle === null) return null;
       const found = await handle.stat();
-      return { bytes: found.size, at: found.mtime.toISOString(), stream: handle.createReadStream() };
+      return { bytes: found.size, at: found.mtime.toISOString(), stream: handle.createReadStream(part) };
     },
     async has(name) {
       const path = named(name);

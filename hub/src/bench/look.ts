@@ -12,6 +12,7 @@ import { boardTall, targetOf, wideOf, type Box } from "./marks.js";
 import { stripLeft, stripWide, type Drawer, type Strip } from "./need.js";
 import { furthestFirst, slicesOf, type Slice } from "./order.js";
 import { apartBy, boxFaces, cornersOf, droppedRoles, drumFaces, outlined, painted, toBench, wireNames, type Group, type Outline, type OutlinePiece, type Painted, type Run, type Spot } from "./paint.js";
+import { leavePicture, paintPicture, pictureId, pictureLeft, pictureRests } from "./picture.js";
 import { slab, towards } from "./slab.js";
 import { noteOn, paintStrip, stripOf } from "./strip.js";
 import { followLesson, paintRun, type Running } from "./running.js";
@@ -19,7 +20,8 @@ import { boundsNow, joinedOf, paintTogether, pieceInHand, togetherRests, type Jo
 
 type Lit = { parts: string[]; joins: string[] };
 type Draw = {
-  thing: "circuit" | "pc" | "outline" | "diagram" | "words" | "none";
+  thing: "circuit" | "pc" | "outline" | "diagram" | "picture" | "words" | "none";
+  film?: boolean;
   id: string;
   key: number;
   circuit?: Circuit;
@@ -104,6 +106,7 @@ export function isDraw(value: unknown): value is Draw {
   if (typeof value !== "object" || value === null) return false;
   const draw = value as Draw;
   if (draw.thing === "none") return Array.isArray(draw.walks) && draw.walks.every((one) => typeof one.name === "string" && Number.isInteger(one.steps));
+  if (draw.thing === "picture") return pictureId(draw) !== null;
   if (!["circuit", "pc", "outline", "diagram", "words"].includes(draw.thing) || typeof draw.id !== "string" || !Number.isFinite(draw.key)) return false;
   if (typeof draw.apart !== "boolean" || !isLit(draw.lit) || !isLit(draw.placed) || typeof draw.names !== "object" || draw.names === null || !Array.isArray(draw.foot) || !Array.isArray(draw.steps)) return false;
   return draw.thing !== "words" || typeof draw.say === "string";
@@ -951,16 +954,23 @@ function names2(draw: Draw, was: Draw | null, e: number): number {
 export const look: Look = {
   cont: 0,
   turns: true,
-  rests: (f) => liveRests(f) || (f.draw === assembly.draw && state.cost > 9 && togetherRests(f)),
+  left: pictureLeft,
+  rests: (f) => (f.draw?.thing === "picture" && pictureRests()) || liveRests(f) || (f.draw === assembly.draw && state.cost > 9 && togetherRests(f)),
   fits(_tab, draw) {
     if (!isDraw(draw)) return false;
-    if (draw.thing === "none" || draw.thing === "words") return true;
+    if (draw.thing === "none" || draw.thing === "words" || draw.thing === "picture") return true;
     if (draw.thing === "diagram") return "circuit" in readCircuit(draw.circuit);
     return sceneFor(draw) !== null;
   },
   paint(pen, f) {
     const draw = followLesson(pen, f, f.draw as unknown as Draw);
     const plain = f.a * (1 - ease(pen.scatter * 1.5));
+    const picture = pictureId(draw);
+    if (picture === null) leavePicture();
+    else {
+      Object.assign(state, { now: null, key: "", before: null });
+      return paintPicture(pen, f, picture, draw.film === true, plain);
+    }
     if (draw.thing === "none") return nothing(pen, draw, plain);
     const build = draw.thing === "words" ? null : buildOf(draw);
     if (build !== null) return building(pen, f, draw, build);
