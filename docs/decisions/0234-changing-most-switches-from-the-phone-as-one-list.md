@@ -259,6 +259,7 @@ These were my picks, not discussed with Phil: the most at once (20), reading "de
 | `WATCHERS_ACT` | tell me when, then do something | off only | on lets a watcher do something by itself |
 | `BACKUP_EXPECTED` | missing backups get loud | desk | switching it off silences a warning (tightened after review) |
 | `BACKUP_DRILL` | a warning when the restore test fails | desk | switching it off silences a warning (tightened after review) |
+| `BESZEL_LIVE` | live readings from Beszel for the server page | off only | on makes the hub send Beszel a subscription, the one thing it sends that is not a plain read |
 | `SECURITY_UPDATES` | updates waiting on the server | desk | switching it off hides the count of security updates waiting (tightened after review) |
 | `UPDATE_WATCH` | checking for hub updates | off only | on asks outside for newer images and lets a container be updated |
 | `SERVER_BESZEL` | the server's numbers from Beszel | both | reads Beszel, on the home network |

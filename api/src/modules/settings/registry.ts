@@ -91,6 +91,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "NOTIFY_BATCH", name: "batched phone alerts", category: "watching", phone: "off-only" },
   { key: "BACKUP_EXPECTED", name: "missing backups get loud", category: "watching", phone: "desk" },
   { key: "BACKUP_DRILL", name: "a warning when the restore test fails", category: "watching", phone: "desk" },
+  { key: "BESZEL_LIVE", name: "live readings from Beszel for the server page", category: "watching", phone: "off-only" },
   { key: "UPDATE_WATCH", name: "checking for hub updates", category: "watching", phone: "off-only" },
   { key: "NIGHTLY_TESTS", name: "the hub's tests every night", category: "building", phone: "off-only" },
   { key: "LOGIN_GUARD", name: "stricter logins: https only, with a lockout", category: "safety", phone: "desk" },

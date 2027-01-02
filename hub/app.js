@@ -823,6 +823,10 @@ const loadedAt = new Map();
 const leastEveryMs = 5_000;
 const trainEveryMs = 120_000;
 const statusEveryMs = 60_000;
+const vitalsEveryMs = 5_000;
+const vitalsLeastMs = 4_000;
+const downloadsEveryMs = 2_000;
+const downloadsLeastMs = 1_600;
 const slowEveryMs = 300_000;
 const modeEveryMs = 10_000;
 /** @type {string | null} */ let modeSeen = null;
@@ -930,6 +934,7 @@ const emailPage = createEmailPage({
   clearToday: clearMail,
 });
 /** @type {number | undefined} */ let refreshTimer;
+/** @type {number | undefined} */ let vitalsTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
 /** @type {Map<string, "counting" | string[]>} */ const dealCuts = new Map();
 /** @type {Map<string, { checked: string | null, lines: string[] }>} */ const dealHidden = new Map();
@@ -945,6 +950,7 @@ function showView(loggedIn) {
   loginView.hidden = loggedIn;
   dashboard.hidden = !loggedIn;
   clearInterval(refreshTimer);
+  clearInterval(vitalsTimer);
   clearInterval(homeTimer);
   clearInterval(opensTimer);
   clearInterval(modeTimer);
@@ -971,7 +977,8 @@ function showView(loggedIn) {
     readFeatures();
     void kept.askLock((input, init) => fetch(input, init));
 
-    refreshTimer = setInterval(refreshDownloads, 10_000);
+    refreshTimer = setInterval(refreshDownloads, downloadsEveryMs);
+    vitalsTimer = setInterval(refreshVitals, vitalsEveryMs);
     homeTimer = setInterval(refreshHome, 30_000);
     opensTimer = setInterval(sendWaiting, sendEveryMs);
     modeTimer = setInterval(watchMode, modeEveryMs);
@@ -1012,6 +1019,11 @@ function openLeftNote() {
   noteLeft = false;
   openNote();
   noteStatus.textContent = "Your login ran out before this was sent. Your note is still here.";
+}
+
+function refreshVitals() {
+  if (document.hidden || levels.now().page !== "health") return;
+  void loadCard("status-card");
 }
 
 function refreshDownloads() {
@@ -3372,7 +3384,7 @@ const alsoNeeds = {
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "image-updates"],
 };
 
-/** @typedef {{ every: number, load: (tapped: boolean) => unknown, busy?: () => boolean, host?: string }} CardLoad */
+/** @typedef {{ every: number, least?: number, load: (tapped: boolean) => unknown, busy?: () => boolean, host?: string }} CardLoad */
 
 /** @type {Record<string, CardLoad>} */
 const cardLoads = {
@@ -3417,14 +3429,14 @@ const cardLoads = {
   "deckbuilder-card": { every: 0, load: () => loadDeckbuilder() },
   "parts-card": { every: 0, load: () => loadParts() },
   "canvas-card": { every: 0, load: async () => !(await Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null])).includes(false) },
-  "downloads-card": { every: 0, load: () => loadDownloads() },
+  "downloads-card": { every: 0, least: downloadsLeastMs, load: () => loadDownloads() },
   "spotify-card": { every: 0, load: () => loadSpotify() },
   "lib-card": { every: 0, load: () => libraryCard.refresh() },
   "library-card": { every: slowEveryMs, load: () => loadLibrary() },
   "doctor-card": { every: statusEveryMs, load: () => loadDoctor() },
   "alerts-card": { every: statusEveryMs, load: () => loadAlerts() },
   "backup-card": { every: statusEveryMs, load: () => loadBackup() },
-  "status-card": { every: statusEveryMs, load: () => loadServer() },
+  "status-card": { every: vitalsLeastMs, least: vitalsLeastMs, load: () => loadServer() },
   "wifi-card": { every: statusEveryMs, load: () => loadWifi() },
   "speed-card": { every: slowEveryMs, load: () => speed.load(), busy: () => speed.busy() },
   "explain-card": { every: statusEveryMs, load: (tapped) => explainer.load(tapped), busy: () => explainer.busy() },
@@ -3522,7 +3534,7 @@ async function loadCard(id, tapped = false) {
   if (one === undefined || knownFeatures === null || cardRules[id]?.(knownFeatures) !== true) return;
   if (!tapped && one.busy?.() === true) return;
   const last = loadedAt.get(id);
-  if (last !== undefined && (loading.has(id) || Date.now() - last < Math.max(one.every, leastEveryMs))) return loading.get(id);
+  if (last !== undefined && (loading.has(id) || Date.now() - last < Math.max(one.every, one.least ?? leastEveryMs))) return loading.get(id);
   loadedAt.set(id, Date.now());
   const read = readCard(id, one, tapped);
   loading.set(id, read);

@@ -1,6 +1,6 @@
 import { readAdguardUrl } from "../network/settings.js";
 
-export type BeszelSettings = { on: boolean; url: string; user: string; password: string; system: string };
+export type BeszelSettings = { on: boolean; url: string; user: string; password: string; system: string; live?: true };
 
 export const defaultBeszelUrl = "http://beszel:8090";
 

@@ -16,10 +16,17 @@ function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const composeNames = new Map<string, RegExp>();
+export const mostComposeNames = 500;
+
 export function matchesContainer(nodeId: string, name: string): boolean {
   if (name === nodeId) return true;
-  const id = escaped(nodeId);
-  return new RegExp(`^${projectPattern}-${id}-(?:[0-9]{1,6}|run-[0-9a-f]{1,64})$`).test(name);
+  let pattern = composeNames.get(nodeId);
+  if (pattern === undefined) {
+    pattern = new RegExp(`^${projectPattern}-${escaped(nodeId)}-(?:[0-9]{1,6}|run-[0-9a-f]{1,64})$`);
+    if (composeNames.size < mostComposeNames) composeNames.set(nodeId, pattern);
+  }
+  return pattern.test(name);
 }
 
 export const quietWhy = "Beszel's agent has gone quiet";

@@ -1,4 +1,5 @@
 import { readFile, statfs } from "node:fs/promises";
+import { keptWarm } from "../../warm.js";
 import { freemem, totalmem, uptime } from "node:os";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Config } from "../../config.js";
@@ -69,7 +70,25 @@ export function doctorReads(backupDir?: string, moreProblems?: () => Problem[]) 
   };
 }
 
+export const doctorWarm = { everyMs: 60_000, leadMs: 4_000, goodMs: 10_000 };
+
 export const hiddenExpiry = "Something on the expiring list";
+
+export function answered(doctor: DoctorSources): { sources: DoctorSources; whole: () => boolean } {
+  let asked = 0;
+  let good = 0;
+  const counted = <A extends unknown[], T>(ask: (...args: A) => Promise<T>) => async (...args: A): Promise<T> => {
+    asked++;
+    const value = await ask(...args);
+    good++;
+    return value;
+  };
+  const { expiries } = doctor;
+  return {
+    sources: { ...doctor, downloads: counted(doctor.downloads), library: counted(doctor.library), inbox: counted(doctor.inbox), trains: counted(doctor.trains), ...(expiries === undefined ? {} : { expiries: counted(expiries) }) },
+    whole: () => good === asked,
+  };
+}
 
 export function withoutNames(doctor: DoctorSources): DoctorSources {
   const { expiries } = doctor;
@@ -98,8 +117,22 @@ export const system: FastifyPluginAsync<Pick<Config, "features"> & { guest?: (re
     return backupView(await readBackupState(options.backupDir), options.backupStaleDays, options.now?.() ?? new Date());
   });
 
+  const doctor = options.doctor;
+  const warmDoctor = doctor === undefined ? undefined : keptWarm(async () => {
+    const { sources, whole } = answered(doctor);
+    const report = await runDoctor(options.features, sources, doctorReads(options.backupDir, options.moreProblems), options.now?.() ?? new Date());
+    return { report, whole: whole() };
+  }, doctorWarm, Date.now, (made) => made.whole);
+  let wasLocked = doctor?.locked?.() === true;
+
   app.get("/doctor", async (request, reply) => {
     if (options.doctor === undefined) return reply.code(404).send({ error: "The server doctor isn't set up" });
+    if (warmDoctor !== undefined && options.guest?.(request) !== true) {
+      const locked = doctor?.locked?.() === true;
+      if (locked !== wasLocked) warmDoctor.forget();
+      wasLocked = locked;
+      return (await warmDoctor.get()).report;
+    }
     return runDoctor(options.features, options.guest?.(request) === true ? withoutNames(options.doctor) : options.doctor, doctorReads(options.backupDir, options.moreProblems), options.now?.() ?? new Date());
   });
 };

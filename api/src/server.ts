@@ -259,7 +259,7 @@ const morning = config.features.morning
   : undefined;
 
 const wakeLight = wakeLightFor(config, { room, morning, mode: () => modes?.view().mode ?? null, locked: () => shut(), log: { info: (fields, message) => app.log.info(fields, message) } });
-const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: config.memoryWatch?.on === true }) : undefined;
+const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: config.memoryWatch?.on === true, live: config.beszel.live === true }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
 const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") }) : undefined;
 

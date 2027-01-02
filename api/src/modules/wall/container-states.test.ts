@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BeszelContainer, BeszelRead } from "../beszel/types.js";
-import { containerTiles, joinState, matchesContainer, mostTileLine, worse } from "./container-states.js";
+import { containerTiles, joinState, matchesContainer, mostComposeNames, mostTileLine, worse } from "./container-states.js";
 import { mapStates, serverNodes } from "./server-map.js";
 
 const seenAt = "2026-11-30T07:00:00.000Z";
@@ -91,4 +91,46 @@ test("joining with the hub's own check: the worse wins with its line, a tie keep
   assert.deepEqual(joinState(answering, { state: "off", line: "Not running" }, true), answering);
   assert.deepEqual(joinState(answering, { state: "warn", line: "Starting" }, true), { state: "warn", line: "Starting" });
   assert.deepEqual(joinState(answering, { state: "problem", line: "Not running" }, true), { state: "problem", line: "Not running" });
+});
+
+test("a node's pattern is made once and used again, a name with a dot, a plus or a bracket in it is still read as plain letters, and past the most it keeps it answers just the same", (t) => {
+  const real = globalThis.RegExp;
+  let made = 0;
+  class Counted extends real {
+    constructor(pattern: string | RegExp, flags?: string) {
+      super(pattern, flags);
+      made += 1;
+    }
+  }
+  globalThis.RegExp = Counted as RegExpConstructor;
+  t.after(() => void (globalThis.RegExp = real));
+  const answers = (id: string) => [`docker-${id}-1`, `docker-${id}-run-3f2a`, id, `docker-${id}-x`, `docker-${id}`, `${id}-old`].map((name) => matchesContainer(id, name));
+  const right = [true, true, true, false, false, false];
+  assert.deepEqual(answers("once-only"), right);
+  assert.equal(made, 1, "one pattern for all six names");
+  assert.deepEqual(answers("once-only"), right);
+  assert.equal(made, 1, "and none the second time round");
+  for (const [id, alike] of [["a.b", "axb"], ["a+b", "aab"], ["a(b)", "ab"], ["a|b", "a"], ["a[b]", "ab"], ["a\\b", "a\\\\b"], ["a$", "a"], ["a*", "aaa"], ["a?", ""], ["^a", "a"], ["a{2}", "aa"]]) {
+    for (let round = 0; round < 2; round++) {
+      assert.deepEqual(answers(id), right, `${id}, round ${round}`);
+      assert.equal(matchesContainer(id, `docker-${alike}-1`), false, `${id} isn't ${alike}, round ${round}`);
+    }
+  }
+  assert.equal(mostComposeNames, 500);
+  for (let n = 0; n < mostComposeNames + 20; n++) assert.deepEqual(answers(`filler.${n}`), right, String(n));
+  const before = made;
+  for (const id of ["never.kept", "never+kept", "never(kept)"]) {
+    for (let round = 0; round < 2; round++) {
+      assert.deepEqual(answers(id), right, `${id}, round ${round}`);
+      assert.equal(matchesContainer(id, "docker-neverxkept-1"), false);
+      assert.equal(matchesContainer(id, "docker-never-1"), false);
+    }
+  }
+  assert.ok(made > before, "a node past the most is worked out each time, never refused");
+  made = 0;
+  assert.deepEqual(answers("once-only"), right);
+  assert.deepEqual(answers(`filler.${mostComposeNames + 19}`), right);
+  assert.equal(made > 0 && made <= 6, true, "the early ones are still kept, the late ones never were");
+  assert.equal(matchesContainer("api", "docker-api-1"), true);
+  assert.equal(matchesContainer("api", "docker-api-old-1"), false);
 });

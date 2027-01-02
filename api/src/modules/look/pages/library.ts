@@ -9,7 +9,7 @@ import type { LookBody, LookReader, LookTab, LookWords } from "../types.js";
 export type LibraryHelp = { finds: boolean; plays: boolean };
 export type LibraryParts = {
   library?: Pick<Library, "shelves" | "title" | "shown">;
-  media?: Pick<Media, "page">;
+  media?: Pick<Media, "page" | "quick">;
   sources?: { newest: boolean; coming: boolean; downloads: boolean };
   spaceGB?: () => Promise<number | null>;
   help?: () => LibraryHelp;
@@ -269,7 +269,7 @@ export function libraryLook(parts: LibraryParts): LookReader | undefined {
     const newest = sources.newest || sources.coming;
     const [shelves, page, title, space] = await Promise.all([
       library === undefined ? null : within(library.shelves(guest)),
-      media === undefined || !(newest || downloads) ? null : within(media.page()),
+      media === undefined || !(newest || downloads) ? null : within(downloads && tab === "downloads" && media.quick !== undefined ? media.quick() : media.page()),
       library === undefined || shown === null ? null : within(library.title(shown, guest)),
       !downloads || tab !== "downloads" || parts.spaceGB === undefined ? null : within(parts.spaceGB()),
     ]);

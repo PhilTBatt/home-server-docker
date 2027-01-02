@@ -215,3 +215,33 @@ test("a count Jellyfin didn't give is never a total of the other one, and titles
   const none = everythingBody(shelves({ shelves: [] }), false, help());
   assert.deepEqual([plain(none.big), none.draw], ["475 things", null]);
 });
+
+test("the Downloads tab, when it's the one asked for, is read the quick way; every other tab, a guest, downloads switched off and a reader with no quick way get the page", async () => {
+  const counted = (quick = true) => {
+    const asked = { page: 0, quick: 0 };
+    const one = media({ downloads: [down("Slow.River")] });
+    const fast = media({ downloads: [down("Slow.River"), down("Winter.Road")] });
+    const parts: NonNullable<LibraryParts["media"]> = { page: async () => (asked.page += 1, one.page()), ...(quick ? { quick: async () => (asked.quick += 1, fast.page()) } : {}) };
+    return { asked, parts };
+  };
+  const on = counted();
+  const shown = await read({ library: library(), media: on.parts, spaceGB: async () => 301 }, { tab: "downloads" });
+  assert.deepEqual(on.asked, { page: 0, quick: 1 });
+  assert.equal(body(shown, "downloads")?.big, "2 coming", "and it's the quick answer that's shown");
+  for (const tab of [null, "library", "media", "everything"]) {
+    const other = counted();
+    const page = await read({ library: library(), media: other.parts }, { tab });
+    assert.deepEqual(other.asked, { page: 1, quick: 0 }, String(tab));
+    assert.equal(body(page, "downloads")?.big, "1 coming", String(tab));
+  }
+  const guest = counted();
+  await read({ library: library(), media: guest.parts }, { tab: "downloads", guest: true });
+  assert.deepEqual(guest.asked, { page: 1, quick: 0 }, "a guest");
+  const off = counted();
+  await read({ media: off.parts, sources: { newest: true, coming: false, downloads: false } }, { tab: "downloads" });
+  assert.deepEqual(off.asked, { page: 1, quick: 0 }, "downloads off");
+  const plainReader = counted(false);
+  const old = await read({ media: plainReader.parts }, { tab: "downloads" });
+  assert.deepEqual(plainReader.asked, { page: 1, quick: 0 });
+  assert.equal(body(old, "downloads")?.big, "1 coming");
+});

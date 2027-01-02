@@ -5,12 +5,19 @@ import { dayBefore } from "../events/feed.js";
 import { historyKeptMs, longType, memoryHistory, memoryRecords, mostRecords, shortType } from "./history.js";
 import type { BeszelSettings } from "./settings.js";
 import { swapOf } from "./swap.js";
+import { liveEveryMs, liveOldMs, liveReading, withLive, type LiveReading } from "./live.js";
 import type { Beszel, BeszelContainer, BeszelHost, BeszelRead, ContainerHealth, MemoryHistory, Temperature } from "./types.js";
 
 export type BeszelFacts = Record<string, number | string>;
-export type BeszelOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: BeszelFacts) => void; swap?: boolean };
+export type BeszelOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: BeszelFacts) => void; swap?: boolean; live?: boolean };
 
 export const keptMs = 30_000;
+export const beatMs = 60_000;
+export const beatLateMs = 1_500;
+export const askAgainMs = 2_000;
+export const beatGivenUpMs = 15_000;
+export const watchedMs = 20_000;
+export const watchedOldMs = 2 * 60_000;
 export const signInAgainMs = 60_000;
 export const refusedWaitMs = 5 * 60_000;
 export const staleAfterMs = 3 * 60_000;
@@ -186,6 +193,14 @@ function whyForStatus(status: BeszelHost["status"]): string | null {
   return beszelWhys.oddStatus;
 }
 
+export function keptUntil(read: BeszelRead, readAt: number, at: number): number {
+  const seen = read.source.state === "ok" && typeof read.host?.seenAt === "string" ? Date.parse(read.host.seenAt) : Number.NaN;
+  if (Number.isNaN(seen) || seen > at) return readAt + keptMs;
+  const due = seen + beatMs + beatLateMs;
+  if (due > at) return Math.min(due, readAt + keptMs);
+  return at - due < beatGivenUpMs ? Math.min(at + askAgainMs, readAt + keptMs) : readAt + keptMs;
+}
+
 export function createBeszel(settings: BeszelSettings, options: BeszelOptions = {}): Beszel {
   const now = options.now ?? Date.now;
   const ask: Ask = { fetcher: options.fetcher };
@@ -193,7 +208,14 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
   let triedAt: number | null = null;
   let held: string = beszelWhys.unknown;
   let refused: { at: number; why: string } | null = null;
-  let kept: { at: number; read: Promise<BeszelRead> } | null = null;
+  let kept: { at: number; until: number; read: Promise<BeszelRead> } | null = null;
+  let last: { at: number; read: BeszelRead } | null = null;
+  let watchedUntil = Number.NEGATIVE_INFINITY;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let lively: { at: number; reading: LiveReading } | null = null;
+  let pulsing = false;
+  let pulsedAt: number | null = null;
+  let liveUntil = Number.NEGATIVE_INFINITY;
   let systemId: string | null = null;
   let keptHistory: { at: number; day: string; ms: number; read: Promise<MemoryHistory | null> } | null = null;
 
@@ -234,7 +256,19 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
 
   const records = (name: string, query: Record<string, string>, value: string) => askJson(`${settings.url}/api/collections/${name}/records?${new URLSearchParams(query).toString()}`, { headers: { authorization: value, accept: "application/json" } }, "Beszel", readRefused, ask);
 
+  const partsOf = (id: string, value: string): Promise<[unknown, unknown]> =>
+    Promise.all([
+      records("containers", { page: "1", perPage: String(containersPerPage), sort: "name", filter: `(system='${id}')`, fields: "id,system,name,image,status,health,cpu,memory,updated" }, value),
+      records("system_stats", { page: "1", perPage: "1", sort: "-created", filter: `(system='${id}' && type='1m')`, fields: "stats,created" }, value).then((body) => (isObject(body) && Array.isArray(body.items) ? body.items[0] : null), (error: unknown) => {
+        if (refusal(error)) throw error;
+        return null;
+      }),
+    ]);
+
   const readWith = async (value: string): Promise<BeszelRead> => {
+    const guessed = systemId;
+    const early = guessed === null ? null : partsOf(guessed, value);
+    early?.catch(() => undefined);
     const systems = itemsOf(await records("systems", { page: "1", perPage: String(mostSystems), sort: "name", fields: "id,name,status,info,updated" }, value), beszelWhys.oddSystems).flatMap((one) => (isObject(one) && typeof one.name === "string" ? [one] : []));
     if (systems.length === 0) throw new SourceFailed(beszelWhys.noSystems, 401);
     const system = settings.system === "" ? (systems.length === 1 ? systems[0] : undefined) : systems.find((one) => one.name === settings.system);
@@ -245,13 +279,7 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
     const bare = hostOf(system, null, now());
     const notUp = whyForStatus(bare.status);
     if (notUp !== null) return failed(notUp, bare);
-    const [containers, stats] = await Promise.all([
-      records("containers", { page: "1", perPage: String(containersPerPage), sort: "name", filter: `(system='${id}')`, fields: "id,system,name,image,status,health,cpu,memory,updated" }, value),
-      records("system_stats", { page: "1", perPage: "1", sort: "-created", filter: `(system='${id}' && type='1m')`, fields: "stats,created" }, value).then((body) => (isObject(body) && Array.isArray(body.items) ? body.items[0] : null), (error: unknown) => {
-        if (refusal(error)) throw error;
-        return null;
-      }),
-    ]);
+    const [containers, stats] = await (early !== null && guessed === id ? early : partsOf(id, value));
     const at = now();
     const host = hostOf(system, stats, at);
     return { source: { state: "ok", why: null }, host: options.swap === true ? { ...host, swap: swapOf(stats, at) } : host, ...containersOf(containers, id, at) };
@@ -302,8 +330,66 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
 
   const read = (): Promise<BeszelRead> => {
     const at = now();
-    if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, read: fresh() };
-    return kept.read;
+    if (kept !== null && at >= kept.at && at < kept.until) return kept.read;
+    const one = { at, until: at + keptMs, read: fresh() };
+    kept = one;
+    void one.read.then((got) => {
+      const done = now();
+      one.until = keptUntil(got, at, done);
+      if (kept === one) last = got.source.state === "ok" ? { at: done, read: got } : null;
+    });
+    return one.read;
+  };
+
+  const pulse = async (): Promise<void> => {
+    if (pulsing) return;
+    const started = now();
+    pulsedAt = started;
+    if (token === null || systemId === null) return;
+    pulsing = true;
+    try {
+      const reading = await liveReading({ url: settings.url, token, systemId, fetcher: options.fetcher });
+      if (reading !== null) lively = { at: started, reading };
+    } finally {
+      pulsing = false;
+    }
+  };
+
+  const liveDue = (at: number): number => (options.live !== true || at >= liveUntil ? Number.POSITIVE_INFINITY : pulsedAt === null || at < pulsedAt ? at : pulsedAt + liveEveryMs);
+
+  const plan = (): void => {
+    const at = now();
+    if (timer !== null || kept === null || at >= watchedUntil) return;
+    timer = setTimeout(() => {
+      timer = null;
+      const fired = now();
+      if (fired >= watchedUntil) return;
+      const both: Promise<unknown>[] = [];
+      if (kept === null || fired >= kept.until || fired < kept.at) both.push(read());
+      if (fired >= liveDue(fired)) both.push(pulse());
+      void Promise.allSettled(both).then(plan);
+    }, Math.max(askAgainMs / 8, Math.min(kept.until, liveDue(at)) - at));
+    timer.unref?.();
+  };
+
+  const lit = (read: BeszelRead, at: number): BeszelRead => {
+    if (lively === null || at < lively.at || at - lively.at >= liveOldMs) return read;
+    const seen = typeof read.host?.seenAt === "string" ? Date.parse(read.host.seenAt) : Number.NaN;
+    if (Number.isNaN(seen) || seen < lively.at) return withLive(read, lively.reading, lively.at);
+    const since = lively.at;
+    const running = new Set(lively.reading.containers.map((one) => one.name));
+    const containers = read.containers.filter((one) => running.has(one.name) || Date.parse(one.seenAt) >= since);
+    return containers.length === read.containers.length ? read : { ...read, containers };
+  };
+
+  const watch = async (how: { live?: boolean; forMs?: number } = {}): Promise<BeszelRead> => {
+    const at = now();
+    watchedUntil = Math.max(watchedUntil, at + (how.forMs ?? watchedMs));
+    if (how.live === true) liveUntil = at + watchedMs;
+    const due = kept === null || at < kept.at || at >= kept.until;
+    const got = read();
+    void got.then(plan, plan);
+    return lit(due && last !== null && at >= last.at && at - last.at < watchedOldMs ? last.read : await got, at);
   };
 
   const historyOf = async (at: number): Promise<MemoryHistory | null> => {
@@ -320,6 +406,7 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
 
   return {
     read,
+    watch,
     memoryHistory() {
       const at = now();
       const day = londonDay(new Date(at));

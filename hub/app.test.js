@@ -701,3 +701,94 @@ test("Remove tapped twice on something shared is said as removed, never that it 
   await page.click("logout");
   assert.equal(page.text("logout-status"), "Couldn't reach the API, so you may still be logged in. Try again.");
 });
+
+test("the server's memory and disk are read again every five seconds while its page is up, alone, and not while the phone's away, on another page or logged out", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/auth/logout": { ok: true } } });
+  const others = ["/api/system/doctor", "/api/system/alerts", "/api/system/backup", "/api/system/wifi-reconnects"];
+  await page.open("health");
+  assert.equal(page.shown("status-card"), true);
+  page.forget();
+  await page.pass(30_000);
+  assert.equal(page.asked("/api/system/status"), 6, "six times in thirty seconds");
+  assert.deepEqual(others.map((path) => page.asked(path)), [0, 0, 0, 0], "and nothing else on the page with it");
+  await page.hide(true);
+  page.forget();
+  await page.pass(30_000);
+  assert.equal(page.asked("/api/system/status"), 0, "not while it's hidden");
+  await page.hide(false);
+  page.forget();
+  await page.pass(10_000);
+  assert.equal(page.asked("/api/system/status"), 2, "and again once it's back");
+  await page.open("media/downloads");
+  page.forget();
+  await page.pass(30_000);
+  assert.equal(page.asked("/api/system/status"), 0, "not from another page");
+  await page.open("health");
+  await page.pass(10_000);
+  await page.click("logout");
+  assert.equal(page.shown("login-view"), true);
+  page.forget();
+  await page.pass(30_000);
+  assert.equal(page.asked("/api/system/status"), 0, "not once he's logged out");
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /\n {2}clearInterval\(refreshTimer\);\n {2}clearInterval\(vitalsTimer\);\n/, "its timer stops where the downloads' one does");
+  assert.match(app, /\nconst vitalsEveryMs = 5_000;\n/);
+  assert.match(app, /\nconst vitalsLeastMs = 4_000;\n/);
+  assert.match(app, /\n {2}"status-card": \{ every: vitalsLeastMs, least: vitalsLeastMs, load: \(\) => loadServer\(\) \},\n/);
+  assert.ok(app.includes("vitalsTimer = setInterval(refreshVitals, vitalsEveryMs);"));
+});
+
+test("the downloads are read again every two seconds while they're the view that's up, and no card but them and the server's memory and disk is let under five", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("media/downloads");
+  assert.equal(page.shown("downloads-card"), true);
+  page.forget();
+  await page.pass(20_000);
+  assert.equal(page.asked("/api/media/downloads"), 10, "ten times in twenty seconds");
+  await page.hide(true);
+  page.forget();
+  await page.pass(20_000);
+  assert.equal(page.asked("/api/media/downloads"), 0, "not while it's hidden");
+  await page.hide(false);
+  await page.open("health");
+  page.forget();
+  await page.pass(20_000);
+  assert.equal(page.asked("/api/media/downloads"), 0, "not from another page");
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(app, /\nconst leastEveryMs = 5_000;\n/);
+  assert.match(app, /\nconst downloadsEveryMs = 2_000;\n/);
+  assert.match(app, /\nconst downloadsLeastMs = 1_600;\n/);
+  assert.match(app, /\n {2}"downloads-card": \{ every: 0, least: downloadsLeastMs, load: \(\) => loadDownloads\(\) \},\n/);
+  assert.deepEqual([...app.matchAll(/\bleast: (\w+)/g)].map((found) => found[1]), ["downloadsLeastMs", "vitalsLeastMs"], "only the downloads and the server's memory and disk have a floor of their own");
+  assert.ok(app.includes("Date.now() - last < Math.max(one.every, one.least ?? leastEveryMs)"));
+  assert.ok(app.includes("refreshTimer = setInterval(refreshDownloads, downloadsEveryMs);"));
+});
+
+test("a timer that ticks a little late each time, with answers that take a while, still reads the server's memory and disk and the downloads on every tick", async () => {
+  const late = [30, 180, 60, 240, 20, 120];
+  const lateTimers = {
+    setInterval: (/** @type {() => void} */ run, /** @type {number} */ ms) => {
+      const timer = { next: /** @type {any} */ (undefined), turn: 0, from: Date.now() };
+      const wait = () => {
+        timer.turn += 1;
+        timer.next = setTimeout(() => (run(), wait()), timer.from + timer.turn * ms + late[timer.turn % late.length] - Date.now());
+      };
+      wait();
+      return timer;
+    },
+    clearInterval: (/** @type {any} */ timer) => clearTimeout(timer?.next),
+  };
+  const kept = pageReplies();
+  const slow = (/** @type {string} */ path, /** @type {number} */ ms) => () => new Promise((done) => setTimeout(() => done(kept[path]), ms));
+  const page = await openPage({ features: featuresOf("all"), replies: { ...kept, "/api/system/status": slow("/api/system/status", 350), "/api/media/downloads": slow("/api/media/downloads", 90) }, around: lateTimers });
+  await page.open("health");
+  await page.pass(7_500, 50);
+  page.forget();
+  await page.pass(60_000, 50);
+  assert.equal(page.asked("/api/system/status"), 12, "twelve ticks in a minute, twelve reads");
+  await page.open("media/downloads");
+  await page.pass(1_000, 50);
+  page.forget();
+  await page.pass(40_000, 50);
+  assert.equal(page.asked("/api/media/downloads"), 20, "twenty ticks in forty seconds, twenty reads");
+});

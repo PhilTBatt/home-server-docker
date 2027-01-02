@@ -5,12 +5,13 @@ import { restartApps } from "../../chores/restart.js";
 import type { DevicesPage } from "../../devices/devices.js";
 import type { NetworkPage } from "../../network/network.js";
 import type { DoctorReport } from "../../system/doctor.js";
+import type { Vitals } from "../../system/vitals.js";
 import type { KumaRead } from "../../kuma/types.js";
 import { growthPage } from "../../wall/growth.js";
 import { appName, appNames, cityApps, downLine, whenShort, whenWords } from "../apps.js";
-import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
+import { bigMost, kickMost, partMs, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { answersWords, codeBody, codeDays, hoursWords, lookupSplit, mondayOf, namedDays, nightlyWords, serverLook, serverLooks, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
+import { answersWords, codeBody, codeDays, heldPartMs, hoursWords, lookupSplit, mondayOf, namedDays, nightlyWords, rarePartMs, serverLook, serverLooks, shareWords, upFor, yearDays, type ServerParts } from "./server.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -445,4 +446,237 @@ test("Memory draws no split when what was measured comes to more than is in use,
     assert.ok(says.length <= subMost);
   }
   assert.equal(bodyOn(await page({ beszel: undefined }), "memory").sub, "The hub needs Beszel’s login to see what’s using it.");
+});
+
+const turn = () => new Promise<void>((done) => setImmediate(done));
+const turns = async (count = 4) => {
+  for (let n = 0; n < count; n++) await turn();
+};
+const soonest = async (asked: Promise<LookPage>): Promise<LookPage | "waiting"> => Promise.race([asked, turns().then(() => "waiting" as const)]);
+const later = (ms: number) => new Date(now.getTime() + ms);
+const restored = (result: "pass" | "fail") => ({ source: { state: "ok" as const, why: null }, checkedAt: now.toISOString(), result, bytes: null, step: null, stale: false });
+const backedUp = (): DoctorReport => { const fine = report(); return { ...fine, checks: fine.checks.map((check) => (check.name === "Backups" ? { ...check, state: "ok" as const } : check)) }; };
+type Slow = { [K in "doctor" | "beszel" | "kuma" | "memoryDay" | "network" | "kinds" | "drill"]: { first: Awaited<ReturnType<NonNullable<ServerParts[K]>>>; next: Awaited<ReturnType<NonNullable<ServerParts[K]>>> } };
+const slowParts: Slow = {
+  doctor: { first: backedUp(), next: report({ name: "Disk", state: "problem", detail: "", next: null }) },
+  beszel: { first: beszel(), next: warm(86) },
+  kuma: { first: kuma("up"), next: kuma("down") },
+  memoryDay: { first: { yesterdayMB: 5_222, busiest: { usedMB: 6_000, at: "2026-05-12T17:00:00Z" } }, next: { yesterdayMB: 3_111, busiest: { usedMB: 7_000, at: "2026-05-12T16:00:00Z" } } },
+  network: { first: network(usual), next: network([{ name: "Laptop", queries: 100, blocked: 90 }], { queries: 100, blocked: 90 }) },
+  kinds: { first: [{ id: "streaming", name: "Streaming", count: 14_200 }, { id: "rest", name: "The rest", count: 31_640 }], next: [{ id: "games", name: "Games", count: 40_000 }, { id: "rest", name: "The rest", count: 5_840 }] },
+  drill: { first: restored("pass"), next: restored("fail") },
+};
+const steady: Partial<ServerParts> = { doctor: async () => backedUp(), beszel: async () => beszel(), kuma: async () => kuma("up"), drill: async () => restored("pass") };
+function handed<T>(first: T) {
+  let wanted = 0;
+  let quick: T | undefined = first;
+  let give: (value: T) => void = () => undefined;
+  const read = async (): Promise<T> => {
+    wanted += 1;
+    if (quick !== undefined) return quick;
+    return new Promise<T>((resolve) => (give = resolve));
+  };
+  return { read, wanted: () => wanted, slow: () => void (quick = undefined), quick: (value: T) => void (quick = value), give: (value: T) => give(value) };
+}
+
+test("a part that answered in the last minute and a half doesn't hold the page up: what it said last is shown at once, and what it says this time the time after", async () => {
+  for (const id of Object.keys(slowParts) as (keyof Slow)[]) {
+    const { first, next } = slowParts[id];
+    const part = handed<unknown>(first);
+    const reader = serverLook({ ...parts, ...steady, [id]: part.read });
+    assert.ok(reader);
+    const fresh = async (value: unknown) => (await page({ ...steady, [id]: async () => value })).tabs;
+    const before = await reader(ask);
+    assert.deepEqual(before.tabs, await fresh(first), id);
+    assert.notDeepEqual(await fresh(next), before.tabs, `${id}: the two answers look different`);
+    part.slow();
+    const held = await soonest(reader(ask));
+    assert.notEqual(held, "waiting", `${id} was waited for`);
+    assert.deepEqual((held as LookPage).tabs, before.tabs, id);
+    assert.equal(part.wanted(), 2, `${id} is still asked`);
+    part.give(next);
+    await turns();
+    const after = await soonest(reader(ask));
+    assert.notEqual(after, "waiting", `${id} was waited for the time after`);
+    assert.deepEqual((after as LookPage).tabs, await fresh(next), `${id} shows what came in meanwhile`);
+    part.give(next);
+    part.quick(first);
+    assert.deepEqual((await reader(ask)).tabs, before.tabs, `${id}: an answer that comes straight away is the one shown`);
+  }
+  assert.equal(heldPartMs, 90_000);
+});
+
+test("a part with nothing to show from before is waited for: on the first ask, after an answer of nothing, once what it said is a minute and a half old, and when the clock's gone back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sub = (from: LookPage) => bodyOn(from, "health").sub;
+  const never = handed(report());
+  never.slow();
+  const first = serverLook({ ...parts, ...steady, doctor: never.read });
+  assert.ok(first);
+  const opening = first(ask);
+  assert.equal(await soonest(opening), "waiting", "nothing held on the first ask");
+  never.give(report({ name: "Disk", state: "problem", detail: "", next: null }));
+  assert.equal(sub(await opening), "The disk needs a look.");
+
+  const nothing = handed<DoctorReport | null>(null);
+  const second = serverLook({ ...parts, ...steady, doctor: nothing.read });
+  assert.ok(second);
+  assert.equal(bodyOn(await second(ask), "health").state, "failed");
+  nothing.slow();
+  const again = second(ask);
+  assert.equal(await soonest(again), "waiting", "an answer of nothing isn't shown again");
+  nothing.give(backedUp());
+  assert.equal(sub(await again), "Nothing needs you.");
+
+  const old = handed(backedUp());
+  const third = serverLook({ ...parts, ...steady, doctor: old.read });
+  assert.ok(third);
+  await third(ask);
+  old.slow();
+  const nearly = await soonest(third({ ...ask, now: later(heldPartMs - 1) }));
+  assert.notEqual(nearly, "waiting");
+  assert.equal(sub(nearly as LookPage), "Nothing needs you.");
+  const stale = third({ ...ask, now: later(heldPartMs) });
+  assert.equal(await soonest(stale), "waiting", "too old to show");
+  t.mock.timers.tick(partMs - 1);
+  assert.equal(await soonest(stale), "waiting", "until the usual limit");
+  t.mock.timers.tick(1);
+  assert.equal(bodyOn(await stale, "health").state, "failed");
+
+  const back = handed(backedUp());
+  const fourth = serverLook({ ...parts, ...steady, doctor: back.read });
+  assert.ok(fourth);
+  await fourth(ask);
+  back.slow();
+  const earlier = fourth({ ...ask, now: later(-1) });
+  assert.equal(await soonest(earlier), "waiting", "the clock went back");
+  back.give(backedUp());
+  assert.equal(sub(await earlier), "Nothing needs you.");
+});
+
+test("how it was built, the code's counts and the named days are asked for once a minute, an answer of nothing is asked for again, and the rest every time", async () => {
+  const counts: Record<string, number> = {};
+  const counted = <T>(id: keyof ServerParts, read: () => Promise<T>) => async () => {
+    counts[id] = (counts[id] ?? 0) + 1;
+    return read();
+  };
+  let code: Awaited<ReturnType<NonNullable<ServerParts["code"]>>> = null;
+  const all = { ...parts, ...steady } as Required<Pick<ServerParts, "doctor" | "status" | "beszel" | "kuma" | "updates" | "memoryDay" | "network" | "kinds" | "devices" | "growth" | "named" | "drill">>;
+  const reader = serverLook({
+    ...parts,
+    doctor: counted("doctor", all.doctor), status: counted("status", all.status), beszel: counted("beszel", all.beszel), kuma: counted("kuma", all.kuma), updates: counted("updates", all.updates), memoryDay: counted("memoryDay", all.memoryDay), network: counted("network", all.network), kinds: counted("kinds", all.kinds), devices: counted("devices", all.devices), drill: counted("drill", all.drill),
+    growth: counted("growth", all.growth), named: counted("named", all.named), code: counted("code", async () => code),
+  });
+  assert.ok(reader);
+  const rare = () => [counts.growth, counts.code, counts.named];
+  const every = () => ["doctor", "status", "beszel", "kuma", "updates", "memoryDay", "network", "kinds", "devices", "drill"].map((id) => counts[id]);
+  const none = await reader(ask);
+  assert.deepEqual(rare(), [1, 1, 1]);
+  assert.equal(none.tabs.some((tab) => tab.id === "code"), false, "no counts, so no tab");
+  code = { at: "2026-05-12T10:00:00Z", commits: 60, patches: 0, tests: null, days: [["2026-05-11", 60, 0]] };
+  const some = await reader({ ...ask, now: later(1_000) });
+  assert.deepEqual(rare(), [1, 2, 1], "nothing isn't kept");
+  assert.equal(bodyOn(some, "code").state, "ok");
+  code = null;
+  const kept = await reader({ ...ask, now: later(rarePartMs - 1) });
+  assert.deepEqual(rare(), [1, 2, 1]);
+  assert.equal(bodyOn(kept, "code").state, "ok", "the counts it kept are the ones shown");
+  assert.deepEqual(every(), every().map(() => 3));
+  await reader({ ...ask, now: later(rarePartMs) });
+  assert.deepEqual(rare(), [2, 2, 2], "a minute after each was read");
+  await reader({ ...ask, now: later(1_000 + rarePartMs) });
+  assert.deepEqual(rare(), [2, 3, 2]);
+  await reader({ ...ask, now: later(-1) });
+  assert.deepEqual(rare(), [3, 4, 3], "and again when the clock goes back");
+  assert.deepEqual(every(), every().map(() => 6));
+  assert.equal(rarePartMs, 60_000);
+});
+
+test("a part that goes quiet or fails once doesn't lose what it said before: the asks after are still answered at once from it, until that's a minute and a half old", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sub = (from: LookPage | "waiting") => (from === "waiting" ? from : bodyOn(from, "health").sub);
+  const quiet = handed(backedUp());
+  const reader = serverLook({ ...parts, ...steady, doctor: quiet.read });
+  assert.ok(reader);
+  await reader(ask);
+  quiet.slow();
+  assert.equal(sub(await soonest(reader({ ...ask, now: later(1_000) }))), "Nothing needs you.");
+  t.mock.timers.tick(partMs);
+  await turns();
+  assert.equal(sub(await soonest(reader({ ...ask, now: later(2_000) }))), "Nothing needs you.", "the read that ran out of time didn't wipe it");
+  t.mock.timers.tick(partMs);
+  await turns();
+  assert.equal(sub(await soonest(reader({ ...ask, now: later(heldPartMs - 1) }))), "Nothing needs you.", "right up to a minute and a half after it was said");
+  t.mock.timers.tick(partMs);
+  await turns();
+  const old = reader({ ...ask, now: later(heldPartMs) });
+  assert.equal(await soonest(old), "waiting", "by then it's too old to show");
+  quiet.give(report({ name: "Disk", state: "problem", detail: "", next: null }));
+  assert.equal(sub(await old), "The disk needs a look.");
+
+  const slow = handed(backedUp());
+  slow.slow();
+  let wanted = 0;
+  const failing = serverLook({ ...parts, ...steady, doctor: async () => {
+    wanted += 1;
+    if (wanted === 2) throw new Error("no");
+    return wanted === 1 ? backedUp() : slow.read();
+  } });
+  assert.ok(failing);
+  await failing(ask);
+  assert.equal(bodyOn(await failing({ ...ask, now: later(1_000) }), "health").state, "failed", "a failure that comes straight away is said");
+  assert.equal(sub(await soonest(failing({ ...ask, now: later(2_000) }))), "Nothing needs you.", "and the ask after that still has what it said before");
+  slow.give(backedUp());
+});
+
+const gauges = (from: LookPage) => {
+  const dials = (bodyOn(from, "health").draw as unknown as { dials: { name: string; says: string }[] }).dials;
+  return [dials.find((dial) => dial.name === "CPU")?.says, dials.find((dial) => dial.name === "Heat")?.says, rowsOn(from, "memory").Swap];
+};
+const own = (cpu: number | null, celsius: number | null, usedMB: number | null = null): Vitals => ({ at: now.getTime(), cpu, load: null, swap: usedMB === null ? null : { totalMB: 4096, usedMB }, celsius });
+const beszelsOwn = ["22%", "58°", "1.3 of 4\u00a0GB"];
+
+test("every look carries the server's own numbers read during that same look, even while Beszel's answer is the one held from the look before", async () => {
+  const part = handed<BeszelRead | null>(beszel());
+  let mine: Vitals | null = own(31, 61, 2048);
+  let reads = 0;
+  const reader = serverLook({ ...parts, ...steady, beszel: part.read, vitals: async () => (reads++, mine) });
+  assert.ok(reader);
+  assert.deepEqual(gauges(await reader(ask)), ["31%", "61°", "2.0 of 4\u00a0GB"]);
+  part.slow();
+  mine = own(47, 70, 3072);
+  const held = await soonest(reader(ask));
+  assert.notEqual(held, "waiting", "Beszel being slow doesn't hold the page up");
+  assert.deepEqual(gauges(held as LookPage), ["47%", "70°", "3.0 of 4\u00a0GB"], "this look's own numbers, not the ones from the look before");
+  mine = own(52, 73, 1024);
+  assert.deepEqual(gauges((await soonest(reader(ask))) as LookPage), ["52%", "73°", "1.0 of 4\u00a0GB"], "and again the look after, with Beszel still out");
+  assert.deepEqual([reads, part.wanted()], [3, 3], "the server is read once a look, and Beszel is still asked each time");
+  mine = null;
+  assert.deepEqual(gauges((await soonest(reader(ask))) as LookPage), beszelsOwn, "what's held from Beszel was never changed by what was laid over it");
+  part.give(warm(86, 90));
+  await turns();
+  mine = own(null, 64);
+  assert.deepEqual(gauges((await soonest(reader(ask))) as LookPage), ["90%", "64°", "1.3 of 4\u00a0GB"], "Beszel's newer answer, with this look's heat over it and Beszel's own where the server has none");
+});
+
+test("a read of the server's own numbers that throws, answers nothing or never answers leaves Beszel's as they are, and with none asked for the page is as it was", async (t) => {
+  const plain = await page(steady);
+  assert.deepEqual(gauges(plain), beszelsOwn);
+  const threw = await page({ ...steady, vitals: async () => { throw new Error("no /proc here"); } });
+  assert.deepEqual(threw.tabs, plain.tabs);
+  assert.deepEqual((await page({ ...steady, vitals: async () => null })).tabs, plain.tabs);
+  assert.deepEqual((await page({ ...steady, vitals: undefined })).tabs, plain.tabs);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const stuck = page({ ...steady, vitals: () => new Promise<Vitals>(() => undefined) });
+  assert.equal(await soonest(stuck), "waiting");
+  t.mock.timers.tick(partMs);
+  assert.deepEqual((await stuck).tabs, plain.tabs, "it is given up on like any other part");
+  t.mock.timers.reset();
+  let asked = 0;
+  const vitals = async () => (asked++, own(99, 99, 4000));
+  for (const read of [undefined, async () => failed, async () => null]) {
+    const without = await page({ ...steady, beszel: read });
+    assert.deepEqual((await page({ ...steady, beszel: read, vitals })).tabs, without.tabs, "with nothing good from Beszel there is nothing to lay them over");
+  }
+  assert.equal(asked, 3);
 });

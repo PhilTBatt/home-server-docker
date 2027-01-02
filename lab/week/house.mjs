@@ -32,7 +32,7 @@ const onePixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADU
 export function createHouse(kit) {
   const { londonDayOf, londonLocalMs, dayAfter, trainsOn, standInDelay, standInStations, standInOperator, fixtureFor } = kit;
   const clockOf = (at) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
-  const state = { events: [], down: [], internet: true, music: null, gaming: null, rain: [], frost: [], commits: [], downloads: [], sent: [], beats: 0, asked: {}, missed: {}, watching: null, slow: 0 };
+  const state = { events: [], down: [], internet: true, music: null, gaming: null, rain: [], frost: [], commits: [], downloads: [], sent: [], beats: 0, asked: {}, missed: {}, watching: null, slow: 0, meter: false };
 
   const nameOf = (code) => standInStations.find((one) => one.code === code)?.name ?? code;
   const hashOf = (value) => {
@@ -208,15 +208,25 @@ export function createHouse(kit) {
   const stampOf = (at) => new Date(at).toISOString().replace("T", " ");
   const beszel = (ask, now) => {
     if (ask.path === "/api/collections/users/auth-with-password") return json({ token: "lab-beszel-token", record: { role: "readonly" } });
+    if (ask.path === "/api/realtime" && ask.method === "POST") return nothing();
+    if (ask.path === "/api/realtime") {
+      const second = Math.floor(now / 1000);
+      const live = { info: { cpu: 9.5, mp: 61, dp: 47, la: [0.6, 0.5, 0.4] }, container: containers.filter((one) => !state.down.includes(one)).map((one, index) => ({ n: one, c: 1.2, m: state.meter && one === "adguard" ? 1600 * ((10 + (second % 80)) / 100) ** 2 : 120 + index * 30 })) };
+      return { status: 200, body: `id:lab\nevent:PB_CONNECT\ndata:{"clientId":"labclient"}\n\nid:lab\nevent:rt_metrics?options=lab\ndata:${JSON.stringify(live)}\n\n`, headers: { "content-type": "text/event-stream" } };
+    }
     const name = /^\/api\/collections\/([a-z_]+)\/records$/.exec(ask.path)?.[1];
-    if (name === "systems") return json({ items: [{ id: beszelId, name: "home-server", status: "up", updated: stampOf(now - 20_000), info: { cpu: 9.5, mp: 61, dp: 47, la: [0.6, 0.5, 0.4], dt: 51, u: 400_000, pu: [3, 1], v: "0.21.2" } }] });
-    if (name === "containers") return json({ items: containers.map((one, index) => ({ id: `c${index}`, system: beszelId, name: one, image: `lab/${one}:1`, status: state.down.includes(one) ? "Exited (1) 2 minutes ago" : "Up 4 days", health: state.down.includes(one) ? 3 : 2, cpu: 1.2, memory: 120 + index * 30, updated: state.down.includes(one) ? now - 30_000 : now - 15_000 })) });
+    const sampled = state.meter ? Math.floor(now / minuteMs) * minuteMs : null;
+    const turn = sampled === null ? null : sampled / minuteMs;
+    const busy = turn === null ? null : 10 + (turn % 80);
+    const hot = turn === null ? 51 : 30 + (turn % 40);
+    if (name === "systems") return json({ items: [{ id: beszelId, name: "home-server", status: "up", updated: stampOf(sampled ?? now - 20_000), info: { cpu: busy ?? 9.5, mp: 61, dp: 47, la: [0.6, 0.5, 0.4], dt: hot, u: 400_000, pu: [3, 1], v: "0.21.2" } }] });
+    if (name === "containers") return json({ items: containers.map((one, index) => ({ id: `c${index}`, system: beszelId, name: one, image: `lab/${one}:1`, status: state.down.includes(one) ? "Exited (1) 2 minutes ago" : "Up 4 days", health: state.down.includes(one) ? 3 : 2, cpu: 1.2, memory: busy !== null && index === 0 ? 1600 * ((state.meter === "live" ? 10 + ((sampled / 1000) % 80) : busy) / 100) ** 2 : 120 + index * 30, updated: sampled ?? (state.down.includes(one) ? now - 30_000 : now - 15_000) })) });
     if (name === "system_stats") {
       const filter = ask.query.get("filter") ?? "";
       const every = filter.includes("'120m'") ? 120 : filter.includes("'20m'") ? 20 : 1;
       const from = Date.parse(/created>='([^']+)'/.exec(filter)?.[1]?.replace(" ", "T") ?? "");
-      const stats = (at) => ({ created: stampOf(at), stats: { cpu: 9, mu: 4.8, m: 7.6, mem: [8_160_000_000, 4_900_000_000 + Math.round(600_000_000 * Math.sin(at / (3 * hourMs))), 1_200_000_000, 0], s: 4, su: 0.4, t: { cpu_thermal: 51 } } });
-      if (Number.isNaN(from)) return json({ items: [stats(now - 30_000)] });
+      const stats = (at) => ({ created: stampOf(at), stats: { cpu: busy ?? 9, mu: 4.8, m: 7.6, mem: [8_160_000_000, 4_900_000_000 + Math.round(600_000_000 * Math.sin(at / (3 * hourMs))), 1_200_000_000, 0], s: 4, su: turn === null ? 0.4 : ((turn % 30) + 1) / 10, t: { cpu_thermal: hot } } });
+      if (Number.isNaN(from)) return json({ items: [stats(sampled ?? now - 30_000)] });
       const items = [];
       for (let at = Math.floor(now / (every * minuteMs)) * every * minuteMs; at >= from && items.length < 500; at -= every * minuteMs) items.push(stats(at));
       return json({ items });
@@ -239,7 +249,7 @@ export function createHouse(kit) {
     if (ask.path === "/control/querylog") return json({ data: [], oldest: "" });
     return null;
   };
-  const media = (ask) => {
+  const media = (ask, now) => {
     if (ask.host === "jellyfin") {
       if (state.down.includes("jellyfin")) return "refused";
       if (ask.path === "/Items/Counts") return json({ MovieCount: 312, SeriesCount: 48, EpisodeCount: 2210 });
@@ -248,6 +258,7 @@ export function createHouse(kit) {
       if (ask.path === "/Sessions") return json([]);
       return json({ Items: [], TotalRecordCount: 0 });
     }
+    if (ask.path.startsWith("/api/v2/torrents/info") && state.meter) return json((ask.query.get("filter") ?? "downloading") === "completed" ? [] : [{ name: `clock${Math.floor(now / 100)}`, hash: "0123456789abcdef0123456789abcdef01234567", state: "downloading", progress: (Math.floor(now / 1000) % 100) / 100, dlspeed: 2_048_000, eta: 600, size: 4_000_000_000, num_seeds: 5, category: "", added_on: Math.floor(now / 1000) - 600, completion_on: 0 }]);
     if (ask.path.startsWith("/api/v2/torrents/info")) return json(state.downloads);
     if (ask.path.startsWith("/api/v2/")) return json({});
     return null;

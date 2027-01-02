@@ -16,7 +16,7 @@ export const askAgainMost = 60_000;
 export const keptAnswerMs = 90_000;
 export const mostKeptPages = 4;
 /** @type {Record<string, number>} */
-export const quickPages = { bench: 1_500, printer: 4_000, music: 10_000, train: 15_000 };
+export const quickPages = { bench: 1_500, printer: 4_000, server: 5_000, library: 5_000, music: 10_000, train: 15_000 };
 
 export const neverKept = ["settings"];
 

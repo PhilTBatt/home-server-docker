@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildApp } from "../../../app.js";
 import { readConfig } from "../../../config.js";
-import type { BeszelRead } from "../../beszel/types.js";
+import type { BeszelHost, BeszelRead } from "../../beszel/types.js";
 import type { Modes } from "../../modes/modes.js";
 import type { LookPage } from "../types.js";
 
@@ -54,4 +54,22 @@ test("on the real hub a test restore that failed shows on Health as well as on S
   };
   assert.equal((await look("server")).tabs.find((tab) => tab.id === "health")?.body?.rows[0].join(" "), "Backups need a look");
   assert.ok(JSON.stringify((await look("security")).tabs[0].body).includes("test failed"));
+});
+
+test("on the real hub The server shows the processor and the heat the server read off itself, over Beszel's older numbers", async (t) => {
+  const host: BeszelHost = { name: "hub", status: "up", cpu: 12, memoryPct: 61, diskPct: 40, load: [0.1, 0.2, 0.3], hottest: { sensor: "coretemp", celsius: 44 }, temperatures: [{ sensor: "coretemp", celsius: 44 }], uptimeSeconds: 86_400, updates: null, agent: "0.12.0", seenAt: new Date().toISOString() };
+  let own: { at: number; cpu: number | null; load: null; swap: null; celsius: number | null } | null = { at: Date.now(), cpu: 73.4, load: null, swap: null, celsius: 67.4 };
+  const vitals = { read: async () => own ?? Promise.reject(new Error("no /proc here")) };
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, WALL_TOKEN: wallToken, NTFY_TOPIC: "made-up-topic-0123456789" }), decisions: async () => [], codeCounts: async () => null, beszel: { read: async () => ({ ...nothingRuns, host }) }, vitals, downs: { look: async () => undefined, since: () => null } });
+  t.after(() => app.close());
+  const gauges = async () => {
+    await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "server", by: "words" } });
+    const body = (await app.inject({ method: "GET", url: "/wall/look/server", cookies: { wall_token: wallToken } })).body;
+    return [/"name":"CPU","says":"([^"]+)"/.exec(body)?.[1], /"name":"Heat","says":"([^"]+)"/.exec(body)?.[1]];
+  };
+  assert.deepEqual(await gauges(), ["73%", "67°"]);
+  own = { at: Date.now(), cpu: null, load: null, swap: null, celsius: 51 };
+  assert.deepEqual(await gauges(), ["12%", "51°"], "Beszel's number stands where the server has none of its own");
+  own = null;
+  assert.deepEqual(await gauges(), ["12%", "44°"], "and a read of itself that fails leaves Beszel's as they were");
 });

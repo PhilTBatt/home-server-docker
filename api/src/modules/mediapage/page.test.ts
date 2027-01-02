@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SourceFailed } from "./ask.js";
-import { comingDays, comingWindow, couldntCheck, createMedia, keptMs, mediaPage, mostComing, mostDownloads, mostNewest, mostPlaying, mostRequests, requestAnswer, safeWhy, type MediaFacts, type MediaReaders, type MediaReads } from "./page.js";
+import { comingDays, comingWindow, couldntCheck, createMedia, keptMs, mediaPage, mostComing, mostDownloads, mostNewest, mostPlaying, mostRequests, quickMs, quickOldMs, requestAnswer, safeWhy, type Media, type MediaFacts, type MediaReaders, type MediaReads } from "./page.js";
 import { mediaOff, type MediaSettings } from "./settings.js";
 import { readConfig } from "../../config.js";
 import type { Coming, Download, NewItem, Playing, Request, Torrent } from "./types.js";
@@ -355,4 +355,119 @@ test("the totals count every download, not only the ones the page has room for, 
   assert.equal(page.downloads.length, mostDownloads);
   assert.deepEqual(page.downloadTotals, { coming: 40, stuck: 4, speed: 36 * 500 });
   assert.equal(mediaPage(okReads({ qbit: { state: "ok", value: [...many, download("x", "downloading", { speed: null })] } }), false, now).page.downloadTotals.speed, null);
+});
+
+const quickOf = (media: Media) => {
+  assert.ok(media.quick, "the reader has a quick page");
+  return media.quick();
+};
+const turn = () => new Promise<void>((done) => setImmediate(done));
+const atOnce = async <T>(asked: Promise<T>): Promise<T | "waiting"> => Promise.race([asked, turn().then(turn).then(() => "waiting" as const)]);
+
+test("the quick page is the page itself for four seconds, then asks only qBittorrent again, every four seconds at most, and puts the new downloads beside everything it kept", async () => {
+  let coming = [download("Harbour.Town.S02E05", "downloading", { hash: "a".repeat(40), progress: 0.25 })];
+  const { readers, calls } = stand({ readQueue: async (o, who) => (calls.push({ name: "readQueue", args: { ...o, who } as never }), who === "Sonarr" ? [{ hash: "a".repeat(40), title: "Harbour Town", season: 2, episode: 5, poster: "sonarr-series-12" }] : []), readQbit: async (o) => (calls.push({ name: "readQbit", args: o as never }), coming) });
+  const clock = { at: now.getTime() };
+  const facts: MediaFacts[] = [];
+  const media = createMedia(allOn, keys, { readers, now: () => new Date(clock.at), log: (one) => facts.push(one) });
+  const whole = await media.page();
+  assert.equal(calls.length, 7);
+  assert.equal(await quickOf(media), whole);
+  clock.at += quickMs - 1;
+  coming = [download("Harbour.Town.S02E05", "downloading", { hash: "a".repeat(40), progress: 0.5 }), download("Raw.Name", "queued")];
+  assert.equal(await quickOf(media), whole);
+  assert.equal(calls.length, 7, "nobody's asked in the first four seconds");
+  clock.at += 1;
+  const first = await quickOf(media);
+  assert.deepEqual(calls.slice(7).map((call) => [call.name, call.args.url, call.args.key]), [["readQbit", "http://qbittorrent:8081", keys.qbit]]);
+  assert.deepEqual(first.downloads.map((one) => [one.name, one.progress, one.title, one.season, one.poster]), [["Harbour.Town.S02E05", 0.5, "Harbour Town", 2, "sonarr-series-12"], ["Raw.Name", 0.25, null, null, null]]);
+  assert.deepEqual(first.downloadTotals, { coming: 2, stuck: 0, speed: 500 });
+  assert.deepEqual({ ...first, downloads: whole.downloads, downloadTotals: whole.downloadTotals }, whole, "the rest is what the full read found");
+  assert.ok(!JSON.stringify(first).includes("a".repeat(40)));
+  assert.deepEqual(facts.map((one) => one.shown), [6], "only a whole read is logged, never the quick one");
+  assert.equal(await media.page(), whole, "the full page is still the full read's");
+  coming = [];
+  clock.at += quickMs - 1;
+  assert.equal(await quickOf(media), first);
+  assert.equal(calls.length, 8, "not twice in four seconds");
+  clock.at += 1;
+  assert.equal(await quickOf(media), first, "the one before is given while qBittorrent is asked");
+  assert.deepEqual(calls.slice(8).map((call) => call.name), ["readQbit"]);
+  await turn();
+  assert.deepEqual((await quickOf(media)).downloads, []);
+  assert.equal(calls.length, 9);
+  clock.at = now.getTime() + keptMs;
+  coming = [download("Late.One", "downloading")];
+  const next = await quickOf(media);
+  assert.deepEqual(calls.slice(9).map((call) => call.name).sort(), ["readJellyfin", "readQbit", "readQueue", "readQueue", "readRadarr", "readSeerrRequests", "readSonarr"], "a minute on everything is read again");
+  assert.equal(next, await media.page());
+  assert.deepEqual(next.downloads.map((one) => one.name), ["Late.One"]);
+  clock.at += quickMs - 1;
+  coming = [];
+  assert.equal(await quickOf(media), next, "and the quick one from before is dropped with it");
+  assert.equal(calls.length, 16);
+  assert.deepEqual([quickMs, quickOldMs], [4_000, 12_000]);
+});
+
+test("while qBittorrent is being asked again the quick page before is given at once, unless it's twelve seconds old", async () => {
+  for (const [gap, waits] of [[quickMs, false], [quickOldMs - 1, false], [quickOldMs, true]] as const) {
+    let coming: Torrent[] | null = [download("First", "downloading")];
+    let give: (list: Torrent[]) => void = () => undefined;
+    let wanted = 0;
+    const { readers } = stand({ readQbit: async () => (wanted += 1, coming ?? new Promise<Torrent[]>((resolve) => (give = resolve))) });
+    const clock = { at: now.getTime() };
+    const media = createMedia(allOn, keys, { readers, now: () => new Date(clock.at) });
+    await media.page();
+    clock.at += quickMs;
+    coming = [download("Second", "downloading")];
+    const before = await quickOf(media);
+    assert.deepEqual(before.downloads.map((one) => one.name), ["Second"]);
+    coming = null;
+    clock.at += gap;
+    const asked = quickOf(media);
+    const got = await atOnce(asked);
+    assert.equal(wanted, 3, "it's asked either way");
+    assert.equal(got, waits ? "waiting" : before, `${gap} ms on`);
+    give([download("Third", "downloading")]);
+    if (waits) assert.deepEqual((await asked).downloads.map((one) => one.name), ["Third"]);
+    await turn();
+    const after = await quickOf(media);
+    assert.deepEqual(after.downloads.map((one) => one.name), ["Third"], "what came in is the next one's answer");
+    assert.equal(wanted, 3);
+  }
+});
+
+test("a quick read qBittorrent doesn't answer never throws or loses the rest of the page, and with qBittorrent off the quick page is just the page", async () => {
+  let fail = false;
+  const { readers, calls } = stand({ readQbit: async () => {
+    if (fail) throw new SourceFailed("qBittorrent didn't answer within 5 seconds");
+    return [download("Item A", "downloading")];
+  } });
+  const clock = { at: now.getTime() };
+  const media = createMedia(allOn, keys, { readers, now: () => new Date(clock.at) });
+  const whole = await media.page();
+  fail = true;
+  clock.at += quickMs;
+  const quick = await quickOf(media);
+  assert.equal(quick, whole, "the full read's answer stands in");
+  assert.deepEqual([quick.downloads.map((one) => one.name), quick.sources.qbit], [["Item A"], { state: "ok", why: null }]);
+  assert.deepEqual([quick.newest, quick.coming, quick.playing, quick.requests], [whole.newest, whole.coming, whole.playing, whole.requests]);
+  assert.equal(calls.length, 6, "nothing else was asked again");
+  fail = false;
+  clock.at += quickMs;
+  await quickOf(media);
+  await turn();
+  assert.deepEqual((await quickOf(media)).downloads.map((one) => one.name), ["Item A"], "and it's back once qBittorrent is");
+
+  const off = stand();
+  const time = { at: now.getTime() };
+  const without = createMedia({ ...allOn, qbit: false }, keys, { readers: off.readers, now: () => new Date(time.at) });
+  const page = await without.page();
+  const asked = off.calls.length;
+  for (const ms of [quickMs, quickMs, quickOldMs]) {
+    time.at += ms;
+    assert.equal(await quickOf(without), page);
+  }
+  assert.equal(off.calls.length, asked);
+  assert.ok(!off.calls.some((call) => call.name === "readQbit"));
 });

@@ -965,6 +965,37 @@ test("half of Beszel's login, or a line of its that can't be right, leaves it of
   for (const value of ["tab\tname", "s".repeat(81)]) off({ ...beszelOn, BESZEL_SYSTEM: value }, ["BESZEL_SYSTEM"]);
 });
 
+test("BESZEL_LIVE is off unless set, adds nothing to Beszel's settings while off, and on gives live readings only with Beszel's login whole", () => {
+  const plain = { on: true, url: "http://beszel:8090", user: "hub@example.org", password: "fake-beszel-pass", system: "" };
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn }).beszel, plain);
+  assert.equal("live" in readConfig({ ...complete, ...beszelOn }).beszel, false);
+  for (const left of ["off", ""]) {
+    assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_LIVE: left }).beszel, plain, JSON.stringify(left));
+    assert.equal("live" in readConfig({ ...complete, ...beszelOn, BESZEL_LIVE: left }).beszel, false, JSON.stringify(left));
+  }
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_LIVE: "on" }).beszel, { ...plain, live: true });
+  assert.deepEqual(readConfig({ ...complete, ...beszelOn, BESZEL_URL: "https://beszel.example:8443/", BESZEL_SYSTEM: "your-server", BESZEL_LIVE: "on" }).beszel, { on: true, url: "https://beszel.example:8443", user: "hub@example.org", password: "fake-beszel-pass", system: "your-server", live: true });
+  assert.equal(readConfig({ ...complete, ...beszelOn, BESZEL_LIVE: "on" }).leftOff, undefined);
+});
+
+test("BESZEL_LIVE=on without Beszel's login, or with a line of Beszel's that can't be right, starts as usual with Beszel off and nothing live", () => {
+  const bare = readConfig({ ...complete, BESZEL_LIVE: "on" });
+  assert.deepEqual([bare.beszel, bare.leftOff, "memoryWatch" in bare], [beszelDefaults, undefined, false]);
+  const half = readConfig({ ...complete, BESZEL_USER: "hub@example.org", BESZEL_LIVE: "on" });
+  assert.deepEqual([half.beszel, half.leftOff], [beszelDefaults, ["BESZEL_PASSWORD"]]);
+  const odd = readConfig({ ...complete, ...beszelOn, BESZEL_URL: "ftp://beszel", BESZEL_LIVE: "on" });
+  assert.deepEqual([odd.beszel, odd.leftOff], [beszelDefaults, ["BESZEL_URL"]]);
+  for (const config of [bare, half, odd]) assert.equal("live" in config.beszel, false);
+});
+
+test("BESZEL_LIVE takes only on or off: any other word stops the start and names the line, with Beszel set up or not", () => {
+  for (const word of ["yes", "true", "1", "ON", "live"]) {
+    assert.throws(() => readConfig({ ...complete, ...beszelOn, BESZEL_LIVE: word }), /BESZEL_LIVE/, word);
+    assert.throws(() => readConfig({ ...complete, BESZEL_LIVE: word }), /BESZEL_LIVE/, word);
+  }
+  assert.throws(() => readConfig({ ...complete, UPDATE_WATCH: "yes" }), /UPDATE_WATCH/, "the same way another on-or-off line is refused");
+});
+
 const kumaDefaults = { on: false, url: "http://kuma:3001", slug: "" };
 const kumaOn = { KUMA_STATUS_PAGE: "home" };
 

@@ -26,6 +26,7 @@ export type MediaKeys = { jellyfin: string; qbit: string };
 export type MediaFacts = { jellyfin: SourceState["state"]; sonarr: SourceState["state"]; radarr: SourceState["state"]; qbit: SourceState["state"]; seerr: SourceState["state"]; shown: number; dropped: number };
 export type Media = {
   page: () => Promise<MediaPage>;
+  quick?: () => Promise<MediaPage>;
   poster: (id: string) => Promise<Picture | null>;
   search: (query: string) => Promise<{ found: Found[]; dropped: number } | { why: string }>;
   request: (mediaId: number, kind: Found["kind"]) => Promise<RequestOutcome>;
@@ -33,6 +34,8 @@ export type Media = {
 };
 
 export const keptMs = 60_000;
+export const quickMs = 4_000;
+export const quickOldMs = 12_000;
 export const comingDays = 7;
 export const mostPlaying = 4;
 export const mostNewest = 12;
@@ -314,6 +317,8 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
   const secrets = secretsOf(settings, keys);
   let kept: { at: number; page: Promise<MediaPage> } | null = null;
   let shownPosters = new Set<string>();
+  let held: { rest: Omit<Parameters<typeof mediaPage>[0], "qbit">; at: number } | null = null;
+  let quickly: { at: number; page: Promise<MediaPage>; done: MediaPage | null } | null = null;
 
   const readAll = async (): Promise<MediaPage> => {
     const at = now();
@@ -328,11 +333,51 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
       naming(settings.sonarr, settings.sonarrUrl, settings.sonarrKey, "Sonarr"),
       naming(settings.radarr, settings.radarrUrl, settings.radarrKey, "Radarr"),
     ]);
-    const { page, dropped } = mediaPage({ jellyfin, sonarr, radarr, qbit, seerr, queued: [...fromSonarr, ...fromRadarr] }, settings.requests, at, secrets);
+    const rest = { jellyfin, sonarr, radarr, seerr, queued: [...fromSonarr, ...fromRadarr] };
+    held = { rest, at: at.getTime() };
+    return built({ ...rest, qbit }, at);
+  };
+
+  const built = (read: Parameters<typeof mediaPage>[0], at: Date, quiet = false): MediaPage => {
+    const { page, dropped } = mediaPage(read, settings.requests, at, secrets);
     const shown = page.playing.length + page.newest.length + page.coming.length + page.downloads.length + page.requests.length;
     shownPosters = new Set([...page.playing, ...page.newest, ...page.coming, ...page.downloads].flatMap((item) => (item.poster === null ? [] : [item.poster])));
-    options.log?.({ jellyfin: page.sources.jellyfin.state, sonarr: page.sources.sonarr.state, radarr: page.sources.radarr.state, qbit: page.sources.qbit.state, seerr: page.sources.seerr.state, shown, dropped });
+    if (!quiet) options.log?.({ jellyfin: page.sources.jellyfin.state, sonarr: page.sources.sonarr.state, radarr: page.sources.radarr.state, qbit: page.sources.qbit.state, seerr: page.sources.seerr.state, shown, dropped });
     return page;
+  };
+
+  const whole = (): Promise<MediaPage> => {
+    const at = now().getTime();
+    if (kept === null || at - kept.at >= keptMs || at < kept.at) {
+      const one = { at, page: readAll() };
+      kept = one;
+      quickly = null;
+      one.page.catch(() => {
+        if (kept === one) kept = null;
+      });
+    }
+    return kept.page;
+  };
+
+  const quick = async (): Promise<MediaPage> => {
+    const page = await whole();
+    const at = now();
+    const stamp = at.getTime();
+    const from = kept;
+    if (!settings.qbit || held === null || from === null || stamp - from.at < quickMs || stamp < from.at) return page;
+    const before = quickly;
+    let going = before;
+    if (before === null || stamp - before.at >= quickMs || stamp < before.at) {
+      const rest = held.rest;
+      const one: { at: number; page: Promise<MediaPage>; done: MediaPage | null } = { at: stamp, done: null, page: outcome(() => readers.readQbit({ ...ask, url: settings.qbitUrl, key: keys.qbit }), "qBittorrent").then((qbit) => (kept === from && qbit.state === "ok" ? built({ ...rest, qbit }, at, true) : page)) };
+      quickly = one;
+      going = one;
+      one.page.then((made) => (one.done = made), () => {
+        if (quickly === one) quickly = null;
+      });
+      if (before !== null && before.done !== null && stamp - before.at < quickOldMs && stamp >= before.at) return before.done;
+    }
+    return going === null ? page : going.page.catch(() => page);
   };
 
   const small = settings.posterSize === "small" ? { size: "small" as const } : {};
@@ -368,16 +413,7 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
       }
       return requestAnswer(answer, secrets);
     },
-    page: async () => {
-      const at = now().getTime();
-      if (kept === null || at - kept.at >= keptMs || at < kept.at) {
-        const one = { at, page: readAll() };
-        kept = one;
-        one.page.catch(() => {
-          if (kept === one) kept = null;
-        });
-      }
-      return kept.page;
-    },
+    page: async () => whole(),
+    quick,
   };
 }

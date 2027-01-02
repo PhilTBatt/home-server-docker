@@ -1,4 +1,5 @@
 import { cappedJson } from "../../capped.js";
+import { keptWarm } from "../../warm.js";
 import { tidyText } from "../mediapage/ask.js";
 import type { FastifyError, FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
@@ -123,6 +124,8 @@ export async function libraryCounts(jellyfinApiKey: string, signal?: AbortSignal
   };
 }
 
+export const downloadsWarm = { everyMs: 2_000, leadMs: 400, goodMs: 1_000 };
+
 export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiKey">> = async (app, options) => {
   const qbitAuth = `Bearer ${options.qbitApiKey}`;
   const jellyfinAuth = `MediaBrowser Token="${options.jellyfinApiKey}"`;
@@ -134,8 +137,13 @@ export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiK
     return reply.code(502).send({ error: error.message.startsWith(name) ? error.message : `${name} isn't answering` });
   });
 
+  const warmDownloads = keptWarm(() => downloading(options.qbitApiKey), downloadsWarm);
+  app.addHook("onResponse", async (request) => {
+    if (request.method !== "GET" && request.method !== "HEAD") warmDownloads.forget();
+  });
+
   app.get("/downloads", async () => {
-    return downloading(options.qbitApiKey);
+    return warmDownloads.get();
   });
 
   app.get<{ Params: Pick<TorrentAction, "hash"> }>(

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { registerHooks, syncBuiltinESMExports } from "node:module";
 import net from "node:net";
+import os from "node:os";
 import { join, resolve } from "node:path";
 import timersPromises from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -17,6 +18,23 @@ const plan = JSON.parse(process.env.WEEK_PLAN);
 const real = { fs: { ...fs }, promises: { ...fs.promises }, fetch: globalThis.fetch };
 const clock = installClock(globalThis, plan.now);
 const disk = { full: false, refused: 0 };
+const meter = { on: () => false };
+const metering = () => meter.on();
+const ticks = { at: null, all: 0, busy: 0 };
+function meterFile(path) {
+  const second = Math.floor(clock.now() / 1000);
+  if (path === "/sys/class/thermal") return ["thermal_zone0"];
+  if (path === "/sys/class/hwmon") return [];
+  if (path === "/sys/class/thermal/thermal_zone0/temp") return `${(30 + (second % 40)) * 1000}\n`;
+  if (path === "/proc/loadavg") return "0.50 0.40 0.30 1/500 12345\n";
+  if (path === "/proc/meminfo") return `MemTotal:        8388608 kB\nSwapTotal:       4194304 kB\nSwapFree:        ${4194304 - (second % 3600) * 1024} kB\n`;
+  if (path !== "/proc/stat") return null;
+  const gone = ticks.at === null ? 1 : Math.max(0, second - ticks.at);
+  ticks.at = second;
+  ticks.all += gone * 400;
+  ticks.busy += gone * 4 * (10 + (second % 80));
+  return `cpu  ${ticks.busy} 0 0 ${ticks.all - ticks.busy} 0 0 0 0 0 0\ncpu0 0 0 0 0 0 0 0 0 0 0\n`;
+}
 const tops = ["/data", "/deals", "/expiry", "/memory", "/brain", "/chores", "/spotify", "/google", "/projector", "/decisions", "/var/log/wifi-watchdog", "/var/lib/home-hub"];
 
 function moved(path) {
@@ -44,6 +62,8 @@ for (const name of Object.keys(real.promises)) {
   const was = real.promises[name];
   if (typeof was !== "function") continue;
   fs.promises[name] = async (...args) => {
+    const made = metering() && (name === "readFile" || name === "readdir") ? meterFile(args[0]) : null;
+    if (made !== null) return made;
     const to = [...args];
     if (name !== "symlink") to[0] = moved(to[0]);
     if (["rename", "copyFile", "link", "cp", "symlink"].includes(name)) to[1] = moved(to[1]);
@@ -55,6 +75,7 @@ for (const name of Object.keys(real.promises)) {
     if (disk.full && kept(to[1]) && name === "copyFile") throw noRoom("copyfile", args[1]);
     const given = await was.apply(real.promises, to);
     if (name === "statfs" && disk.full) return { ...given, bfree: 0, bavail: 0 };
+    if (name === "statfs" && metering()) return { ...given, bsize: 1024 ** 3, blocks: 4000, bfree: 3900 - (Math.floor(clock.now() / 1000) % 3600), bavail: 3900 - (Math.floor(clock.now() / 1000) % 3600) };
     if (writes[name] || name === "copyFile") stamp(name === "copyFile" ? to[1] : to[0]);
     if (name === "open" && /[wa+]/.test(String(to[1] ?? "r")) && kept(to[0])) {
       for (const way of ["write", "writeFile", "appendFile"]) {
@@ -142,6 +163,11 @@ const dist = (path) => import(pathToFileURL(join(plan.api, "dist", path)).href);
 const [clockKit, rtt, lab] = await Promise.all([dist("modules/rtt/clock.js"), dist("modules/rtt/stand-in.js"), dist("modules/lab/fixtures.js")]);
 const house = createHouse({ ...clockKit, ...rtt, fixtureFor: lab.fixtureFor });
 house.set(plan.house);
+meter.on = () => house.state.meter !== false;
+const memory = { total: os.totalmem, free: os.freemem };
+os.totalmem = () => (metering() ? 8192 * 1024 ** 2 : memory.total());
+os.freemem = () => (metering() ? (8000 - (Math.floor(clock.now() / 1000) % 7200)) * 1024 ** 2 : memory.free());
+syncBuiltinESMExports();
 
 let printing = null;
 globalThis.weekPrinter = (printer, now) => {

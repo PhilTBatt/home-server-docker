@@ -702,9 +702,10 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const beszelUser = beszelThere ? read("BESZEL_USER", false) : "";
   const beszelPassword = beszelThere ? read("BESZEL_PASSWORD", false) : "";
   const beszelSystem = beszelThere ? read("BESZEL_SYSTEM", false) : "";
+  const beszelLive = readChoice("BESZEL_LIVE", ["off", "on"] as const, false) === "on";
   const beszelBad = !beszelThere ? [] : [...(beszelUrl === null ? ["BESZEL_URL"] : []), ...(validBeszelUser(beszelUser) ? [] : ["BESZEL_USER"]), ...(validBeszelPassword(beszelPassword) ? [] : ["BESZEL_PASSWORD"]), ...(beszelSystem === "" || validBeszelSystem(beszelSystem) ? [] : ["BESZEL_SYSTEM"])];
   leftOff.push(...beszelBad);
-  const beszel: BeszelSettings = beszelThere && beszelUrl !== null && beszelBad.length === 0 ? { on: true, url: beszelUrl, user: beszelUser, password: beszelPassword, system: beszelSystem } : { on: false, url: defaultBeszelUrl, user: "", password: "", system: "" };
+  const beszel: BeszelSettings = beszelThere && beszelUrl !== null && beszelBad.length === 0 ? { on: true, url: beszelUrl, user: beszelUser, password: beszelPassword, system: beszelSystem, ...(beszelLive ? { live: true as const } : {}) } : { on: false, url: defaultBeszelUrl, user: "", password: "", system: "" };
   const kumaThere = there(env, ...kumaNeeds);
   const kumaText = kumaThere ? read("KUMA_URL", false) : "";
   const kumaUrl = kumaText === "" ? defaultKumaUrl : readKumaUrl(kumaText);

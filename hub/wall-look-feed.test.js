@@ -407,3 +407,25 @@ test("the places are asked for only by a screen that shows them, soon after it s
   feed.forget();
   assert.deepEqual([feed.places(), feed.placesAsked()], [null, false]);
 });
+
+test("the server and the library are read again every five seconds, and a page with no pace of its own still every thirty", async () => {
+  assert.deepEqual([quickPages.server, quickPages.library, pageEveryMs], [5_000, 5_000, 30_000]);
+  for (const [id, every] of [["server", 5_000], ["library", 5_000], ["sky", pageEveryMs], ["music", quickPages.music], ["train", quickPages.train], ["printer", quickPages.printer]]) {
+    const { clock, asked, answers, feed, settle } = fed();
+    const address = `/api/wall/look/${id}`;
+    answers[address] = { status: 200, body: page(String(id), { a: "1" }) };
+    const want = { id: String(id), tab: null, home: false };
+    feed.follow(want);
+    await settle();
+    for (let round = 1; round <= 3; round++) {
+      clock.move(Number(every) - 1);
+      feed.follow(want);
+      await settle();
+      assert.equal(asked.filter((one) => one.startsWith(address)).length, round, `${id}, just before`);
+      clock.move(1);
+      feed.follow(want);
+      await settle();
+      assert.equal(asked.filter((one) => one.startsWith(address)).length, round + 1, `${id}, round ${round}`);
+    }
+  }
+});

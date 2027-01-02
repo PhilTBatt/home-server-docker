@@ -1,4 +1,5 @@
 import type { BeszelRead, MemoryHistory } from "../../beszel/types.js";
+import { withVitals, type Vitals } from "../../system/vitals.js";
 import type { NightlyView } from "../../chores/nightly.js";
 import type { InternetAnswer } from "../../connections/answer-times.js";
 import { unnamed, type DevicesPage, type DeviceView } from "../../devices/devices.js";
@@ -29,6 +30,7 @@ export type ServerParts = {
   doctor?: () => Promise<DoctorReport | null>;
   status?: () => Promise<Status | null>;
   beszel?: () => Promise<BeszelRead | null>;
+  vitals?: () => Promise<Vitals | null>;
   kuma?: () => Promise<KumaRead | null>;
   updates?: () => Promise<UpdatesRead | null>;
   drill?: () => Promise<DrillRead | null>;
@@ -116,6 +118,8 @@ export function memoryLine(health: HealthPage): string | null {
 }
 
 const tallMost = 1600;
+export const heldPartMs = 90_000;
+export const rarePartMs = 60_000;
 
 function sentenceOf(why: string): string {
   return `${why.charAt(0).toUpperCase()}${why.slice(1)}`.replace(/'/g, "’");
@@ -524,16 +528,43 @@ export function codeBody(code: CodeDays, named: readonly NamedDay[], nightly: Ni
 export function serverLook(parts: ServerParts): LookReader | undefined {
   if (parts.doctor === undefined && parts.growth === undefined) return undefined;
   const worked = new Map<string, string>();
+  const heldParts = new Map<string, { at: number; value: unknown }>();
+  const rareParts = new Map<string, { at: number; value: Promise<unknown> }>();
   return async (ask) => {
     const { now, guest } = ask;
     const page = (tabs: Parameters<typeof pageOf>[0]["tabs"]) => pageOf({ id: "server", title: "The server", under: "Everything about it in one place", now, guest, opens: ask.tab, tabs });
     if (guest) return page([{ id: "server", name: "The city", body: guestCity() }]);
     const read = async <T>(asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => (asked === undefined ? undefined : within(asked()));
+    const soon = async <T>(id: string, asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => {
+      if (asked === undefined) return undefined;
+      const at = now.getTime();
+      const had = heldParts.get(id);
+      const going = within(asked()).then((value) => {
+        const held = heldParts.get(id);
+        if (value !== null || held === undefined || held.value === null || at - held.at >= heldPartMs) heldParts.set(id, { at, value });
+        return value;
+      });
+      if (had === undefined || had.value === null || at < had.at || at - had.at >= heldPartMs) return going;
+      return Promise.race([going, new Promise<T | null>((resolve) => setImmediate(() => resolve(had.value as T | null)))]);
+    };
+    const rarely = async <T>(id: string, asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => {
+      if (asked === undefined) return undefined;
+      const at = now.getTime();
+      const had = rareParts.get(id);
+      if (had !== undefined && at >= had.at && at - had.at < rarePartMs) return had.value as Promise<T | null>;
+      const value = within(asked());
+      rareParts.set(id, { at, value });
+      void value.then((got) => {
+        if (got === null && rareParts.get(id)?.value === value) rareParts.delete(id);
+      });
+      return value;
+    };
+    const vitals = parts.vitals === undefined ? null : within(Promise.resolve().then(parts.vitals)).catch(() => null);
     const [asked, status, heard, kuma, updates, day, network, kinds, devices, growth, counts, named, drill] = await Promise.all([
-      read(parts.doctor), read(parts.status), read(parts.beszel), read(parts.kuma), read(parts.updates), read(parts.memoryDay), read(parts.network), read(parts.kinds), read(parts.devices), read(parts.growth), read(parts.code), read(parts.named), read(parts.drill),
+      soon("doctor", parts.doctor), read(parts.status), soon("beszel", parts.beszel), soon("kuma", parts.kuma), read(parts.updates), soon("day", parts.memoryDay), soon("network", parts.network), soon("kinds", parts.kinds), read(parts.devices), rarely("growth", parts.growth), rarely("code", parts.code), rarely("named", parts.named), soon("drill", parts.drill),
     ]);
     const report = asked === null || asked === undefined ? asked : withDrill(asked, drill);
-    const beszel = seeing(heard);
+    const beszel = seeing(withVitals(heard, await vitals));
     const health = healthPage(report ?? null, status ?? null, beszel, kuma);
     const apps = appsNow(health, beszel);
     if (apps.sees === "ok") worked.set("apps", now.toISOString());
