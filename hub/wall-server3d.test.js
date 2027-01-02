@@ -316,7 +316,7 @@ test("the 3D draws only when asked, sips power, lets its context go, and falls b
   assert.match(view, /if \(!one\.how\.open\(\)\) \{\n    forgetServer3d\(box\);/);
   assert.match(view, /if \(one\.scene !== null && one\.scene !== "failed"\) one\.scene\.dispose\(\);/);
   const sources = readdirSync(new URL("./src/", import.meta.url)).filter((/** @type {string} */ name) => /\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
-  assert.deepEqual(sources.filter((/** @type {string} */ name) => /from "three"/.test(read(`./src/${name}`))).sort(), ["room-gadget-shapes.ts", "room-scene.ts", "wall-server3d-scene.ts"]);
+  assert.deepEqual(sources.filter((/** @type {string} */ name) => /from "three"/.test(read(`./src/${name}`))).sort(), ["room-furniture.ts", "room-gadget-shapes.ts", "room-scene.ts", "wall-server3d-scene.ts"]);
   for (const name of ["./wall-server3d.js", "./src/wall-server3d-scene.ts", "./src/wall-server3d-view.tsx"]) {
     const source = read(name);
     assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|className|fetch\(|console\./, name);

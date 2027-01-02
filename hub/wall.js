@@ -30,6 +30,7 @@ import { isFootballPage } from "./football.js";
 import { footballPageView } from "./wall-football.js";
 import { dealWatchView, readDealWatchPage } from "./wall-dealwatch.js";
 import { anglesFor, boardSlots, isShapedWall, outwardOf, ringOf, ringTagView } from "./wall-orbit.js";
+import { roomDoorTitles } from "./room-live.js";
 import { readRoomWallPage, roomWallView } from "./room-twin.js";
 import { geoPageView, readGeoPage } from "./wall-geo.js";
 import { marksHead } from "./wall-geo-marks.js";
@@ -2894,6 +2895,7 @@ function targets() {
   }
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
+  list.push(...roomTargets());
   list.push(...claudePageTargets());
   return lockedTargets(list, state.picture, state.jarvis);
 }
@@ -2930,6 +2932,7 @@ function controlWords(target) {
   if (newLook.covers()) return newLook.show.words(target);
   if (target.kind === "card") return { title: pages.opened?.page.title ?? "This card", choose: "Close" };
   if (target.kind === "item") return { title: state.picture?.items.find((one) => one.key === target.key)?.label ?? "This", choose: "Open" };
+  if (target.kind === "page") return { title: roomDoorTitles[target.key] ?? "This", choose: "Open", page: target.key };
   return { title: pages.opened?.page.title ?? "This", choose: "Choose" };
 }
 
@@ -2943,6 +2946,7 @@ function controlTap(target) {
     if (opens === null) newLook.tap(target);
     return opens;
   }
+  if (target.kind === "page") return target.key;
   pages.reached = /** @type {Target} */ (target);
   openReached(Date.now());
   pages.movedAt = -Infinity;
@@ -3944,6 +3948,14 @@ function tapClaudePageKey(key) {
 /**
  * @returns {Target[]}
  */
+function roomTargets() {
+  if (!stage.classList.contains("rt-shown") || byId("room-page").hidden) return [];
+  return [...byId("rt-body").querySelectorAll("[data-rt-page]")].flatMap((element) => (element instanceof HTMLElement && !pages.privateNow.includes(element.dataset.rtPage ?? "") ? [/** @type {Target} */ ({ kind: "page", key: element.dataset.rtPage ?? "", box: boxInStage(element) })] : []));
+}
+
+/**
+ * @returns {Target[]}
+ */
 function claudePageTargets() {
   if (!stage.classList.contains("cp-shown") || byId("claudepage").hidden) return [];
   return [...byId("cp-view").querySelectorAll("[data-cp-tap]")].flatMap((element) => (element instanceof HTMLElement && (element.dataset.cpTap === "keep" || element.dataset.cpTap === "back") && element.offsetWidth > 0 ? [/** @type {Target} */ ({ kind: "claudepage", key: element.dataset.cpTap, box: boxInStage(element) })] : []));
@@ -4657,6 +4669,7 @@ function openReached(now) {
   if (reached?.kind === "card") pages.opened = null;
   if (reached?.kind === "canvas") tapCanvasKey(reached.key);
   if (reached?.kind === "claudepage") tapClaudePageKey(reached.key);
+  if (reached?.kind === "page") void askControls("do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ screen: screenName ?? copyName, press: null, open: reached.key }) }).catch(() => null);
   if (reached?.kind === "item") {
     const item = state.picture?.items.find((one) => one.key === reached.key);
     const next = item === undefined ? null : openHere(item, pages.privateNow, now);

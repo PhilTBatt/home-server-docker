@@ -1,10 +1,17 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomSize, type RoomTwinPage } from "../room-twin.js";
+import { beamLines, createLayoutSaver, openingLayout, newLayoutName, deviceLabel, heightOf, itemKinds, itemLabel, kindWords, layoutBody, metres, moveTo, mostItems, mostLayouts, mostParts, newItem, newPart, newProjector, notLoadedSays, partKinds, partWords, placeDevice, readRoomTwinPage, roomNote, sceneOf, turned, unplaced, unsaved, wholeFrom, without, type Item, type Layout, type Part, type Projector, type RoomColours, type RoomSize, type RoomTwinPage, type SceneSky } from "../room-twin.js";
+import { roomSizeWords } from "../room-file.js";
 import { dropPlace, isPastWalls, sceneGadgets, type RoomGadget } from "../room-gadgets.js";
+import { colourOf, liveOf, makeLiveSays, shapeOf, usualRoom, withColour, type RoomLive, type RoomLooks } from "../room-live.js";
 import { AddGadget, GadgetChips, GadgetPanel, useGadgets } from "./room/gadget-panel.js";
+import { ColourField, Fold } from "./room/fields.js";
+import { FilePanel } from "./room/file-panel.js";
+import { LiveChips, LiveNow, useLive } from "./room/live-panel.js";
+import { keyUntilSaved, saveAnswered, saveKeyHeader } from "../save-key.js";
 import { placeLabels } from "./room-labels.js";
 import { createRoomScene, type RoomScene } from "./room-scene.js";
+import { defaults } from "./room-shapes.js";
 
 export const phoneLabels = 24;
 const askMostMs = 15_000;
@@ -12,13 +19,15 @@ const readAgainMs = 5_000;
 const words = kindWords as Record<string, string>;
 const parts = partWords as Record<string, string>;
 
+const noLooks: RoomLooks = { room: null, layouts: {} };
+
 type Status = { text: string; bad: boolean };
 
-async function ask(method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; json: unknown }> {
+async function ask(method: string, path: string, body?: unknown, key?: string): Promise<{ ok: boolean; status: number; json: unknown }> {
   const end = new AbortController();
   const timer = window.setTimeout(() => end.abort(), askMostMs);
   try {
-    const response = await fetch(`/api/room-twin${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: method === "PUT", signal: end.signal });
+    const response = await fetch(`/api/room-twin${path}`, { method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key === undefined ? {} : { [saveKeyHeader]: key }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: method === "PUT", signal: end.signal });
     const json = await response.json().catch(() => null);
     return { ok: response.ok, status: response.status, json };
   } finally {
@@ -61,7 +70,7 @@ function Field({ label, value, least, most, onSave }: { label: string; value: nu
   );
 }
 
-function Stage({ room, layout, gadgets, picked, guest, onPick, onMove, onCarry, onMoved }: { room: RoomSize; layout: Layout; gadgets: RoomGadget[]; picked: string | null; guest: boolean; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onCarry: (gadget: RoomGadget, spotAt: (height: number) => { x: number; y: number } | null) => void; onMoved: (key: string) => void }) {
+function Stage({ room, layout, gadgets, picked, guest, live, sky, looks, onPick, onMove, onCarry, onMoved }: { room: RoomSize; layout: Layout; gadgets: RoomGadget[]; picked: string | null; guest: boolean; live: RoomLive | null; sky: SceneSky | null; looks: RoomLooks; onPick: (key: string | null) => void; onMove: (key: string, x: number, y: number) => void; onCarry: (gadget: RoomGadget, spotAt: (height: number) => { x: number; y: number } | null) => void; onMoved: (key: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scene = useRef<RoomScene | null>(null);
@@ -93,10 +102,10 @@ function Stage({ room, layout, gadgets, picked, guest, onPick, onMove, onCarry, 
     };
   }, []);
 
-  const drawn = sceneGadgets(gadgets, picked);
+  const drawn = { ...sceneOf(room, layout, { picked, guest, live, sky, looks: looks.room, colours: looks.layouts[layout.id] }), gadgets: sceneGadgets(gadgets, picked) };
   useEffect(() => {
-    scene.current?.draw({ ...sceneOf(room, layout, { picked, guest }), gadgets: drawn });
-  }, [room, layout, JSON.stringify(drawn), picked, guest]);
+    scene.current?.draw(drawn);
+  }, [JSON.stringify(drawn)]);
 
   const lifted = (id: number) => {
     const now = hold.current;
@@ -188,32 +197,50 @@ function Stage({ room, layout, gadgets, picked, guest, onPick, onMove, onCarry, 
   );
 }
 
-function ItemPanel({ item, room, onChange, onTurn, onRemove }: { item: Item; room: RoomSize; onChange: (item: Item) => void; onTurn: () => void; onRemove: () => void }) {
+function ItemPanel({ item, items, room, live, colour, onPaint, onChange, onTurn, onRemove }: { item: Item; items: Item[]; room: RoomSize; live: RoomLive | null; colour: string | null; onPaint: (colour: string | null) => void; onChange: (item: Item) => void; onTurn: () => void; onRemove: () => void }) {
   const [name, setName] = useState(item.name);
   useEffect(() => setName(item.name), [item.id, item.name]);
-  return (
-    <section class="rp-panel" aria-label="The picked item">
-      <h2>{itemLabel(item)}</h2>
-      <label class="rp-field rp-wide">
-        <span>Name</span>
-        <input value={name} maxLength={24} placeholder={words[item.kind]} onInput={(event) => setName((event.target as HTMLInputElement).value)} onChange={() => onChange({ ...item, name: name.trim().slice(0, 24) })} />
-      </label>
-      <div class="rp-fields">
-        <Field label="From the left wall (cm)" value={item.x} least={0} most={room.width} onSave={(x) => onChange({ ...item, x })} />
-        <Field label="From the back wall (cm)" value={item.y} least={0} most={room.depth} onSave={(y) => onChange({ ...item, y })} />
-        <Field label="Off the floor (cm)" value={item.z} least={0} most={400} onSave={(z) => onChange({ ...item, z })} />
-        <Field label="Width (cm)" value={item.width} least={1} most={500} onSave={(width) => onChange({ ...item, width })} />
-        <Field label="Depth (cm)" value={item.depth} least={1} most={500} onSave={(depth) => onChange({ ...item, depth })} />
-        <Field label="Height (cm)" value={item.height} least={1} most={500} onSave={(height) => onChange({ ...item, height })} />
-      </div>
+  const kind = liveOf(item, items);
+  const look = (
+    <>
       <div class="rp-row">
         <button type="button" onClick={onTurn}>
           Turn a quarter
         </button>
-        <button type="button" class="plain" onClick={onRemove}>
-          Take it out
-        </button>
+        <ColourField label="Colour" value={colour} usual={defaults[shapeOf(item)] ?? defaults.box} onSave={onPaint} />
       </div>
+      <label class="rp-field rp-wide">
+        <span>Name</span>
+        <input value={name} maxLength={24} placeholder={words[item.kind]} onInput={(event) => setName((event.target as HTMLInputElement).value)} onChange={() => onChange({ ...item, name: name.trim().slice(0, 24) })} />
+      </label>
+      {kind === null && (item.kind === "box" || item.kind === "screen") ? <p class="small">{makeLiveSays}</p> : null}
+    </>
+  );
+  const sizes = (
+    <div class="rp-fields">
+      <Field label="From the left wall (cm)" value={item.x} least={0} most={room.width} onSave={(x) => onChange({ ...item, x })} />
+      <Field label="From the back wall (cm)" value={item.y} least={0} most={room.depth} onSave={(y) => onChange({ ...item, y })} />
+      <Field label="Off the floor (cm)" value={item.z} least={0} most={400} onSave={(z) => onChange({ ...item, z })} />
+      <Field label="Width (cm)" value={item.width} least={1} most={500} onSave={(width) => onChange({ ...item, width })} />
+      <Field label="Depth (cm)" value={item.depth} least={1} most={500} onSave={(depth) => onChange({ ...item, depth })} />
+      <Field label="Height (cm)" value={item.height} least={1} most={500} onSave={(height) => onChange({ ...item, height })} />
+    </div>
+  );
+  const remove = (
+    <button type="button" class="plain" onClick={onRemove}>
+      Take it out
+    </button>
+  );
+  return (
+    <section class="rp-panel" aria-label="The picked item">
+      <h2>{itemLabel(item)}</h2>
+      {kind === null ? look : <LiveNow kind={kind} live={live} />}
+      <Fold key={`${item.id}-${kind === null}`} name={kind === null ? "Exact place and size" : "Move or change it"} sub={`${item.width} by ${item.depth} cm, ${item.height} high`}>
+        {kind === null ? null : look}
+        {sizes}
+        {kind === null ? null : remove}
+      </Fold>
+      {kind === null ? remove : null}
     </section>
   );
 }
@@ -237,10 +264,13 @@ function PartRow({ part, onChange, onRemove }: { part: Part; onChange: (part: Pa
   );
 }
 
-function ProjectorPanel({ projector, room, onChange, onRemove }: { projector: Projector; room: RoomSize; onChange: (projector: Projector) => void; onRemove: () => void }) {
+function ProjectorPanel({ projector, lines, room, onChange, onRemove }: { projector: Projector; lines: string[]; room: RoomSize; onChange: (projector: Projector) => void; onRemove: () => void }) {
   return (
     <section class="rp-panel" aria-label="The projector">
       <h2>Projector</h2>
+      {lines.map((line, i) => (
+        <p key={`beam-${i}`}>{line}</p>
+      ))}
       <div class="rp-fields">
         <Field label="From the left wall (cm)" value={projector.x} least={1} most={room.width - 1} onSave={(x) => onChange({ ...projector, x })} />
         <Field label="From the back wall (cm)" value={projector.y} least={1} most={room.depth - 1} onSave={(y) => onChange({ ...projector, y })} />
@@ -276,14 +306,13 @@ function RoomForm({ room, onSave }: { room: RoomSize | null; onSave: (room: Room
   }, [room]);
   return (
     <form
-      class="rp-panel"
+      class="rp-in"
       aria-label="The room's size"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(size);
       }}
     >
-      <h2>The room's inside</h2>
       <p class="small">Measure wall to wall at floor level, in centimetres. The back wall is the one the projector faces most; the left wall is on your left as you face it.</p>
       <div class="rp-fields">
         <Field label="Width, left to right (cm)" value={size.width} least={100} most={2000} onSave={(width) => setSize({ ...size, width })} />
@@ -292,6 +321,22 @@ function RoomForm({ room, onSave }: { room: RoomSize | null; onSave: (room: Room
       </div>
       <button type="submit">Save the room's size</button>
     </form>
+  );
+}
+
+function RoomPaint({ colours, onSave }: { colours: RoomColours | null; onSave: (colours: RoomColours | null) => void }) {
+  const now = colours ?? usualRoom;
+  return (
+    <div class="rp-row" role="group" aria-label="The room's colours">
+      <ColourField label="Floor" value={now.floor} onSave={(floor) => onSave({ ...now, floor: floor ?? usualRoom.floor })} />
+      <ColourField label="Walls" value={now.walls} onSave={(walls) => onSave({ ...now, walls: walls ?? usualRoom.walls })} />
+      <ColourField label="Ceiling" value={now.ceiling} onSave={(ceiling) => onSave({ ...now, ceiling: ceiling ?? usualRoom.ceiling })} />
+      {colours === null ? null : (
+        <button type="button" class="plain" onClick={() => onSave(null)}>
+          Usual colours
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -304,6 +349,8 @@ function App() {
   const [adding, setAdding] = useState("desk");
   const [device, setDevice] = useState("");
   const [name, setName] = useState("");
+  const [looks, setLooks] = useState<RoomLooks>(noLooks);
+  const painting = useRef<{ line: Promise<void>; waiting: number }>({ line: Promise.resolve(), waiting: 0 });
   const latest = useRef<Layout | null>(null);
   const known = useRef(false);
   const again = useRef<number | undefined>(undefined);
@@ -311,6 +358,7 @@ function App() {
   saver.current ??= createLayoutSaver({ put: (layout) => ask("PUT", `/layouts/${layout.id}`, layoutBody(layout)).catch(() => null), say: (text, bad) => setStatus({ text, bad }), saved: (id) => loadNow.current(id) });
   const saves = saver.current;
   const kit = useGadgets(ask);
+  const { live, sky, says: liveSays } = useLive(ask);
 
   const load = async (keep: string | null = chosen) => {
     window.clearTimeout(again.current);
@@ -325,6 +373,7 @@ function App() {
     if (!reply.ok || read === null) return setStatus({ text: "The room couldn't be read.", bad: true });
     setPage(read);
     known.current = true;
+    if (painting.current.waiting === 0) setLooks(read.looks ?? noLooks);
     if (saves.waiting()) return;
     const id = openingLayout(read, keep);
     const layout = read.layouts.find((one) => one.id === id) ?? null;
@@ -332,7 +381,7 @@ function App() {
     setDraft(layout);
     latest.current = layout;
     setName(layout?.name ?? "");
-    setStatus({ text: read.room === null ? "Start with the room's size, below." : "", bad: false });
+    setStatus({ text: read.room === null ? `Your room isn't here yet.${read.guest ? "" : " Start one of these two ways."}` : "", bad: false });
   };
 
   const loadNow = useRef(load);
@@ -369,13 +418,31 @@ function App() {
     saves.change(shown, now ? 0 : undefined);
   };
 
-  const act = async (method: string, path: string, body: unknown, done: string, keep?: string | null) => {
-    if (!(await saves.flush())) return;
-    const reply = await ask(method, path, body).catch(() => null);
-    if (reply === null || !reply.ok) return setStatus({ text: reply === null ? "The hub couldn't be reached." : errorOf(reply.json, "That didn't work."), bad: true });
+  const paint = (body: unknown, next: (now: RoomLooks) => RoomLooks) => {
+    setLooks(next);
+    painting.current.waiting += 1;
+    painting.current.line = painting.current.line.then(async () => {
+      const reply = (await saves.flush()) ? await ask("PUT", "/looks", body).catch(() => null) : null;
+      painting.current.waiting -= 1;
+      if (reply?.ok === true) return setStatus({ text: "Saved.", bad: false });
+      const why = reply === null ? "The hub couldn't be reached" : errorOf(reply.json, "That didn't work").replace(/[.]$/, "");
+      if (painting.current.waiting === 0) await loadNow.current();
+      setStatus({ text: `${why}. That colour wasn't saved.`, bad: true });
+    });
+  };
+
+  const act = async (method: string, path: string, body: unknown, done: string, keep?: string | null, once?: string): Promise<boolean> => {
+    if (!(await saves.flush())) return false;
+    const reply = await ask(method, path, body, once === undefined ? undefined : keyUntilSaved(once)).catch(() => null);
+    if (once !== undefined && reply !== null && reply.status < 500) saveAnswered(once);
+    if (reply === null || !reply.ok) {
+      setStatus({ text: reply === null ? "The hub couldn't be reached." : errorOf(reply.json, "That didn't work."), bad: true });
+      return false;
+    }
     const made = typeof reply.json === "object" && reply.json !== null ? (reply.json as { id?: unknown }).id : undefined;
     await load(typeof made === "string" ? made : keep === undefined ? chosen : keep);
     setStatus({ text: done, bad: false });
+    return true;
   };
 
   if (page === null) return <p class={`rp-status${status.bad ? " rp-bad" : ""}`}>{status.text}</p>;
@@ -386,40 +453,66 @@ function App() {
   const pickedGadget = kit.gadgets.find((gadget) => `gadget-${gadget.id}` === picked && gadget.place !== null) ?? null;
   const free = layout === null ? [] : unplaced(page, layout);
 
+  const measure = <RoomForm room={room} onSave={(size) => void act("PUT", "/room", size, `Saved: ${metres(size.width)} by ${metres(size.depth)}.`)} />;
+  const fromFile = <FilePanel page={page} onPut={(file, says) => act("POST", "/import", file, `Put in: ${says}.`, null, JSON.stringify(file))} />;
+  const said = (
+    <p class={`rp-status${status.bad ? " rp-bad" : ""}`} aria-live="polite">
+      {status.text}
+    </p>
+  );
+
+  if (room === null) {
+    return (
+      <>
+        {said}
+        {page.guest ? null : (
+          <section class="rp-panel" aria-label="Put in a room from a file">
+            <h2>Put in a room from a file</h2>
+            {fromFile}
+          </section>
+        )}
+        <section class="rp-panel" aria-label="Measure it by hand">
+          <h2>{page.guest ? "Measure it by hand" : "Or measure it by hand"}</h2>
+          {measure}
+        </section>
+      </>
+    );
+  }
+
+  const beam = layout === null ? [] : beamLines(layout, room);
+  const isLive = layout !== null && layout.items.some((item) => liveOf(item, layout.items) !== null);
+
   return (
     <>
       <div class="rp-bar">
-        <label class="rp-field">
-          <span>Layout</span>
-          <select
-            value={chosen ?? ""}
-            onChange={(event) => {
-              const wanted = (event.target as HTMLSelectElement).value;
-              void saves.flush().then((went) => {
-                if (!went) return setPage((now) => (now === null ? null : { ...now }));
-                setPicked(null);
-                return load(wanted);
-              });
-            }}
-          >
-            {page.layouts.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.current ? `${one.name} (now)` : one.by === "ai" ? `${one.name} (suggested)` : one.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" disabled={room === null || page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: newLayoutName(page), items: [], devices: [], projector: null }, "Added a layout.")}>
-          New layout
-        </button>
+        <select
+          class="rp-which"
+          aria-label="Layout"
+          value={chosen ?? ""}
+          onChange={(event) => {
+            const wanted = (event.target as HTMLSelectElement).value;
+            void saves.flush().then((went) => {
+              if (!went) return setPage((now) => (now === null ? null : { ...now }));
+              setPicked(null);
+              return load(wanted);
+            });
+          }}
+        >
+          {page.layouts.map((one) => (
+            <option key={one.id} value={one.id}>
+              {one.current ? `${one.name} (now)` : one.by === "ai" ? `${one.name} (suggested)` : one.name}
+            </option>
+          ))}
+        </select>
         <button type="button" disabled={layout === null || page.layouts.length >= mostLayouts} onClick={() => layout !== null && void act("POST", "/layouts", { name: `${layout.name.slice(0, 24)} copy`, from: layout.id }, "Copied it as a new draft.")}>
           Copy
         </button>
+        <button type="button" aria-label="New layout" disabled={page.layouts.length >= mostLayouts} onClick={() => void act("POST", "/layouts", { name: newLayoutName(page), items: [], devices: [], projector: null }, "Added a layout.")}>
+          New
+        </button>
       </div>
-      <p class={`rp-status${status.bad ? " rp-bad" : ""}`} aria-live="polite">
-        {status.text}
-      </p>
-      {room !== null && layout !== null ? (
+      {said}
+      {layout !== null ? (
         <>
           {kit.says === "" ? null : (
             <p class={`rp-status${kit.bad ? " rp-bad" : ""}`} aria-live="polite">
@@ -432,6 +525,9 @@ function App() {
             gadgets={kit.gadgets}
             picked={picked}
             guest={page.guest}
+            live={live}
+            sky={sky}
+            looks={looks}
             onPick={setPicked}
             onMove={(key, x, y) => {
               const next = moveTo(latest.current ?? layout, key, x, y, room);
@@ -445,7 +541,11 @@ function App() {
             }}
             onMoved={(key) => (key.startsWith("gadget-") ? kit.drop() : latest.current !== null && change(latest.current))}
           />
-          <GadgetChips gadgets={kit.gadgets} known={kit.known} picked={picked} onPick={setPicked} />
+          <div class="rp-chips">
+            <LiveChips items={layout.items} live={live} picked={picked} onPick={setPicked} />
+            <GadgetChips gadgets={kit.gadgets} known={kit.known} picked={picked} onPick={setPicked} />
+          </div>
+          {isLive && liveSays !== "" ? <p class="small">{liveSays}</p> : null}
           {pickedGadget !== null && pickedGadget.place !== null ? (
             <GadgetPanel
               gadget={pickedGadget}
@@ -460,12 +560,22 @@ function App() {
               onTake={() => (setPicked(null), kit.take(pickedGadget.id))}
             />
           ) : null}
-          <div class="rp-beam">
-            {beamLines(layout, room).map((line, i) => (
-              <p key={`beam-${i}`}>{line}</p>
-            ))}
-          </div>
-          {pickedItem !== null ? <ItemPanel item={pickedItem} room={room} onChange={(item) => change({ ...layout, items: layout.items.map((one) => (one.id === item.id ? { ...item, outside: false } : one)) })} onTurn={() => change({ ...layout, items: layout.items.map((one) => (one.id === pickedItem.id ? { ...turned(one, room), outside: false } : one)) })} onRemove={() => (setPicked(null), change(without(layout, `item-${pickedItem.id}`), true))} /> : null}
+          {pickedItem !== null ? (
+            <ItemPanel
+              item={pickedItem}
+              items={layout.items}
+              room={room}
+              live={live}
+              colour={colourOf(looks.layouts[layout.id], pickedItem.id)}
+              onPaint={(colour) => paint({ layout: layout.id, item: pickedItem.id, colour }, (now) => withColour(now, layout.id, pickedItem.id, colour))}
+              onChange={(item) => change({ ...layout, items: layout.items.map((one) => (one.id === item.id ? { ...item, outside: false } : one)) })}
+              onTurn={() => change({ ...layout, items: layout.items.map((one) => (one.id === pickedItem.id ? { ...turned(one, room), outside: false } : one)) })}
+              onRemove={() => {
+                setPicked(null);
+                change(without(layout, `item-${pickedItem.id}`), true);
+              }}
+            />
+          ) : null}
           {pickedDevice !== null ? (
             <section class="rp-panel" aria-label="The picked device">
               <h2>{deviceLabel(pickedDevice)}</h2>
@@ -478,9 +588,9 @@ function App() {
               </button>
             </section>
           ) : null}
-          {picked === "projector" && layout.projector !== null ? <ProjectorPanel projector={layout.projector} room={room} onChange={(projector) => change({ ...layout, projector })} onRemove={() => (setPicked(null), change(without(layout, "projector"), true))} /> : null}
-          <section class="rp-panel" aria-label="Add to the room">
-            <h2>Add</h2>
+          {picked === "projector" && layout.projector !== null ? <ProjectorPanel projector={layout.projector} lines={beam} room={room} onChange={(projector) => change({ ...layout, projector })} onRemove={() => (setPicked(null), change(without(layout, "projector"), true))} /> : null}
+          {picked === null ? <p class="small">Tap a thing to see it, then drag it to move it. Drag empty space to turn the room, and pinch or scroll to zoom.</p> : null}
+          <Fold name="Add" sub="Furniture, devices, gadgets and the projector">
             <div class="rp-row">
               <select value={adding} aria-label="What to add" onChange={(event) => setAdding((event.target as HTMLSelectElement).value)}>
                 {itemKinds.map((kind) => (
@@ -493,7 +603,7 @@ function App() {
                 type="button"
                 disabled={layout.items.length >= mostItems}
                 onClick={() => {
-                  const item = newItem(adding, room, layout.items);
+                  const item = newItem(adding, room, layout.items, Object.keys(looks.layouts[layout.id] ?? {}));
                   setPicked(`item-${item.id}`);
                   change({ ...layout, items: [...layout.items, { ...item, outside: false }] }, true);
                 }}
@@ -549,10 +659,19 @@ function App() {
                 Add the projector
               </button>
             ) : null}
-            <p class="small">Tap a thing in the room to pick it, then drag it along the floor. Drag empty space to turn the room; pinch or scroll to zoom.</p>
-          </section>
-          <section class="rp-panel" aria-label="This layout">
-            <h2>This layout</h2>
+            <p class="small">{makeLiveSays}</p>
+          </Fold>
+          {layout.projector === null || picked === "projector" ? null : (
+            <Fold name="The projector's picture" sub={beam.slice(0, 2).join(" ")}>
+              {beam.map((line, i) => (
+                <p key={`beam-${i}`}>{line}</p>
+              ))}
+              <button type="button" onClick={() => setPicked("projector")}>
+                Change the projector
+              </button>
+            </Fold>
+          )}
+          <Fold name="This layout" sub={layout.current ? "How the room is now" : layout.by === "ai" ? "Suggested by Jarvis or Claude" : "A draft: nothing in the room changes"}>
             <p class="small">{layout.current ? "This is how the room is now." : layout.by === "ai" ? "Suggested by Jarvis or Claude: a draft until you make it how the room is now." : "A draft: nothing in the room changes."}</p>
             <div class="rp-row">
               <input value={name} maxLength={32} aria-label="Layout name" onInput={(event) => setName((event.target as HTMLInputElement).value)} />
@@ -576,12 +695,20 @@ function App() {
                 Delete it
               </button>
             </div>
-          </section>
+          </Fold>
         </>
-      ) : room !== null ? (
-        <p class="rp-empty">Add a layout to start: New layout, above.</p>
-      ) : null}
-      <RoomForm room={room} onSave={(size) => void act("PUT", "/room", size, `Saved: ${metres(size.width)} by ${metres(size.depth)}.`)} />
+      ) : (
+        <p class="rp-empty">Add a layout to start: New, above.</p>
+      )}
+      <Fold name="Room size and colours" sub={`${roomSizeWords(room)}, ${metres(room.height)} high`}>
+        {page.guest ? null : <RoomPaint colours={looks.room} onSave={(colours) => paint({ room: colours }, (now) => ({ ...now, room: colours }))} />}
+        {measure}
+      </Fold>
+      {page.guest ? null : (
+        <Fold name="Put in a room from a file" sub="Adds its layouts to the ones here">
+          {fromFile}
+        </Fold>
+      )}
       <p class="small">{roomNote}</p>
     </>
   );

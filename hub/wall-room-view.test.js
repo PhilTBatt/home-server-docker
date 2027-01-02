@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
+import { pageEvent } from "./page-dom.js";
 import { roomWallView } from "./room-twin.js";
+import { openWall } from "./wall-rig.js";
 
 /**
  * @typedef {{ tag: string, class: string, label?: string, hidden?: string, text?: string, children?: Tree[] }} Tree
@@ -41,6 +43,8 @@ function tree(node) {
   return [out];
 }
 
+const homePage = { kind: "look", id: "home", title: "Home", under: "", bar: "tabs", at: "", opens: "next", guest: false, tabs: [{ id: "next", name: "Next", body: { kick: "Next", big: "Nothing", sub: "", rows: [], state: "ok", tone: "next", draw: null } }] };
+const home = { kind: "home", home: homePage, notes: [], morning: null, leave: null, night: null };
 const room = { width: 400, depth: 500, height: 250 };
 const hit = (/** @type {number} */ x, /** @type {number} */ z) => ({ x, y: 0, z, on: "back wall", item: null });
 /** @type {import("./room-twin.js").Layout} */
@@ -87,12 +91,14 @@ test("the wall's room panel says the layout, the size and the beam on the left a
   assert.ok(JSON.stringify(parts[0]).includes('"rt-guest"'));
 });
 
-test("the scene is built from the view alone: the room's shell and floor, a box per item with its turned size, a dot per device, the projector aimed, and the beam with its parts", async () => {
+test("a view with no shapes, looks or sky is drawn as it always was: the room's shell and floor, a box per item with its turned size, a dot per device, the projector aimed, and the beam with its parts", async () => {
   const { buildScene, colours } = await bundled("./src/room-scene.ts");
   const view = roomWallView({ kind: "room", guest: false, room, layout, layouts: 1, devices: "ok" }, { guestNow: false });
   assert.ok(view.scene !== null);
+  const { looks: _looks, sky: _sky, ...old } = view.scene;
+  const plain = { ...old, boxes: old.boxes.map(({ shape: _shape, turn: _turn, width: _width, depth: _depth, colour: _colour, live: _live, ...box }) => box) };
   /** @type {Three} */
-  const group = buildScene(view.scene);
+  const group = buildScene(plain);
   const keyed = group.children.filter((one) => typeof one.userData.key === "string");
   assert.deepEqual(keyed.map((one) => one.userData.key), ["item-i1", "item-i2", "device-0123456789ab", "device-ba9876543210"]);
   const desk = keyed[0];
@@ -109,7 +115,7 @@ test("the scene is built from the view alone: the room's shell and floor, a box 
   assert.ok(Math.abs(projector.rotation.y + Math.PI / 2) < 1e-9 && Math.abs(projector.rotation.x - Math.PI / 18) < 1e-9, "aim 90 turns it to the right wall, tilt 10 tips it up");
   assert.equal(group.children.length, 3 + 2 * 2 + 2 + 1 + 3 + 1, "shell, floor, outline; a box and its edges per item; a dot per device; the projector; the beam's rays, picture and edge; one outline per part");
   assert.equal(colours.on, "#5fe0b7");
-  const none = buildScene({ ...view.scene, beam: null, projector: null, boxes: [], dots: [] });
+  const none = buildScene({ ...plain, beam: null, projector: null, boxes: [], dots: [] });
   assert.equal(none.children.length, 3);
 });
 
@@ -119,6 +125,7 @@ test("the views file draws into a box the plain code leaves alone, lets the grap
   assert.match(source, /export function forgetRoomTwin\(box: HTMLElement\): void/);
   assert.match(source, /createRoomScene\(canvas, \{ pixelRatio: 1 \}\)/, "one pixel per pixel on the projector");
   assert.match(source, /scene\.dispose\(\)/);
+  assert.match(source, /\(view\.live \?\? \[\]\)\.map/, "a wall left open from before the live rows still draws the room");
   assert.match(source, /catch \{\n    scenes\.set\(box, "failed"\);/);
   const scene = readFileSync(new URL("./src/room-scene.ts", import.meta.url), "utf8");
   assert.doesNotMatch(scene, /setAnimationLoop|setInterval/, "it draws only when something changes, never in a loop");
@@ -132,4 +139,46 @@ test("labels never sit on each other: the picked one first, then devices, then i
   const labels = [at("item-a", 100, 100), at("device-b", 110, 105), at("item-c", 400, 100), at("item-d", 405, 300, true), at("item-e", 410, 305)];
   assert.deepEqual(labelsShown(labels, 10, 8, 24).map((/** @type {{ key: string }} */ one) => one.key), ["item-d", "device-b", "item-c"]);
   assert.deepEqual(labelsShown(labels, 2, 8, 24).map((/** @type {{ key: string }} */ one) => one.key), ["item-d", "device-b"]);
+});
+
+test("a live thing's row on the wall opens its page by the highlight's A, through the hub, and there's nothing to choose once the page shuts or for a page that's private", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const live = { guest: false, at: "2027-01-01T20:00:00.000Z", sky: null, tv: { state: "on", title: "Weather", under: "" }, server: { state: "good", words: "All good" }, printer: null };
+  const things = [["i3", "TV"], ["i4", "Server"]].map(([id, name]) => ({ ...layout.items[0], id, name, kind: "box" }));
+  const page = { kind: "room", guest: false, room, layout: { ...layout, items: things }, layouts: 1, devices: "ok", live, looks: { room: null, items: {} } };
+  const wall = await openWall({ picture: { look: "new", remote: true }, looks: { home }, details: { room: page }, replies: { "/api/controls/do": (/** @type {any} */ ask) => (sent.push(ask.body), { ok: true }), "/api/controls/menu": { sections: [] } } });
+  await wall.see(() => wall.hub.open("room", "Your room in 3D"));
+  await wall.pass(2_000);
+  const view = wall.drawn.findLast((one) => one.name === "drawRoomTwin")?.given[1];
+  assert.deepEqual(view?.live.map((/** @type {any} */ row) => [row.kind, row.page]), [["tv", null], ["server", "server"]]);
+  const row = Object.assign(wall.page.createElement("p"), { textContent: "Server: all good" });
+  row.dataset.rtPage = "server";
+  wall.page.getElementById("rt-body")?.append(row);
+  const press = async (/** @type {string} */ key) => {
+    wall.view.dispatchEvent(pageEvent("keydown", { key, keyCode: 0 }));
+    await wall.pass(300);
+  };
+  await press("ArrowDown");
+  await press("Enter");
+  assert.deepEqual(sent.map((one) => [one.open, one.press]), [["server", null]]);
+  sent.length = 0;
+  await wall.see(() => {
+    wall.hub.privateNow = ["server"];
+    wall.hub.moved();
+  });
+  await press("Enter");
+  assert.deepEqual(sent, [], "a private page isn't offered");
+  assert.deepEqual(wall.troubles, []);
+});
+
+test("a tap of the wand on a live row asks the hub too, and the rows say where they go", async () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /if \(reached\?\.kind === "page"\) void askControls\("do", [^\n]*open: reached\.key \}\) \}\)\.catch\(\(\) => null\);/);
+  const { RoomPanel } = await bundled("./src/wall-room-view.tsx");
+  const base = roomWallView({ kind: "room", guest: false, room, layout, layouts: 1, devices: "ok" }, { guestNow: false });
+  const rows = /** @type {import("./room-live.js").LiveRow[]} */ ([{ kind: "tv", name: "TV", words: "on, Weather", tone: "on", page: null }, { kind: "server", name: "Server", words: "all good", tone: "on", page: "server" }]);
+  const side = tree(RoomPanel({ view: { ...base, live: rows } }))[0].children?.slice(2, 4);
+  assert.deepEqual(side?.map((one) => one.class), ["rt-live rt-is-on", "rt-live rt-is-on rt-opens"]);
+  assert.match(JSON.stringify(side), /"TV"[^]*on, Weather[^]*"Server"[^]*all good/);
 });

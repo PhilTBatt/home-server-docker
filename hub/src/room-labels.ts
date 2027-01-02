@@ -13,7 +13,7 @@ function clash(a: Box, b: Box): boolean {
 
 function rank(label: Label): number {
   if (label.picked) return 0;
-  if (label.key.startsWith("gadget-")) return 1;
+  if (label.live === true || label.key.startsWith("gadget-")) return 1;
   return label.key.startsWith("device-") ? 2 : 3;
 }
 

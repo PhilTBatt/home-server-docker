@@ -382,6 +382,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-31 HUB: Claude can also see a picture of the wall, and leave a brain note in your inbox, once you've switched each of those on at the server.
 - 2027-01-01 HUB: Open Jarvis on your phone, then Inbox, to see the zips waiting to go in and what each one changes, with the brain notes still to merge underneath.
 - 2027-01-01 HUB: Once you've paired your phone, you can put waiting zips in from its Inbox with your fingerprint, and take the last ones back out. I still can't do either.
+- 2027-01-01 HUB: Once it's switched on at the server, your room in 3D is live, under House on your phone. The TV shows what the wall's on, the server goes red when it's struggling, and it's dark when it's dark out. Tap one to open it.
 
 ## Already told
 

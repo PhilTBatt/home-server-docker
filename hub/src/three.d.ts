@@ -97,7 +97,7 @@ declare module "three" {
     constructor(geometry: BufferGeometry);
   }
 
-  export type MaterialOptions = { color?: ColorLike; transparent?: boolean; opacity?: number; side?: Side; depthWrite?: boolean; blending?: number };
+  export type MaterialOptions = { color?: ColorLike; transparent?: boolean; opacity?: number; side?: Side; depthWrite?: boolean; blending?: number; vertexColors?: boolean; visible?: boolean };
   export class Material {
     transparent: boolean;
     opacity: number;

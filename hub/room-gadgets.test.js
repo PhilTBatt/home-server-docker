@@ -155,10 +155,11 @@ test("every door opens a real guide or a page that's there", async () => {
   assert.deepEqual(pageOf("gadgets")?.views.map((view) => view.cards), [["gadgets-card"]]);
 });
 
-test("the wall loads nothing but the room's own two files for this", () => {
+test("the wall loads nothing but the room's own three files for this", () => {
   const imports = (/** @type {string} */ file) => [...read(file).matchAll(/^import .* from "([^"]+)";$/gm)].map((one) => one[1]);
   assert.deepEqual(imports("./room-gadgets.js"), []);
-  assert.deepEqual(imports("./room-twin.js"), ["./room-gadgets.js"]);
+  assert.deepEqual(imports("./room-live.js"), []);
+  assert.deepEqual(imports("./room-twin.js"), ["./room-gadgets.js", "./room-live.js"]);
 });
 
 test("a dragged gadget lands on what the finger points at, highest first, the same all along a drag, and one on a wall keeps its height", async () => {
