@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { askFirstWords, askGoneWords, casesFolder, creditLine, guessRestWords, guessWords, isDesign, isDesignAsks, isDesignState, isSaid, makingWords, ndWords, no3dDesignWords, noJarvisWords, notRunningWords, progressWords, quickTapMs, readCases, readReady, remixChips, remixHonestWords, replaceWords, saysSize, screwNames, sizeLine, slideWaitMs, startsNew, unknownChangeOffWords, unknownChangeWords, unknownOffWords, unknownWords, waitingWords, writingWords } from "./design-sheet.js";
+import { askFirstWords, askGoneWords, casesFolder, creditLine, guessRestWords, guessWords, isDesign, isDesignAsks, isDesignState, isSaid, makingWords, ndWords, no3dDesignWords, noJarvisWords, notRunningWords, progressWords, quickTapMs, readCases, readFits, readReady, remixChips, remixHonestWords, replaceWords, saysSize, screwNames, sizeLine, slideWaitMs, startsNew, unknownChangeOffWords, unknownChangeWords, unknownOffWords, unknownWords, waitingWords, writingWords } from "./design-sheet.js";
 import { viewerHook } from "./modellib-card.js";
 import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
@@ -857,4 +857,23 @@ test("the screw buttons and Guess the rest are big enough for a thumb", () => {
   assert.match(css, /^#design-guess,\n#design-guess-rest \{[^}]*flex: 1 1 auto;[^}]*white-space: nowrap;/m);
   assert.match(css, /^#design-guess-rest,\n(?:[^{}]*,\n)*[^{}]*\{\s*min-height: 44px;/m);
   assert.match(css, /^\.design-screws\[hidden\],/m);
+});
+
+test("sizes you've measured that fit the open part are one tap, and ones the sliders can't take aren't offered", async () => {
+  const fits = [{ id: "0000000a", name: "Battery box", values: { width: 72 } }, { id: "0000000b", name: "Desk", values: { width: 900 } }, { id: "0000000c", name: "Odd", values: { lid: 5 } }];
+  assert.deepEqual(readFits(fits, params).map((one) => one.name), ["Battery box"]);
+  for (const bad of [undefined, {}, [null], [{ id: "x", name: "Box", values: {} }], [{ id: "x", name: "Box", values: { width: "9" } }]]) assert.deepEqual(readFits(bad, params), []);
+  const sized = { ...design, rev: 2, params: [{ ...params[0], value: 72 }, params[1]] };
+  const page = await workshop({ "/api/design": { ...idle, design, fits }, "POST /api/design/params": { design: sized } });
+  await page.click("modellib-design");
+  assert.equal(page.shown("design-fits"), true);
+  const buttons = page.byId("design-fits-list").querySelectorAll("button");
+  assert.deepEqual(buttons.map((/** @type {{ textContent: string }} */ one) => one.textContent), ["Battery box"]);
+  await page.click(buttons[0]);
+  assert.deepEqual(page.asks.filter((one) => one.path === "/api/design/params").map((one) => one.body), [{ values: { width: 72 } }]);
+  assert.equal(page.text("design-says"), "Sized for your Battery box.");
+  assert.ok(page.text("design-sizes").includes("Width: 72 mm"));
+  const plain = await workshop({ "/api/design": { ...idle, design } });
+  await plain.click("modellib-design");
+  assert.equal(plain.shown("design-fits"), false);
 });

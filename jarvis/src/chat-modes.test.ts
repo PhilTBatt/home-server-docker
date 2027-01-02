@@ -12,6 +12,7 @@ import { noShowSay, pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
 import type { PrintWord } from "./print-list.js";
+import type { ThingSizeWord } from "./size-book.js";
 import type { ModelWord } from "./model-words.js";
 import type { PrinterWord } from "./printer-words.js";
 import { reviewWordIn, type ReviewWord } from "./page-review.js";
@@ -1677,6 +1678,29 @@ test("a print list item's text may be words from outside, so reading, ticking, r
   await chat.say("Turn it round.");
   assert.deepEqual(said.map((one) => one[1]), [false, true, true, true, true, false]);
   await chat.end();
+});
+
+test("a thing's size is saved and said by the hub, kept at home, and what the hub doesn't know goes to Claude", async () => {
+  const sent: string[] = [];
+  const said: [string, boolean][] = [];
+  const thingSizes = async (word: ThingSizeWord) => (sent.push(`${word.kind} ${word.words}`), word.kind === "save" ? { say: "Saved: Mug, 80 mm wide." } : /mug/.test(word.words) ? { say: "Mug: 80 mm wide." } : null);
+  const chat = modeChat({ modes: true, himself: true, extra: { thingSizes, said: (line, outside) => void said.push([line, outside === true]) } });
+  await chat.say("My mug is 8 cm wide.");
+  await chat.say("How big is my mug?");
+  assert.deepEqual(chat.spoken.slice(-2), ["Saved: Mug, 80 mm wide.", "Mug: 80 mm wide."]);
+  assert.deepEqual(said.map((one) => one[1]), [false, false], "his own words, not words from outside");
+  assert.deepEqual(chat.asked, [], "neither costs anything");
+  await chat.say("How big is my garden?");
+  assert.equal(chat.asked.length, 1, "a size he hasn't saved goes to Claude");
+  await chat.type("/guest");
+  await chat.say("My mug is 9 cm wide.");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  assert.deepEqual(sent, ["save my mug is 8 cm wide", "ask how big is my mug", "ask how big is my garden"], "the hub isn't asked for a guest");
+  await chat.end();
+  const without = modeChat({ modes: true, himself: true });
+  await without.say("My mug is 8 cm wide.");
+  assert.equal(without.asked.length, 1, "with no sizes wired it goes to Claude as it did");
+  await without.end();
 });
 
 test("the model's turning words are his only while the wall's model page is open, otherwise they go to Claude, and a guest gets nothing of them", async () => {

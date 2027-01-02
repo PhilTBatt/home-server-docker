@@ -1461,6 +1461,7 @@
               <input id="parts-words" maxlength="100" autocomplete="off" autocapitalize="off">
               <label for="parts-most">Top price in pounds</label>
               <input id="parts-most" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal">
+              <button id="parts-size-go" class="plain" type="button" hidden>Add its size</button>
               <p id="parts-form-status" class="small" aria-live="polite"></p>
               <button id="parts-save" class="primary" type="submit">Add to the drawer</button>
               <button id="parts-remove" class="plain" type="button" hidden>Take it off the list</button>
@@ -1472,6 +1473,18 @@
           <ul id="parts-list" class="parts-list"></ul>
           <button id="parts-all" class="see-all" type="button" hidden></button>
           <p id="parts-status" class="small" aria-live="polite"></p>
+          <div id="parts-sizes" class="parts-sizes" hidden>
+            <h3 class="parts-form-title">Sizes you've measured</h3>
+            <p id="parts-sizes-note" class="small"></p>
+            <form id="parts-size-form" class="parts-find">
+              <label for="parts-size-text" class="unseen">A thing and its size</label>
+              <input id="parts-size-text" maxlength="200" autocomplete="off" placeholder="Battery box 73 x 62 x 21 mm">
+              <button id="parts-size-save" type="submit">Save</button>
+            </form>
+            <p id="parts-size-status" class="small" aria-live="polite"></p>
+            <ul id="parts-sizes-list" class="parts-list"></ul>
+            <button id="parts-sizes-all" class="see-all" type="button" hidden></button>
+          </div>
         </section>
       </div>
 
@@ -2070,6 +2083,10 @@
             <pre id="design-error" class="design-error" hidden></pre>
             <ul id="design-check" class="design-chips" aria-label="Check before you print" hidden></ul>
             <p id="design-print" class="small" hidden></p>
+            <div id="design-fits" class="design-fits" role="group" aria-labelledby="design-fits-title" hidden>
+              <p id="design-fits-title" class="small">Size it for something you've measured</p>
+              <div id="design-fits-list" class="design-screws"></div>
+            </div>
             <div id="design-sizes" class="design-sizes"></div>
             <div class="shared-buttons">
               <button id="design-save" class="modellib-button" type="button">Save to my models</button>

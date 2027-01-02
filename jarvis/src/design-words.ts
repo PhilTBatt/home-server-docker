@@ -71,7 +71,7 @@ export function designWordIn(said: string): DesignWord | null {
 
 const small = "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
 const underHundred = `(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:${small}))?|${small})`;
-const amount = `(?:(?:\\d+(?:\\.\\d+)?|(?:(?:a|${underHundred}) hundred(?:(?: and)? ${underHundred})?|${underHundred})(?: point (?:${small})(?: (?:${small}))*)?)(?: and (?:a half|a quarter|three quarters))?|(?:a )?half(?: an?)?)`;
+export const amount = `(?:(?:\\d+(?:\\.\\d+)?|(?:(?:a|${underHundred}) hundred(?:(?: and)? ${underHundred})?|${underHundred})(?: point (?:${small})(?: (?:${small}))*)?)(?: and (?:a half|a quarter|three quarters))?|(?:a )?half(?: an?)?)`;
 const unit = "(?:mms?|mils?|mill|millimet(?:re|er)s?|cms?|centimet(?:re|er)s?|met(?:re|er)s?|inch(?:es)?|degrees?)";
 const sizeLead = /^(?:(?:um+|uh|erm?|oh|well|right|so|okay|ok|yes|yeah|please|just|about|around|roughly|approximately|nearly|maybe|probably|say|let's say|i'd say|i think|i reckon|i measured|it measures|make it|make that|call it|go for|go with|try|it's|its|it is|it'll be|that's|that is|they're|they are|mine's|mine is) )+/;
 const sizeTail = /(?: (?:thick|wide|long|tall|high|deep|across|round|each|of them|or so|ish|exactly|roughly|ideally|please|thanks|sir|jarvis|i think|i reckon|i'd say|probably|maybe|in (?:its|the|my) case|with (?:its|the|my) case(?: on)?|with (?:it|the case) on))+$/;
@@ -81,6 +81,7 @@ const rounding = /^(?:(?:no|it's|just|fully|completely|all) )*round$|^(?:none|it
 const guessing = /^(?:just |you |just you |have a |take a )?guess(?: it| then| for me)?$|^(?:you|you can) (?:pick|choose|decide)$|^(?:i )?(?:don't know|do not know|dunno|haven't a clue|have no idea)$|^(?:i'm )?not sure$|^no (?:idea|clue)$|^(?:whatever|whatever you think|whatever's normal|the usual|usual|the normal size|the usual size|normal|standard|the default|default)$/;
 const guessingRest = /^(?:just |you |please )*(?:guess|choose|pick|decide|skip)(?: on)? (?:(?:all )?the rest|them all|all of them|the others|the other ones|everything|everything else)(?: (?:of them|please|for me|then))*$/;
 const dropping = /^(?:never mind|nevermind|forget it|forget that|forget about it|cancel|cancel it|cancel that|leave it|drop it|don't bother|no|nope|nah|no thanks|no thank you|not now)$/;
+const byThing = /^(?:(?:um+|erm?|oh|yes|yeah|just) )*(?:(?:use|it's for|for|same as|the same as) (?:my|the) (?:[a-z0-9]+ ?){1,5}|(?:my|the) (?!(?:next|last|previous|other|first|second|third|one) )(?:[a-z0-9]+ ){1,4}one|my (?!.*\b(?:is|are|was|has|had|rang|said|says|went|came|got|wants|needs|[a-z]+ed)\b)(?:[a-z0-9]+ ?){1,4})$/;
 const agreed = /^(?:yes|yeah|yep|yup)(?: (?:please|do|do it|go on|go ahead|go for it|go on then|that's fine|ask claude|ask him|jarvis|sir))*$|^(?:go on|go on then|go ahead|go for it|do it|please do|ask claude)$/;
 const bareAnswer = (said: string): string => said.toLowerCase().replace(/[‘’]/g, "'").replace(/(\d)[.,](?=\d)/g, `$1${pointed}`).replace(/(\d) ?½/g, "$1 and a half").replace(/(\d ?(?:mm|cm)?) ?[x×] ?(?=\d)/g, "$1 x ").replace(/[^a-z0-9' ]+/g, " ").replaceAll(pointed, ".").replace(/\s+/g, " ").trim().replace(/^(?:hey |hi )?jarvis /, "").replace(/ (?:jarvis|sir)$/, "");
 
@@ -91,6 +92,7 @@ export function sizeAnswerIn(said: string): string | null {
   if (guessingRest.test(words)) return guessRestSize;
   if (guessing.test(words) || guessing.test(core)) return guessSize;
   if (rounding.test(words) || rounding.test(core)) return roundSize;
+  if (byThing.test(words)) return words;
   if (!aSize.test(core) || words === "one of them") return null;
   const plain = screwWords[core] ?? core;
   return plain.length < 3 || plain !== core ? `it's ${plain}` : plain;

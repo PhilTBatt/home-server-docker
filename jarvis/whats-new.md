@@ -390,6 +390,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2027-01-01: I can make a 3D model of a real thing now. Print the mat, stand it on top and go round it with your phone: Workshop, Your models, Scan a thing. With a projector, tap the model and a light lands on the real part.
 - 2027-01-02: When something on the server needs a command and I can't do it myself, I give you the command and say what it does. And ask me what film to watch, and I'll pick one.
 - 2027-01-02 JARVIS_HUB_ACTIONS: When I ask to cancel a reminder, a countdown or a watcher, I say which one it is, not its code.
+- 2027-01-02 HUB: Tell me how big something is once, like my battery box is 73 by 62 by 21, and I keep it. Then ask for a box for it, and the print comes out the right size.
 
 ## Already told
 

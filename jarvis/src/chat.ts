@@ -68,6 +68,7 @@ import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
 import { emailAloudWords, emailCantSendSay, emailDoes, emailGoneIn, emailGoneSay, emailLookingSay, emailNotShownLine, emailNotYoursSay, emailSendWithinMs, emailWallWords, emailWordIn, saidAtHome, type EmailAct, type EmailWord } from "./email-words.js";
 import { favouriteDoes, favouriteWordIn, type FavouriteWord } from "./favourite-words.js";
 import { printDoes, printWordIn, type PrintWord } from "./print-list.js";
+import { thingSizeDoes, thingSizeWordIn, type ThingSizeWord } from "./size-book.js";
 import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkDoes, walkStarts, type BuildWalk, type WalkReply } from "./build-walk.js";
 import { benchFollowsInARow, benchLookingSay, guestBenchNote, withBench, type Bench, type BenchEvent } from "./benchcam.js";
@@ -455,6 +456,7 @@ export type ChatDeps = {
   buildList?: (word: BuildWord, signal: AbortSignal) => Promise<CodeWordReply>;
   favouritePages?: (word: FavouriteWord, signal: AbortSignal) => Promise<CodeWordReply>;
   printList?: (word: PrintWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  thingSizes?: (word: ThingSizeWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   renders?: (word: RenderWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   pieces?: (word: PieceWord, signal: AbortSignal) => Promise<WalkReply | null>;
@@ -2233,6 +2235,7 @@ function chainable(deps: ChatDeps, state: ChatState, part: string): boolean {
   if (listed !== null) return listed.kind === "add" || listed.kind === "read";
   const printed = deps.printList === undefined ? null : printWordIn(part);
   if (printed !== null) return printed.kind === "add" || printed.kind === "read";
+  if (deps.thingSizes !== undefined && thingSizeWordIn(part)?.kind === "save") return true;
   const building = deps.buildList === undefined ? null : buildWordIn(part);
   if (building !== null) return building.kind !== "off";
   return moreOf(deps, part) !== null;
@@ -2445,6 +2448,18 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     const refused = state.guest || heldForGuest(state);
     await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : printWord.kind === "read" ? await deps.printList(printWord, deps.closing ?? new AbortController().signal) : atHome(await deps.printList(printWord, deps.closing ?? new AbortController().signal)), !refused && printWord.kind !== "add" ? "outside" : "own");
     return "go";
+  }
+  const thingWord = state.questions === null && deps.thingSizes !== undefined ? thingSizeWordIn(sent.heard.text) : null;
+  if (thingWord !== null && deps.thingSizes !== undefined) {
+    const refused = state.guest || heldForGuest(state);
+    const thingReply = refused ? (thingWord.kind === "save" ? { say: state.guest ? notInGuestSay : guestHeldSay } : null) : await deps.thingSizes(thingWord, deps.closing ?? new AbortController().signal);
+    if (thingReply !== null) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, thingWord.kind === "save" ? atHome(thingReply) : thingReply);
+      return "go";
+    }
   }
   const modelWord = state.questions === null && deps.modelPage !== undefined ? modelWordIn(sent.heard.text) : null;
   if (modelWord !== null && deps.modelPage !== undefined) {
@@ -4220,6 +4235,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (printerWord !== null) return { does: printerDoes(printerWord) };
   const printWord = deps.printList === undefined ? null : printWordIn(text);
   if (printWord !== null) return { does: printDoes(printWord) };
+  const thingWord = deps.thingSizes === undefined ? null : thingSizeWordIn(text);
+  if (thingWord !== null) return { does: thingSizeDoes(thingWord), orClaude: true };
   const modelWord = deps.modelPage === undefined ? null : modelWordIn(text);
   if (modelWord !== null) return { does: modelDoes(modelWord) };
   const renderWord = deps.renders === undefined ? null : renderWordIn(text);

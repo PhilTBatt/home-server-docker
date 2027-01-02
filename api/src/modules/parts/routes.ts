@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { saveIdOf, saveKeyBad } from "../../sent-again.js";
 import { CodeTaken, mostChange, mostParts, PartsFileBad, PartsFull, readCode, readFields, shownPart, type Drawer, type Part } from "./drawer.js";
+import { shownSizes, sizeRoutes } from "./size-routes.js";
+import type { SizeBook } from "./sizes.js";
 
 export const partsOff = { error: "The parts drawer is switched off" };
 export const noSuchPart = { error: "There's no part with that id" };
@@ -16,8 +18,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date }> = async (app, options) => {
+export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; sizes?: SizeBook; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());
+  const seen = async (drawer: Drawer) => {
+    const view = await drawer.view();
+    const book = await options.sizes?.view();
+    return book === undefined ? view : { ...view, sizes: shownSizes(book.sizes), ...(book.damaged === true ? { sizesDamaged: true } : {}) };
+  };
+  if (options.sizes !== undefined && options.drawer !== undefined) app.register(sizeRoutes, { prefix: "/sizes", book: options.sizes, drawer: options.drawer, now });
   const refused = (reply: FastifyReply, error: unknown, step: string) => {
     if (error instanceof PartsFileBad) return reply.code(409).send(partsFileBad);
     if (error instanceof PartsFull) return reply.code(409).send(partsFull);
@@ -27,12 +35,12 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
   };
   const done = async (reply: FastifyReply, drawer: Drawer, part: Part, status: number, step: string) => {
     app.log.info({ parts: { step, id: part.id, count: part.count } }, "changed the parts drawer");
-    return reply.code(status).header("cache-control", "no-store").send({ part: shownPart(part), view: await drawer.view() });
+    return reply.code(status).header("cache-control", "no-store").send({ part: shownPart(part), view: await seen(drawer) });
   };
 
   app.get("/", async (_request, reply) => {
     if (options.drawer === undefined) return reply.code(404).send(partsOff);
-    return reply.header("cache-control", "no-store").send(await options.drawer.view());
+    return reply.header("cache-control", "no-store").send(await seen(options.drawer));
   });
 
   app.post("/lookup", { bodyLimit: 1024 }, async (request, reply) => {
@@ -72,12 +80,14 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
     const read = readFields(request.body, false);
     if ("problem" in read) return reply.code(400).send({ error: read.problem });
     let part: Part | null;
+    const was = read.fields.name === undefined || options.sizes === undefined ? undefined : (await drawer.view()).parts.find((one) => one.id === request.params.id)?.name;
     try {
       part = await drawer.change(request.params.id, read.fields, now());
     } catch (error) {
       return refused(reply, error, "change");
     }
     if (part === null) return reply.code(404).send(noSuchPart);
+    if (was !== undefined && was !== part.name) await options.sizes?.rename(was, part.name, now()).catch(() => app.log.warn({ parts: { step: "rename size" } }, "a renamed part's size kept its old name"));
     return done(reply, drawer, part, 200, "change");
   });
 
@@ -112,6 +122,6 @@ export const partRoutes: FastifyPluginAsync<{ drawer?: Drawer; now?: () => Date 
     }
     if (!gone) return reply.code(404).send(noSuchPart);
     app.log.info({ parts: { step: "remove", id: request.params.id } }, "changed the parts drawer");
-    return reply.header("cache-control", "no-store").send({ view: await drawer.view() });
+    return reply.header("cache-control", "no-store").send({ view: await seen(drawer) });
   });
 };

@@ -1,0 +1,115 @@
+# thing-size
+= my battery box is 73 by 62 by 21
+My battery box is 73 by 62 by 21.
+Jarvis, my battery box is 73 by 62 by 21.
+My battery box is 73 by 62 by 21 mm.
+My battery box is 73 x 62 x 21.
+My battery box is 7.3 by 6.2 by 2.1 centimetres.
+My battery box measures 73 by 62 by 21.
+My battery box's 73 by 62 by 21.
+Remember my battery box is 73 by 62 by 21.
+Remember that my battery box is 73 by 62 by 21 millimetres.
+Can you remember my battery box is 73 by 62 by 21?
+Save my battery box as 73 by 62 by 21.
+Note down that my battery box is 73 by 62 by 21.
+The battery box is 73 by 62 by 21.
+The size of my battery box is 73 by 62 by 21.
+Right, my battery box is 73 by 62 by 21.
+Um, my battery box is 73 by 62 by 21 mil.
+My battery box is about 73 by 62 by 21.
+I've got the ruler out. My battery box is 73 by 62 by 21.
+= remember my phone is 150 by 74 by 12 mm
+Remember my phone is 150 by 74 by 12 mm.
+Remember my phone is 150 by 74 by 12 millimetres, please.
+Please remember my phone is 150 by 74 by 12 mm.
+Could you remember that my phone is 150 by 74 by 12 mm?
+My phone is 150 by 74 by 12 mm.
+My phone is 15 by 7.4 by 1.2 cm.
+My phone is 15 cm tall, 7.4 wide and 1.2 thick.
+My phone's 150 by 74 by 12 mm.
+The size of my phone is 150 by 74 by 12 mm.
+The measurements of my phone are 150 by 74 by 12 mm.
+Save the size of my phone, 150 by 74 by 12 mm.
+Make a note that my phone is 150 by 74 by 12 mm.
+Jarvis, remember my phone, 150 by 74 by 12 mm.
+= my mug is 8 cm wide
+My mug is 8 cm wide.
+My mug is 8 centimetres wide.
+My mug is eight centimetres wide.
+My mug is 80 mm wide.
+Jarvis, my mug is 8 cm wide.
+Remember my mug is 8 cm wide.
+Remember that my mug is 8 cm across.
+Right, my mug is 8 cm wide.
+The mug's done. My mug is 8 cm wide.
+My mug is about 8 cm wide.
+- My train is 5 minutes late.
+- My battery box is broken.
+- Remember the milk.
+- My dog is two and a half.
+- The screen is 1920 by 1080.
+- Is my battery box 73 by 62 by 21?
+- My phone is a Pixel 7.
+- My room is 21 degrees.
+- Remember my meeting is 9 to 5.
+- My phone is at 50 percent.
+- He said my box is 20 mm wide.
+- My commute is 40 miles.
+- It's 20 mm wide.
+- My mum is 60 on Friday.
+
+# thing-size-ask
+= how big is my battery box?
+How big is my battery box?
+Jarvis, how big is my battery box?
+How big is my battery box again?
+Do you know how big my battery box is?
+Do you remember how big my battery box is?
+Tell me how big my battery box is.
+What size is my battery box?
+What's the size of my battery box?
+What is the size of my battery box?
+What are the measurements of my battery box?
+What are the dimensions of my battery box?
+Tell me the size of my battery box.
+How wide is my battery box?
+How thick is my battery box?
+How tall is my battery box?
+How deep is my battery box?
+Right, how big is my battery box?
+Um, how big is my battery box?
+Okay, how big is my battery box?
+= what size is my phone?
+What size is my phone?
+Jarvis, what size is my phone?
+What size is my phone again?
+Can you tell me what size my phone is?
+Do you know what size my phone is?
+What's the size of my phone?
+What are the measurements of my phone?
+What are my phone's measurements?
+What are the dimensions of my phone?
+Tell me the measurements of my phone.
+How big is my phone?
+How big is my phone again?
+How thick is my phone?
+How wide is my phone?
+How tall is my phone?
+Tell me how big my phone is.
+Do you remember what size my phone is?
+Could you tell me how thick my phone is?
+Please tell me how wide my phone is.
+Hey Jarvis, how big is my phone?
+I've lost the ruler. How big is my phone?
+- How big is the moon?
+- How big is it?
+- How long is my commute?
+- What size is a football pitch?
+- What size shoes should I buy?
+- How big is a badger?
+- How tall is the Eiffel Tower?
+- How deep is the sea?
+- What's the size of France?
+- How wide is a bus?
+- How thick is the ice in Antarctica?
+- Where's my phone?

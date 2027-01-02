@@ -63,6 +63,7 @@ import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
 import { onFavouriteWord } from "./favourite-words.js";
 import { onPrintWord } from "./print-list.js";
+import { onThingSize } from "./size-book.js";
 import { onModelWord } from "./model-words.js";
 import { askHubForRenderNews, rendersHeardFile, watchRenderNews, type RenderNews } from "./render-news.js";
 import { onRenderWord } from "./render-words.js";
@@ -655,6 +656,7 @@ try {
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
+    thingSizes: config.hubToken === null ? undefined : (word, signal) => onThingSize(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
     renders: config.hubToken === null ? undefined : (word, signal) => onRenderWord(config.hubToken, word, signal),
     pieces: config.hubToken === null ? undefined : (word, signal) => onPieceWord(config.hubToken, word, signal),

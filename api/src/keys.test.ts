@@ -136,10 +136,10 @@ const whoMayUse = {
     GET /office-days
     POST /office-days/one-off
     GET /opens
-    GET /parts
-    POST /parts /parts/:id/count /parts/lookup
+    GET /parts /parts/sizes
+    POST /parts /parts/:id/count /parts/lookup /parts/sizes/say
     PATCH /parts/:id
-    DELETE /parts/:id
+    DELETE /parts/:id /parts/sizes/:id
     GET /party
     POST /party/bracket /party/bracket/winner /party/end /party/food /party/games /party/guests /party/playing /party/playlist /party/skip /party/start
     DELETE /party/bracket /party/games/:id /party/playing

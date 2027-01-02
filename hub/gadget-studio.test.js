@@ -777,6 +777,25 @@ test("the shelf counts the parts, and a part says what it's for, where it goes, 
   await page.done();
 });
 
+test("a part's sheet offers the sizes he's saved, one tap sets them, and a hub without any offers nothing", async () => {
+  const home = house();
+  home.props.circuits.measured = async () => [{ id: "0000000a", name: "My keypad", long: 77, wide: 70, thick: null }];
+  const page = await opened(home);
+  await page.tap("Ready-made");
+  await page.tap("Keypad");
+  assert.match(page.says(), /The keypad, from your saved sizes/);
+  await page.tap("My keypad");
+  const pressed = page.root.all((/** @type {any} */ one) => one.textContent === "My keypad" && one.attributes["aria-pressed"] === "true");
+  assert.equal(pressed.length, 1);
+  assert.match(page.says(), /70 × 77 mm/);
+  await page.done();
+  const without = await opened(house());
+  await without.tap("Ready-made");
+  await without.tap("Keypad");
+  assert.doesNotMatch(without.says(), /saved sizes/);
+  await without.done();
+});
+
 test("looking at the breadboard opens the lid, leaving it shuts it again, and the stage is never made twice", async () => {
   let made = 0;
   const page = await opened(house(), { makeView: () => ((made += 1), makeView()) });

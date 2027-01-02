@@ -43,6 +43,7 @@ import { onRenderWord } from "./render-words.js";
 import { onPieceWord } from "./piece-words.js";
 import { pinWords } from "./pin-words.js";
 import { onPrintWord } from "./print-list.js";
+import { onThingSize } from "./size-book.js";
 import { onPrinterWord } from "./printer-words.js";
 import type { PhoneEvent, PhoneRequest } from "./phone.js";
 import { hubReminders, type DueReminder, type ReminderEvent } from "./reminders.js";
@@ -202,6 +203,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "GET /lists") return json({ lists: Object.entries(hub.lists).map(([name, items]) => ({ name, items: items.map((text) => ({ id: idOf(text), text })) })) });
     if (list !== null && method === "POST") return hub.lists[list[1]]?.push(String(body.text)), json({ item: { id: idOf(String(body.text)), text: body.text } }, 201);
     if (list !== null) return (hub.lists[list[1]] = list[3] === undefined ? [] : (hub.lists[list[1]] ?? []).filter((text) => idOf(text) !== list[3])), json({ cleared: 3 });
+    if (at === "POST /parts/sizes/say") return json(/battery box|phone|case|mug|tin/i.test(String(body.request)) ? { did: "saved", says: "Saved.", size: null, sizes: [] } : { did: "unknown", sizes: [] });
     if (at === "GET /print-list") return json({ items: hub.prints });
     if (at === "POST /print-list") return json({ id: "aaaa0009", text: body.text }, 201);
     if (path.startsWith("/print-list/")) return json({ ok: true });
@@ -353,6 +355,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     buildList: (word, one) => onBuildWord(token, word, one),
     favouritePages: (word, one) => onFavouriteWord(token, word, one),
     printList: (word, one) => onPrintWord(token, word, one),
+    thingSizes: (word, one) => onThingSize(token, word, one),
     modelPage: (word, one) => onModelWord(token, word, one),
     pieces: (word, one) => onPieceWord(token, word, one),
     renders: (word, one) => onRenderWord(token, word, one),

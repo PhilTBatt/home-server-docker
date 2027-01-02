@@ -6239,6 +6239,18 @@ dialog::backdrop {
   color: var(--warm);
 }
 
+#parts-size-go {
+  margin-bottom: 12px;
+}
+
+.parts-sizes {
+  margin-top: 20px;
+}
+
+.parts-sizes[hidden] {
+  display: none;
+}
+
 .parts-find,
 .parts-form {
   display: flex;
@@ -9899,6 +9911,17 @@ video.renders-shown {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+#design-fits-list {
+  margin-bottom: 12px;
+}
+
+#design-fits-list > button {
+  flex: 0 1 auto;
+  padding: 6px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .design-screws > button {

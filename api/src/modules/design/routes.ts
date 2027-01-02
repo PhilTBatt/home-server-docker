@@ -4,8 +4,11 @@ import { shownModel } from "../modellibrary/routes.js";
 import type { ModelViews } from "../modellibrary/view.js";
 import { knownPart, knownParts, draftOf, type KnownPart } from "./known.js";
 import { droppedSays, madeSays, partOf, questionOf, readAnswer, readChange, readMake, toAsk, type Draft } from "./known-words.js";
+import type { Sized } from "../parts/sizes.js";
+import { fitsPart, forThing, thingAnswered, withMeasured, withThing } from "./for-things.js";
 import { createDesignDesk, designWaitMs, jarvisFailures, workIdPattern, type DesignDesk, type DesignFailure, type OpenDesign, type RemixCredit } from "./desk.js";
 import { mayPublish, remixRules } from "./licence.js";
+import { whichSays } from "../parts/size-routes.js";
 import { createRenderer, notRunningSays, type Renderer, type RenderFailure } from "./render.js";
 import { designWords, mostDesignTitle, mostRequest, mostScadBytes, paramsFromScad, readDesign, valuesOf } from "./scad.js";
 import type { DesignStore } from "./store.js";
@@ -43,7 +46,7 @@ export function designDayFull(most: number): { error: string } {
   return { error: `At most ${most} designs a day are asked of Claude, and today's are used up. Sliders and saved designs still work` };
 }
 
-export type DesignRouteOptions = { on: boolean; most?: number; library: ModelLibrary; views: ModelViews; store: DesignStore; desk?: DesignDesk; renderer?: Renderer; guest?: () => boolean; locked?: () => boolean; pageOpen?: () => boolean; now?: () => number; waitMs?: number };
+export type DesignRouteOptions = { on: boolean; most?: number; library: ModelLibrary; views: ModelViews; store: DesignStore; sizes?: () => Promise<readonly Sized[]>; desk?: DesignDesk; renderer?: Renderer; guest?: () => boolean; locked?: () => boolean; pageOpen?: () => boolean; now?: () => number; waitMs?: number };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -184,12 +187,19 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     return model;
   }
 
+  const measured = async (): Promise<readonly Sized[]> => (await options.sizes?.().catch(() => [])) ?? [];
+
   app.get("/", quiet, async () => {
     if (guest()) return { guest: true, running: null, jarvis: false, today: 0, most: 0, work: null, failed: null, design: null, claude: false, asks: null };
     const view = desk.view(now());
+    const known = view.open === null ? null : partOf(view.open.design);
+    const fits = known === null ? [] : (await measured()).flatMap((one) => {
+      const values = fitsPart(known, one);
+      return values === null ? [] : [{ id: one.id, name: one.name, values }];
+    });
     const asked = desk.question(now());
     const asks = asked === null ? null : { title: asked.draft.part.title, says: asked.says, label: asked.size.label, unit: asked.size.unit, min: asked.size.min, max: asked.size.max, screw: asked.size.screw === true };
-    return { guest: false, running: await isRunning(), jarvis: view.jarvis, today: view.today, most: view.most, work: view.work, failed: view.failed, design: view.open === null ? null : shownDesign(view.open), claude: on, asks };
+    return { guest: false, running: await isRunning(), jarvis: view.jarvis, today: view.today, most: view.most, work: view.work, failed: view.failed, design: view.open === null ? null : shownDesign(view.open), claude: on, asks, ...(fits.length === 0 ? {} : { fits }) };
   });
 
   app.get("/ready", async () => ({ parts: knownParts.map(({ id, title, names, group, about, print }) => ({ id, title, names, group, about, print })) }));
@@ -243,7 +253,15 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
 
   async function said(words: string, spoken: boolean): Promise<SaidReply> {
     const question = desk.question(now());
+    const sizes = await measured();
     if (question !== null) {
+      const thing = thingAnswered(words, sizes);
+      const filled = thing === null ? null : withThing(question.draft, thing, true);
+      if (filled !== null && "says" in filled) {
+        desk.hold(question, now());
+        return { did: "asks", says: `${filled.says} ${question.says}` };
+      }
+      if (filled !== null) return makePart(filled.draft, question.request, spoken);
       const answer = readAnswer(words, question.draft, question.size);
       if (answer.read === "dropped") {
         desk.hold(null, now());
@@ -261,6 +279,18 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     }
     const open = desk.current();
     const part = question === null && open !== null && changeable(spoken) ? partOf(open.design) : null;
+    const about = forThing(words, sizes);
+    const around = about === null ? null : readMake(about.rest);
+    if (about !== null && around?.read === "make") {
+      if ("several" in about && about.several.some((one) => withThing(around.draft, one) !== null)) {
+        const size = toAsk(around.draft) ?? around.draft.part.sizes[0];
+        const says = whichSays(about.several);
+        desk.hold({ draft: around.draft, size, says, request: words }, now());
+        return { did: "asks", says };
+      }
+      const filled = "found" in about ? withThing(around.draft, about.found) : null;
+      if (filled !== null) return "says" in filled ? { did: "failed", says: filled.says } : makePart(filled.draft, words, spoken);
+    }
     const make = readMake(words);
     const change = open === null || part === null || (make.read === "make" && !(make.pointed && make.draft.part === part)) ? null : readChange(words, { part, values: valuesOf(open.design) });
     if (make.read === "make" && change?.read !== "change") return makePart(make.draft, words, spoken);
@@ -409,7 +439,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     if (taken === null) return reply.code(204).send();
     app.log.info({ modelDesign: { event: "taken", id: taken.id, kind: taken.kind } }, "Jarvis took a design request");
     const remix = taken.remix === null ? null : { title: taken.remix.title, author: taken.remix.author, licence: taken.remix.licence };
-    return reply.code(200).send({ work: taken.id, kind: taken.kind, request: taken.request, design: taken.design, remix });
+    return reply.code(200).send({ work: taken.id, kind: taken.kind, request: withMeasured(taken.request, await measured(), mostRequest), design: taken.design, remix });
   });
 
   app.post<{ Params: { id: string } }>("/:id/answer", { bodyLimit: designBodyLimit }, async (request, reply) => {

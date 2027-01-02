@@ -5,6 +5,7 @@ import { nameOrder } from "../../name-order.js";
 import { sentLately } from "../../sent-again.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { loadTaps, mostTaps, tapsFileName, tapsText, type Tap } from "./taps.js";
+import type { SizeBook } from "./sizes.js";
 
 export type PartDeal = { words: string; most: number | null };
 export type Part = { id: string; name: string; code: string | null; count: number; want: number | null; place: string | null; deal: PartDeal | null; added: string; changed: string };
@@ -181,6 +182,7 @@ export type Drawer = {
   count(id: string, by: number, at: Date, tap?: string): Promise<Part | null>;
   remove(id: string): Promise<boolean>;
   start(): Promise<void>;
+  sizes?: SizeBook;
 };
 
 export function createDrawer(options: { file?: string; note?: PartsNote; save?: (file: string, text: string) => Promise<void>; newId?: () => string; changed?: PartsChanged } = {}): Drawer {

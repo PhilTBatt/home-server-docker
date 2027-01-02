@@ -394,6 +394,7 @@ import { notebookRoutes } from "./modules/notebook/routes.js";
 import { notebookPage } from "./modules/wall/notebook.js";
 import { inboxPath } from "./modules/diary/diary.js";
 import { createDrawer, type Drawer } from "./modules/parts/drawer.js";
+import { createSizeBook } from "./modules/parts/sizes.js";
 import { dealsHook } from "./modules/parts/deals-hook.js";
 import { partRoutes } from "./modules/parts/routes.js";
 import { boxRoutes } from "./modules/parts/box-routes.js";
@@ -817,7 +818,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const slicedTaker: { take?: TakesSliced } = {};
   app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "bench", colours: () => workshopLogSet.parts.colours() });
   const designParts = options.designParts ?? createDesignParts({ dir: options.modelsDir ?? dataDir, most: options.config.modelDesign?.most });
-  app.register(designRoutes, { prefix: "/design", on: options.config.modelDesign?.on === true, waitMs: options.jarvisWaitMs, ...designParts, library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
+  app.register(designRoutes, { prefix: "/design", on: options.config.modelDesign?.on === true, waitMs: options.jarvisWaitMs, ...designParts, sizes: async () => (await sizeBook?.view())?.sizes ?? [], library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
   app.register(printListRoutes, { prefix: "/print-list", list: printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const fiveASide = options.fiveASide ?? createFiveASide({ file: options.fiveASideFile, note: (facts, line) => app.log.info({ fiveASide: facts }, line) });
   app.register(fiveASideRoutes, { prefix: "/five-a-side", scores: fiveASide, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
@@ -1618,7 +1619,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const partsNote = (facts: Record<string, string | number>, line: string) => app.log.warn({ parts: facts }, line);
   const partsDrawer = options.config.parts === undefined ? undefined : (options.parts ?? createDrawer({ note: partsNote, changed: options.config.parts.deals ? dealsHook({ note: partsNote }) : undefined }));
   if (options.config.parts?.deals === true) void partsDrawer?.start();
-  app.register(partRoutes, { prefix: "/parts", drawer: partsDrawer });
+  const sizeBook = partsDrawer === undefined ? undefined : (options.parts?.sizes ?? createSizeBook({ note: partsNote }));
+  app.register(partRoutes, { prefix: "/parts", drawer: partsDrawer, sizes: sizeBook });
   app.register(boxRoutes, { prefix: "/parts/box", drawer: partsDrawer, on: options.config.talkPhoto?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dayFile: options.partsBoxDayFile ?? (options.parts === undefined ? boxDayFile : undefined) });
   app.register(events, { prefix: "/events", guest: guestOnPhone, features: options.config.features, feed, owner: ownerOf, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined });
   app.register(deals, {

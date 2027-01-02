@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { damagedWords, filtered, isPart, isPartsView, noneFitsWords, partBody, partDetail, pickCode, summaryText, unreadWords } from "./parts-card.js";
 
-const fixture = {"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500};
+const fixture = {"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500,"sizes":[{"id":"0000000a","name":"Battery box","long":73,"wide":62,"thick":21,"across":null,"changed":"2026-11-30T12:00:00.000Z","says":"73 by 62 by 21 mm"},{"id":"0000000b","name":"ESP32 board","long":55,"wide":28,"thick":null,"across":null,"changed":"2026-11-30T12:00:00.000Z","says":"55 mm long and 28 mm wide"}]};
 
 test("the API's real answer to GET /parts is taken", () => {
   assert.ok(isPartsView(fixture));
@@ -27,8 +27,9 @@ test("the summary and each part's line say how many, the aim, the place and whet
   assert.equal(summaryText(fixture), "2 kinds of part, 1 missing.");
   assert.equal(summaryText({ parts: [], kinds: 0, missing: 0, most: 500 }), "Nothing in the drawer yet. Scan or type a part's code, or add one by hand.");
   assert.equal(summaryText({ ...fixture, kinds: 1, missing: 0 }), "1 kind of part, none missing.");
-  assert.deepEqual(fixture.parts.map(partDetail), ["2", "3 of 10 · A3 · missing, watched for deals"]);
+  assert.deepEqual(fixture.parts.map((one) => partDetail(one)), ["2", "3 of 10 · A3 · missing, watched for deals"]);
   assert.equal(partDetail({ ...fixture.parts[1], deal: null }), "3 of 10 · A3 · missing");
+  assert.equal(partDetail(fixture.parts[0], "55 mm long and 28 mm wide"), "2 · 55 mm long and 28 mm wide");
 });
 
 test("the list filters on every word, in the name, code or place, whatever the case", () => {

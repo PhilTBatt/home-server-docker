@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { createHub as circuitHub } from "../../circuits/api.js";
 import { marked, type DrawerPart } from "../../circuits/owned.js";
+import type { Thing } from "../measured.js";
 import { openBuild } from "../../circuits/ui/build-door.js";
 import { createHub as filmHub } from "../../explainer/api.js";
 import { fromDesign } from "../../explainer/make.js";
@@ -44,7 +45,7 @@ export type StudioProps = {
   open: string | null;
   hub?: Hub;
   forge?: Pick<ReturnType<typeof createForge>, "draw" | "check" | "file" | "ask" | "stop">;
-  circuits?: Pick<ReturnType<typeof circuitHub>, "get" | "add" | "save" | "drawer">;
+  circuits?: Pick<ReturnType<typeof circuitHub>, "get" | "add" | "save" | "drawer"> & Partial<Pick<ReturnType<typeof circuitHub>, "measured">>;
   designs?: Pick<ReturnType<typeof designHub>, "get" | "add" | "save">;
   films?: Pick<ReturnType<typeof filmHub>, "add">;
   makeView?: MakeView;
@@ -118,6 +119,11 @@ export function Studio(props: StudioProps) {
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerPart[] | null>(null);
+  const [things, setThings] = useState<Thing[]>([]);
+  const readParts = () => {
+    void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
+    void circuits.measured?.().then((read) => (guestHere.current || read === null ? undefined : setThings(read)));
+  };
   const [shown, setShown] = useState<Shown | null>(null);
   const [version, setVersion] = useState(0);
   const [drawProblem, setDrawProblem] = useState<string | null>(null);
@@ -231,6 +237,7 @@ export function Studio(props: StudioProps) {
       return void catchUp();
     }
     setDrawer(null);
+    setThings([]);
     setFailed(null);
     if (now.current !== null || wanted.current) {
       close();
@@ -251,7 +258,7 @@ export function Studio(props: StudioProps) {
     setStatus(next.status());
     setFailed(null);
     setGadget(doc.gadget);
-    void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
+    readParts();
   };
 
   const openMine = async (id: string) => {
@@ -515,7 +522,7 @@ export function Studio(props: StudioProps) {
   };
   const startNew = () => {
     ask("new");
-    if (drawer === null) void circuits.drawer().then((parts) => (guestHere.current ? undefined : setDrawer(parts)));
+    if (drawer === null) readParts();
   };
   const why = status?.kind === "failing" ? (keeper.current?.why() ?? null) : null;
   const parted = why === "stale" || why === "gone";
@@ -646,7 +653,7 @@ export function Studio(props: StudioProps) {
           />
         );
       }
-      if (picked !== null && gadget.parts.includes(picked)) return <PartDetail key={picked} gadget={gadget} id={picked} drawer={drawer} picture={pictureOf(picked, pictures)} onEdit={edit} onRemove={() => (edit({ do: "remove", id: picked }) ? pick(null) : undefined)} onBack={backToParts} />;
+      if (picked !== null && gadget.parts.includes(picked)) return <PartDetail key={picked} gadget={gadget} id={picked} drawer={drawer} things={things} picture={pictureOf(picked, pictures)} onEdit={edit} onRemove={() => (edit({ do: "remove", id: picked }) ? pick(null) : undefined)} onBack={backToParts} />;
       return (
         <PartsPanel
           gadget={gadget}

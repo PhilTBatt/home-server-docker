@@ -16,6 +16,7 @@ export type Edit =
   | { do: "add"; id: PartId }
   | { do: "remove"; id: PartId }
   | { do: "size"; id: PartId; size: string; mm: number | null }
+  | { do: "sizes"; id: PartId; sizes: Readonly<Record<string, number>> }
   | { do: "board"; board: BoardWish }
   | { do: "first"; first: Gadget["first"] }
   | { do: "name"; name: string };
@@ -26,6 +27,7 @@ export function edited(gadget: Gadget, edit: Edit): { gadget: Gadget } | Problem
   if (edit.do === "board") return readGadget({ ...gadget, board: edit.board });
   if (edit.do === "first") return readGadget({ ...gadget, first: edit.first });
   if (edit.do === "name") return readGadget({ ...gadget, name: edit.name });
+  if (edit.do === "sizes") return readGadget({ ...gadget, sizes: { ...gadget.sizes, [edit.id]: { ...gadget.sizes[edit.id], ...edit.sizes } } });
   const { [edit.size]: _was, ...others } = gadget.sizes[edit.id] ?? {};
   return readGadget({ ...gadget, sizes: { ...gadget.sizes, [edit.id]: edit.mm === null ? others : { ...others, [edit.size]: edit.mm } } });
 }
@@ -33,7 +35,7 @@ export function edited(gadget: Gadget, edit: Edit): { gadget: Gadget } | Problem
 export function labelOf(edit: Edit): string {
   if (edit.do === "add") return `put the ${partNames[edit.id].toLowerCase()} in`;
   if (edit.do === "remove") return `took the ${partNames[edit.id].toLowerCase()} out`;
-  if (edit.do === "size") return edit.id === "wheels" ? "the wheels' size" : edit.id === "phone" ? "the phone's size" : `the ${partNames[edit.id].toLowerCase()}'s size`;
+  if (edit.do === "size" || edit.do === "sizes") return edit.id === "wheels" ? "the wheels' size" : edit.id === "phone" ? "the phone's size" : `the ${partNames[edit.id].toLowerCase()}'s size`;
   return edit.do === "board" ? "the breadboard" : edit.do === "first" ? "the screen's first pin" : "its name";
 }
 

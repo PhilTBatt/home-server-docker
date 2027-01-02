@@ -3,6 +3,7 @@ import { createHalfTyped, halfTypedWords, openAgainWords, saveWaitMs, stillTypin
 import { within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
+import { savedSize, sizesShown, startSizes, takeSizes, typeSize } from "./parts-sizes.js";
 import { createFormKey, newSaveKey, saveKeyHeader } from "./save-key.js";
 
 /**
@@ -132,11 +133,13 @@ export function summaryText(view) {
 
 /**
  * @param {Part} part
+ * @param {string | null} [size]
  * @returns {string}
  */
-export function partDetail(part) {
+export function partDetail(part, size = null) {
   const bits = [part.want === null ? `${part.count}` : `${part.count} of ${part.want}`];
   if (part.place !== null) bits.push(part.place);
+  if (size !== null) bits.push(size);
   if (part.missing) bits.push(part.deal === null ? "missing" : "missing, watched for deals");
   return bits.join(" · ");
 }
@@ -301,7 +304,7 @@ function draw() {
     name.textContent = one.name;
     const detail = document.createElement("span");
     detail.className = "parts-detail";
-    detail.textContent = partDetail(one);
+    detail.textContent = partDetail(one, savedSize(one.name)?.says);
     words.append(name, detail);
     const buttons = document.createElement("div");
     buttons.className = "parts-buttons";
@@ -336,6 +339,7 @@ function takeView(reply, before) {
     if (left.length < unanswered.length) part("parts-status").textContent = "";
     unanswered = left;
     shownView = reply;
+    takeSizes(reply);
     draw();
   }
 }
@@ -396,6 +400,8 @@ function openForm(existing, code) {
   formKey.closed();
   part("parts-form-title").textContent = existing === null ? "New part" : `Edit ${existing.name}`;
   part("parts-remove").hidden = existing === null;
+  part("parts-size-go").hidden = existing === null || !sizesShown();
+  part("parts-size-go").textContent = existing === null || savedSize(existing.name) === null ? "Add its size" : `Its size: ${savedSize(existing.name)?.says}`;
   part("parts-save").textContent = existing === null ? "Add to the drawer" : "Save";
   input("parts-name").value = existing?.name ?? "";
   input("parts-form-code").value = code;
@@ -603,6 +609,12 @@ export function showParts(on, sheetsOnPage) {
     void save();
   });
   part("parts-remove").addEventListener("click", () => void removePart());
+  part("parts-size-go").addEventListener("click", () => {
+    const name = shownView?.parts.find((one) => one.id === editing)?.name;
+    closeForm();
+    if (name !== undefined) typeSize(name);
+  });
+  startSizes(draw);
   editSheet().addEventListener("close", () => {
     if (editSheet().open) return;
     typed.shut();

@@ -20,7 +20,7 @@ const calling = /,\s*([A-Z][a-z]+)[\s.!?]*$/;
 
 const written: readonly string[] = ["look-up", "email-question"];
 const words: readonly string[] = ["design-new", "design-change", "drive-himself", "page-mode", "away-until", "email-reply", ...written];
-const reads: readonly string[] = ["server-explain", "brain-questions", "research-findings", "email-question", "look-up", "quiz", "teach", "page-mode", "design-new"];
+const reads: readonly string[] = ["server-explain", "brain-questions", "research-findings", "email-question", "look-up", "quiz", "teach", "page-mode", "design-new", "thing-size-ask"];
 const politely = /\b(?:can|could|will|would) (?:you|we)\b|\bplease\b/i;
 
 const clock = "(?:\\d{1,2}(?:[:.]\\d\\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half (?:past )?\\w+|quarter (?:past|to) \\w+|noon|midday|midnight)(?: ?(?:am|pm|o'clock|ish))?";

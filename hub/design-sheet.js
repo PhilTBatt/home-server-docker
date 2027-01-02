@@ -25,6 +25,7 @@ export const sureCloseWords = "Tap again to close it. It isn't saved.";
 export const saveFirstWords = "This design isn't saved yet. Save it or close it, then ask for the other one again.";
 export const notOpenedWords = "Nothing's been opened: close this and tap it again.";
 export const slideWaitMs = 400;
+export const mostFits = 12;
 export const casesFolder = "/circuits/boards/cases";
 export const notRunningWords = "The designer isn't running, so no model can be made until it's started on the server.";
 export const noJarvisWords = "Jarvis isn't running, so nobody can ask Claude yet. Start him and this carries on; it gives up after a minute and a half.";
@@ -42,7 +43,7 @@ export const ndWords = "No-derivatives licence: for your own use only, don't sha
  * @typedef {{ title: string, says: string, label: string, unit: string, min: number, max: number, screw?: boolean }} DesignAsks
  * @typedef {{ id: string, title: string, names?: string[], group: "gadget" | "room" | "robot", about: string, print: string }} ReadyPart
  * @typedef {{ did: "made" | "changed" | "asks" | "dropped" | "failed", says: string } | { did: "unknown", claude: boolean, open: boolean }} Said
- * @typedef {{ guest: boolean, running: boolean | null, jarvis: boolean, today: number, most: number, work: { id: string, kind: "new" | "change", state: "waiting" | "working", request: string } | null, failed: { why: string, says: string } | null, design: Design | null, claude?: boolean, asks?: DesignAsks | null }} DesignState
+ * @typedef {{ guest: boolean, running: boolean | null, jarvis: boolean, today: number, most: number, work: { id: string, kind: "new" | "change", state: "waiting" | "working", request: string } | null, failed: { why: string, says: string } | null, design: Design | null, claude?: boolean, asks?: DesignAsks | null, fits?: unknown }} DesignState
  * @typedef {{ open(sheet: HTMLDialogElement, from?: HTMLElement | null): void }} Sheets
  * @typedef {{ id: string, title: string, author: string | null, licence: string, origin?: string, remixOf?: string | null }} FromModel
  */
@@ -251,6 +252,21 @@ export function creditLine(remix) {
 
 /**
  * @param {unknown} value
+ * @param {readonly DesignParam[]} params
+ * @returns {{ id: string, name: string, values: Record<string, number> }[]}
+ */
+export function readFits(value, params) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, mostFits).flatMap((one) => {
+    if (!isObject(one) || typeof one.id !== "string" || !isWords(one.name, 40) || !isObject(one.values)) return [];
+    const values = Object.entries(one.values);
+    const fits = values.length > 0 && values.every(([name, mm]) => params.some((param) => param.name === name && typeof mm === "number" && mm >= param.min && mm <= param.max));
+    return fits ? [{ id: one.id, name: /** @type {string} */ (one.name), values: /** @type {Record<string, number>} */ (one.values) }] : [];
+  });
+}
+
+/**
+ * @param {unknown} value
  * @returns {{ file: string, title: string }[]}
  */
 export function readCases(value) {
@@ -446,7 +462,7 @@ async function sendSizes() {
   sliding = null;
   const values = slid;
   slid = {};
-  if (Object.keys(values).length === 0) return;
+  if (Object.keys(values).length === 0) return false;
   const status = part("design-status");
   part("design-progress").textContent = makingWords;
   part("design-says").textContent = "";
@@ -455,14 +471,52 @@ async function sendSizes() {
     status.textContent = `Couldn't change that size: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
     sizesFor = "";
     if (!(await refreshDesign()) && held !== null) show(held);
-    return;
+    return false;
   }
   status.textContent = "";
   newest = ++reads;
   if (held !== null) show({ ...held, design: sent.reply.design });
+  return true;
+}
+
+/**
+ * @param {{ name: string, values: Record<string, number> }} one
+ */
+async function useSize(one) {
+  if (saying || sizing || (held !== null && held.work !== null)) return;
+  sizing = true;
+  if (sliding !== null) clearTimeout(sliding);
+  slid = { ...slid, ...one.values };
+  asIs = -1;
+  agreed = -1;
+  const sized = await sendSizes();
+  sizing = false;
+  if (sized) part("design-says").textContent = `Sized for your ${one.name}.`;
+}
+
+/**
+ * @param {DesignState} state
+ */
+function showFits(state) {
+  const fits = state.design === null ? [] : readFits(state.fits, state.design.params);
+  part("design-fits").hidden = fits.length === 0;
+  const key = JSON.stringify(fits);
+  if (key === fitsFor) return;
+  fitsFor = key;
+  part("design-fits-list").replaceChildren(
+    ...fits.map((one) => {
+      const button = /** @type {HTMLButtonElement} */ (document.createElement("button"));
+      button.type = "button";
+      button.textContent = one.name;
+      button.addEventListener("click", () => void useSize(one));
+      return button;
+    }),
+  );
 }
 
 let sizesFor = "";
+let fitsFor = "";
+let sizing = false;
 
 /**
  * @param {DesignState} state
@@ -477,7 +531,7 @@ function claudeOn(state) {
  */
 function showBusy(busy) {
   for (const id of ["design-ask", "design-answer", "design-guess", "design-guess-rest", "design-claude", "design-start"]) /** @type {HTMLButtonElement} */ (part(id)).disabled = busy;
-  for (const id of ["design-parts", "design-screws"]) for (const button of part(id).querySelectorAll("button")) button.disabled = busy;
+  for (const id of ["design-parts", "design-screws", "design-fits-list"]) for (const button of part(id).querySelectorAll("button")) button.disabled = busy;
   for (const input of part("design-sizes").querySelectorAll("input")) input.disabled = saying;
 }
 
@@ -710,6 +764,7 @@ function show(state) {
   fromLine.textContent = from === null ? "" : `To go with ${from.title}${from.author === null ? "" : ` by ${from.author}`}. ${remixHonestWords}`;
   part("design-starters").hidden = state.guest || design !== null || /** @type {HTMLSelectElement} */ (part("design-starter")).options.length === 0;
   part("design-made").hidden = design === null;
+  showFits(state);
   if (design === null) {
     stopDrawing();
     sizesFor = "";

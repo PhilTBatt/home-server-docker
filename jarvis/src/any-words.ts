@@ -101,7 +101,7 @@ const routesOf = (did: string): string => did.split(" | ").map((one) => one.repl
 const asGood: Readonly<Record<string, RegExp>> = {
   "bench-dropped": /"kind":"wait"/, "bench-done": /"kind":"carry on"/, "bench-piece": /"ask":"part"/, "bench-part": /"ask":"piece"/, "walk-again": /said: First, put the board down/, "walk-without": /\/guides\/open\/(?:without|show)/, "printer-what": /GET \/printer/, "routine-next": /Next is film night/,
   "page:ask": /"page":"showoff"/, "page:projects": /"sets":\["projects"\]/, "page:train": /GET \/trains/, "page:overnight": /Claude \(missed\)/, trains: /"page":"train"/, "build-next": /"page":"roadmap"/, "hows-my-day": /"page":"daymap"/, "tab:whichgames": /"page":"games"/, "tab:familytree": /"page":"robots"/,
-  stop: /"do":"stop"/, "conversation-end": /"mode":"bedtime"/, "claude:reminders-read": /"page":"reminder"/, "keep-up": /"how":"keep"/, "show-stay": /"how":"keep"/, loop: /"loop":true/, "two-at-once": / \| /, "mode-until": /"mode":"gaming".*T21:00/, "list-add": / \| POST \/lists/, "drive-himself": /POST \/drive\/himself\/go/,
+  stop: /"do":"stop"/, "conversation-end": /"mode":"bedtime"/, "claude:reminders-read": /"page":"reminder"/, "keep-up": /"how":"keep"/, "show-stay": /"how":"keep"/, loop: /"loop":true/, "two-at-once": / \| /, "mode-until": /"mode":"gaming".*T21:00/, "list-add": / \| POST \/lists/, "drive-himself": /POST \/drive\/himself\/go/, "thing-size": /\/parts\/sizes\/say/, "thing-size-ask": /\/parts\/sizes\/say/,
 };
 const notDone = /^said: I haven't locked it down/;
 

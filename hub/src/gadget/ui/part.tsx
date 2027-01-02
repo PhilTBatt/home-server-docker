@@ -4,6 +4,7 @@ import type { DrawerPart } from "../../circuits/owned.js";
 import { Thumb, type Thumbs } from "../../studio/thumb.js";
 import { measures, partNames, type BoardWish, type Gadget, type Measure, type PartId } from "../format.js";
 import type { Made } from "../made.js";
+import { offersFor, type Thing } from "../measured.js";
 import { sizeWords, takingOut, type Edit } from "../ready.js";
 import { bodyOf, sources } from "../shapes.js";
 import type { Tapped } from "../view.js";
@@ -90,7 +91,7 @@ function Detail({ title, under, picture, facts, onBack, children }: { title: str
 
 const rowsOf = (facts: Facts): (readonly [string, string])[] => [["What for", facts.does], ["Goes", facts.sits], ["Needs", facts.needs]];
 
-export function PartDetail({ gadget, id, drawer, picture, onEdit, onRemove, onBack }: { gadget: Gadget; id: PartId; drawer: readonly DrawerPart[] | null; picture: PartPicture; onEdit: (edit: Edit) => void; onRemove: () => void; onBack: () => void }) {
+export function PartDetail({ gadget, id, drawer, things = [], picture, onEdit, onRemove, onBack }: { gadget: Gadget; id: PartId; drawer: readonly DrawerPart[] | null; things?: readonly Thing[]; picture: PartPicture; onEdit: (edit: Edit) => void; onRemove: () => void; onBack: () => void }) {
   const source = sources[id];
   const [credit, ...rest] = source.title.split(". ");
   const stuck = takingOut(gadget, id);
@@ -111,6 +112,16 @@ export function PartDetail({ gadget, id, drawer, picture, onEdit, onRemove, onBa
       ) : null}
       <h3 class="gt-head">Its sizes</h3>
       <p class="gt-note">Measure yours with a ruler and the {body.where === "robot" ? "body" : "case"} follows. An empty box uses the guess.</p>
+      {offersFor(gadget, id, things).map((offer) => (
+        <fieldset key={offer.key} class="gt-choices">
+          <legend>{offer.what}, from your saved sizes</legend>
+          {offer.things.map(({ thing, sizes, on }) => (
+            <button key={thing.id} type="button" class="gt-pill" aria-pressed={on} onClick={() => (on ? undefined : onEdit({ do: "sizes", id, sizes }))}>
+              {thing.name}
+            </button>
+          ))}
+        </fieldset>
+      ))}
       {measures[id].map((measure) => (
         <SizeField key={measure.size} id={id} measure={measure} value={gadget.sizes[id]?.[measure.size]} onEdit={onEdit} />
       ))}

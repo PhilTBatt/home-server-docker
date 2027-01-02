@@ -1,5 +1,6 @@
 import { readCircuit, type Circuit } from "./model.js";
 import { readDrawer, cleaned, type DrawerPart } from "./owned.js";
+import { readThings, type Thing } from "../gadget/measured.js";
 import { readDone as readLessonsDone } from "./lessons-done.js";
 import { damagedWords, savingInit } from "../studio/autosave.js";
 
@@ -138,6 +139,10 @@ export function createHub(ask: Ask = askHub) {
       const reply = await ask("GET", "/api/parts");
       if (reply === null || reply.status !== 200) return null;
       return readDrawer(reply.json);
+    },
+    measured: async (): Promise<Thing[] | null> => {
+      const reply = await ask("GET", "/api/parts/sizes");
+      return reply === null || reply.status !== 200 ? null : readThings(reply.json);
     },
   };
 }
