@@ -384,7 +384,8 @@ const whoMayUse = {
     DELETE /projects/making/:id
     GET /recent
     DELETE /recent
-    GET /roadmap/waiting
+    GET /roadmap/apply /roadmap/waiting
+    POST /roadmap/apply/no /roadmap/apply/offer /roadmap/apply/pair /roadmap/apply/proof /roadmap/apply/undo
     POST /robots /robots/:id/copy /robots/challenges/:id/tries /robots/runs /robots/runs/:id/branches/:branch/stop /robots/runs/:id/carry-on
     POST /robots/runs/:id/fork /robots/runs/:id/keep /robots/runs/:id/split
     PUT /robots/:id /robots/open /robots/runs/:id

@@ -28,7 +28,7 @@ test("the Inbox shows each zip waiting with whether it can go in, and a tap on o
 
 test("what went in and the brain's notes are a fold each, and a fold with nothing in it isn't there", async () => {
   const page = await inbox();
-  assert.deepEqual(names(page, "patches-went"), ["Newer caddy", "A zip"]);
+  assert.deepEqual(names(page, "patches-went"), ["Newer caddy and 1 more", "A zip"]);
   assert.equal(page.text("patches-notes-sub"), "3 to merge");
   assert.deepEqual(names(page, "patches-notes"), ["Home hub project catch up", "Voice note", "And 1 older"]);
   const bare = await inbox({ ...read, waiting: [], went: [], notes: { count: 0, notes: [] } });
@@ -74,7 +74,7 @@ test("the hub's reply is taken as it is, and anything odd in it is refused whole
 test("the words for a zip, a run and a day are plain", () => {
   const now = Date.parse("2026-12-31T12:00:00Z");
   assert.deepEqual([zipName("see-the-zips"), zipSub({ name: "x", patches: 1, why: "builds on", subjects: [] })], ["See the zips", "1 change, ready to go in"]);
-  assert.deepEqual([wentName({ name: null, first: 1, last: 2, at: "" }), wentSub({ name: null, first: 7, last: 7, at: "2026-12-31T09:05:00Z" }, now), wentSub({ name: null, first: 7, last: 9, at: "2026-12-31T09:05:00Z" }, now)], ["A zip", "Number 7, 09:05", "Numbers 7 to 9, 09:05"]);
+  assert.deepEqual([wentName({ name: null, others: 0, first: 1, last: 2, at: "" }), wentSub({ name: null, others: 0, first: 7, last: 7, at: "2026-12-31T09:05:00Z" }, now), wentSub({ name: null, others: 0, first: 7, last: 9, at: "2026-12-31T09:05:00Z" }, now)], ["A zip", "Number 7, 09:05", "Numbers 7 to 9, 09:05"]);
   assert.equal(troubleWords({ ...read, trouble: { result: "tests failed", at: "2026-12-31T09:05:00Z" } }, now), "The last apply stopped at 09:05: a test failed.");
   assert.match(troubleWords({ ...read, seenAt: null, waiting: [] }, now), /No zips seen yet/);
   assert.deepEqual([dayWords("2026-12-30"), dayWords(null)], ["30 Dec", ""]);

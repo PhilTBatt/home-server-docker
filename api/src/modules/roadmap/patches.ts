@@ -13,7 +13,7 @@ export const runResults = ["ok", "jarvis", "put back", "rebuild failed", "tests 
 export type WaitingWhy = (typeof waitingWhys)[number];
 export type RunResult = (typeof runResults)[number];
 export type WaitingBatch = { name: string; patches: number; why: WaitingWhy };
-export type BatchIn = { name: string | null; first: number; last: number; at: string };
+export type BatchIn = { name: string | null; others: number; first: number; last: number; at: string };
 export type Asked = { on: string; words: string };
 export type PatchesView = { seenAt: string | null; next: number | null; waiting: WaitingBatch[]; went: BatchIn[]; trouble: { result: RunResult; at: string } | null; asked: Asked[] };
 export type AskedResult = { added: true; asked: Asked } | { added: false; why: "already" | "full" };
@@ -64,6 +64,8 @@ export function readSubjects(text: string): Subjects {
   return Object.fromEntries(found);
 }
 
+const othersIn = (names: Map<number, string>, first: number, last: number) => [...names.keys()].filter((number) => number > first && number <= last).length;
+
 export function readRuns(log: string, numbers: string): Pick<PatchesView, "went" | "trouble"> {
   const names = new Map<number, string>();
   for (const line of numbers.split("\n")) {
@@ -80,10 +82,10 @@ export function readRuns(log: string, numbers: string): Pick<PatchesView, "went"
     if (one.did === "undo" && result === "ok" && typeof one.tip === "string") undone.add(one.tip);
     if (one.did !== "apply") continue;
     trouble = result === "ok" || result === "jarvis" ? null : { result, at: one.at };
-    if (trouble === null && isNumber(one.first) && isNumber(one.last) && typeof one.tip === "string" && tipPattern.test(one.tip)) went.push({ name: names.get(one.first) ?? null, first: one.first, last: one.last, at: one.at, tip: one.tip });
+    if (trouble === null && isNumber(one.first) && isNumber(one.last) && typeof one.tip === "string" && tipPattern.test(one.tip)) went.push({ name: names.get(one.first) ?? null, others: othersIn(names, one.first, one.last), first: one.first, last: one.last, at: one.at, tip: one.tip });
   }
   went = went.filter((one) => !undone.has(one.tip));
-  return { went: went.slice(-patchesCaps.inShown).reverse().map(({ name, first, last, at }) => ({ name, first, last, at })), trouble };
+  return { went: went.slice(-patchesCaps.inShown).reverse().map(({ name, others, first, last, at }) => ({ name, others, first, last, at })), trouble };
 }
 
 export function readAsked(text: string): Asked[] {

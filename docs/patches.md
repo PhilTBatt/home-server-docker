@@ -1,6 +1,6 @@
 # Batches and the patch script
 
-`bash host/patches.sh` puts batches of patches in, in whatever order their zips arrived, and takes the last one back out. It replaces the apply script each chat used to write for its own batch (record 0263). It's run from `~/docker`, by you, over SSH. Nothing else can run it: not Jarvis, not the phone, not a chore.
+`bash host/patches.sh` puts batches of patches in, in whatever order their zips arrived, and takes the last one back out. It replaces the apply script each chat used to write for its own batch (record 0263). It's run from `~/docker`, by you, over SSH, or from your phone with your fingerprint once you've paired it ("From your phone", below). Nothing else can run it: not Jarvis, not a chore.
 
 ## What a batch is
 A zip in `~/docker/patches/` (git ignores the folder). It holds `batch.json` and the `.patch` files it names, all at the top level, and nothing else. A zip with a script, a folder, a link, a file outside its top level or a `.patch` its `batch.json` doesn't name is left out and named. No script in a zip is ever run and git applies the patches, but what the patches change is: the tests and settings check run from the changed copy, as you, before the question ("not a sandbox", below). Only put in zips from your own chats.
@@ -113,6 +113,21 @@ What it can't see: how a page looks, whether something opens out of view, what B
 A batch that was put back or undone counts as waiting again, not as in: its reversed commits don't count, its old numbers are never used again, and trying it again gives it new ones. Two zips with the same batch name: the older is used and the newer is named and left alone. `list` won't run while an `apply` is going.
 
 It refuses to start with uncommitted changes, while another run is going, or with under 1 GB of disk or 300 MB of memory free.
+
+### From your phone
+Record 0405. Off until you pair a phone. Then Jarvis > Inbox puts in what's waiting and takes the last run out.
+
+**How a fingerprint can be trusted.** When you pair, the phone makes two keys that belong together. The private one stays in the phone's own locked store and only signs after your fingerprint. The public one goes to the server, where it can check a signature but never make one. Each time you say yes, the server writes a question (what to do, a number used once, when it runs out, and the hash of every zip or the exact commits), the phone signs it, and `host/phone-patches.py` checks the signature outside Docker. The hub only carries the two back and forth, so it can't say yes for you, and an old yes can't be used again.
+
+**To pair:** `CHORES=on`, and the runner from this patch: `sudo install host/runner.sh /usr/local/bin/home-hub-runner`. In Chrome or the installed page (not the Android app), at `https://hub.home`: Jarvis > Inbox > Set up my fingerprint. It shows a code. Open that page yourself, not from a link: the code is only worth comparing on the hub's real page. Then run `bash host/phone-patches.sh pair` on the server, and say yes only if the code is the same. One phone at a time; pairing another takes the first one's place. `bash host/phone-patches.sh unpair` turns it off.
+
+**To put zips in:** Put them in, then Test them with your fingerprint, because the tests run as you. It's `apply --no-fix`: the same copy, checks and tests, and a clash is left out for a chat. The phone shows each step and buzzes when the tests have passed. Then it shows the numbers, what goes in, what's left out, and what runs outside the containers, and waits an hour for a second fingerprint. No answer is a no. If a zip is changed, added or taken away after you were asked, that yes is refused and you're asked again.
+
+**Afterwards** it says how it ended and lists what's left to run on the server. The runner can't use `sudo`, so a changed host file is never installed from here. If git can't push from there, `git push` is on that list too.
+
+**To take them out:** under Zips that went in, Take the last ones out. It says what would come out and waits for your fingerprint. A run that was cut off has to be finished first: Carry on with it, then your fingerprint. That finishes that run and starts nothing else, so zips waiting are asked about separately. `bash host/phone-patches.sh no` on the server ends a question that's waiting, and `unpair` does too.
+
+The run doesn't belong to the phone: lose the signal or close the page and it carries on, and the page picks it up again. What it keeps is in `patches/.phone/`, for you only.
 
 ### If it stops part way
 From the moment the repo is about to move until everything is back up, `patches/.state` holds what's being done (an apply, the way back from one, or an undo), from which commit to which, its numbers and zips, and whether Jarvis was running. It's the last thing to go, after he's back.

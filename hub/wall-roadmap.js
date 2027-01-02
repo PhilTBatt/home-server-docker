@@ -28,7 +28,7 @@ const sideNumberMost = 45;
  * @typedef {{ number: string | null, title: string, note: string | null }} RoadmapItem
  * @typedef {{ id: string, title: string, items: RoadmapItem[], more: number }} RoadmapSection
  * @typedef {{ name: string, patches: number, why: string }} WaitingBatch
- * @typedef {{ name: string | null, first: number, last: number, at: string }} BatchIn
+ * @typedef {{ name: string | null, others: number, first: number, last: number, at: string }} BatchIn
  * @typedef {{ on: string, words: string }} Asked
  * @typedef {{ seenAt: string | null, next: number | null, waiting: WaitingBatch[], went: BatchIn[], trouble: { result: string, at: string } | null, asked: Asked[] }} PatchesShown
  * @typedef {{ kind: "roadmap", patches: PatchesShown, state: "ok" | "missing" | "failed" | "off", why: string | null, file: string, changedAt: string | null, sections: RoadmapSection[], next: (RoadmapItem & { section: string }) | null, skipped: number, cut: boolean }} RoadmapPage
@@ -96,7 +96,7 @@ function isPatches(value) {
   const { waiting, went, trouble, asked } = value;
   if (!(value.seenAt === null || isStamp(value.seenAt)) || !(value.next === null || isCount(value.next))) return false;
   if (!Array.isArray(waiting) || waiting.length > 20 || !waiting.every((one) => keysAre(one, ["name", "patches", "why"]) && isWords(one.name, 60) && isCount(one.patches) && Object.hasOwn(waitingWhys, String(one.why)))) return false;
-  if (!Array.isArray(went) || went.length > 8 || !went.every((one) => keysAre(one, ["name", "first", "last", "at"]) && (one.name === null || isWords(one.name, 60)) && isCount(one.first) && isCount(one.last) && isStamp(one.at))) return false;
+  if (!Array.isArray(went) || went.length > 8 || !went.every((one) => keysAre(one, ["name", "others", "first", "last", "at"]) && (one.name === null || isWords(one.name, 60)) && isCount(one.others) && isCount(one.first) && isCount(one.last) && isStamp(one.at))) return false;
   if (!(trouble === null || (keysAre(trouble, ["result", "at"]) && isObject(trouble) && Object.hasOwn(troubleWords, String(trouble.result)) && isStamp(trouble.at)))) return false;
   return Array.isArray(asked) && asked.length <= 30 && asked.every((one) => keysAre(one, ["on", "words"]) && /^\d{4}-\d\d-\d\d$/.test(String(one.on)) && isWords(one.words, 280));
 }
@@ -207,7 +207,7 @@ export function roadmapView(page) {
     column("waiting", "Waiting to go in", waiting.map((one) => ({ number: String(one.patches), title: batchName(one.name), note: waitingWhys[one.why] })), { count, unread }),
     column("asked", "Asked for", [...asked].reverse().map((one) => ({ number: "", title: one.words, note: day.format(new Date(`${one.on}T12:00:00Z`)) })), { count }),
     ...planned.map((section) => column(section.id, section.title, section.items.map((item) => ({ number: item.number ?? "", title: item.title, note: item.note ?? "" })), { count, total: section.items.length + section.more })),
-    column("went", "Went in", went.map((one) => ({ number: patchNumbers(one), title: one.name === null ? "A batch" : batchName(one.name), note: day.format(new Date(one.at)) })), { count, most: wentMost }),
+    column("went", "Went in", went.map((one) => ({ number: patchNumbers(one), title: `${one.name === null ? "A batch" : batchName(one.name)}${one.others === 0 ? "" : ` and ${one.others} more`}`, note: day.format(new Date(one.at)) })), { count, most: wentMost }),
   ];
   const stuck = waiting.filter((one) => one.why !== "ready" && one.why !== "builds on").length;
   const chat = waiting.filter((one) => waitingWhys[one.why].endsWith("needs a chat")).length;

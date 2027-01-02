@@ -1572,6 +1572,7 @@ finish_job() {
     */2) outcome=jarvis ;;
     *) outcome=half ;;
   esac
+  phone_ended
   case "$job_did/$went" in
     apply/2) say "Jarvis didn't restart. The hub has the changes. See why with: home-hub-jarvis attach. To take the batch back out: bash host/patches.sh undo"; result=jarvis ;;
     apply/4) result="rebuild failed"; finished=no ;;
@@ -1607,6 +1608,36 @@ finish_job() {
   [ "$result" = ok ]
 }
 
+phone_line() {
+  printf '%s\t%s\n' "$1" "${2//[$'\t\n']/ }"
+}
+
+phone_ended() {
+  [ -z "${PATCHES_ASK:-}" ] || { phone_line outcome "$outcome"; phone_line did "$job_did"; phone_line first "$job_first"; phone_line last "$job_last"; } > "$PATCHES_ASK/ended"
+}
+
+phone_answer() {
+  local before="$1" tip="$2" first="$3" last="$4" data_changed="$5" outside="${6:-}" one most="${PATCHES_ASK_MOST:-3600}" from=$SECONDS got=""
+  rm -f "$PATCHES_ASK/answer" "$PATCHES_ASK/asking" "$PATCHES_ASK/.asking"
+  {
+    phone_line before "$before"
+    phone_line tip "$tip"
+    phone_line first "$first"
+    phone_line last "$last"
+    phone_line data "$data_changed"
+    for one in "${went_in[@]}"; do phone_line in "$one"; done
+    for one in "${left_out[@]}"; do phone_line left "$one"; done
+    for one in "${built_on[@]}"; do phone_line built "$one"; done
+    while IFS= read -r one; do [ -z "$one" ] || phone_line outside "$one"; done <<< "$outside"
+  } > "$PATCHES_ASK/.asking" && mv -f "$PATCHES_ASK/.asking" "$PATCHES_ASK/asking" || return 0
+  while [ $((SECONDS - from)) -lt "$most" ] && [ -z "$got" ]; do
+    [ ! -f "$PATCHES_ASK/answer" ] || got=$(head -c 100 "$PATCHES_ASK/answer")
+    [ -n "$got" ] || sleep 1
+  done
+  rm -f "$PATCHES_ASK/asking"
+  [ "$got" != "yes $tip" ] || echo y
+}
+
 resume() {
   local place
   read_job || { forget_job; return 0; }
@@ -1619,13 +1650,18 @@ resume() {
   if [ "$place" = waiting ] && [ "$job_did" != back ]; then
     forget_job
     say "The last run stopped before it had changed anything."
-    return 0
+    [ "${PATCHES_FINISH:-}" = yes ] || return 0
+    outcome=nothing
+    phone_ended
+    clean_up
+    exit 0
   fi
   if [ "$place" = waiting ]; then
     job_did=apply
     job_from="$job_before"
     job_to="$job_tip"
   fi
+  [ -z "${PATCHES_ASK:-}" ] || [ "${PATCHES_FINISH:-}" = yes ] || stop "The last run never finished, and the phone wasn't asked about that, so nothing was done."
   trap 'interrupted=yes' INT
   resumed=yes
   say "The last run stopped before it had finished. $(job_words) Carrying on from the rebuild."
@@ -1824,6 +1860,7 @@ apply() {
   done
   if [ ${#todo[@]} -eq 0 ] && [ ${#part_in[@]} -eq 0 ]; then
     outcome=nothing
+    phone_ended
     say "Nothing is waiting."
     clean_up
     return 0
@@ -1905,7 +1942,12 @@ apply() {
     rest_words
     asked_at=$(date +%s)
     forget_early_keys
-    read -r -p "Put these in, rebuild and restart what changed? [y/N] " answer || answer=""
+    if [ -z "${PATCHES_ASK:-}" ]; then
+      read -r -p "Put these in, rebuild and restart what changed? [y/N] " answer || answer=""
+    else
+      say "Waiting for your phone to say yes."
+      answer=$(phone_answer "$before" "$tip" $(span "$before" "$tip") "${#unsafe_undo[@]}" "$outside")
+    fi
     waited=$((waited + $(date +%s) - asked_at))
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       outcome=no
@@ -2004,7 +2046,12 @@ undo() {
     local answer
     rest_words
     forget_early_keys
-    read -r -p "Take them out, rebuild and restart what changed? [y/N] " answer || answer=""
+    if [ -z "${PATCHES_ASK:-}" ]; then
+      read -r -p "Take them out, rebuild and restart what changed? [y/N] " answer || answer=""
+    else
+      say "Waiting for your phone to say yes."
+      answer=$(phone_answer "$before" "$tip" "$first" "$last" "$data_changed")
+    fi
     if [ "$answer" != y ] && [ "$answer" != Y ]; then
       outcome=no
       say "Stopped: nothing was changed."

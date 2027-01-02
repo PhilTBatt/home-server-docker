@@ -935,10 +935,26 @@
             <h2 id="patches-heading" class="unseen">Zips and brain notes</h2>
             <div id="patches-waiting" class="patches-waiting"></div>
             <button id="patches-all" class="see-all" type="button" hidden></button>
+            <div id="patches-apply" class="patches-apply" hidden>
+              <p id="patches-apply-title" class="patches-title" hidden></p>
+              <p id="patches-apply-line" class="small" hidden></p>
+              <ul id="patches-apply-list" class="zip-list" hidden></ul>
+              <div id="patches-apply-runs" hidden></div>
+              <p id="patches-apply-status" class="small" aria-live="polite" hidden></p>
+              <div id="patches-buttons" class="patches-buttons" hidden>
+                <button id="patches-go" type="button" hidden></button>
+                <button id="patches-not" type="button" hidden></button>
+              </div>
+              <details id="patches-said-fold" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">What it printed</span></span></summary>
+                <pre id="patches-said" class="patches-said"></pre>
+              </details>
+            </div>
             <p id="patches-trouble" class="small" hidden></p>
             <details id="patches-went-fold" class="fold" hidden>
               <summary><span class="fold-words"><span class="fold-name">Zips that went in</span><span id="patches-went-sub" class="fold-sub"></span></span></summary>
               <ul id="patches-went" class="rows"></ul>
+              <button id="patches-undo" type="button" hidden>Take the last ones out</button>
             </details>
             <details id="patches-notes-fold" class="fold" hidden>
               <summary><span class="fold-words"><span class="fold-name">Brain notes waiting</span><span id="patches-notes-sub" class="fold-sub"></span></span></summary>

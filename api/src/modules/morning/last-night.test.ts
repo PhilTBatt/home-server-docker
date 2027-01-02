@@ -88,7 +88,7 @@ test("an app that was back up before the hub looked still fell over, unless it w
   const quick = await night([bed, ["22T03:12", "container.started", { name: "jellyfin" }], up]);
   assert.deepEqual([quick.items.map((item) => [item.tone, item.what]), quick.sub], [[["watch", "Jellyfin fell over at 03:12 but got back up"]], "Jellyfin fell over at 03:12 but got back up."]);
   assert.deepEqual((await night([["21T22:00", "container.stopped", { name: "jellyfin" }], bed, ["22T03:12", "container.started", { name: "jellyfin" }]])).items, []);
-  const batch = { batches: async () => [{ name: null, first: 610, last: 622, at: iso("22T03:15").toISOString() }] };
+  const batch = { batches: async () => [{ name: null, others: 0, first: 610, last: 622, at: iso("22T03:15").toISOString() }] };
   assert.deepEqual((await night([bed, ["22T03:12", "container.started", { name: "homepage" }]], batch)).items.map((item) => item.what), ["An update went in, patches 610 to 622"]);
   assert.deepEqual((await night([bed, ["22T03:12", "container.started", { name: "jellyfin" }]], { updates: async () => [{ service: "jellyfin", result: chore("22T03:11", "22T03:12") }] })).items.map((item) => item.what), ["Jellyfin was updated"]);
 });
@@ -138,7 +138,7 @@ test("prints, the update, tests, Claude's work, parcels and held alerts are all 
   const read = await night([bed, ["22T01:20", "print.finished", { minutes: 200 }], ["22T03:02", "backup.ran", { ok: true }], ["22T05:00", "deal.found", { count: 2 }], up], {
     nightly: () => nightly("passed"),
     prints: () => [{ seq: 1, kind: "finished", name: "Twisted lampshade", minutes: 200, at: iso("22T01:19").toISOString() }],
-    batches: async () => [{ name: null, first: 610, last: 622, at: iso("22T02:00").toISOString() }, { name: null, first: 600, last: 609, at: iso("19T02:00").toISOString() }],
+    batches: async () => [{ name: null, others: 0, first: 610, last: 622, at: iso("22T02:00").toISOString() }, { name: null, others: 0, first: 600, last: 609, at: iso("19T02:00").toISOString() }],
     claude: async () => ({ patchesMade: 3 }) as never,
     parcels: async () => 1,
     released: () => ({ count: 2, at: iso("22T07:01").toISOString() }),

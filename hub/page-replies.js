@@ -220,9 +220,10 @@ function eachReply() {
     "/api/roadmap/waiting": {
       seenAt: away(-20 * minute), next: 1260, trouble: null,
       waiting: [{ name: "see-zips", patches: 2, why: "ready", subjects: ["The app shows the zips waiting to go in", "The brain's notes waiting are listed too"] }, { name: "heating-page", patches: 1, why: "clashes", subjects: [] }],
-      went: [{ name: "newer-caddy", first: 1259, last: 1259, at: away(-hour) }, { name: null, first: 1229, last: 1254, at: away(-3 * hour) }],
+      went: [{ name: "newer-caddy", others: 1, first: 1259, last: 1259, at: away(-hour) }, { name: null, others: 0, first: 1229, last: 1254, at: away(-3 * hour) }],
       notes: { count: 3, notes: [{ title: "Home hub project catch up", day: "2026-12-31" }, { title: "Voice note", day: "2026-12-30" }] },
     },
+    "/api/roadmap/apply": { able: true, paired: null, code: null, quiet: false, unfinished: false, ask: null, doing: null, last: null },
     "/api/cant-do": { sentAt: away(-30 * minute), keptDays: 30, most: 30, lines: [{ asked: "dim the hallway lights to twenty percent", kind: "cant", times: 3, last: away(-2 * hour), said: "I can't reach the hallway lights from here.", built: null }, { asked: "play the radio in the kitchen", kind: "misheard", times: 1, last: away(-day), said: null, built: "2026-12-13" }] },
     "/api/changes": { told: true, running: true, changes: [{ id: "0a1b2c3d", at: away(-5 * minute), what: "added milk to the shopping list", way: "back", why: null }, { id: "0a1b2c3e", at: away(-20 * minute), what: "set a reminder: Bins", way: "ask", why: null }, { id: "0a1b2c3f", at: away(-60 * minute), what: "asked for a film or show", way: "none", why: "that tool's change can't be put back" }] },
     "/api/search": { query: "bin", sources: { reminders: "ok", settings: "ok" }, results: [{ source: "reminders", id: "0a1b2c3d", title: "bins out", when: away(60 * minute) }], more: 0 },

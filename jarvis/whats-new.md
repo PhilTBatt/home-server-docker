@@ -381,6 +381,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-31 HUB: Claude's page tells a chat more now: the last patch run, what's using the memory and disk, how the week went, your gadgets, the backup, slow pages and what's changed since it last asked.
 - 2026-12-31 HUB: Claude can also see a picture of the wall, and leave a brain note in your inbox, once you've switched each of those on at the server.
 - 2027-01-01 HUB: Open Jarvis on your phone, then Inbox, to see the zips waiting to go in and what each one changes, with the brain notes still to merge underneath.
+- 2027-01-01 HUB: Once you've paired your phone, you can put waiting zips in from its Inbox with your fingerprint, and take the last ones back out. I still can't do either.
 
 ## Already told
 

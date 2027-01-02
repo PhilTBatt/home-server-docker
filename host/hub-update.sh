@@ -286,6 +286,8 @@ by_hand() {
     echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
   elif [ "$1" = host/patches.sh ]; then
     echo "  $1: nothing to install or do. The next batch goes in with the new one"
+  elif [ "$1" = host/phone-patches.sh ] || [ "$1" = host/phone-patches.py ]; then
+    echo "  $1: nothing to install or do. The runner runs it from this folder, and bash host/phone-patches.sh pair lets your phone put patches in"
   elif [ "$1" = host/restore.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to try a whole restore: sudo bash host/restore.sh try"
   elif [ "$1" = host/look.sh ]; then

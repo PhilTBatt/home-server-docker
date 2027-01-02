@@ -22,12 +22,12 @@ test("what's waiting is read from the list the patch script left, and anything o
 });
 
 test("what went in comes from the script's log, newest first with each batch's name, without a run that was undone or put back", () => {
-  const numbers = "one-patch\tpatch\t506\nhighs\tbatch\t506\nrest\tbatch\t516\n";
+  const numbers = "one-patch\tpatch\t506\nhighs\tbatch\t506\nrest\tbatch\t516\nlate\tbatch\t518\nafter\tbatch\t519\n";
   const log = [ran({ first: 506, last: 515, tip: tip("b"), at: "2026-12-18T13:30:00Z" }), ran({}), ran({ first: 519, last: 519, tip: tip("c") }), JSON.stringify({ at: "2026-12-18T15:00:00Z", did: "undo", result: "ok", tip: tip("c") }), JSON.stringify({ at: "2026-12-18T15:01:00Z", did: "note", words: "fine" })].join("\n");
   assert.deepEqual(readRuns(log, numbers), {
     went: [
-      { name: "rest", first: 516, last: 518, at: "2026-12-18T14:00:00Z" },
-      { name: "highs", first: 506, last: 515, at: "2026-12-18T13:30:00Z" },
+      { name: "rest", others: 1, first: 516, last: 518, at: "2026-12-18T14:00:00Z" },
+      { name: "highs", others: 0, first: 506, last: 515, at: "2026-12-18T13:30:00Z" },
     ],
     trouble: null,
   });

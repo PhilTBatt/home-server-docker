@@ -6,6 +6,7 @@ import { isBluetoothJob } from "../gadgets/bluetooth.js";
 import { isImageJob } from "../imagewatch/images.js";
 import { isUseJob, useLimitSeconds } from "../use/jobs.js";
 import { isRestartJob } from "./restart.js";
+import { isPatchesJob, proofJob, proofLine } from "../roadmap/apply-jobs.js";
 
 export const choreJobs = ["rebuild-api", "run-tests", "pull-images"] as const;
 export const idPattern = /^[0-9a-f]{16}$/;
@@ -66,6 +67,7 @@ export type ChoreLog = {
 export type Chores = {
   request(job: string, now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
   apply?(changes: readonly { key: string; on: boolean }[], now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
+  prove?(lines: readonly string[], now: Date): Promise<Requested | { refused: string; status: 409 | 500 }>;
   result(id: string, now?: Date): Promise<ChoreResult | null>;
   latest(job: string): Promise<ChoreResult | null>;
 };
@@ -112,7 +114,7 @@ export function readResult(id: string, text: string): Omit<ChoreResult, "output"
   if (!isObject(parsed) || parsed.id !== id) return null;
   const state = (["running", "done", "refused"] as const).find((one) => one === parsed.state);
   if (state === undefined) return null;
-  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job) || isBluetoothJob(parsed.job) || isUseJob(parsed.job)) ? parsed.job : null;
+  const job = typeof parsed.job === "string" && (choreJobFor(true, true)(parsed.job) || parsed.job === applyJob || parsed.job === "explain" || isImageJob(parsed.job) || isRestartJob(parsed.job) || isBluetoothJob(parsed.job) || isUseJob(parsed.job) || isPatchesJob(parsed.job)) ? parsed.job : null;
   return {
     id,
     state,
@@ -266,8 +268,9 @@ export function createChores(options: { dir: string; jobs?: (job: string) => boo
   }
 
   return {
-    request: (job, now) => inTurn(() => queue(job, isJob(job) ? [] : null, now)),
+    request: (job, now) => inTurn(() => queue(job, isJob(job) && job !== proofJob ? [] : null, now)),
     apply: (changes, now) => inTurn(() => queue(applyJob, options.apply === true ? applyLines(changes) : null, now)),
+    prove: (lines, now) => inTurn(() => queue(proofJob, isJob(proofJob) && lines.length === 3 && lines.every((line) => proofLine.test(line)) ? lines : null, now)),
     async latest(job) {
       let best: Omit<ChoreResult, "output"> | null = null;
       for (const found of await finished()) if (found.job === job && (best === null || Date.parse(found.endedAt ?? "") > Date.parse(best.endedAt ?? ""))) best = found;

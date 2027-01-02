@@ -204,7 +204,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "GET /print-list") return json({ items: hub.prints });
     if (at === "POST /print-list") return json({ id: "aaaa0009", text: body.text }, 201);
     if (path.startsWith("/print-list/")) return json({ ok: true });
-    if (at === "GET /roadmap") return json({ next: { title: "the lamp" }, patches: { seenAt: "2026-12-15T09:00:00Z", waiting: [], went: [{ name: "a-batch", first: 890, last: 897, at: "2026-12-14T09:00:00Z" }], trouble: null, asked: [{ words: "a light for the desk" }] } });
+    if (at === "GET /roadmap") return json({ next: { title: "the lamp" }, patches: { seenAt: "2026-12-15T09:00:00Z", waiting: [], went: [{ name: "a-batch", others: 0, first: 890, last: 897, at: "2026-12-14T09:00:00Z" }], trouble: null, asked: [{ words: "a light for the desk" }] } });
     if (at === "POST /roadmap/asked") return json({ added: true }, 201);
     if (at === "DELETE /roadmap/asked/last") return json({ removed: { words: "a light for the desk" } });
     if (at === "GET /printer") return json({ live: true, upkeep: { due: [], soon: ["Clean the plate"] }, printer: { state: "printing", name: "hook", percent: 40, layer: 20, layers: 50, minutesLeft: 60, doneAt: "2026-12-15T19:00:00Z" } });

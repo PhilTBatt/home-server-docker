@@ -1,10 +1,11 @@
 // @ts-check
+import { applyFacts, emptyApply, readApply, showApply } from "./patches-apply.js";
 import { clearLoad, clockAt, sayLoad } from "./load-line.js";
 import { createSeeAll } from "./see-all.js";
 
 /**
  * @typedef {{ name: string, patches: number, why: string, subjects: string[] }} Zip
- * @typedef {{ name: string | null, first: number, last: number, at: string }} ZipIn
+ * @typedef {{ name: string | null, others: number, first: number, last: number, at: string }} ZipIn
  * @typedef {{ title: string, day: string | null }} BrainNote
  * @typedef {{ seenAt: string | null, next: number | null, waiting: Zip[], went: ZipIn[], trouble: { result: string, at: string } | null, notes: { count: number, notes: BrainNote[] } | "failed" | null }} Waiting
  */
@@ -32,7 +33,7 @@ export function isWaiting(reply) {
   return (
     (reply.seenAt === null || isTime(reply.seenAt)) &&
     reply.waiting.every((one) => isObject(one) && isText(one.name) && isCount(one.patches) && typeof one.why === "string" && Object.hasOwn(zipWhys, one.why) && Array.isArray(one.subjects) && one.subjects.every(isText)) &&
-    reply.went.every((one) => isObject(one) && (one.name === null || isText(one.name)) && isCount(one.first) && isCount(one.last) && isTime(one.at)) &&
+    reply.went.every((one) => isObject(one) && (one.name === null || isText(one.name)) && isCount(one.others) && isCount(one.first) && isCount(one.last) && isTime(one.at)) &&
     (trouble === null || (isObject(trouble) && typeof trouble.result === "string" && Object.hasOwn(zipTroubles, trouble.result) && isTime(trouble.at))) &&
     (notes === null || notes === "failed" || (isObject(notes) && isCount(notes.count) && Array.isArray(notes.notes) && notes.notes.every((one) => isObject(one) && isText(one.title) && (one.day === null || isTime(one.day)))))
   );
@@ -48,7 +49,7 @@ const counted = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 export const zipSub = (zip) => `${counted(zip.patches, "change")}, ${zipWhys[zip.why]}`;
 
 /** @param {ZipIn} one */
-export const wentName = (one) => (one.name === null ? "A zip" : zipName(one.name));
+export const wentName = (one) => `${one.name === null ? "A zip" : zipName(one.name)}${one.others === 0 ? "" : ` and ${one.others} more`}`;
 
 /** @param {ZipIn} one @param {number} [now] */
 export const wentSub = (one, now) => `${one.first === one.last ? `Number ${one.first}` : `Numbers ${one.first} to ${one.last}`}, ${clockAt(Date.parse(one.at), now)}`;
@@ -120,6 +121,7 @@ function show(read) {
   part("patches-went-fold").hidden = read.went.length === 0;
   part("patches-went-sub").textContent = read.went.length === 0 ? "" : `Last: ${wentName(read.went[0])}, ${clockAt(Date.parse(read.went[0].at))}`;
   part("patches-went").replaceChildren(...read.went.map((one) => rowOf(wentName(one), wentSub(one))));
+  applyFacts({ ready: read.waiting.filter((one) => one.why === "ready" || one.why === "builds on").length, went: read.went.length > 0 });
   const notes = read.notes;
   const fold = part("patches-notes-fold");
   fold.hidden = notes === null || (notes !== "failed" && notes.count === 0);
@@ -136,17 +138,20 @@ function empty(words) {
   for (const id of ["patches-went-fold", "patches-notes-fold", "patches-all"]) part(id).hidden = true;
   part("patches-trouble").textContent = words;
   part("patches-trouble").hidden = false;
+  emptyApply();
 }
 
 /** @param {boolean} on */
 export function showPatches(on) {
   seeAll ??= createSeeAll(part("patches-all"), { most: zipsFirst, all: (total) => `See all ${total} zips`, redraw: () => void (last !== null && show(last)) });
+  showApply(() => void loadPatches());
   part("patches-card").hidden = !on;
 }
 
 /** @returns {Promise<boolean>} */
 export async function loadPatches() {
   const status = part("patches-status");
+  const applied = readApply();
   try {
     const response = await fetch("/api/roadmap/waiting");
     /** @type {unknown} */
@@ -161,8 +166,10 @@ export async function loadPatches() {
       return false;
     }
     show(reply);
-    clearLoad(status);
-    return true;
+    const why = await applied;
+    if (why !== "") sayLoad(status, why);
+    else clearLoad(status);
+    return why === "";
   } catch {
     sayLoad(status, "Couldn't reach the API.");
     return false;

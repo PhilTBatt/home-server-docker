@@ -2161,6 +2161,42 @@ check "every way it can end is one the hub knows, and the hub knows no other" "$
 check "and so is everything that can be missing" "$(hub_words bluetoothNeeds)" "$(grep -oE 'needs\+=\([a-z]+\)' "$script" | sed -E 's/.*\((.*)\)/\1/' | LC_ALL=C sort -u | paste -sd ' ')"
 check "and every step" "$(hub_words bluetoothSteps)" "$(grep -oE 'bt_tell [a-z]+' "$script" | awk '{ print $2 }' | LC_ALL=C sort -u | paste -sd ' ')"
 check "the hub waits longer for pairing than the runner's limit and the time it may wait to be picked up" "yes" "$([ $(($(sed -n -E 's/^export const mostFollowMs = ([0-9]+) \* 60_000;$/\1/p' "$bt_ts") * 60)) -gt $(($(sed -n -E 's/^    bluetooth-pair\) echo ([0-9]+) ;;$/\1/p' "$script") + $(sed -n -E 's/^stale_seconds=([0-9]+)$/\1/p' "$script"))) ] && echo yes)"
+cat > "$work/phone.py" << 'FAKE'
+import os, sys
+print("phone-patches", *sys.argv[1:2], os.environ["HOME_HUB_DIR"])
+if len(sys.argv) > 2:
+    print(open(sys.argv[2]).read().replace("\n", "|"))
+if os.path.exists("/proc/self/fd/9"):
+    print("it was handed the lock")
+sys.exit(65 if sys.argv[1] == "no" else 0)
+FAKE
+for what in offer undo no; do
+  fresh
+  mkdir -p "$work/hub/host"
+  cp "$work/phone.py" "$work/hub/host/phone-patches.py"
+  ask "$id1" "patches-$what"
+  run > /dev/null
+  check "patches-$what asks the phone's own script for that and nothing more, without the runner's lock" "phone-patches $what $work/hub" "$(cat "$work/hub/chores/results/$id1.out")"
+done
+check_has "and a no from it is the job's own ending, for the hub to read" '"state":"done","exit":65' "$(result "$id1")"
+fresh
+mkdir -p "$work/hub/host"
+cp "$work/phone.py" "$work/hub/host/phone-patches.py"
+printf 'patches-proof\n%s\n%s\n%s\n' "$(printf 'a%.0s' $(seq 400))" bb cc > "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check "a fingerprint's answer is handed over as it came, though it's over 64 bytes" "phone-patches proof $work/hub|patches-proof|$(printf 'a%.0s' $(seq 400))|bb|cc|" "$(paste -sd'|' "$work/hub/chores/results/$id1.out")"
+check "and it isn't kept" "" "$(ls -A "$work/hub/chores/results" | grep '^\.proof-')"
+fresh
+mkdir -p "$work/hub/host"
+cp "$work/phone.py" "$work/hub/host/phone-patches.py"
+printf 'patches-proof\n%s\n' "$(printf 'a%.0s' $(seq 1100))" > "$work/hub/chores/requests/$id1.job"
+run > /dev/null
+check_has "one over 1024 bytes is refused unread" '"state":"refused","why":"the request was too long"' "$(result "$id1")"
+fresh
+ask "$id1" patches-offer
+run > /dev/null
+check "on a version of the hub without it, it says so" "this version of the hub can't put patches in from the phone" "$(cat "$work/hub/chores/results/$id1.out")"
+
 check "nothing in the runner asks for root" "0" "$(grep -cE '(^|[^a-z])(sudo|su|pkexec|doas)( |$)' "$script")"
 
 echo "$passed passed, $failed failed"

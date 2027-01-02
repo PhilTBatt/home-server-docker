@@ -54,6 +54,7 @@ const opens: Record<string, string> = {
   "printer/watch.ts": "Workshop, where the Printer card shows the picture Jarvis judged, behind the login",
   "printer/upkeep.ts": "Workshop, where the Upkeep card has the job that's due and its steps",
   "reminders/reminders.ts": "Lists, at Reminders",
+  "roadmap/apply.ts": "Jarvis's inbox, where the zips are",
   "spend/spend.ts": "nothing: what Jarvis spends has no page in the app",
   "system/backup-watch.ts": "Health",
   "trains/alerts.ts": "Travel, at Now",

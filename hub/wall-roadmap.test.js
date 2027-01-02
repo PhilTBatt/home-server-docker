@@ -44,7 +44,7 @@ test("the wall refuses a page with a key too many or too few, odd sections, mark
   for (const [i, page] of bad.entries()) assert.equal(isRoadmapPage(page), false, `case ${i}`);
 });
 
-const busy = { ...pasted, patches: { seenAt: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating-first", patches: 2, why: "clashes" }, { name: "lights", patches: 1, why: "ready" }], went: [{ name: "review-highs", first: 506, last: 515, at: "2026-12-18T13:30:00Z" }, { name: null, first: 505, last: 505, at: "2026-12-18T01:22:00Z" }], trouble: null, asked: [{ on: "2026-12-17", words: "a light for the desk" }, { on: "2026-12-18", words: "bin day on the wall" }] } };
+const busy = { ...pasted, patches: { seenAt: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating-first", patches: 2, why: "clashes" }, { name: "lights", patches: 1, why: "ready" }], went: [{ name: "review-highs", others: 2, first: 506, last: 515, at: "2026-12-18T13:30:00Z" }, { name: null, others: 0, first: 505, last: 505, at: "2026-12-18T01:22:00Z" }], trouble: null, asked: [{ on: "2026-12-17", words: "a light for the desk" }, { on: "2026-12-18", words: "bin day on the wall" }] } };
 
 test("the view leads with what's waiting to go in and whether it needs a chat, then what's asked for, the plan and what went in", () => {
   assert.ok(isRoadmapPage(busy));
@@ -53,7 +53,7 @@ test("the view leads with what's waiting to go in and whether it needs a chat, t
   assert.deepEqual(view.columns.map((column) => [column.id, column.title, column.count]), [["waiting", "Waiting to go in", "2"], ["asked", "Asked for", "2"], ["planned", "Planned", "3"], ["progress", "In progress", "1"], ["built", "Built", "1"], ["went", "Went in", "2"]]);
   assert.deepEqual(view.columns[0].items, [{ number: "2", title: "Heating first", note: "clashes, needs a chat" }, { number: "1", title: "Lights", note: "ready to go in" }]);
   assert.deepEqual(view.columns[1].items[0], { number: "", title: "bin day on the wall", note: "18 Dec" }, "the newest first");
-  assert.deepEqual(view.columns[5].items, [{ number: "506 to 515", title: "Review highs", note: "18 Dec" }, { number: "505", title: "A batch", note: "18 Dec" }]);
+  assert.deepEqual(view.columns[5].items, [{ number: "506 to 515", title: "Review highs and 2 more", note: "18 Dec" }, { number: "505", title: "A batch", note: "18 Dec" }]);
   const one = roadmapView({ ...busy, next: null, patches: { ...busy.patches, waiting: [busy.patches.waiting[1]] } });
   assert.deepEqual([one.headline, one.sub, one.tone], ["One batch waiting to go in", "Last in: 506 to 515, 18 Dec", "ok"]);
 });
@@ -86,7 +86,7 @@ test("a plan that's missing or can't be read says so underneath, and everything 
 });
 
 test("what the script left is refused when it isn't in the shape the hub sends", () => {
-  const bad = [null, {}, { ...busy.patches, more: 1 }, { ...busy.patches, seenAt: "then" }, { ...busy.patches, next: -1 }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "because" }] }, { ...busy.patches, waiting: [{ name: "<b>", patches: 1, why: "ready" }] }, { ...busy.patches, went: [{ name: "x", first: 1, last: 2, at: "no" }] }, { ...busy.patches, trouble: { result: "ok", at: "2026-12-18T15:00:00Z" } }, { ...busy.patches, asked: [{ on: "today", words: "x" }] }, { ...busy.patches, asked: [{ on: "2026-12-18", words: "<i>" }] }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "constructor" }] }];
+  const bad = [null, {}, { ...busy.patches, more: 1 }, { ...busy.patches, seenAt: "then" }, { ...busy.patches, next: -1 }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "because" }] }, { ...busy.patches, waiting: [{ name: "<b>", patches: 1, why: "ready" }] }, { ...busy.patches, went: [{ name: "x", others: 0, first: 1, last: 2, at: "no" }] }, { ...busy.patches, trouble: { result: "ok", at: "2026-12-18T15:00:00Z" } }, { ...busy.patches, asked: [{ on: "today", words: "x" }] }, { ...busy.patches, asked: [{ on: "2026-12-18", words: "<i>" }] }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "constructor" }] }];
   for (const patches of bad) assert.equal(isRoadmapPage({ ...busy, patches }), false, JSON.stringify(patches));
 });
 

@@ -45,6 +45,7 @@ use_docker_most=40
 use_media_most=40
 use_folder_most=30
 use_all_most=100
+phone_patches="$hub/host/phone-patches.py"
 apply_most=20
 apply_bytes=1024
 apply_changes=()
@@ -119,6 +120,8 @@ limit_for() {
     pull-images) echo 1200 ;;
     explain) echo 300 ;;
     switches-apply) echo 300 ;;
+    patches-offer) echo 120 ;;
+    patches-proof | patches-undo | patches-no) echo 60 ;;
     *) echo 0 ;;
   esac
 }
@@ -521,6 +524,11 @@ update_job() {
   if [ "$status" = 0 ]; then echo "$service is back up"; else echo "$service didn't come back up (exit $status): see docker compose ps"; fi
   image_digests
   return "$status"
+}
+
+patches_job() {
+  [ -f "$phone_patches" ] && [ ! -L "$phone_patches" ] || { echo "this version of the hub can't put patches in from the phone"; return 66; }
+  HOME_HUB_DIR="$hub" python3 -I -B "$phone_patches" "$@" 9>&-
 }
 
 restart_service() {
@@ -1257,6 +1265,12 @@ run_job() {
     switches-apply)
       apply_job
       ;;
+    patches-offer | patches-undo | patches-no)
+      patches_job "${1#patches-}"
+      ;;
+    patches-proof)
+      patches_job proof "$results/.proof-$id"
+      ;;
     *)
       return 64
       ;;
@@ -1269,7 +1283,7 @@ tidy_output() {
 
 prune() {
   local old all job only="" others
-  rm -rf -- "$results"/.request-* "$results"/.facts-* "$results"/.apply-*
+  rm -rf -- "$results"/.request-* "$results"/.facts-* "$results"/.apply-* "$results"/.proof-*
   all=$(cd "$results" && ls -t -- *.json 2>/dev/null | grep -E '^[0-9a-f]{16}\.json$')
   others=$all
   old=""
@@ -1315,7 +1329,7 @@ handle() {
   fi
   size=$(stat -c %s -- "$held" 2> /dev/null || echo 0)
   job=$(head -c 65 -- "$held" | head -n 1 | tr -d '\r')
-  if ! [[ "$size" =~ ^[0-9]+$ ]] || [ "$size" -gt "$apply_bytes" ] || { [ "$size" -gt 64 ] && [ "$job" != switches-apply ]; }; then
+  if ! [[ "$size" =~ ^[0-9]+$ ]] || [ "$size" -gt "$apply_bytes" ] || { [ "$size" -gt 64 ] && [ "$job" != switches-apply ] && [ "$job" != patches-proof ]; }; then
     rm -f -- "$held"
     write_result "$id" "{\"id\":\"$id\",\"state\":\"refused\",\"why\":\"the request was too long\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: too long"
@@ -1326,6 +1340,10 @@ handle() {
     write_result "$id" "{\"id\":\"$id\",\"job\":\"switches-apply\",\"state\":\"refused\",\"why\":\"$apply_why\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: $apply_why"
     return
+  fi
+  if [ "$job" = patches-proof ]; then
+    rm -rf -- "$results/.proof-$id"
+    mv -f -- "$held" "$results/.proof-$id"
   fi
   rm -f -- "$held"
   limit=$(limit_for "$job")
