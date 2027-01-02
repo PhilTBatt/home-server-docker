@@ -1,7 +1,7 @@
 // @ts-check
 
 /** @typedef {{ page: string, talking: boolean, guest: boolean, draw: Record<string, any> | null }} OnShow */
-/** @typedef {"asleep" | "camera" | "code" | "talk" | "old" | "busy" | "failed"} Why */
+/** @typedef {"asleep" | "camera" | "code" | "talk" | "old" | "busy" | "failed" | "room"} Why */
 /** @typedef {{ asleep: () => boolean, up: () => OnShow | null, settled: () => boolean, take: () => Promise<Blob | null>, send: (query: string, body: Blob | object) => void, later: (run: () => void, ms: number) => void, now: () => number }} PictureParts */
 
 export const wallPicturePath = "/api/wall/picture/shot";
@@ -24,6 +24,7 @@ export function keptBack(up) {
   if (up.talking || talking.includes(up.page)) return "talk";
   if (up.page === "drive") return "camera";
   const draw = up.draw ?? {};
+  if (up.page === "myroom" && (draw.picture ?? null) !== null) return "room";
   if (up.page === "settings" && draw.kind === "code") return "code";
   if ((draw.camera ?? null) !== null && draw.camera.kind !== "none") return "camera";
   return (draw.lapse ?? null) !== null || (draw.build?.live ?? null) !== null ? "camera" : null;

@@ -16,7 +16,8 @@ counts = {"passed": 0, "failed": 0}
 update = """#!/bin/bash
 echo "rebuilt from ${2:0:7}" >> "$CALLS"
 [ -z "${REBUILD_FAILS:-}" ] || git log --format=%s -1 | grep -q '^Revert' || exit 1
-echo "  host/runner.sh: sudo install host/runner.sh /usr/local/bin/home-hub-runner"
+echo "Skipped. To install it later: sudo install host/runner.sh /usr/local/bin/home-hub-runner"
+echo "Skipped. To install it later: sudo install -m 644 host/home-hub-look@.service /etc/systemd/system/home-hub-look@.service"
 echo "Up to date."
 """
 readme = """# Made up
@@ -244,7 +245,7 @@ def in_and_out():
     check("his is passed on", (0, "the yes was passed on"), server.proof(server.key.answer(view["ask"]["text"])))
     view = server.until(over)
     check("then it's in and rebuilt", (["41: the start", "42: the lights dim"], "in", True), (server.subjects(), view["last"]["how"], os.path.exists(server.calls)))
-    check("what's left to do by hand on the server is said", ["sudo install host/runner.sh /usr/local/bin/home-hub-runner"], view["last"]["todo"])
+    check("what's left to do by hand on the server is said", ["sudo install host/runner.sh /usr/local/bin/home-hub-runner", "sudo install -m 644 host/home-hub-look@.service /etc/systemd/system/home-hub-look@.service", "sudo systemctl daemon-reload"], view["last"]["todo"])
     check("what it printed is kept", True, any("42 to 42" in line or "42 is in" in line or "Done" in line for line in view["last"]["said"]))
     check("nothing's left waiting", (None, []), (view["ask"], sorted(set(os.listdir(os.path.join(server.hub, "patches/.phone"))) & {"ask.json", "asking", "answer"})))
     check("taking it out asks before anything's done", (0, "started"), server.ask("undo"))
@@ -338,6 +339,25 @@ def cut(server, at, *asked):
     check(f"the run was cut off at {at}", True, os.path.exists(os.path.join(server.hub, "patches/.state")))
 
 
+def one_that_comes_after_his_yes():
+    server = Server()
+    server.zip("late", "the heating too", "three")
+    late, kept = os.path.join(server.hub, "patches/batch-late.zip"), os.path.join(server.work, "late.zip")
+    shutil.move(late, kept)
+    server.zip("lights", "the lights dim", "two")
+    server.pair()
+    tools = os.path.join(server.work, "tools")
+    os.mkdir(tools)
+    with open(os.path.join(tools, "flock"), "w", encoding="utf-8") as file:
+        file.write(f'#!/bin/bash\n[ ! -f "{kept}" ] || mv "{kept}" "{late}"\nexec {shutil.which("flock")} "$@"\n')
+    os.chmod(os.path.join(tools, "flock"), 0o755)
+    server.start(PATH=tools + os.pathsep + server.env["PATH"])
+    view = server.until(asking)
+    check("a zip that lands between his fingerprint and the tests isn't run or offered", (True, ["lights"], ["batch-late.zip came after you said yes on the phone, so it waits for the next time."]), (os.path.exists(late), view["ask"]["about"]["in"], view["ask"]["about"]["left"]))
+    server.ask("no")
+    server.end()
+
+
 def finishing_runs_no_new_zip():
     server = Server()
     server.pair()
@@ -384,7 +404,7 @@ def jarvis_stays_down():
     server.end()
 
 
-for one in (off_until_paired, only_his_phone, in_and_out, who_sent_it, no_and_late, a_run_cut_off, finishing_runs_no_new_zip, an_undo_cut_off, jarvis_stays_down):
+for one in (off_until_paired, only_his_phone, in_and_out, who_sent_it, no_and_late, a_run_cut_off, one_that_comes_after_his_yes, finishing_runs_no_new_zip, an_undo_cut_off, jarvis_stays_down):
     try:
         one()
     except Exception as error:

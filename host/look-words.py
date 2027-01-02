@@ -649,6 +649,7 @@ no_picture = {
     "asleep": "no screen had the wall on show",
     "nobody": "no screen with the wall open answered",
     "camera": "a camera's picture was on it, and those never leave the server",
+    "room": "the picture of your own room was on it, and that never leaves the server",
     "code": "the Wi-Fi code was on it",
     "talk": "it showed what's being said to Jarvis, or by him",
     "old": "what was on it is one of the older pages, which can't be pictured",

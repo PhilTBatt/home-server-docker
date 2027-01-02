@@ -11,7 +11,7 @@ export const pictureWallOnly = { error: "Only a screen with the wall open sends 
 export const pictureNotAsked = { error: "Nobody has asked for the wall's picture" };
 export const pictureShape = { error: "Send a JPEG with ?id= and ?page=, or { id, why }" };
 
-const whys = ["asleep", "camera", "code", "talk", "old", "busy", "failed"] as const;
+const whys = ["asleep", "camera", "code", "talk", "old", "busy", "failed", "room"] as const;
 export type PictureWhy = (typeof whys)[number] | "nobody" | "guest" | "locked";
 export type WallShot = { page: string; jpeg: Buffer };
 export type PictureAsk = {

@@ -26,7 +26,7 @@ most_said = 40
 point_start = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 name_shape = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.zip$")
 commit_shape = re.compile(r"^[0-9a-f]{40}$")
-todo_shape = re.compile(r"^(?:[\w@.-]+(?:/[\w@.-]+)+: (sudo install .+)|The push didn't work\..*: (git push))$")
+todo_shape = re.compile(r"^(?:(?:[\w@.-]+(?:/[\w@.-]+)+|Skipped\. To install it later): (sudo install .+)|The push didn't work\..*: (git push))$")
 endings = {"in": "in", "out": "out", "put back": "put back", "back without jarvis": "put back", "half": "half", "nothing": "nothing"}
 step_shape = re.compile(r"^Step \d{1,3} of \d{1,3}: [ -~]{1,200}$")
 
@@ -273,17 +273,17 @@ def proof(path):
         return
     if (kind == "finish") != unfinished() or ask["text"].split("\n")[4:-1] != lines_now(kind):
         raise Refused("the zips or the server changed since you were asked, so look again")
-    begin(kind)
+    begin(kind, ask["text"].split("\n")[5:-1] if kind == "test" else [])
 
 
-def begin(kind):
+def begin(kind, agreed=()):
     lock = open(lock_file, "a", encoding="utf-8")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise Refused("a run is already going") from None
     show(doing={"what": kind, "stage": "going" if kind == "finish" else "testing", "line": None, "since": stamp(now())})
-    subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "run", kind, str(lock.fileno())], pass_fds=(lock.fileno(),), cwd=hub, env={**os.environ, "HOME_HUB_DIR": hub}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "run", kind, str(lock.fileno())], pass_fds=(lock.fileno(),), cwd=hub, env={**os.environ, "HOME_HUB_DIR": hub, "PATCHES_ZIPS": "\n".join(agreed)}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     print("started")
 
 
@@ -335,6 +335,13 @@ def ending(how, text):
     return endings.get(outcome, "half" if unfinished() else how), numbers
 
 
+def left_to_do(lines):
+    todo = [found.group(1) or found.group(2) for found in (todo_shape.match(line) for line in lines) if found]
+    if any(re.search(r"\.(?:service|timer|path)$", one) for one in todo):
+        todo.append("sudo systemctl daemon-reload")
+    return list(dict.fromkeys(todo))[:12]
+
+
 def run(kind, lock):
     own_folder()
     os.set_inheritable(lock, False)
@@ -372,7 +379,7 @@ def run(kind, lock):
     how, numbers = ending(how, read(ended_file))
     gone(asking_file)
     gone(answer_file)
-    todo = [found.group(1) or found.group(2) for found in (todo_shape.match(line) for line in lines) if found][:12] if how.startswith(("in", "out")) else []
+    todo = left_to_do(lines) if how.startswith(("in", "out")) else []
     about = numbers if asked is None else {key: asked[key] for key in ("first", "last", "in")}
     write(last_file, json.dumps({"what": kind, "how": how, "at": stamp(now()), "about": about, "todo": todo, "said": lines[-most_said:]}))
     show()

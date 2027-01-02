@@ -33,11 +33,11 @@ test("the wall takes its picture only when it's asked, and once for each time", 
   assert.equal(pictureAsked({ picture: { id: 7 } }), null);
 });
 
-test("a camera, the Wi-Fi code and what's said to Jarvis are never in it", async () => {
+test("a camera, your own room's picture, the Wi-Fi code and what's said to Jarvis are never in it", async () => {
   const kept = [
     [{ page: "drive" }, "camera"], [{ page: "printer", draw: { camera: { kind: "live", clock: null } } }, "camera"], [{ page: "printer", draw: { camera: { kind: "last", id: "a", clock: "" } } }, "camera"],
     [{ page: "printer", draw: { camera: null, lapse: { id: "a", frames: [1] } } }, "camera"], [{ page: "bench", draw: { build: { live: { every: 900 } } } }, "camera"],
-    [{ page: "settings", draw: { kind: "code" } }, "code"], [{ page: "ask" }, "talk"], [{ page: "home", talking: true }, "talk"],
+    [{ page: "settings", draw: { kind: "code" } }, "code"], [{ page: "myroom", draw: { lamp: 0, big: 0, cards: [], picture: { at: "a", lamp: null, big: null } } }, "room"], [{ page: "ask" }, "talk"], [{ page: "home", talking: true }, "talk"],
   ];
   for (const [up, why] of kept) {
     const { hear, sent, now } = screen();
@@ -48,12 +48,13 @@ test("a camera, the Wi-Fi code and what's said to Jarvis are never in it", async
   assert.equal(keptBack({ ...home, page: "printer", draw: { camera: { kind: "none", words: "off" }, lapse: null } }), null);
   assert.equal(keptBack({ ...home, page: "bench", draw: { build: { live: null } } }), null);
   assert.equal(keptBack({ ...home, page: "server", draw: { kind: "code" } }), null, "the Server page's code tab is only its commits");
+  assert.equal(keptBack({ ...home, page: "myroom", draw: { lamp: 0, big: 0, cards: [], picture: null } }), null, "the made-up room is anyone's to see");
   assert.equal(keptBack(null), "old", "and a page the new look doesn't draw");
 });
 
 test("every drawing of the wall that loads a picture is known, so a new camera on it can't slip into one", () => {
   const files = [...readdirSync("hub").filter((name) => /^wall-look.*\.js$/.test(name) && !name.endsWith(".test.js")).map((name) => `hub/${name}`), ...readdirSync("hub/src/bench").map((name) => `hub/src/bench/${name}`)];
-  assert.deepEqual(files.filter((name) => /\.src = [^"]/.test(readFileSync(name, "utf8"))).sort(), ["hub/src/bench/live.ts", "hub/src/bench/picture.ts", "hub/wall-look-pictures.js", "hub/wall-look-printer.js"], "a new one here needs a line in keptBack (hub/wall-picture.js) if it can show a camera's picture");
+  assert.deepEqual(files.filter((name) => /\.src = [^"]|from "\.\/finished\.js"/.test(readFileSync(name, "utf8"))).sort(), ["hub/src/bench/live.ts", "hub/src/bench/picture.ts", "hub/wall-look-pictures.js", "hub/wall-look-printer.js", "hub/wall-look-room.js"], "a new one here needs a line in keptBack (hub/wall-picture.js) if it can show a camera's picture or the real room's");
 });
 
 test("half way through a change it waits, looks again at what's up then, and gives up in the end", async () => {

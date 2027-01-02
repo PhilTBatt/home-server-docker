@@ -193,6 +193,10 @@ load_batches() {
   rm -rf "$store/.unpacked"
   mkdir -p "$store/.unpacked"
   while IFS= read -r zip; do
+    if [ -n "${PATCHES_ZIPS:-}" ] && ! grep -qxF -- "$(sha256sum < "$zip" | cut -d' ' -f1) $(basename "$zip")" <<< "$PATCHES_ZIPS"; then
+      zip_out "$(basename "$zip" | cat -v) came after you said yes on the phone, so it waits for the next time."
+      continue
+    fi
     work=$(mktemp -d "$store/.unpacked/XXXXXX") || stop "Couldn't make a folder to unpack into."
     name=""
     local refused="" needs="" records="" patches="" settings="" chat="" base="" base_tree=""
@@ -1646,7 +1650,7 @@ phone_answer() {
     phone_line last "$last"
     phone_line data "$data_changed"
     for one in "${went_in[@]}"; do phone_line in "$one"; done
-    for one in "${left_out[@]}"; do phone_line left "$one"; done
+    for one in "${left_out[@]}" "${zips_out[@]}"; do phone_line left "$one"; done
     for one in "${built_on[@]}"; do phone_line built "$one"; done
     while IFS= read -r one; do [ -z "$one" ] || phone_line outside "$one"; done <<< "$outside"
   } > "$PATCHES_ASK/.asking" && mv -f "$PATCHES_ASK/.asking" "$PATCHES_ASK/asking" || return 0
