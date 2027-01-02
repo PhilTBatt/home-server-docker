@@ -233,6 +233,7 @@ export const drawings = {
   server: city(0),
   serverbad: city(1),
   lampon: (pen, t) => bedroom(pen, t, { lamp: 1, big: 0 }),
+  benchlight: (pen, t) => bedroom(pen, t, { lamp: 1, big: 0 }),
   lampoff: (pen, t) => bedroom(pen, t, { lamp: 0, big: 0 }),
 };
 

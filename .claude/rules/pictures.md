@@ -17,4 +17,5 @@ paths:
 - A guest's room is `bare`, which is still drawn and asks for no picture.
 - The printer's picture is for `idle` only: anything being printed, or just ended, is still the live drawing.
 - `hub/wall-car.js` is the car on the drive screen while drive mode is off, on the wall only (`wall-drive.js` turns it on from `heard` and off from `troubled`). It's plain WebGL with no library: one draw a picture, 30 a second at most, one turn a minute. Less motion, a low power screen, no WebGL, a broken file, a lost context or `slowLooks` slow pictures in a row all show `car-still.webp`. It ends its WebGL when it goes, since a screen only has a few.
+- `madeTiles` in `hub/app-picture.js` are the phone's two tiles. Bench light has its own art id, so Home's lamp (`lampon`) keeps its drawing.
 - The scripts that made them aren't in the repo. A new one is WebP with see-through edges, under 256 KB (`hub/finished.test.js`).

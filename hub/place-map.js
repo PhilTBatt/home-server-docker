@@ -19,7 +19,7 @@ export const wallPages = { day: "calendar", travel: "train", room: "myroom", med
 export const pictures = {
   home: "home", day: "calendar", travel: "train", room: "myroom", media: "music", workshop: "printer", more: "server", jarvis: "ask", settings: "settings",
   wall: "screen", lists: "folder", calendar: "calendar", weather: "weather", bins: "kerb", deliveries: "van", deals: "dealwatch", projects: "models", parts: "plug", studios: "bench", nunchuk: "nunchuk",
-  circuits: "bench", pc: "rack", forge: "shapes", robots: "robots", explainer: "how", gadgetstudio: "pads", benchcam: "steps", benchlight: "lampon", drive: "rover", gadgets: "games", health: "health",
+  circuits: "bench", pc: "rack", forge: "shapes", robots: "robots", explainer: "how", gadgetstudio: "pads", benchcam: "steps", benchlight: "benchlight", drive: "rover", gadgets: "games", health: "health",
   house: "network", security: "security", privacy: "key", updates: "updates", uses: "bars", inbox: "inbox", library: "library",
 };
 
