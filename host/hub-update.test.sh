@@ -1445,6 +1445,9 @@ check "if the evolver's image can't be built, it stops there and the running one
 look_repos() {
   fresh_repos
   printf '#!/bin/bash\necho "look.sh $*" >> "$DOCKER_LOG"\n' > "$work/laptop/host/look.sh"
+  mkdir -p "$work/laptop/compose"
+  echo one > "$work/laptop/compose/docker-compose.look-notes.yaml"
+  echo one > "$work/laptop/host/look-words.py"
   printf 'look/\n' > "$work/laptop/.gitignore"
   git -C "$work/laptop" add -A
   git -C "$work/laptop" commit -q -m look > /dev/null
@@ -1455,7 +1458,7 @@ look_repos
 change mcp/src/server.ts
 ANSWERS='y\n' update > /dev/null
 check "with Claude's page off, a change to the tools it's built with leaves it alone" "0" "$(grep -c '^look.sh' "$work/docker.log")"
-for one in mcp/src/server.ts docker-compose.yaml; do
+for one in mcp/src/server.ts docker-compose.yaml compose/docker-compose.look-notes.yaml; do
   look_repos
   mkdir "$work/server/look"
   touch "$work/server/look/on"
@@ -1481,6 +1484,9 @@ check "an update that takes its script out doesn't fail for want of it" "0" "$?"
 look_repos
 change host/look.sh
 check_has "its script is run from the folder, so there's nothing to install" "host/look.sh: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh" "$(ANSWERS='y\n' update)"
+look_repos
+change host/look-words.py
+check_has "nor is there for the words it uses" "host/look-words.py: nothing to install or do. host/look.sh and host/patches.sh run it from this folder" "$(ANSWERS='y\n' update)"
 
 cat > "$work/typed-early.py" << 'PY'
 import os, pty, sys

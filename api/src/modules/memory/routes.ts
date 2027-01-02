@@ -2,7 +2,7 @@ import { open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
-import { saveIdOf, saveKeyBad, sentAgainMs } from "../../sent-again.js";
+import { saveIdOf, saveKeyBad, saveKeyHeader, sentAgainMs } from "../../sent-again.js";
 import { londonTime } from "../notify/daily.js";
 
 const inboxDir = "/memory/inbox";
@@ -11,7 +11,11 @@ const controlCharacters = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 type Note = {
   title: string;
   text: string;
+  timed?: boolean;
 };
+
+export const mostTyped = 20_000;
+export const mostTimedBytes = 45_000;
 
 const noteSchema = {
   body: {
@@ -20,7 +24,8 @@ const noteSchema = {
     additionalProperties: false,
     properties: {
       title: { type: "string", minLength: 1, maxLength: 80 },
-      text: { type: "string", maxLength: 20_000, pattern: "\\S" },
+      text: { type: "string", maxLength: mostTimedBytes, pattern: "\\S" },
+      timed: { type: "boolean" },
     },
   },
 };
@@ -62,7 +67,8 @@ export function slugFor(title: string): string {
 const notSaved = (code: unknown): Error => Object.assign(new Error("Couldn't save the note"), typeof code === "string" ? { code } : {});
 
 export async function saveNote(dir: string, note: Note, now: Date, write: typeof writeFile = writeFile, again = false): Promise<string> {
-  const base = `${londonTime(now).day}-${slugFor(note.title)}`;
+  const at = note.timed === true ? `${now.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).replace(":", "")}-` : "";
+  const base = `${londonTime(now).day}-${at}${slugFor(note.title)}`;
   for (let n = 1; n <= 50; n++) {
     const name = n === 1 ? `${base}.md` : `${base}-${n}.md`;
     try {
@@ -122,10 +128,15 @@ export const memory: FastifyPluginAsync<Pick<Config, "features"> & { inboxDir?: 
     if (controlCharacters.test(request.body.title) || controlCharacters.test(request.body.text)) {
       return reply.code(400).send({ error: "Notes must be plain text" });
     }
-    const own = saveIdOf(request, 32);
+    const { title, text, timed } = request.body;
+    if (timed === true ? Buffer.byteLength(text) > mostTimedBytes : text.length > mostTyped) {
+      return reply.code(400).send({ error: timed === true ? `A note can be at most ${mostTimedBytes} bytes` : `body/text must NOT have more than ${mostTyped} characters` });
+    }
+    const key = request.headers[saveKeyHeader];
+    const own = timed === true && typeof key === "string" && /^[0-9a-f]{32}$/.test(key) ? `timed ${key}` : saveIdOf(request, 32);
     if (own === null) return reply.code(400).send(saveKeyBad);
-    const { title, text } = request.body;
-    const saved = own === undefined ? await saveNote(dir, { title, text }, now()) : await sentNote({ title, text }, own, now());
+    const note = { title, text, ...(timed === true ? { timed } : {}) };
+    const saved = own === undefined ? await saveNote(dir, note, now()) : await sentNote(note, own, now());
     if (!options.features.memoryInbox) return reply.code(201).send({ saved });
     return reply.code(201).send({ saved, waiting: await countWaiting(dir) });
   });

@@ -1,0 +1,8 @@
+services:
+  look:
+    volumes:
+      - type: bind
+        source: ./look/notes/in
+        target: /look/notes
+        bind:
+          create_host_path: false

@@ -7,13 +7,25 @@ cd "$(dirname "$0")/.." || exit 1
 root=$PWD
 look="$root/look"
 shown="$look/shown"
+kept="$look/history"
+use="$look/use"
+notes="$look/notes"
+words="$root/host/look-words.py"
+notes_file=compose/docker-compose.look-notes.yaml
+notes_a_day=20
+disk_every=21600
+off_waits=60
+heat_from=${LOOK_SYS:-/sys}
+backup_status=${LOOK_BACKUP:-/var/lib/home-hub}
+brain="$(dirname "$root")/hub-memory"
+merge_lock="$(dirname "$root")/merge-log/.lock"
 docker_seconds=30
 login_seconds=${LOOK_LOGIN_SECONDS:-60}
 timer="home-hub-look@$(id -un).timer"
 errors_of=" api beszel beszel-agent byparr caddy homepage jellyfin kuma openscad prowlarr qbittorrent radarr robots seerr sonarr "
 
 usage() {
-  echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh]" >&2
+  echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh | notes [on | off | key] | picture [on | off]]" >&2
   exit 2
 }
 
@@ -40,7 +52,7 @@ with open(source, "rb") as given:
     raw = given.read(4 * 1024 * 1024 + 1)
 
 secret_name = re.compile(r"TOKEN|KEY|SECRET|PASS|TOPIC|CREDENTIAL|WEBHOOK|ACCESS_CODE")
-personal_name = re.compile(r"EMAIL|PHONE|ADDRESS|POSTCODE|LATITUDE|LONGITUDE|PREMISES")
+personal_name = re.compile(r"^(?!FIND_PHONE_).*(?:EMAIL|PHONE|ADDRESS|POSTCODE|LATITUDE|LONGITUDE|PREMISES)")
 url_name = re.compile(r"URL|URI")
 not_the_value = re.compile(r"_(?:KIND|HEADER|TTL|DAYS|HOURS|MINUTES|SECONDS)$")
 line_of = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*[=:]\s*(.*)$")
@@ -195,9 +207,10 @@ def plainer(line):
 if name == "switches":
     raw = switches().encode()
 
-fresh = os.path.join(root, "look", "new-key.txt")
-if os.path.exists(fresh):
-    note(small(fresh).strip(), "Claude's own new key", 6)
+for fresh in ("new-key.txt", "new-notes-key.txt"):
+    fresh = os.path.join(root, "look", fresh)
+    if os.path.exists(fresh):
+        note(small(fresh).strip(), "Claude's own new key", 6)
 
 text = raw.decode("utf-8", errors="replace")
 text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
@@ -216,10 +229,16 @@ for value, label in sorted(personal.items(), key=lambda one: -len(one[0])):
         text = text.replace(written, f"[{label}]")
 text = re.sub(r"://[^/\s@]+@", "://[login]@", text)
 text = text.replace(os.path.expanduser("~"), "~")
-if name.startswith("errors-"):
+if name.startswith(("errors-", "week-")):
     text = "\n".join(plainer(line) for line in text.split("\n"))
+if name.startswith("last-report"):
+    text = "\n".join(line if len(line) <= 400 else line[:400] + " (cut)" for line in text.split("\n"))
 sized = text.encode("utf-8")
-if len(sized) > most:
+if len(sized) > most and name.startswith("last-run"):
+    text = sized[:most // 4].decode("utf-8", errors="ignore").rsplit("\n", 1)[0] + "\n(The middle was cut out.)\n" + sized[-(most - most // 4):].decode("utf-8", errors="ignore").split("\n", 1)[-1]
+elif len(sized) > most and name.startswith(("last-report", "week-", "history-")):
+    text = sized[:most].decode("utf-8", errors="ignore").rsplit("\n", 1)[0] + "\n(The end was cut off.)\n"
+elif len(sized) > most:
     text = "(The start was cut off.)\n" + sized[-most:].decode("utf-8", errors="ignore").split("\n", 1)[-1]
 write(text)
 PY
@@ -230,13 +249,22 @@ whole_lines() {
 }
 
 gather_run() {
-  local file name kept=" "
+  local file name report kept_ones=" "
   for name in last-run last-run-2 last-run-3 last-run-4 last-run-5; do
+    report=${name/run/report}
     if [ -f "patches/.$name.txt" ] && [ ! -L "patches/.$name.txt" ]; then
-      publish "$name" < "patches/.$name.txt" || return 1
+      python3 -I "$words" plain "patches/.$name.txt" | publish "$name" || return 1
       touch -r "patches/.$name.txt" "$shown/$name.txt"
     else
-      rm -f "$shown/$name.txt"
+      rm -f "${shown:?}/${name:?}.txt"
+    fi
+    if [ -f "$shown/$name.txt" ] && [ -f "patches/.$report.txt" ] && [ ! -L "patches/.$report.txt" ] && [ "$(head -n 1 "patches/.$report.txt")" = "$(head -n 1 "patches/.$name.txt")" ]; then
+      if [[ "$(head -c 11 "$shown/$name.txt")" == "Held back: " ]]; then cp "$shown/$name.txt" "$shown/.new-$report" && mv -f "$shown/.new-$report" "$shown/$report.txt" || return 1
+      else tail -n +2 "patches/.$report.txt" | publish "$report" || return 1
+      fi
+      touch -r "patches/.$name.txt" "$shown/$report.txt"
+    else
+      rm -f "${shown:?}/${report:?}.txt"
     fi
   done
   while IFS= read -r file; do
@@ -244,10 +272,10 @@ gather_run() {
     name=$(tr '[:upper:]/.' '[:lower:]--' <<< "${name%.txt}" | tr -cd 'a-z0-9-' | cut -c1-60)
     [[ "$name" =~ ^[a-z0-9] ]] || continue
     whole_lines "$file" | publish "failed-$name" || return 1
-    kept+="failed-$name.txt "
+    kept_ones+="failed-$name.txt "
   done < <(find patches/.failures -maxdepth 2 -type f -name '*.txt' 2> /dev/null | LC_ALL=C sort | head -n 20)
   for file in "$shown"/failed-*.txt; do
-    [ ! -f "$file" ] || [[ "$kept" == *" ${file##*/} "* ]] || rm -f "$file"
+    [ ! -f "$file" ] || [[ "$kept_ones" == *" ${file##*/} "* ]] || rm -f "$file"
   done
 }
 
@@ -280,25 +308,137 @@ repo_state() {
 }
 
 log_lines() {
-  { timeout --kill-after=5 "$docker_seconds" docker logs --since 1h -- "$1" 2>&1 || printf '\036%s\n' failed; } | LC_ALL=C awk '
-    /\036failed$/ { if (last ~ /^Error response from daemon: /) { n--; e--; k-- } exit }
-    { n++; last = $0; l = tolower($0) }
-    l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/ { e++; more = 8; kept[++k] = $0; delete kept[k - 41]; next }
-    /^[ \t]/ && more > 0 { more--; kept[++k] = $0; delete kept[k - 41]; next }
-    { more = 0 }
-    END { printf "%d %d\n", e, n; for (i = (k > 40 ? k - 39 : 1); i <= k; i++) print kept[i] }'
+  { timeout --kill-after=5 "$docker_seconds" docker logs --timestamps --since "$2" -- "$1" 2>&1 || printf '\036%s\n' failed; } | LC_ALL=C awk -v hour="$3" -v from="$4" -v till="$5" '
+    /\036failed$/ { if (last ~ /^Error response from daemon: / && inhour) { n--; e--; k-- } exit }
+    {
+      at = ""; line = $0
+      if (match(line, /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z /)) { at = substr(line, 1, RLENGTH - 1); line = substr(line, RLENGTH + 1) }
+      last = line; inhour = (at == "" || at >= hour); isnew = (at != "" && at >= from && at < till); l = tolower(line); hit = 0
+      if (inhour) n++
+    }
+    l ~ /"level":(50|60)/ || l ~ /(^|[^a-z0-9_])(error|fatal|panic|critical|exception|traceback)([^a-z0-9_]|$)/ { more = 8; hit = 1; if (inhour) e++; if (isnew) fresh++ }
+    !hit { if (line ~ /^[ \t]/ && more > 0) { more--; hit = 1 } else more = 0 }
+    hit && inhour { kept[++k] = line; delete kept[k - 41] }
+    hit && isnew { news[++w] = at " " line; delete news[w - 1000] }
+    END {
+      printf "%d %d %d\n", e, n, fresh
+      for (i = (k > 40 ? k - 39 : 1); i <= k; i++) print kept[i]
+      print "\035"
+      for (i = (w > 1000 ? w - 999 : 1); i <= w; i++) print news[i]
+    }'
+}
+
+heat() {
+  local zone found="" file
+  for zone in "$heat_from"/class/thermal/thermal_zone*; do
+    [ "$(cat "$zone/type" 2> /dev/null)" != x86_pkg_temp ] || found=$(cat "$zone/temp" 2> /dev/null)
+  done
+  if [ -z "$found" ]; then
+    for file in "$heat_from"/class/hwmon/hwmon*; do
+      [[ "$(cat "$file/name" 2> /dev/null)" =~ ^(coretemp|k10temp)$ ]] || continue
+      found=$(cat "$file"/temp*_input 2> /dev/null | sort -n | tail -n 1)
+    done
+  fi
+  [[ "$found" =~ ^[0-9]{4,6}$ ]] && echo $((found / 1000)) || echo -
+}
+
+app_states() {
+  local names
+  names=$(cut -d'|' -f5 <<< "$1" | grep -E '^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+  [ -n "$names" ] || return 1
+  timeout --kill-after=5 "$docker_seconds" docker inspect --type container --format '{{slice .Name 1}}|{{.Id}}|{{.RestartCount}}|{{.State.StartedAt}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}' $names 2> /dev/null
+}
+
+remember() {
+  APPS="$3" ERRORS="$2" python3 -I -c '
+import json, os, re, sys
+at, heat, load, disk, boot, listed = sys.argv[1:7]
+memory = {}
+for line in open("/proc/meminfo"):
+    name, rest = line.split(":")
+    memory[name] = int(rest.split()[0]) // 1024
+apps = {}
+for line in os.environ["APPS"].split("\n"):
+    one = line.split("|")
+    if len(one) == 7 and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}", one[0]) and one[2].isdigit() and re.fullmatch(r"[0-9TZ:.+-]{1,40}", one[3]) and re.fullmatch(r"[a-z]{1,12}", one[4]) and one[5].lstrip("-").isdigit():
+        apps[one[0]] = {"id": one[1][:12], "restarts": int(one[2]), "started": one[3], "state": one[4], "exit": int(one[5]), "oom": one[6] == "true"}
+errors = {name: int(count) for name, count in (one.split("=") for one in os.environ["ERRORS"].split())}
+print(json.dumps({"at": int(at), "sample": [heat, memory["MemAvailable"], memory["SwapTotal"] - memory["SwapFree"], disk, load], "errors": errors, "boot": int(boot), "apps": apps if listed == "yes" and apps else None}))
+' "$1" "$(heat)" "$(cut -d' ' -f1 /proc/loadavg)" "$(df -Pm "$root" | awk 'NR == 2 { print $4 }')" "$(awk '$1 == "btime" { print $2 }' /proc/stat)" "$4" | python3 -I "$words" remember "$kept"
+}
+
+show_history() {
+  local at="$1" file service
+  python3 -I "$words" history "$kept" "$at" 24 1 | publish history-day || return 1
+  python3 -I "$words" history "$kept" "$at" 168 6 | publish history-week || return 1
+  for service in $errors_of; do
+    file="$kept/kinds-$service.json"
+    if [ -s "$file" ] && python3 -I "$words" errors "$kept" "$service" "$at" > "$kept/.week" && [ -s "$kept/.week" ]; then publish "week-$service" < "$kept/.week" || return 1
+    else rm -f "${shown:?}/week-${service:?}.txt"
+    fi
+  done
+  rm -f "${kept:?}/.week"
+}
+
+ago() {
+  local then
+  then=$(date -d "$1" +%s 2> /dev/null) || { echo "at a time that couldn't be read"; return; }
+  echo "$(date -u -d "@$then" '+%Y-%m-%d %H:%M') UTC, $((($(date +%s) - then) / 3600)) hours ago"
+}
+
+backup_words() {
+  local time result good
+  read -r time result < <(head -n 1 "$backup_status/backup-last-run" 2> /dev/null) || true
+  good=$(head -n 1 "$backup_status/backup-last-success" 2> /dev/null)
+  if [ -z "${time:-}" ]; then say "Last backup: none has been recorded."
+  elif [ "$result" = ok ]; then say "Last backup: worked ($(ago "$time"))."
+  else say "Last backup: didn't work ($(ago "$time")): $(cut -c1-200 <<< "${result:-no result recorded}"). The last that worked: $([ -n "$good" ] && ago "$good" || echo "none recorded")."
+  fi
+}
+
+merging() {
+  local one
+  for one in /proc/[0-9]*/fd/9; do
+    [ "$(readlink "$one" 2> /dev/null)" != "$merge_lock" ] || return 0
+  done
+  return 1
+}
+
+merge_words() {
+  local left commits=0 first="" last="" line subject
+  [ -d "$brain/inbox" ] && [ -d "$brain/.git" ] || return 0
+  left=$(find "$brain/inbox" -maxdepth 1 -type f -name '*.md' ! -name README.md 2> /dev/null | wc -l)
+  while read -r line subject; do
+    [[ "$subject" == "Merge note: "* ]] || break
+    commits=$((commits + 1))
+    first=$line
+    [ -n "$last" ] || last=$line
+  done < <(git --no-optional-locks -C "$brain" log -n 500 --format='%ct %s' 2> /dev/null)
+  say "The brain's inbox: $left waiting to be merged. $(if merging; then echo "A merge is running"; else echo "No merge is running"; fi).$([ "$commits" -eq 0 ] || echo " Merged in a row up to now: $commits, from $(ago "@$first") to $(ago "@$last").")$(merging || [ ! -d "$(dirname "$root")/trial-brain" ] || echo " The last one it tried didn't finish.")"
 }
 
 health_state() {
-  local service state health code name errors lines count=0 ps got kept=" " file
-  say "Up: $(uptime -p 2> /dev/null | sed 's/^up //'). Load: $(cut -d' ' -f1-3 /proc/loadavg), on $(nproc) processors."
+  local service state health code name errors lines fresh count=0 ps got kept_ones=" " file at from since hour counted=""
+  at=$(date +%s)
+  mkdir -p "$kept"
+  from=$(cat "$kept/until" 2> /dev/null)
+  [[ "$from" =~ ^[0-9]{9,11}$ ]] && [ "$from" -le "$at" ] && [ "$from" -ge $((at - 86400)) ] || from=$((at - 3600))
+  hour=$(date -u -d "@$((at - 3600))" +%Y-%m-%dT%H:%M:%S)
+  since=$((from < at - 3600 ? from : at - 3600))
+  say "Up: $(uptime -p 2> /dev/null | sed 's/^up //'). Load: $(cut -d' ' -f1-3 /proc/loadavg), on $(nproc) processors. Heat: $(heat | sed 's/^-$/not known/; s/[0-9]$/& C/')."
   awk '/^MemTotal:/ { all = $2 } /^MemAvailable:/ { free = $2 } /^SwapTotal:/ { swap = $2 } /^SwapFree:/ { left = $2 } END { printf "Memory: %d MB free of %d. Swap used: %d MB of %d.\n", free / 1024, all / 1024, (swap - left) / 1024, swap / 1024 }' /proc/meminfo
   df -Pm "$root" | awk 'NR == 2 { printf "Disk: %d MB free of %d (%s used).\n", $4, $2, $5 }'
+  notes_words
+  picture_words
+  backup_words
+  merge_words
   if ! ps=$(timeout --kill-after=5 "$docker_seconds" docker compose --ansi never ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}|{{.Name}}' 2> /dev/null); then
     say "Containers: docker compose couldn't list them."
-    rm -f "$shown"/errors-*.txt
+    rm -f "${shown:?}"/errors-*.txt
+    remember "$at" "" "" no
     return 0
   fi
+  echo "$at" > "$kept/until"
   say "Containers (state, health, last exit code, lines that look like errors in the last hour, all lines in the last hour):"
   while IFS='|' read -r service state health code name; do
     [[ "$service" =~ ^[a-z0-9][a-z0-9_.-]{0,40}$ ]] || continue
@@ -307,16 +447,219 @@ health_state() {
     [[ "$code" =~ ^[0-9]{1,3}$ ]] || code=unknown
     count=$((count + 1))
     [ "$count" -le 60 ] || break
-    got=$(log_lines "$name" | tr -d '\000')
-    read -r errors lines <<< "${got%%$'\n'*}"
-    if [[ "$errors_of" == *" $service "* ]] && [ "${errors:-0}" -gt 0 ]; then
-      publish "errors-$service" <<< "${got#*$'\n'}" && kept+="errors-$service.txt "
+    got=$(log_lines "$name" "$since" "$hour" "$(date -u -d "@$from" +%Y-%m-%dT%H:%M:%S)" "$(date -u -d "@$at" +%Y-%m-%dT%H:%M:%S)" | tr -d '\000')
+    read -r errors lines fresh <<< "${got%%$'\n'*}"
+    if [[ "$errors_of" == *" $service "* ]]; then
+      if [ "${errors:-0}" -gt 0 ]; then
+        awk 'NR > 1 { if ($0 == "\035") exit; print }' <<< "$got" | publish "errors-$service" && kept_ones+="errors-$service.txt "
+      fi
+      [ "${fresh:-0}" -eq 0 ] || awk 'on; $0 == "\035" { on = 1 }' <<< "$got" | python3 -I "$words" keep-lines "$kept" "$service"
     fi
+    counted+="$service=${fresh:-0} "
     say "  $service: $state, $health, exit $code, ${errors:-0} errors, ${lines:-0} lines"
   done <<< "$ps"
   for file in "$shown"/errors-*.txt; do
-    [ ! -f "$file" ] || [[ "$kept" == *" ${file##*/} "* ]] || rm -f "$file"
+    [ ! -f "$file" ] || [[ "$kept_ones" == *" ${file##*/} "* ]] || rm -f "${file:?}"
   done
+  remember "$at" "$counted" "$(app_states "$ps")" yes
+}
+
+gadget_state() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+const say = (it) => process.stdout.write(JSON.stringify(it));
+fetch("http://127.0.0.1:3000/gadgets", { headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(10000) }).then(async (r) => {
+  if (r.status === 423) return say({ why: "locked" });
+  if (r.status === 404) return say({ why: "off" });
+  if (!r.ok) return say({});
+  const got = await r.json();
+  if (got.guest) return say({ why: "guest" });
+  const later = (a, b) => [a, b].filter((at) => typeof at === "string").sort().at(-1) ?? null;
+  say({ gadgets: got.gadgets.map((one) => ({ id: one.id, kind: one.kind, heardAt: later(one.heardAt, one.update?.heardAt), plugged: one.plugged > 0, runs: one.update?.runs ?? null, wants: one.version ?? null, board: one.update?.board ?? null, last: one.update?.last?.what ?? null })) });
+}).catch(() => say({}));' 2> /dev/null | python3 -I "$words" gadgets "$kept" "$(date +%s)"
+}
+
+speed_state() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+const get = (path) => fetch("http://127.0.0.1:3000/diagnostics/" + path, { headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+Promise.all([get("speed"), get("answers")]).then(([speed, answers]) => process.stdout.write(JSON.stringify({ runs: speed?.runs, answers })));' 2> /dev/null | python3 -I "$words" speed "$kept" "$(date +%s)"
+}
+
+picture_on() {
+  [ -f "$look/picture-on" ]
+}
+
+picture_words() {
+  if picture_on; then say "The wall's picture: switched on, so Claude can see what the wall shows."
+  else say "The wall's picture: Claude can't see it (switched off)."
+  fi
+}
+
+picture_state() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+const say = (facts, picture = "") => process.stdout.write(JSON.stringify(facts) + "\n" + picture);
+fetch("http://127.0.0.1:3000/wall/picture", { method: "POST", headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(20000) }).then(async (r) => {
+  if (r.ok) return say({ page: r.headers.get("x-wall-page") }, Buffer.from(await r.arrayBuffer()).toString("base64"));
+  say({ why: (await r.json()).why ?? "silent" });
+}).catch(() => say({ why: "silent" }));' 2> /dev/null | python3 -I "$words" picture "$shown"
+}
+
+show_picture() {
+  if ! picture_on; then
+    rm -f "${shown:?}/picture.jpg" "${shown:?}/picture.jpg.new" "${shown:?}/picture.txt"
+    return 0
+  fi
+  picture_state | publish picture
+}
+
+picture_command() {
+  case "$1" in
+    "") picture_words ;;
+    on)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      is_on || stop "Claude's page is off, and the picture is shown on it. Turn it on first: bash host/look.sh on"
+      touch "$look/picture-on" || stop "Couldn't write in look/."
+      gather || say "It's on, but the first picture couldn't be taken. It's tried again every 5 minutes."
+      say "On. Every 5 minutes, a screen with the wall open sends the hub a picture of it, and Claude can look at the newest one. It shows whatever the wall shows, your calendar too. It's never taken with a camera's picture, the Wi-Fi code or your words to Jarvis on it, in guest mode or in a lockdown."
+      [ ! -f "$shown/picture.txt" ] || head -n 1 "$shown/picture.txt"
+      ;;
+    off)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      rm -f "${look:?}/picture-on"
+      ! is_on || { exec 8> "$look/.lock" && flock -w "$off_waits" 8; }
+      rm -f "${shown:?}/picture.jpg" "${shown:?}/picture.jpg.new" "${shown:?}/picture.txt"
+      exec 8>&-
+      say "Off. The last picture is deleted, and no more are taken."
+      ;;
+    *) usage ;;
+  esac
+}
+
+changes_asked() {
+  local new
+  new=$(timeout 10 docker logs look 2>&1 | grep -aoE 'last get_changes at [0-9TZ:-]{20}' | tail -n 1)
+  [ -z "$new" ] || date -d "${new##* }" +%s > "$kept/changes-asked" 2> /dev/null
+  grep -xE '[0-9]{9,11}' "$kept/changes-asked" 2> /dev/null || echo 0
+}
+
+show_changes() {
+  git log --since="8 days ago" --format='%ct%x09%s' 2> /dev/null | python3 -I "$words" changes "$kept" "$shown" "$(changes_asked)" "$1" "$(backup_words)" | publish changes
+}
+
+newest_of() {
+  local file newest="" made=0 at
+  for file in "$use/$1" "chores/results/$1"; do
+    [ -f "$file" ] && [ ! -L "$file" ] || continue
+    at=$(stat -c %Y -- "$file")
+    if [ "$at" -gt "$made" ]; then newest=$file made=$at; fi
+  done
+  [ -z "$newest" ] || echo "$made $newest"
+}
+
+measure() {
+  local made=0 tried
+  mkdir -p "$use" || return 1
+  exec 6> "$use/.lock"
+  flock -n 6 || return 0
+  HOME_HUB_DIR="$root" bash host/runner.sh measure memory-use "$use" > /dev/null 2>&1 6>&-
+  read -r made _ < <(newest_of disk-use.json) || true
+  tried=$(stat -c %Y "$use/.disk-tried" 2> /dev/null)
+  [ "${tried:-0}" -le "${made:-0}" ] || made=$tried
+  if [ $(($(date +%s) - ${made:-0})) -ge "$disk_every" ]; then
+    touch "$use/.disk-tried"
+    HOME_HUB_DIR="$root" bash host/runner.sh measure disk-use "$use" > /dev/null 2>&1 6>&-
+  fi
+  exec 6>&-
+}
+
+show_space() {
+  local memory disk made
+  read -r made memory < <(newest_of memory-use.json) || true
+  read -r made disk < <(newest_of disk-use.json) || true
+  [ -z "${disk:-}" ] || python3 -I "$words" keep-space "$kept" "$disk"
+  python3 -I "$words" space "${memory:-none}" "${disk:-none}" $(awk '/^MemTotal:/ { all = $2 } /^MemAvailable:/ { free = $2 } END { printf "%.0f %.0f", all * 1024, free * 1024 }' /proc/meminfo) $(df -PB1 "$root" | awk 'NR == 2 { print $2, $4 }') | publish space
+}
+
+notes_on() {
+  [ -s "$look/key/notes-sha256" ]
+}
+
+filed_today() {
+  awk -v from="$(($(date +%s) - 86400))" '$1 >= from && $2 == "filed"' "$notes/log.txt" 2> /dev/null | wc -l
+}
+
+waiting_notes() {
+  find "$notes/in" -maxdepth 1 -type f -name '*.json' 2> /dev/null | wc -l
+}
+
+notes_words() {
+  local refused why
+  if ! notes_on; then
+    say "Brain notes: Claude can't leave any (switched off)."
+    return
+  fi
+  why=$(head -n 1 "$notes/stuck.txt" 2> /dev/null)
+  [ -z "$why" ] || why=" They're waiting because $why."
+  refused=$(awk -v from="$(($(date +%s) - 86400))" '$1 >= from && $2 == "refused" { $1 = $2 = ""; print }' "$notes/log.txt" 2> /dev/null | sort | uniq -c | sed 's/^ *\([0-9]*\) */\1 /' | paste -sd';')
+  [ -z "$refused" ] || refused=" Turned away in the last day: $refused."
+  say "Brain notes: switched on. $(waiting_notes) waiting to go into the inbox, $(filed_today) put there in the last day.$why$refused"
+}
+
+note_log() {
+  printf '%s %s\n' "$(date +%s)" "$*" >> "$notes/log.txt"
+  awk -v from="$(($(date +%s) - 172800))" '$1 >= from' "$notes/log.txt" > "$notes/.log.new" && mv -f "$notes/.log.new" "$notes/log.txt"
+}
+
+note_safe() {
+  local shown="$notes/.check" out
+  mkdir -p "$shown" || return 2
+  publish note <<< "$1" || return 2
+  out=$(head -n 1 "$shown/note.txt")
+  rm -f "${shown:?}/note.txt"
+  [[ "$out" != "Held back: "*"couldn't be checked for secrets"* ]] || return 2
+  [[ "$out" != "Held back: "* ]]
+}
+
+file_notes() {
+  local file note status safe
+  notes_on && [ -d "$notes/in" ] || return 0
+  rm -f "${notes:?}/stuck.txt"
+  while IFS= read -r file; do
+    [ "$(filed_today)" -lt "$notes_a_day" ] || { echo "$notes_a_day have gone in within a day, which is the most" > "$notes/stuck.txt"; break; }
+    if ! note=$(python3 -I "$words" note "$file" 2> /dev/null); then
+      rm -f -- "${file:?}"
+      note_log refused "wasn't a note"
+      continue
+    fi
+    note_safe "$(python3 -I "$words" note-words <<< "$note")"
+    safe=$?
+    [ "$safe" -ne 2 ] || { echo "a settings file or a saved sign-in couldn't be read, so they can't be checked for secrets" > "$notes/stuck.txt"; break; }
+    if [ "$safe" -ne 0 ]; then
+      rm -f -- "${file:?}"
+      note_log refused "it held something that looks like a secret"
+      continue
+    fi
+    status=$(timeout --kill-after=5 "$docker_seconds" docker exec -i api node -e '
+const parts = [], key = process.argv[1];
+process.stdin.on("data", (part) => parts.push(part)).on("end", async () => {
+  const headers = { authorization: "Bearer " + process.env.API_TOKEN, "content-type": "application/json" };
+  const ask = (path, more) => fetch("http://127.0.0.1:3000" + path, { headers, signal: AbortSignal.timeout(10000), ...more });
+  try {
+    const lock = await ask("/lockdown");
+    if (lock.ok && (await lock.json()).locked !== false) return console.log("locked");
+    if (!lock.ok && lock.status !== 404) return console.log("unsure");
+    console.log((await ask("/memory/inbox", { method: "POST", headers: { ...headers, "save-key": key }, body: Buffer.concat(parts) })).status);
+  } catch {
+    console.log("no answer");
+  }
+});' "$(basename "$file" .json)" <<< "$note" 2> /dev/null)
+    case "$status" in
+      201) rm -f -- "${file:?}"; note_log filed ;;
+      400 | 413) rm -f -- "${file:?}"; note_log refused "the hub wouldn't take it" ;;
+      locked) echo "the hub is locked down" > "$notes/stuck.txt"; break ;;
+      404) echo "note uploads are switched off on the hub (MEMORY_UPLOAD)" > "$notes/stuck.txt"; break ;;
+      *) echo "the hub didn't take them" > "$notes/stuck.txt"; break ;;
+    esac
+  done < <(find "$notes/in" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{32}\.json' -printf '%T@ %p\n' 2> /dev/null | LC_ALL=C sort -n | cut -d' ' -f2- | head -n 10)
 }
 
 keep_visits() {
@@ -348,6 +691,7 @@ visits() {
 gather() {
   is_on || return 0
   mkdir -p "$shown" || return 1
+  if [ "${1:-all}" != run ]; then measure; fi
   exec 8> "$look/.lock"
   flock -w 60 8 || return 1
   is_on || return 0
@@ -357,14 +701,22 @@ gather() {
   [ "${1:-all}" != run ] || return 0
   publish switches < /dev/null || return 1
   keep_visits 8>&-
-  health_state 8>&- | publish health
+  file_notes 8>&-
+  is_on || return 0
+  health_state 8>&- | publish health || return 1
+  show_history "$(date +%s)" 8>&- || return 1
+  show_space 8>&- || return 1
+  gadget_state 8>&- | publish gadgets || return 1
+  speed_state 8>&- | publish speed || return 1
+  show_changes "$(date +%s)" 8>&- || return 1
+  show_picture 8>&-
 }
 
 new_key() {
   mkdir -p "$look/key" || return 1
-  python3 -I - "$look" << 'PY'
+  python3 -I - "$look" "${1:-}" << 'PY'
 import hashlib, os, secrets, sys
-look = sys.argv[1]
+look, which = sys.argv[1:3]
 key = secrets.token_urlsafe(32)
 def put(path, text):
     new = path + ".new"
@@ -372,8 +724,8 @@ def put(path, text):
     with os.fdopen(handle, "w") as out:
         out.write(text)
     os.replace(new, path)
-put(os.path.join(look, "new-key.txt"), key + "\n")
-put(os.path.join(look, "key", "sha256"), hashlib.sha256(key.encode()).hexdigest() + "\n")
+put(os.path.join(look, f"new-{which}key.txt"), key + "\n")
+put(os.path.join(look, "key", f"{which}sha256"), hashlib.sha256(key.encode()).hexdigest() + "\n")
 PY
 }
 
@@ -403,11 +755,16 @@ page_answers() {
 }
 
 start_both() {
+  local files=()
   mkdir -p "$shown" "$look/tunnel" || return 1
+  if notes_on; then
+    mkdir -p "$notes/in" || return 1
+    files=(-f docker-compose.yaml -f "$notes_file")
+  fi
   docker compose build look || return 1
   is_on || return 1
   keep_visits
-  docker compose up -d "$@" look look-tunnel || return 1
+  docker compose "${files[@]}" up -d "$@" look look-tunnel || return 1
   if ! is_on; then
     docker rm -f look-tunnel look > /dev/null 2>&1
     return 1
@@ -421,7 +778,7 @@ on() {
   [ -s "$look/key/sha256" ] || new_key || stop "Couldn't make the key."
   touch "$look/on" || stop "Couldn't write in look/."
   if ! gather || ! start_both; then
-    off > /dev/null
+    off failed > /dev/null
     stop "It didn't start, so it's off again. What went wrong is above."
   fi
   page_answers || say "The page itself isn't answering, so Claude would get nothing. See why with: docker logs --tail 20 look"
@@ -438,6 +795,7 @@ on() {
   elif [ "${state:-}" = Running ] && [ "${address:--}" != - ]; then
     say "On. Claude's address is https://$address/mcp"
     [ ! -f "$look/new-key.txt" ] || key_words
+    ! notes_on || notes_words
   elif [ "${state:-}" = NeedsLogin ] && [ "${link:--}" != - ]; then
     say "Started, but it isn't on your Tailscale yet. Open this link and approve it (it lasts half an hour at most): $link"
     say "Then run this again: bash host/look.sh on"
@@ -455,10 +813,12 @@ off() {
   docker rm -f look-tunnel > /dev/null 2>&1
   [ ! -d "$look" ] || keep_visits
   docker rm -f look-tunnel look > /dev/null 2>&1
-  rm -rf "${shown:?}"
+  if [ -d "$look" ]; then exec 8> "$look/.lock" && flock -w "$off_waits" 8; fi
+  rm -rf "${shown:?}" "${use:?}"
+  [ "${1:-}" = failed ] || rm -rf "${kept:?}" "${look:?}/picture-on"
   left=$(docker ps -a --filter name='^look(-tunnel)?$' --format '{{.Names}}' 2> /dev/null) || stop "Couldn't ask Docker whether it stopped, so it may still be open to the internet. Check with: docker ps"
   [ -z "$left" ] || stop "Still there: $left. It may still be open to the internet. Try again: bash host/look.sh off"
-  say "Off. Nothing of it is running, and what it was showing is deleted."
+  say "Off. Nothing of it is running, and what it was showing and had kept is deleted."
 }
 
 status() {
@@ -482,9 +842,56 @@ status() {
   fi
   keep_visits
   visits
+  notes_words
+  picture_words
   say "What Claude can read, and when each was written:"
   find "$shown" -maxdepth 1 -name '*.txt' -printf '  %f, %TY-%Tm-%Td %TH:%TM\n' 2> /dev/null | LC_ALL=C sort
   [ ! -f "$look/new-key.txt" ] || say "The key is still written in look/new-key.txt. Once it's in Claude, delete it: rm look/new-key.txt"
+}
+
+forget_notes_key() {
+  rm -f "${look:?}/key/notes-sha256" "${look:?}/new-notes-key.txt"
+}
+
+notes_command() {
+  local address
+  case "$1" in
+    "")
+      notes_words
+      [ ! -f "$look/new-notes-key.txt" ] || say "The notes key is still written in look/new-notes-key.txt. Once it's in Claude, delete it: rm look/new-notes-key.txt"
+      ;;
+    on)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      is_on || stop "Claude's page is off, and notes come in through it. Turn it on first: bash host/look.sh on"
+      notes_on || new_key notes- || stop "Couldn't make the notes key."
+      if ! start_both --force-recreate || ! gather; then
+        forget_notes_key
+        start_both --force-recreate > /dev/null 2>&1
+        stop "It didn't start, so notes are off again. What went wrong is above."
+      fi
+      read -r _ address _ < <(tunnel_state) || true
+      [ "${address:--}" != - ] || address="(run bash host/look.sh for the name)"
+      say "On. Claude can now leave a note for your brain's inbox, and do nothing else there. Its address is https://$address/notes"
+      [ ! -f "$look/new-notes-key.txt" ] || say "Its own key is in look/new-notes-key.txt. In Claude, add a second connector with that address and that key, and never paste the key into a chat. Then delete the file: rm look/new-notes-key.txt"
+      ;;
+    off)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      mkdir -p "$look" && exec 8> "$look/.lock" && flock -w 60 8 && file_notes 8>&-
+      exec 8>&-
+      forget_notes_key
+      if is_on && ! start_both --force-recreate; then stop "Its key is gone, so no note can come in, but the page didn't start again. Try: bash host/look.sh on"; fi
+      if [ "$(waiting_notes)" -gt 0 ]; then say "Off. $(waiting_notes) of its notes hadn't gone into the inbox yet. They're in look/notes/in, and go in if you turn it on again."
+      else say "Off. Claude can't leave notes any more, and its notes key has stopped working."
+      fi
+      ;;
+    key)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      notes_on || stop "Notes are off, so there's no key to change. Turn them on with: bash host/look.sh notes on"
+      new_key notes- || stop "Couldn't make a new key."
+      say "A new notes key is made, and the old one has stopped working. It's in look/new-notes-key.txt. Paste it into the notes connector in Claude, then delete the file: rm look/new-notes-key.txt"
+      ;;
+    *) usage ;;
+  esac
 }
 
 [ $# -le 2 ] || usage
@@ -495,5 +902,7 @@ case "${1:-status}" in
   key) [ $# -eq 1 ] || usage; new_key || stop "Couldn't make a new key."; say "A new key is made, and the old one has stopped working."; key_words ;;
   gather) [ $# -eq 1 ] || [ "$2" = run ] || usage; gather "${2:-all}" ;;
   refresh) [ $# -eq 1 ] || usage; is_on || exit 0; start_both --force-recreate && gather || say "Claude's page couldn't be brought up to date, so it may be the one from before, or down. Everything else carries on. Try: bash host/look.sh on" ;;
+  notes) notes_command "${2:-}" ;;
+  picture) picture_command "${2:-}" ;;
   *) usage ;;
 esac

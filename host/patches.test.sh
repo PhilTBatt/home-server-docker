@@ -100,7 +100,7 @@ fresh() {
   git init -q --bare -b main "$work/origin.git"
   git clone -q "$work/origin.git" "$server" 2> /dev/null
   mkdir -p "$server/host" "$server/api" "$server/jarvis" "$server/hub" "$server/.claude/rules" "$server/docs/decisions"
-  cp "$here/patches.sh" "$here/patches-fix.md" "$here/settings-check.sh" "$server/host/"
+  cp "$here/patches.sh" "$here/look-words.py" "$here/patches-fix.md" "$here/settings-check.sh" "$server/host/"
   cat > "$server/host/hub-update.sh" << 'FAKE'
 #!/bin/bash
 echo "hub-update.sh $1 ${2:0:7} at $(git log --format=%s -1 | cut -d: -f1)" >> "$CALLS"
@@ -2355,6 +2355,12 @@ check "then the page is told once, after the end is written and without the lock
 output=$(run undo --yes)
 check "undo is kept in the same way, in place of the one before" "$output|patches.sh undo, started" "$(kept_words)|$(head -n 1 "$server/patches/.last-run.txt" | cut -d' ' -f1-3)"
 check "with the one before it kept beside it" "patches.sh apply, started|600" "$(head -n 1 "$server/patches/.last-run-2.txt" | cut -d' ' -f1-3)|$(stat -c %a "$server/patches/.last-run-2.txt")"
+check "a short report of each is kept beside it, for its owner alone, and pairs with it by its first line" "Worked. The patches are out and the version before them is running.|Worked. The patches are in and running.|600|same same" "$(sed -n 2p "$server/patches/.last-report.txt")|$(sed -n 2p "$server/patches/.last-report-2.txt")|$(stat -c %a "$server/patches/.last-report.txt")|$(for n in "" -2; do [ "$(head -n 1 "$server/patches/.last-report$n.txt")" = "$(head -n 1 "$server/patches/.last-run$n.txt")" ] && echo same; done | paste -sd' ')"
+report=$(cat "$server/patches/.last-report-2.txt")
+check_has "it says what went in" "Patches: 42, lights." "$report"
+check_has "the tests" "  api: tests 3, none failed." "$report"
+check_has "how long each part took" "How long each part took, slowest first:" "$report"
+check_has "and what to do next" "Next: nothing. To take them out again: bash host/patches.sh undo" "$report"
 for n in 3 4 5; do echo "made up $n" > "$server/patches/.last-run-$n.txt"; done
 printf 'ℹ tests 3\nℹ pass 2\nℹ fail 1\n' > "$server/api/result.txt"
 git -C "$server" commit -q -am "45: a test that fails"
@@ -2362,6 +2368,9 @@ git -C "$server" push -q 2> /dev/null
 deliver lights
 output=$(run apply --yes)
 check "a run that fails still ends as it did, and that's kept too" "1|with exit 1.|$output" "$?|$(tail -n 1 "$server/patches/.last-run.txt" | grep -o 'with exit .*')|$(kept_words)"
+report=$(cat "$server/patches/.last-report.txt")
+check_has "its report says a test failed and that nothing changed" "Failed. A test failed, so nothing on the server changed." "$report"
+check_has "and which" "What failed in api:" "$report"
 check "five are kept, each moved back one, and the oldest goes" "undo apply 3 4|no" "$(for n in 2 3 4 5; do head -n 1 "$server/patches/.last-run-$n.txt" | sed 's/^patches.sh \([a-z]*\),.*/\1/; s/^made up //'; done | paste -sd' ')|$([ -e "$server/patches/.last-run-6.txt" ] && echo yes || echo no)"
 before_words=$(cat "$server/patches/.last-run.txt")
 (cd "$server" && exec 9> patches/.lock && flock -n 9 && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh apply --yes 9>&- > /dev/null 2>&1)
@@ -2383,6 +2392,25 @@ touch "$server/look/on"
 output=$(PATCHES_TESTS=no on_a_terminal "Put these in" apply)
 check "on a terminal the question is still asked, and Ctrl+C at it stops the run with nothing changed" "yes|41: the start" "$(grep -q 'Put these in, rebuild and restart what changed? \[y/N\]' <<< "$output" && echo yes)|$(subjects)"
 check "and it's kept as cut off, never as a run that went well" "Cut off" "$(tail -n 1 "$server/patches/.last-run.txt" | cut -d' ' -f1-2)"
+fresh_report() { sed -n 2p "$server/patches/.last-report.txt"; }
+run undo --yes > /dev/null
+check "an undo with nothing to take out is told as refused, and never sends anyone to apply" "Refused, so this run changed nothing on the server.|0" "$(fresh_report)|$(grep -c '^Next:.*patches.sh apply' "$server/patches/.last-report.txt")"
+echo mine >> "$server/api/code.txt"
+run apply --yes > /dev/null
+check "so is one stopped by changes that aren't committed" "Refused, so this run changed nothing on the server." "$(fresh_report)"
+git -C "$server" checkout -q api/code.txt
+echo "building $(git -C "$server" rev-parse HEAD) 0000000000000000000000000000000000000000" > "$server/patches/.state"
+run apply --yes > /dev/null
+check "and one that finds a run it can't carry on from, whose report never says to carry on" "Refused, so this run changed nothing on the server. The run before it still hasn't finished.|0" "$(fresh_report)|$(grep -c '^Next: carry on' "$server/patches/.last-report.txt")"
+rm "$server/patches/.state"
+echo "not a zip" > "$server/patches/broken.zip"
+PATCHES_TESTS=no run apply --yes > /dev/null
+check "a zip it couldn't use is told in the report of a run that worked" "Worked. The patches are in and running.|1" "$(fresh_report)|$(grep -c "^  broken.zip isn't a batch this script can use" "$server/patches/.last-report.txt")"
+kept_server
+mkdir "$server/look"
+touch "$server/look/on"
+PATCHES_TESTS=no on_a_terminal "Put these in" apply > /dev/null
+check "nor does its report say so" "Cut off before it had finished. Nothing on the server had changed." "$(sed -n 2p "$server/patches/.last-report.txt")"
 kept_server
 mkdir "$server/look"
 touch "$server/look/on"

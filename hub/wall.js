@@ -125,6 +125,7 @@ import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { askingNow } from "./wall-look-talk.js";
 import { createWallLook } from "./wall-look-wall.js";
+import { createWallPicture, pictureOf, wallPicturePath } from "./wall-picture.js";
 import { arrivedAt, createWallSpeed, padsSeen, straightAfter, wallSpeedPath, watchStalls } from "./wall-speed.js";
 import { askNow, keepLook, lastLook, lookScale, soonTimer } from "./wall-look.js";
 import { lookPages, readAhead } from "./wall-look-pages.js";
@@ -5997,6 +5998,7 @@ async function followJarvis(signal) {
       if (acted && before === pages.opened) renderSoon();
       else carriedOn(render);
       wallSpeed?.rendered();
+      wallPicture?.heard(jarvis);
     } catch {
       if (signal.aborted) return;
       if (again.signal.aborted) continue;
@@ -6090,6 +6092,18 @@ const wallSpeed = touching
       },
       screen: 1 + Math.floor(Math.random() * 9_999),
     }, watchStalls({ now: () => performance.now(), up: () => upNow().page, observe: observeStalls }));
+
+const wallPicture = touching
+  ? null
+  : createWallPicture({
+      now: () => performance.now(),
+      later: (run, ms) => void setTimeout(run, ms),
+      asleep: () => document.hidden,
+      up: () => (newLook.covers() ? newLook.show.pictured() : null),
+      settled: () => newLook.show.stage?.settled() ?? false,
+      take: () => pictureOf(byId("look")),
+      send: (query, body) => void fetch(`${wallPicturePath}${query}`, { method: "POST", ...(body instanceof Blob ? { body } : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) }).catch(() => undefined),
+    });
 
 const topCanvas = /** @type {HTMLCanvasElement} */ (byId("wx-top"));
 /** @type {CanvasRenderingContext2D | null} */
