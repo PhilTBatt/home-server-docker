@@ -366,7 +366,7 @@ test("Claude's own sir is taken out of everything said to a guest, even split ac
   const guest = personaForGuest(butler) ?? "";
   assert.ok(/\bsir\b/i.test(butler));
   assert.equal(/\bsir\b/i.test(guest), false, "a guest chat's persona never tells Claude to say sir");
-  assert.ok(guest.includes("Never mention films."), "the rest of the manner stays");
+  assert.ok(guest.includes("Never quote a film or bring one up yourself."), "the rest of the manner stays");
   assert.equal(personaForGuest(null), null);
   assert.match(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"), /systemFor\(guest \? guestChatSystem : base, \{ persona: guest \? personaForGuest\(persona\) : persona,/, "and the guest chat is given that one");
 });

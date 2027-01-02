@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { lookUpListed, deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { lookUpListed, lookUpNamed, type NamedKind, deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { agentOptions } from "./agent.js";
 import { helperEnv } from "./look-up-claude.js";
 import { phoneQuestion } from "./phone.js";
@@ -967,4 +967,47 @@ test("taking something off a list is asked by its words, looked up on the hub, o
     await hub.close();
   }
   assert.match(await describeAction("remove_from_list", { id: "0a1b2c3d" }, async () => null, undefined, 20, undefined, undefined, undefined, () => new Promise(() => {})), /couldn't look up what it is/);
+});
+
+test("cancelling a reminder, a countdown or a watcher is asked by its own words, looked up on the hub, or by its id when they can't be read", async () => {
+  const asked: string[] = [];
+  const hub = await fakeHub(({ url: path = "" }) => {
+    asked.push(path);
+    const all: Record<string, unknown> = {
+      "/reminders": { reminders: [{ id: "0a1b2c3d", text: 'put the "green"\u202e bin out', at: "2026-07-01T18:00:00Z" }, { id: "0a1b2c3e", text: "ring the vet", at: "2026-12-18T09:00:00Z", snoozedTo: "2026-12-18T10:30:00Z" }, { id: "0a1b2c3f", text: "office things", at: null }, { id: "0a1b2c41", text: "feed the fish", at: "2026-07-01T18:00:00Z", repeat: "weekdays", kind: "reminder" }, { id: "0a1b2c42", text: "Bedtime", at: "2026-07-01T21:00:00Z", repeat: "daily", kind: "mode", snoozedTo: null }, { id: "0a1b2c40", text: "  " }] },
+      "/countdowns": { countdowns: [{ id: "0a1b2c3d", name: "Lab holiday", date: "2027-02-20" }] },
+      "/watchers": { watchers: [{ id: "0a1b2c3d", what: "the download finishes" }] },
+    };
+    return { status: 200, body: JSON.stringify(all[path] ?? {}) };
+  });
+  try {
+    const find = (kind: NamedKind, id: string, stop: AbortSignal) => lookUpNamed(kind, id, "hub-token", stop, hub.url);
+    const ask = (tool: string, input: unknown) => describeAction(tool, input, async () => null, undefined, lookupMs, undefined, undefined, undefined, undefined, find);
+    assert.equal(await ask("cancel_reminder", { id: "0a1b2c3d" }), `Jarvis wants to cancel the reminder \u201cput the 'green' bin out\u201d, set for 19:00 on Wed 1 Jul. ${typeYes}`);
+    assert.equal(await ask("cancel_reminder", { id: "0a1b2c3e" }), `Jarvis wants to cancel the reminder \u201cring the vet\u201d, set for 10:30 on Fri 18 Dec. ${typeYes}`, "a snoozed one goes off when it was snoozed to");
+    assert.equal(await ask("cancel_reminder", { id: "0a1b2c3f" }), `Jarvis wants to cancel the reminder \u201coffice things\u201d. ${typeYes}`);
+    assert.equal(await ask("cancel_reminder", { id: "0a1b2c41" }), `Jarvis wants to cancel the reminder \u201cfeed the fish\u201d, every weekday one for good, the next set for 19:00 on Wed 1 Jul. ${typeYes}`, "a yes ends every repeat, so the question says so");
+    assert.equal(await ask("cancel_reminder", { id: "0a1b2c42" }), `Jarvis wants to cancel the timed switch \u201cBedtime\u201d, every daily one for good, the next set for 22:00 on Wed 1 Jul. ${typeYes}`);
+    assert.equal(await ask("cancel_countdown", { id: "0a1b2c3d" }), `Jarvis wants to cancel the countdown \u201cLab holiday\u201d, so it's gone from the wall and your phone. ${typeYes}`);
+    assert.equal(await ask("cancel_watcher", { id: "0a1b2c3d" }), `Jarvis wants to cancel the watcher \u201cthe download finishes\u201d. ${typeYes}`);
+    for (const id of ["0a1b2c40", "ffffffff"]) assert.equal(await ask("cancel_reminder", { id }), actionQuestion("cancel_reminder", { id }), id);
+    const looked = asked.length;
+    assert.equal(await ask("cancel_reminder", { id: "../x" }), actionQuestion("cancel_reminder", { id: "../x" }));
+    assert.equal(asked.length, looked, "an id that isn't one is never looked up");
+  } finally {
+    await hub.close();
+  }
+  const never = () => new Promise<never>(() => {});
+  assert.equal(await describeAction("cancel_watcher", { id: "0a1b2c3d" }, async () => null, undefined, 20, undefined, undefined, undefined, undefined, never), actionQuestion("cancel_watcher", { id: "0a1b2c3d" }));
+});
+
+test("with the hub's token, the question to cancel a reminder asks http://api:3000/reminders for its words, following no redirects", async () => {
+  const fetchMock = mock.method(globalThis, "fetch", async () => Response.json({ reminders: [{ id: "0a1b2c3d", text: "ring the vet", at: null }] }));
+  try {
+    assert.match(await describeWithHub("hub-token")("cancel_reminder", { id: "0a1b2c3d" }, new AbortController().signal), /^Jarvis wants to cancel the reminder \u201cring the vet\u201d\. /);
+    const calls = fetchMock.mock.calls.map((call) => ({ url: String(call.arguments[0]), auth: new Headers(call.arguments[1]?.headers).get("Authorization"), redirect: call.arguments[1]?.redirect }));
+    assert.deepEqual(calls, [{ url: "http://api:3000/reminders", auth: "Bearer hub-token", redirect: "error" }]);
+  } finally {
+    mock.restoreAll();
+  }
 });

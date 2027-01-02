@@ -77,7 +77,7 @@ test("an I can't after looking stands, and searching his notes isn't looking", a
 test("what was heard before the I can't is kept, and he's told what it was", async () => {
   const { heard, asked } = await run([[{ text: "The \"side\" door is open. I can't close it from here." }], [{ text: "I've closed it for you." }]]);
   assert.equal(heard, "The \"side\" door is open. I've closed it for you.");
-  assert.match(asked[1], /All he has heard of that answer is "The 'side' door is open\.", so carry on from there/);
+  assert.match(asked[1], /All he has heard of that answer is "The 'side' door is open\.", so carry on from there and never say it again\./);
 });
 
 test("every other answer comes through whole, with nothing more asked", async () => {
@@ -87,6 +87,15 @@ test("every other answer comes through whole, with nothing more asked", async ()
     assert.equal(asked.length, 1, text);
     assert.equal(notes, 0);
   }
+});
+
+test("once he's answered, saying what he can't see or tell stands, and only an I can't do it sends him to look", async () => {
+  for (const text of ["It's probably the wheel. I can't see your wiring from here.", "Yes, four is plenty. I can't tell what the remote takes.", "No. I can't judge all of it, but you've kept on top of today.", "It looks fine. I cannot really say why it stopped.", "I think so. I can't say.", "It's idle. I can't work out why it stopped."]) {
+    const { heard, asked } = await run([[{ text }]]);
+    assert.equal(heard, text);
+    assert.equal(asked.length, 1, text);
+  }
+  for (const text of ["It's open. I can't close it from here.", "I can't see that on the calendar.", "It's off. I can't see it, and I can't turn it on.", "No. I can't tell if the door's shut.", "I'm not sure. I can't see your calendar from here.", "Let me check. I can't see your downloads.", "It's on. I can't tell the speaker to stop.", "It's on. I can't say it in the kitchen.", "It's Monday. I can't see or change your calendar.", "It's off. I can't see a way to do that.", "It's far. I can't work out the route for you."]) assert.equal((await run([[{ text }], [{ text: "Done." }]])).asked.length, 2, text);
 });
 
 test("ordinary words are never held back", () => {
@@ -104,7 +113,7 @@ test("each way of saying it is caught, and a figure of speech isn't", async () =
     assert.equal(asked.length, 2, said);
     assert.equal(heard, "Done.", said);
   }
-  for (const said of ["I can't recommend it enough.", "I can't help but agree.", "I can close it."]) assert.equal(refusesIn(said), false, said);
+  for (const said of ["I can't recommend it enough.", "I can't help but agree.", "I can't judge that one.", "I can't vouch for it.", "I can close it."]) assert.equal(refusesIn(said), false, said);
   assert.equal(refusesIn("I can't wait, and I can't open it."), true);
 });
 
@@ -161,6 +170,9 @@ test("the note keeps his yes and his rules, and never asks for a made-up reason"
   assert.match(note, /one of your rules is why, say so/);
   assert.match(note, /no reason or place you haven't checked/);
   assert.match(note, /He has heard none of that answer/);
+  assert.match(note, /or reads what you said you can't see/);
+  assert.match(note, /and the command if it's something he can do on the server himself/);
+  assert.match(note, /just answer him, kindly if he's tired or worried/);
 });
 
 test("once the second look has done something, the old I can't is never said", async () => {

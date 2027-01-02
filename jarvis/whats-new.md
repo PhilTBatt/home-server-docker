@@ -387,6 +387,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2027-01-01 HUB: Ask me for a proper picture of the model you've got open, or a film of it turning, and I make it on the server and say when it's ready. Say stop the render if you change your mind.
 - 2027-01-01: Claude can put a finished zip on the server by itself, once you've turned that on from the server. Your phone says when one has come. You still start every apply.
 - 2027-01-01: I can make a 3D model of a real thing now. Print the mat, stand it on top and go round it with your phone: Workshop, Your models, Scan a thing. With a projector, tap the model and a light lands on the real part.
+- 2027-01-02: When something on the server needs a command and I can't do it myself, I give you the command and say what it does. And ask me what film to watch, and I'll pick one.
+- 2027-01-02 JARVIS_HUB_ACTIONS: When I ask to cancel a reminder, a countdown or a watcher, I say which one it is, not its code.
 
 ## Already told
 

@@ -445,6 +445,34 @@ export async function lookUpListed(asked: ListedAsk, token: string, signal: Abor
   return text;
 }
 
+export type NamedKind = "reminder" | "countdown" | "watcher";
+export type Named = { name: string; at: string | null; repeat: string | null; timedSwitch: boolean };
+export type NamedLookup = (kind: NamedKind, id: string, signal: AbortSignal) => Promise<Named>;
+
+const namedActions: Readonly<Record<string, NamedKind>> = { cancel_reminder: "reminder", cancel_countdown: "countdown", cancel_watcher: "watcher" };
+const namedPaths: Readonly<Record<NamedKind, string>> = { reminder: "reminders", countdown: "countdowns", watcher: "watchers" };
+const namedRepeats: Readonly<Record<string, string>> = { daily: "daily", weekdays: "weekday", weekly: "weekly" };
+const namedWords: Readonly<Record<NamedKind, string>> = { reminder: "text", countdown: "name", watcher: "what" };
+
+export async function lookUpNamed(kind: NamedKind, id: string, token: string, signal: AbortSignal, url = hubApiUrl): Promise<Named> {
+  const response = await fetch(`${url}/${namedPaths[kind]}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal });
+  const all = fieldsOf(await response.json().catch(() => null))[namedPaths[kind]];
+  if (!response.ok || !Array.isArray(all)) throw new Error(`The hub replied ${response.status}`);
+  const found = all.map(fieldsOf).find((one) => one.id === id);
+  const name = found?.[namedWords[kind]];
+  if (typeof name !== "string" || name.trim() === "") throw new Error(`The hub has no ${kind} like that`);
+  const at = kind === "reminder" ? (found?.snoozedTo ?? found?.at) : null;
+  const repeat = kind === "reminder" && typeof found?.repeat === "string" && Object.hasOwn(namedRepeats, found.repeat) ? found.repeat : null;
+  return { name, at: typeof at === "string" && Number.isFinite(Date.parse(at)) ? at : null, repeat, timedSwitch: kind === "reminder" && found?.kind === "mode" };
+}
+
+function namedText(kind: NamedKind, found: Named): string {
+  const clock = found.at === null ? null : laterClock(new Date(Date.parse(found.at)));
+  const every = found.repeat === null ? "" : `, every ${namedRepeats[found.repeat]} one for good`;
+  const when = clock === null ? every : `${every}, ${every === "" ? "" : "the next "}set for ${clock}`;
+  return `cancel the ${found.timedSwitch ? "timed switch" : kind} \u201c${shownName(found.name)}\u201d${when}${kind === "countdown" ? ", so it's gone from the wall and your phone" : ""}`;
+}
+
 export type PlayAsk = { itemId: string; sessionId: string; fromStart: boolean };
 
 export function playAsk(input: unknown): PlayAsk | null {
@@ -536,7 +564,14 @@ async function withLimit<T>(ask: (signal: AbortSignal) => Promise<T>, signal: Ab
     .finally(() => clearTimeout(timer));
 }
 
-export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup, findPinned?: PinnedLookup, findListed?: ListedLookup): Promise<string> {
+export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup, findPinned?: PinnedLookup, findListed?: ListedLookup, findNamed?: NamedLookup): Promise<string> {
+  const kind = Object.hasOwn(namedActions, name) ? namedActions[name] : undefined;
+  if (kind !== undefined) {
+    const id = fieldsOf(input).id;
+    if (typeof id !== "string" || !/^[0-9a-f]{8}$/.test(id) || findNamed === undefined) return actionQuestion(name, input);
+    const found = await withLimit((stop) => findNamed(kind, id, stop), signal, ms);
+    return found === undefined || shownName(found.name) === "" ? actionQuestion(name, input) : `Jarvis wants to ${namedText(kind, found)}. ${typeYes}`;
+  }
   if (name === "remove_from_list") {
     const asked = listedAsk(input);
     if (asked === null || findListed === undefined) return actionQuestion(name, input);
@@ -584,7 +619,7 @@ export async function describeAction(name: string, input: unknown, lookup: Looku
 }
 
 export function describeWithHub(token: string): (tool: string, input: unknown, signal: AbortSignal) => Promise<string> {
-  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal), (service, lookupSignal) => lookUpPinned(service, token, lookupSignal), (asked, lookupSignal) => lookUpListed(asked, token, lookupSignal));
+  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal), (service, lookupSignal) => lookUpPinned(service, token, lookupSignal), (asked, lookupSignal) => lookUpListed(asked, token, lookupSignal), (kind, id, lookupSignal) => lookUpNamed(kind, id, token, lookupSignal));
 }
 
 export function withHubToken(env: Record<string, string | undefined>, hub: HubServer | undefined): Record<string, string | undefined> {
