@@ -64,6 +64,29 @@
   visibility: hidden;
 }
 
+.drv-car {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 960px;
+  height: 600px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.drv-car > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drv-with-car .drv-words {
+  top: auto;
+  bottom: 40px;
+  transform: translateX(-50%);
+}
+
 .drv-picture {
   position: absolute;
   left: 0;

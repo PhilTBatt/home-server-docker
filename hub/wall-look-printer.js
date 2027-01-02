@@ -1,4 +1,5 @@
 // @ts-check
+import { finished, within } from "./finished.js";
 import { lapseFrameAddress } from "./lapse.js";
 import { ease, lookTheme } from "./wall-look-pen.js";
 import { createEased, radians } from "./wall-turned.js";
@@ -24,6 +25,7 @@ const kinds = [...busyKinds, "ended", "idle", "plate"];
 const platePattern = /^[0-9a-f]{8,64}$/;
 const printPattern = /^[0-9a-f]{12}$/;
 const cardPicture = /^\/api\/(models\/pictures\/[0-9a-f]{32}|model-library\/[0-9a-f]{8}\/plates\/\d{1,3})$/;
+export const idlePicture = "/pictures/printer-idle.webp";
 const small = { camera: /** @type {const} */ ([1452, 190, 372, 300]), plate: /** @type {const} */ ([1452, 560, 372, 300]) };
 
 let makeShot = () => /** @type {any} */ (new Image());
@@ -187,6 +189,31 @@ function readDraw(draw) {
 
 const eased = createEased();
 
+/** @param {Pen} pen @param {LookFrame} f @param {number} x */
+function paintBare(pen, f, x) {
+  const { state, shots } = finished([idlePicture], pen.again);
+  if (state === "waiting") return;
+  if (state === "ready") {
+    const k = pen.k;
+    const box = within(shots[0], x - 480, 184, 960, 698);
+    k.save();
+    k.globalAlpha = Math.min(1, f.a) * (1 - ease(pen.scatter * 1.5));
+    k.drawImage(/** @type {any} */ (shots[0]), box.x, box.y, box.w, box.h);
+    k.restore();
+    return;
+  }
+  paintBed(pen, f, x);
+}
+
+/** @param {Pen} pen @param {LookFrame} f @param {number} x */
+function paintBed(pen, f, x) {
+  pen.lamp(x, 560, 460, "media", 0.13 * f.a);
+  pen.camera(0.74 + f.spin, 0.62, 62, x, 640);
+  pen.begin();
+  printBed(pen, 4);
+  pen.end(f.a);
+}
+
 /** @param {Pen} pen @param {LookFrame} f @param {Record<string, any>} draw */
 function paintPrint(pen, f, draw) {
   const { camera, plate, share } = readDraw(draw);
@@ -198,13 +225,10 @@ function paintPrint(pen, f, draw) {
     const tall = solidOf(outline).tall * 62 * Math.cos(0.62);
     const turned = eased(radians(f.look), f.t, f.still);
     drawPrint(pen, outline, share, f.t, x, Math.max(560, Math.min(700, 470 + tall / 2)), 62 * turned.zoom, f.a, { yaw: 0.74 + f.spin - turned.yaw, pitch: Math.max(0.12, Math.min(1.45, 0.62 + turned.pitch)), nozzle: draw.kind === "printing" && !f.still });
-  } else {
-    pen.lamp(x, 560, 460, "media", 0.13 * f.a);
-    pen.camera(0.74 + f.spin, 0.62, 62, x, 640);
-    pen.begin();
-    printBed(pen, 4);
-    pen.end(f.a);
-    if (draw.kind !== "idle" && typeof draw.share === "number") {
+  } else if (draw.kind === "idle") paintBare(pen, f, x);
+  else {
+    paintBed(pen, f, x);
+    if (typeof draw.share === "number") {
       pen.meter(x - 260, 372, 520, 20, share, "media", f.a * faded);
       const words = typeof draw.words === "string" ? pen.wrap(draw.words, 620, 32, 2, 500, true) : [];
       words.forEach((line, i) => pen.text(line, x, 320 + (i - words.length + 1) * 42, 32, lookTheme.soft, f.a * faded, "center", 500, true));

@@ -26,6 +26,7 @@ import { guestSight, loginsOf } from "./modules/look/pages/security.js";
 import { lightToSay, type HisNeed, type HubNeed } from "./modules/look/asks.js";
 import { keepLights } from "./modules/wallpages/lights-kept.js";
 import { createLeads } from "./modules/wallpages/leads.js";
+import { createRoomPicture, roomPictureRoutes, roomPictureStore } from "./modules/wallpages/room-picture.js";
 import { listedNow, mostOpened, placeIdOf } from "./modules/look/listed.js";
 import { setUpPageFavourites } from "./modules/wall/favourite-routes.js";
 import { starredMap, type PageFavourites } from "./modules/wall/favourites.js";
@@ -1625,6 +1626,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     if (features.talk) privacyStores.add(thinkingStore(thinking));
     if (recentSaid !== undefined) privacyStores.add(recentStore(recentSaid));
     privacyStores.add(cantDoStore(cantDoCopy, privacyDesk, options.cantDoFile));
+    privacyStores.add(roomPictureStore());
     if (features.wall) privacyStores.add(missedStore(controlsSet.missed, options.wallMissedFile));
     for (const store of leftoverStores({ party: options.partyFile, deliveries: options.deliveriesFile, email: options.emailDir, phoneInbox: options.phoneInboxFile, shared: options.sharedFile, lists: options.listsFile, pageReview: options.pageReviewFile, houseMap: options.houseMapFile, claudePages: options.claudePagesFolder, stationFavourites: options.stationFavouritesFile, lastTrain: options.lastTrainFile, ...options.privacyFiles })) if (!privacyStores.has(store.id)) privacyStores.add(store);
   }
@@ -1690,6 +1692,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     answers: connectionStatus === undefined ? undefined : () => internetAnswer(connectionStatus, Date.now()),
   };
   const roomLights = room === undefined ? undefined : keepLights(() => room.list());
+  const roomPicture = createRoomPicture();
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
@@ -1908,7 +1911,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     overnight: lookMorningParts,
     inbox: { notes: async (at) => (await homeKept.read({ guest: false, now: at })).notes, there: (id) => lookThere(resolvePage(id)?.page ?? id) },
-    myroom: { lights: roomLights === undefined ? undefined : () => roomLights.now(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at), picked: nunchukSet.pickedLight },
+    myroom: { lights: roomLights === undefined ? undefined : () => roomLights.now(), boards: sensorsKept === undefined ? undefined : (at) => sensorsKept.sensors.view(at), picked: nunchukSet.pickedLight, picture: roomPicture.now },
     maze: { best: maze === undefined ? undefined : mazeBest.now },
   };
   if (features.wall && options.config.wall.look === "new") {
@@ -1964,6 +1967,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined,
     }),
   });
+  if (features.wall) app.register(roomPictureRoutes, { prefix: "/wall/room", picture: roomPicture, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
     const open = desk.view(Date.now()).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;

@@ -323,7 +323,7 @@ const whoMayUse = {
     POST /door/fault/clear /door/open/ask
     GET /drive/cameras/:id/frame /drive/live /drive/logs/:id /drive/logs/:id/film /drive/logs/:id/film/:n /drive/race
     GET /drive/himself/frame /drive/himself/live
-    GET /drive/wander
+    GET /drive/wander /wall/room/:layer
     POST /drive/wander/keep /drive/wander/start
     GET /air-moves
     POST /air-moves /air-moves/drawn /air-moves/:id/forget /air-moves/:id/lesson
@@ -471,7 +471,7 @@ const alsoOpenTo = {
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
     GET /printer/camera /printer/camera/last /printer/lapse /printer/lapses/:id/frames/:layer /printer/plate
     GET /robots/drive/live
-    GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/maze /wall/pages/:id
+    GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/maze /wall/pages/:id /wall/room/:layer
     GET /wall/sky /wall/voice/clip /wall/voice/next /wall/wand /wall/weather
     POST /canvas/answer /canvas/pages/keep /wall/opened
     POST /wall/picture/shot /wall/speed

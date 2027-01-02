@@ -297,8 +297,8 @@ export function createWallLook(parts) {
       box.hidden = !covering;
       stage.classList.toggle("lk-on", covering);
       showTiny(box, covering && tinyUp(show.now()));
-      showDrive(box, covering && !guest && driveUp(show.now()));
       mazeCalm = at.reduced || isLowPower(at.picture);
+      showDrive(box, covering && !guest && driveUp(show.now()), mazeCalm);
       mazeGuest = guest;
       showMaze(box, covering && mazeUp(show.now()), mazeParts, page?.id === mazePage);
       return covering;

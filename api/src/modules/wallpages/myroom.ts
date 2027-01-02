@@ -3,9 +3,10 @@ import { sensorsWallPage, type OpenPart, type SensorsPage } from "../sensors/pag
 import type { BoardView } from "../sensors/sensors.js";
 import { allLights } from "../nunchuk/lights.js";
 import { bodyOf, emptyBody, failedBody, pageOf, within } from "../look/parts.js";
+import type { RoomPictureView } from "./room-picture.js";
 import type { LookBody, LookReader, LookTone } from "../look/types.js";
 
-export type MyRoomParts = { lights?: () => Promise<readonly LightView[]>; boards?: (now: Date) => readonly BoardView[]; picked?: () => string | null };
+export type MyRoomParts = { lights?: () => Promise<readonly LightView[]>; boards?: (now: Date) => readonly BoardView[]; picked?: () => string | null; picture?: () => Promise<RoomPictureView | null> };
 export type RoomCard = [name: string, words: string, tone: LookTone];
 
 export const cardsMost = 4;
@@ -32,7 +33,7 @@ const level = (light: LightView | undefined) => (light === undefined || light.on
 const capital = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 const shortName = (name: string) => (name.length <= lampName ? capital(name) : "Lamp");
 
-function roomBody(lights: readonly LightView[], sensors: SensorsPage | null, picked?: string | null): LookBody {
+function roomBody(lights: readonly LightView[], sensors: SensorsPage | null, picked?: string | null, picture: RoomPictureView | null = null): LookBody {
   const chosen = lights.find((light) => light.id === picked);
   const ceiling = chosen?.role === "ceiling" ? chosen : lights.find((light) => light.role === "ceiling");
   const lamp = chosen !== undefined && chosen.role !== "ceiling" ? chosen : lights.find((light) => light.role === "lamp") ?? lights.find((light) => light.role === "strip");
@@ -56,20 +57,20 @@ function roomBody(lights: readonly LightView[], sensors: SensorsPage | null, pic
   const sub = said.length === 0 ? "" : `${said.join(" and ").replace(/^./, (letter) => letter.toUpperCase())}.`;
   const humidity = sensors?.room?.humidity ?? null;
   const ringed = (light: LightView | undefined, card: RoomCard | null) => (card === null || (picked !== allLights && light !== chosen) ? null : cards.indexOf(card));
-  const draw = { kind: "room", lamp: level(lamp), big: level(ceiling), open: window?.open === true, cards: cards.slice(0, cardsMost), ...(picked === undefined || lights.length === 0 ? {} : { picked: picked === null ? null : { lamp: ringed(lamp, lampCard), big: ringed(ceiling, bigCard) } }) };
+  const draw = { kind: "room", lamp: level(lamp), big: level(ceiling), open: window?.open === true, cards: cards.slice(0, cardsMost), ...(picked === undefined || lights.length === 0 ? {} : { picked: picked === null ? null : { lamp: ringed(lamp, lampCard), big: ringed(ceiling, bigCard) } }), ...(picture === null ? {} : { picture }) };
   const rows: [string, string][] = [...(humidity === null ? [] : [["Damp in the air", `${Math.round(humidity)}%`] as [string, string]]), ...(door === null ? [] : [["Door", openWords(door)] as [string, string]]), ...(lights.length < 2 ? [] : [["Lights on", `${lit.length} of ${lights.length}`] as [string, string]])];
   if (cards.length === 0) return emptyBody({ kick: "Your room", big: "Nothing heard yet", sub: "A light or a sensor board shows here once it answers.", tone: "field", draw });
   return bodyOf({ kick: "Your room", big: temp !== null ? degrees(temp) : lit.length === 0 ? "Lights off" : lit.length === 1 ? "1 light on" : `${lit.length} lights on`, sub, rows, tone: "field", draw });
 }
 
 export function myroomLook(parts: MyRoomParts): LookReader | undefined {
-  const { lights, boards, picked } = parts;
+  const { lights, boards, picked, picture } = parts;
   if (lights === undefined && boards === undefined) return undefined;
   return async (ask) => {
     const page = (tabs: Parameters<typeof pageOf>[0]["tabs"]) => pageOf({ id: "myroom", title: "Your room", under: "", now: ask.now, guest: ask.guest, tabs });
     if (ask.guest) return page([]);
-    const [seen, sensors] = await Promise.all([within(lights?.()), within(boards === undefined ? undefined : Promise.resolve().then(() => sensorsWallPage(boards(ask.now))))]);
+    const [seen, sensors, own] = await Promise.all([within(lights?.()), within(boards === undefined ? undefined : Promise.resolve().then(() => sensorsWallPage(boards(ask.now)))), within(picture?.())]);
     if (seen === null && sensors === null) return page([{ id: "myroom", name: "Right now", body: failedBody("your room") }]);
-    return page([{ id: "myroom", name: "Right now", body: roomBody(seen ?? [], sensors, picked?.()) }]);
+    return page([{ id: "myroom", name: "Right now", body: roomBody(seen ?? [], sensors, picked?.(), own) }]);
   };
 }

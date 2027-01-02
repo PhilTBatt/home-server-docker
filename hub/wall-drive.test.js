@@ -83,11 +83,18 @@ test("it says itself when drive mode is off or switched off, and wakes when it's
   const wall = await wallWith({}, { on: false, stopped: "off" });
   await openDrive(wall);
   assert.deepEqual([wall.page.querySelector(".drv-big")?.textContent, asks(wall).filter((/** @type {{ path: string }} */ one) => one.path.includes("/cameras/")).length], ["Drive mode is off", 0]);
+  const car = () => [wall.page.querySelectorAll(".drv-car").length, layers(wall)[0].classList.contains("drv-with-car")];
+  assert.deepEqual(car(), [1, true], "the car stands there while it's off");
   await wall.drive({ on: true, stopped: "let-go" });
+  assert.deepEqual(car(), [0, false], "and is gone from behind the camera's picture");
   assert.equal(wall.page.querySelector(".drv-big")?.textContent, "Hold to drive");
+  const calm = await wallWith({ picture: { look: "new", remote: true, lowPower: true } }, { on: false, stopped: "off" });
+  await openDrive(calm);
+  assert.deepEqual([calm.page.querySelectorAll(".drv-car-still").length, calm.asks.some((/** @type {{ path: string }} */ one) => one.path.includes("car.bin"))], [1, false], "a low power screen gets the still picture");
   const off = await wallWith({ replies: {} });
   await openDrive(off);
   assert.equal(off.page.querySelector(".drv-big")?.textContent, "Drive mode is switched off");
+  assert.equal(off.page.querySelectorAll(".drv-car").length, 0);
 });
 
 test("another page, Back, and the page's time running out each take it off the wall and stop it asking", async () => {

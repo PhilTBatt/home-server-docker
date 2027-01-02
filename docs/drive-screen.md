@@ -8,7 +8,7 @@ What you look at while you drive the robot: what its camera sees, filling the sc
 - Leave the page open and it wakes by itself when drive mode's turned on.
 - **To leave it on a tablet or phone showing the wall** (Touch the wall), press **Leave drive mode**, top left. It turns drive mode off if it's on, stops the robot, and the wall goes back to what it showed before.
 
-It needs `DRIVE_MODE` on. With it off, the page and the wall both say so.
+It needs `DRIVE_MODE` on. With it off, the page and the wall both say so. While drive mode is there but nobody's turned it on, the wall shows the car turning slowly, once a minute; a screen that's slow or asked to keep still gets a picture of it instead.
 
 ## Before you start
 The page says what's ready: whether the robot's been heard, which cameras are there, and what this device can read to steer with. **Start** turns drive mode on. With no robot, it offers the pretend one.

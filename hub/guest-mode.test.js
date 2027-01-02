@@ -72,7 +72,8 @@ test("each card whose routes the hub answers differently with guests here is on 
     "/bench": null, "/benchcam": null, "/benchlight": null, "/circuits": null, "/diagnostics/speed": null, "/door": null, "/drive": null, "/design": null, "/explainer": null, "/explainer/films": null, "/five-a-side": null, "/forge": null, "/forge/ideas": null, "/gadget-studio": null, "/gadgets": "gadgets-card", "/google": null, "/guides": null, "/opens": "uses-card", "/page-review": null, "/parts/box": null, "/pc/photo-check": null, "/pieces": null, "/restart": null, "/roadmap": "patches-card", "/roadmap/apply": null, "/robots": null, "/room-twin": null, "/system": null, "/system/use": null, "/playtime": "playtime-card", "/expiry": "expiry", "/catch-up": "catch-up", "/events": "today-card", "/search": null, "/settings": null, "/shapes": null, "/spotify": null, "/talk": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/trains/home": null, "/voice": null, "/wall": null, "/wall/claudepage": null, "/wall/favourites": null, "/wall/look": null, "/wall/map/marks": null, "/wall/opened": null, "/wall/speed": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
-  assert.deepEqual([...found].sort(), Object.keys(told).sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");
+  const wallOnly = ["/wall/room"];
+  assert.deepEqual([...found].sort(), [...Object.keys(told), ...wallOnly].sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");
   const bySetting = ["bins-card", "here-card", "daymap-card", "mail-card"];
   const shares = ["make-card", "studios-card"];
   assert.deepEqual([...guestCards].sort(), [...Object.values(told).filter((card) => card !== null), ...bySetting, ...shares].sort());
