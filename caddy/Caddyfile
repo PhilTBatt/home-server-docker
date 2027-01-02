@@ -216,3 +216,31 @@ https://sandbox.home {
 		respond 404
 	}
 }
+
+http://try.home {
+	redir https://try.home{uri}
+}
+
+https://try.home {
+	tls internal
+	root * /srv/try/site
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		Cache-Control "no-cache"
+	}
+	header /tiny/* Access-Control-Allow-Origin *
+	@pages not path_regexp ^/p/[0-9a-f]{24}$
+	header @pages Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; frame-src 'self'"
+	@kept path_regexp ^/p/[0-9a-f]{24}$
+	header @kept {
+		Content-Type "text/html; charset=utf-8"
+		Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+		Cross-Origin-Resource-Policy "same-site"
+	}
+	file_server {
+		hide _headers
+	}
+}

@@ -18,7 +18,7 @@ check() {
 }
 
 uses=$(grep -h -E '^[[:space:]]*-?[[:space:]]*uses:' "$repo"/.github/workflows/*.yaml)
-check "the workflows use actions" "6" "$(grep -c . <<< "$uses")"
+check "the workflows use actions" "8" "$(grep -c . <<< "$uses")"
 check "every action is pinned by its full commit, so a moved tag can't change what runs" "" "$(grep -v -E 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$' <<< "$uses")"
 check "no workflow uses a version tag or branch" "0" "$(grep -c -E '@(v[0-9]|main|master)' <<< "$uses")"
 

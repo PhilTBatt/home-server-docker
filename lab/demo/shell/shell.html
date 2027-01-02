@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#090a12">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="A working copy of a home server hub, on made-up data, running entirely in your browser.">
+    <title>Home Hub, a working copy</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="preload" href="fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="shell.css">
+    <script type="module" src="boot.js"></script>
+  </head>
+  <body>
+    <header id="sh-top" class="sh-top">
+      <div class="sh-about">
+        <h1>Home Hub</h1>
+        <p>Phil built this to run his home from a TV and a phone. This copy works, and runs entirely in your browser, in a made-up house.</p>
+      </div>
+      <nav class="sh-links" aria-label="About this demo">
+        <a href="#sh-real">What's real here</a>
+        <a href="https://github.com/PhilTBatt/home-server-docker" target="_blank" rel="noopener noreferrer">See the code</a>
+        <button id="sh-again" type="button">Start again</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="sh-stage" class="sh-stage" aria-label="The hub" data-state="starting" data-shown="phone" data-picked="">
+        <div id="sh-bar" class="sh-bar">
+          <div class="sh-switch" role="group" aria-label="Which screen to show">
+            <button id="sh-show-tv" type="button" aria-pressed="false">TV</button>
+            <button id="sh-show-phone" type="button" aria-pressed="true">Phone</button>
+          </div>
+          <div class="sh-say">
+            <p id="sh-line" aria-live="polite"></p>
+            <form id="sh-ask" class="sh-ask" autocomplete="off" hidden>
+              <div id="sh-ask-ideas" class="sh-ideas"></div>
+              <label class="sh-unseen" for="sh-ask-words">What to ask Jarvis</label>
+              <input id="sh-ask-words" type="text" maxlength="200" placeholder="Ask him something" enterkeyhint="send">
+              <button id="sh-ask-go" type="submit">Ask</button>
+            </form>
+          </div>
+          <div class="sh-bigs">
+            <button id="sh-big-tv" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"></path></svg><span>Big TV</span></button>
+            <button id="sh-big-phone" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"></path></svg><span>Big phone</span></button>
+          </div>
+        </div>
+
+        <section id="sh-tries" class="sh-tries" aria-labelledby="sh-tries-title">
+          <h2 id="sh-tries-title" class="sh-unseen">Try this</h2>
+        </section>
+
+        <div id="sh-tv" class="sh-screen sh-tv"><div id="sh-tv-glass" class="sh-glass"></div></div>
+        <div id="sh-phone" class="sh-screen sh-phone"><div id="sh-phone-glass" class="sh-glass"></div></div>
+
+        <div id="sh-status" class="sh-status">
+          <h2 id="sh-status-title" tabindex="-1">Starting the hub</h2>
+          <div id="sh-track" class="sh-track" role="progressbar" aria-label="Starting the hub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="sh-done" class="sh-done"></span><span id="sh-dot" class="sh-dot"></span></div>
+          <p id="sh-status-text" role="status">Getting it ready</p>
+          <p id="sh-status-help" class="sh-help" hidden>Open this page in an ordinary window in an up-to-date Chrome, Edge, Firefox or Safari. Private windows and the browsers inside other apps often can't run it.</p>
+          <button id="sh-retry" type="button" hidden>Try again</button>
+        </div>
+      </section>
+
+      <section id="sh-real" class="sh-real" aria-labelledby="sh-real-title" tabindex="-1">
+        <div class="sh-real-lead">
+          <h2 id="sh-real-title">What's real here</h2>
+          <p>This is the hub's own code, not a recording. You get a hub to yourself, so change anything you like.</p>
+        </div>
+        <div>
+          <h3>Running for real</h3>
+          <ul>
+            <li>Every page on both screens</li>
+            <li>The hub's API, the program behind them</li>
+            <li>The studios, with their physics and 3D</li>
+            <li>The simulated Pico, running real programs</li>
+            <li>Jarvis understanding the phrases he knows</li>
+            <li>The story of how it was built, from the public code</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Standing in</h3>
+          <ul>
+            <li>The lamps, sensors and printer</li>
+            <li>Trains, weather and music</li>
+            <li>The calendar, email and everything saved</li>
+            <li>Jarvis's longer answers, which Claude writes at home</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <div id="sh-big" class="sh-big-bar" hidden>
+      <p id="sh-big-line"></p>
+      <button id="sh-back" type="button">Close big view</button>
+    </div>
+    <noscript><p class="sh-noscript">The hub runs as JavaScript in your browser, so it needs JavaScript switched on.</p></noscript>
+  </body>
+</html>

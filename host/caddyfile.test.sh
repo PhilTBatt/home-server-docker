@@ -27,6 +27,45 @@ sites_naming() {
   awk -v name="$1" '/^[^#[:space:]].* \{$/ { line = substr($0, 1, length($0) - 2); n = split(line, names, /, */); for (i = 1; i <= n; i++) if (names[i] == name) count++ } END { print count + 0 }' "$caddyfile"
 }
 
+try_site=$(site "https://try.home")
+try_plain=$(site "http://try.home")
+check "the hub to try has one https site and one plain http one, and no other site names it" "1|1|0" "$(sites_naming 'https://try.home')|$(sites_naming 'http://try.home')|$(sites_naming 'try.home')"
+check "the plain one only sends everything to https" "	redir https://try.home{uri}" "$(grep -E '^	[^}]' <<< "$try_plain")"
+try_expected=$(cat << 'CADDY'
+https://try.home {
+	tls internal
+	root * /srv/try/site
+	encode zstd gzip
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		Cache-Control "no-cache"
+	}
+	header /tiny/* Access-Control-Allow-Origin *
+	@pages not path_regexp ^/p/[0-9a-f]{24}$
+	header @pages Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; frame-src 'self'"
+	@kept path_regexp ^/p/[0-9a-f]{24}$
+	header @kept {
+		Content-Type "text/html; charset=utf-8"
+		Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'; frame-ancestors 'self'; sandbox allow-scripts"
+		Cross-Origin-Resource-Policy "same-site"
+	}
+	file_server {
+		hide _headers
+	}
+}
+CADDY
+)
+check "the https one is exactly this: Caddy's own certificate, files from a folder of its own and nothing else that's running, pages that can load from and talk to nothing but their own site, and the pages kept in it in a box that loads nothing" "$try_expected" "$try_site"
+check "compose lends Caddy that folder read-only" "1" "$(grep -cx '      - ./try:/srv/try:ro' "$repo/docker-compose.yaml")"
+
+rest=$(mktemp)
+trap 'rm -f "$rest"' EXIT
+awk '$0 == "https://try.home {" || $0 == "http://try.home {" { off = 1 } !off { print } off && $0 == "}" { off = 0 }' "$caddyfile" > "$rest"
+check "everything below is about the rest of the file, which is all of it but those two sites" "$(grep -c . "$caddyfile")" "$(($(grep -c . "$rest") + $(grep -c . <<< "$try_site") + $(grep -c . <<< "$try_plain")))"
+caddyfile=$rest
+
 unset_name="hub-hostname-unset.invalid"
 named="{\$HUB_HOSTNAME:$unset_name}"
 plain=$(site "http://hub.home")

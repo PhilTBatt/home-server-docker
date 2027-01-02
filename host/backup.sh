@@ -220,7 +220,7 @@ if ! restic cat config > /dev/null; then
   fail "couldn't open the backup repository" "Can't open the backup repository, so nothing was backed up. Check RESTIC_REPOSITORY and RESTIC_PASSWORD_FILE in $settings."
 fi
 
-skipped=(--exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" --exclude "$status_dir/backup-*")
+skipped=(--exclude "$docker_dir/jellyfin/cache" --exclude "$docker_dir/hub/map/tiles" --exclude "$docker_dir/try/site" --exclude "$docker_dir/api/data/drive-films" --exclude "$docker_dir/api/data/explainer-clips" --exclude "$status_dir/backup-*")
 if [ "$dry_run" = no ]; then note_units; fi
 if [ -d "$status_dir" ]; then paths+=("$status_dir"); fi
 

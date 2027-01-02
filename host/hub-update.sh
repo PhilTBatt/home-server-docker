@@ -299,6 +299,8 @@ by_hand() {
     echo "  $1: nothing to install or do. host/look.sh and host/patches.sh run it from this folder"
   elif [ "$1" = host/look-words.py ]; then
     echo "  $1: nothing to install or do. host/look.sh and host/patches.sh run it from this folder"
+  elif [ "$1" = host/try-hub.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder to try the hub, or a waiting zip, in a browser: bash host/try-hub.sh"
   elif [ "$1" = host/old-builds.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder when the disk is filling up, and it only looks until you tell it to clear"
   elif [ "$1" = host/tv-check.sh ]; then

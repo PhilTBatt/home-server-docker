@@ -1223,6 +1223,17 @@ check_has "and the Bluetooth set-up that it's run once, with sudo" "host/bluetoo
 
 fresh_repos
 mkdir -p "$work/laptop/host"
+echo one > "$work/laptop/host/try-hub.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m scripts > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+change host/try-hub.sh
+output=$(ANSWERS='y\n' update)
+check_has "the command that tries a zip says it's run from the folder" "host/try-hub.sh: nothing to install or do. You run it from this folder to try the hub, or a waiting zip, in a browser: bash host/try-hub.sh" "$output"
+
+fresh_repos
+mkdir -p "$work/laptop/host"
 echo one > "$work/laptop/host/runner.test.sh"
 git -C "$work/laptop" add -A
 git -C "$work/laptop" commit -q -m test > /dev/null

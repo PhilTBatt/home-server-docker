@@ -632,9 +632,9 @@ compose_folders=$(awk '
   /^[^ ]/ { name = "" }
   /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) }
   name ~ /^(seerr|homepage|kuma|byparr|prowlarr|sonarr|radarr|qbittorrent|adguard|caddy|jellyfin)$/ && /^      - \.\/[^:]*:/ { path = $2; sub(/^\.\//, "", path); sub(/:.*/, "", path); print name " " path }
-' "$repo/docker-compose.yaml" | grep -vxE 'caddy caddy/Caddyfile|caddy hub|jellyfin jellyfin/cache' | LC_ALL=C sort)
+' "$repo/docker-compose.yaml" | grep -vxE 'caddy caddy/Caddyfile|caddy hub|caddy try|jellyfin jellyfin/cache' | LC_ALL=C sort)
 script_folders=$(sed -n '/^declare -A folders=(/,/^)/p' "$script" | sed -n 's/^  \[\([a-z]*\)\]="\(.*\)"$/\1 \2/p' | awk '{ for (at = 2; at <= NF; at++) print $1 " " $at }' | LC_ALL=C sort)
-check "every folder docker-compose.yaml gives these apps to keep things in is copied, bar Jellyfin's cache, the hub's pages and the Caddyfile" "$compose_folders" "$script_folders"
+check "every folder docker-compose.yaml gives these apps to keep things in is copied, bar Jellyfin's cache, the hub's pages, the hub to try and the Caddyfile" "$compose_folders" "$script_folders"
 check "git keeps the file that holds the versions out" "docker-compose.override.yaml" "$(grep -xF docker-compose.override.yaml "$repo/.gitignore")"
 check "and the copies" "app-copies/" "$(grep -xF app-copies/ "$repo/.gitignore")"
 check "each app the hub is asked about is one the API can check" "homepage jellyfin kuma prowlarr qbittorrent radarr seerr sonarr adguard" "$(for app in homepage jellyfin kuma prowlarr qbittorrent radarr seerr sonarr adguard; do grep -q "\"$app\"" "$repo/api/src/check-apps.ts" && echo "$app"; done | paste -sd' ')"

@@ -75,6 +75,9 @@ hub/map/tiles/
 lab/token.env
 lab/anthropic.env
 lab/reports/
+lab/demo/out/
+try/*
+!try/.keep
 
 wall-images/
 patches/

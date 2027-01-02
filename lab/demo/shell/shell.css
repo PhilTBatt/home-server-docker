@@ -1,0 +1,776 @@
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("fonts/sora-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("fonts/sora-latin-600-normal.woff2") format("woff2");
+}
+
+@property --tone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6fb7ff;
+}
+
+:root {
+  color-scheme: dark;
+  --ground: #090a12;
+  --panel: rgba(18, 21, 32, 0.86);
+  --raised: #171b29;
+  --line: rgba(201, 211, 230, 0.2);
+  --hair: rgba(201, 211, 230, 0.11);
+  --text: #f6f4f0;
+  --muted: #b3bbcb;
+  --bad: #ff6a55;
+  --on-tone: #171208;
+  --heading: "Chakra Petch", "Arial Narrow", sans-serif;
+  --body: "Sora", system-ui, sans-serif;
+  --tone: #6fb7ff;
+  --edge: 32px;
+  transition: --tone 500ms ease;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--ground);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font: 400 15px/1.5 var(--body);
+  background-color: var(--ground);
+  background-image: radial-gradient(900px 620px at 34% 360px, color-mix(in srgb, var(--tone) 17%, transparent), transparent), radial-gradient(760px 620px at 92% 180px, rgba(51, 40, 122, 0.42), transparent), radial-gradient(900px 560px at 100% 860px, rgba(15, 85, 96, 0.34), transparent), radial-gradient(700px 480px at 0% 900px, rgba(92, 26, 44, 0.24), transparent);
+  background-repeat: no-repeat;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+.sh-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  width: var(--wide, 100%);
+  max-width: calc(100% - 2 * var(--edge));
+  margin: 0 auto;
+  padding: 16px 0 14px;
+}
+
+.sh-about {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+h1 {
+  flex: none;
+  font: 700 32px/1 var(--heading);
+  white-space: nowrap;
+}
+
+.sh-about p {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+
+.sh-links {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.sh-links a,
+.sh-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  white-space: nowrap;
+}
+
+.sh-links a:hover,
+.sh-links button:hover {
+  text-decoration-color: var(--tone);
+}
+
+.sh-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: "tv phone" "bar phone" "tries phone";
+  grid-template-rows: auto auto 1fr;
+  justify-content: center;
+  column-gap: 32px;
+}
+
+.sh-screen {
+  position: relative;
+  background: #04050a;
+  border: 1px solid var(--line);
+}
+
+.sh-tv {
+  grid-area: tv;
+  align-self: center;
+  justify-self: center;
+  padding: 7px;
+  border-radius: 12px;
+  box-shadow: 0 0 90px color-mix(in srgb, var(--tone) 16%, transparent);
+}
+
+.sh-phone {
+  grid-area: phone;
+  align-self: start;
+  padding: 8px;
+  border-radius: 40px;
+}
+
+.sh-glass {
+  position: relative;
+  overflow: hidden;
+  background: #090a12;
+}
+
+.sh-tv .sh-glass {
+  border-radius: 5px;
+}
+
+.sh-phone .sh-glass {
+  border-radius: 32px;
+  background: radial-gradient(circle, rgba(246, 244, 240, 0.5) 0 9px, transparent 10px 21px, rgba(246, 244, 240, 0.28) 22px 24px, transparent 25px 35px, rgba(246, 244, 240, 0.14) 36px 37px, transparent 38px), #090a12;
+}
+
+.sh-glass iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  background: #090a12;
+}
+
+.sh-screen::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  pointer-events: none;
+  opacity: 0;
+  --b: linear-gradient(var(--tone), var(--tone));
+  background: var(--b) 0 0 / 30px 2px, var(--b) 0 0 / 2px 30px, var(--b) 100% 0 / 30px 2px, var(--b) 100% 0 / 2px 30px, var(--b) 0 100% / 30px 2px, var(--b) 0 100% / 2px 30px, var(--b) 100% 100% / 30px 2px, var(--b) 100% 100% / 2px 30px;
+  background-repeat: no-repeat;
+  transition: opacity 250ms ease, inset 250ms ease;
+}
+
+.sh-stage:not([data-picked="tv"]) .sh-tv::after,
+.sh-stage:not([data-picked="phone"]) .sh-phone::after {
+  inset: -2px;
+}
+
+.sh-stage[data-picked="tv"] .sh-tv::after,
+.sh-stage[data-picked="phone"] .sh-phone::after {
+  opacity: 1;
+}
+
+.sh-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 72px;
+  padding: 12px 0;
+}
+
+.sh-switch {
+  display: none;
+}
+
+.sh-say {
+  flex: 1;
+  min-width: 0;
+}
+
+#sh-line {
+  max-width: 82ch;
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.sh-bar:has(.sh-ask:not([hidden])) .sh-bigs {
+  align-self: start;
+}
+
+.sh-bigs {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.sh-bigs button,
+.sh-ideas button,
+.sh-ask > button,
+#sh-retry,
+#sh-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sh-bigs button:hover,
+.sh-ideas button:hover,
+#sh-back:hover {
+  border-color: var(--tone);
+}
+
+.sh-bigs svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.sh-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sh-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sh-ideas button,
+.sh-ask > button,
+.sh-ask input {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.sh-ask input {
+  flex: 1 1 180px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  font-size: 14px;
+}
+
+.sh-ask input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.sh-ask > button {
+  border-color: transparent;
+  background: var(--tone);
+  color: var(--on-tone);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sh-tries {
+  grid-area: tries;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 10px;
+}
+
+.sh-group {
+  padding: 10px 6px 6px;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.sh-group h3 {
+  padding: 0 8px 4px;
+  color: var(--own);
+  font: 600 15px/1.3 var(--heading);
+}
+
+.sh-group button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.sh-group button:enabled:hover:not([aria-pressed="true"]) {
+  background: var(--raised);
+}
+
+.sh-group button[aria-pressed="true"] {
+  background: var(--own);
+  color: var(--on-tone);
+  font-weight: 600;
+}
+
+.sh-group svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.sh-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 8%;
+  background: radial-gradient(70% 80% at 74% 40%, rgba(60, 74, 150, 0.34), transparent), #090a12;
+}
+
+.sh-status h2 {
+  font: 700 clamp(24px, 3.4vw, 46px)/1.1 var(--heading);
+}
+
+.sh-status p {
+  max-width: 60ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.sh-track {
+  position: relative;
+  height: 2px;
+  margin: 14px 0 10px;
+  background: var(--line);
+}
+
+.sh-done {
+  position: absolute;
+  inset: 0;
+  background: var(--tone);
+  transform: scaleX(var(--part, 0));
+  transform-origin: 0 50%;
+  transition: transform 400ms ease-out;
+}
+
+.sh-dot {
+  position: absolute;
+  top: -6px;
+  left: calc(var(--part, 0) * 100%);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border: 3px solid var(--text);
+  border-radius: 50%;
+  background: var(--ground);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tone) 80%, transparent);
+  transition: left 400ms ease-out;
+}
+
+.sh-stage[data-state="failed"] .sh-track {
+  display: none;
+}
+
+.sh-stage[data-state="failed"] #sh-status-text {
+  color: var(--text);
+}
+
+#sh-retry {
+  align-self: start;
+  min-height: 44px;
+  border-color: transparent;
+  background: var(--text);
+  color: var(--on-tone);
+  font-weight: 600;
+}
+
+.sh-real {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: 24px 48px;
+  width: var(--wide, 100%);
+  max-width: calc(100% - 2 * var(--edge));
+  margin: 40px auto 0;
+  padding: 28px 0 56px;
+  border-top: 1px solid var(--hair);
+}
+
+.sh-real h2 {
+  margin-bottom: 8px;
+  font: 700 26px/1.15 var(--heading);
+}
+
+.sh-real h3 {
+  margin-bottom: 6px;
+  font: 600 18px/1.3 var(--heading);
+}
+
+.sh-real p,
+.sh-real li {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.sh-real ul {
+  padding: 0;
+  list-style: none;
+}
+
+.sh-real li {
+  padding: 3px 0;
+}
+
+.sh-big-bar {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  padding: 6px 12px 6px 20px;
+  background: var(--ground);
+  font-size: 14px;
+}
+
+#sh-big-line {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+#sh-back {
+  flex: none;
+  min-height: 44px;
+}
+
+.sh-screen.is-big {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 56px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ground);
+  box-shadow: none;
+}
+
+.sh-screen.is-big::after {
+  display: none;
+}
+
+.sh-screen.is-big .sh-glass {
+  margin: 0 auto;
+}
+
+html.sh-held {
+  overflow: hidden;
+}
+
+.sh-noscript {
+  padding: 24px;
+  text-align: center;
+}
+
+@media (max-width: 1240px) {
+  .sh-stage {
+    grid-template-areas: "tv phone" "bar bar" "tries tries";
+  }
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --edge: 24px;
+  }
+
+  .sh-top {
+    align-items: start;
+  }
+
+  .sh-about {
+    display: block;
+  }
+
+  .sh-about p {
+    margin-top: 8px;
+  }
+
+  .sh-tries {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .sh-group button {
+    min-height: 44px;
+  }
+
+  .sh-real {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sh-real-lead {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .sh-group button,
+  .sh-bigs button,
+  .sh-ideas button,
+  .sh-ask > button,
+  .sh-ask input {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 719px) {
+  :root {
+    --edge: 16px;
+  }
+
+  body {
+    font-size: 16px;
+  }
+
+  .sh-top {
+    display: block;
+    padding: 14px 0 6px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .sh-links {
+    gap: 20px;
+  }
+
+  .sh-links a,
+  .sh-links button {
+    padding: 0;
+  }
+
+  .sh-stage {
+    grid-template-areas: "bar" "screen" "tries";
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 var(--edge);
+    scroll-margin-top: 8px;
+  }
+
+  .sh-tv,
+  .sh-phone {
+    grid-area: screen;
+    align-self: start;
+    justify-self: stretch;
+    padding: 0;
+    border-radius: 14px;
+  }
+
+  .sh-tv .sh-glass,
+  .sh-phone .sh-glass {
+    border-radius: 13px;
+  }
+
+  .sh-screen::after {
+    display: none;
+  }
+
+  .sh-stage[data-shown="tv"] .sh-phone:not(.is-big),
+  .sh-stage[data-shown="phone"] .sh-tv:not(.is-big) {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .sh-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    padding: 4px 0 10px;
+  }
+
+  .sh-say {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .sh-switch {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+
+  .sh-switch button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    font: 600 17px/1 var(--heading);
+  }
+
+  .sh-switch button[aria-pressed="true"] {
+    background: var(--text);
+    color: var(--on-tone);
+  }
+
+  .sh-stage[data-shown="tv"] #sh-big-phone,
+  .sh-stage[data-shown="phone"] #sh-big-tv {
+    display: none;
+  }
+
+  .sh-bigs button {
+    min-height: 52px;
+  }
+
+  .sh-tries {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 16px;
+  }
+
+  .sh-group button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .sh-ask input {
+    font-size: 16px;
+  }
+
+  .sh-real {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 28px;
+  }
+
+  .sh-status h2 {
+    font-size: 30px;
+  }
+
+  .sh-big-bar {
+    padding-left: 14px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after,
+  :root {
+    transition: none !important;
+    animation: none !important;
+  }
+}
