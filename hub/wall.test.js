@@ -11,6 +11,7 @@ import { oldPlaces } from "./wall-look-places.js";
 import * as drawnHome from "./wall-look-fixtures/home.js";
 import { litMs } from "./wall-controls.js";
 import { places } from "./wall-look-fixtures/places.js";
+import { fitAsked } from "./wall-look-wall.js";
 import { openWall, wallItem, wallPicture } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -1811,4 +1812,63 @@ test("the wall tells the hub it has places as soon as they're drawn, without wai
   assert.equal(told(), 1);
   await wall.pass(5 * second);
   assert.ok(told() <= 2, "once is enough");
+});
+
+test("the canvas is asked to fit the screen only by fit=on in the wall's address", () => {
+  for (const search of ["?fit=on", "fit=on", "?look=new&fit=on", "?fit=on&look=new", "?fit=on&fit=off"]) assert.equal(fitAsked(search), true, search);
+  for (const search of ["", "?", "?fit", "?fit=", "?fit=off", "?fit=1", "?fit=true", "?fit=yes", "?fit=ON", "?fit=on1", "?fit=%20on", "?refit=on", "?fits=on", "?fit=off&fit=on", "?look=new", "?touch=1&cast=1", "#fit=on"]) assert.equal(fitAsked(search), false, search);
+});
+
+/** @param {Wall} wall */
+function canvasNow(wall) {
+  const canvas = wall.byId("look-canvas");
+  return [Number(canvas.width ?? canvas.getAttribute("width")), Number(canvas.height ?? canvas.getAttribute("height")), wall.byId("look").classList.contains("lk-fit")];
+}
+
+test("a wall whose address doesn't ask to fit keeps its canvas at the drawing's own size, whatever the screen, with the sheet still enlarging it", async () => {
+  for (const search of [undefined, "?look=new", "?fit=off", "?fit=1"]) {
+    const wall = await openWall({ picture: newLook, looks: { ...looks, places }, search });
+    await wall.pass(second);
+    assert.deepEqual([frameNow(wall)?.page.id, wall.byId("look").classList.contains("lk-on-places")], ["home", true], String(search));
+    assert.deepEqual(canvasNow(wall), [1920, 1080, false], String(search));
+    assert.equal(wall.byId("look-canvas").width, undefined, "never set at all, since setting it wipes the canvas");
+    Object.assign(wall.view, { innerWidth: 2560, innerHeight: 1440, devicePixelRatio: 2 });
+    wall.view.dispatchEvent(pageEvent("resize"));
+    await wall.pass(second);
+    await wall.see(() => wall.hub.open("sky", "The sky"));
+    await wall.pass(second);
+    assert.deepEqual(canvasNow(wall), [1920, 1080, false], String(search));
+    assert.equal(wall.byId("look-canvas").width, undefined, String(search));
+    fine(wall, String(search));
+  }
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.match(html, /<canvas id="look-canvas" class="lk-canvas" width="1920" height="1080"/);
+});
+
+test("a wall asked to fit makes its canvas the screen's own dots, by the smaller of its two sides and how fine its dots are, and again as soon as the screen changes", async () => {
+  const wall = await openWall({ picture: newLook, looks: { ...looks, places }, search: "?fit=on" });
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, wall.byId("look").classList.contains("lk-on-places")], ["home", true]);
+  assert.deepEqual(canvasNow(wall), [1280, 720, true]);
+  const sized = async (/** @type {Record<string, unknown>} */ screen) => {
+    Object.assign(wall.view, { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 }, screen);
+    wall.view.dispatchEvent(pageEvent("resize"));
+    await wall.pass(100);
+    return canvasNow(wall).slice(0, 2);
+  };
+  assert.deepEqual(await sized({ innerWidth: 1920, innerHeight: 1080 }), [1920, 1080]);
+  assert.deepEqual(await sized({ innerWidth: 960, innerHeight: 540 }), [960, 540]);
+  assert.deepEqual(await sized({ innerWidth: 2560, innerHeight: 540 }), [960, 540], "a wide window is only as big as its height lets the wall be");
+  assert.deepEqual(await sized({ innerWidth: 960, innerHeight: 2000 }), [960, 540]);
+  assert.deepEqual(await sized({ devicePixelRatio: 1.25 }), [1600, 900], "a screen with finer dots gets them");
+  assert.deepEqual(await sized({ innerWidth: 640, innerHeight: 360, devicePixelRatio: 3 }), [1920, 1080]);
+  assert.deepEqual(await sized({ devicePixelRatio: 4 }), [1920, 1080], "never more than the drawing has");
+  assert.deepEqual(await sized({ devicePixelRatio: undefined }), [1280, 720], "a browser that doesn't say counts as one dot each");
+  assert.deepEqual(await sized({ devicePixelRatio: 0 }), [1280, 720]);
+  assert.deepEqual(await sized({ innerWidth: 200, innerHeight: 100 }), [640, 360], "and never a canvas too small to read");
+  assert.deepEqual(await sized({}), [1280, 720]);
+  await wall.see(() => wall.hub.open("sky", "The sky"));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, canvasNow(wall)], ["sky", [1280, 720, true]]);
+  fine(wall);
 });

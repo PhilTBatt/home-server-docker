@@ -6,6 +6,8 @@ import { isLookPage } from "./wall-look.js";
 import * as server from "./wall-look-fixtures/server.js";
 import { frame, labelsFit, pretend } from "./wall-rig-look.js";
 import { labelRoom, laid, look, plots, seatsOf, slotsOf } from "./wall-look-server.js";
+import { orbAt } from "./wall-look-seats.js";
+import { orbReach } from "./wall-look-stage.js";
 
 test("every made-up page is one the wall takes", () => {
   for (const [name, page] of Object.entries(server)) assert.ok(isLookPage(page), name);
@@ -106,4 +108,48 @@ test("the names of what's stopped keep their order while the city sways, so none
     orders.add(said.map((one) => one.words).filter((words) => stopped.some((one) => one.id === words)).join(" "));
   }
   assert.equal(orders.size, 1, [...orders].join(" / "));
+});
+
+test("it says which part of each tab moves while the page rests: the city, the heartbeat, the bands or the ring, and nothing it can say for the city going up, the code or a tab with no drawing", () => {
+  const city = [850, 150, 1700, 850], beat = [680, 455, 1840, 650], bands = [870, 180, 1490, 900], ring = [720, 80, 1640, 1000];
+  /** @type {Record<string, number[] | null>} */
+  const due = { none: null, city, health: beat, split: bands, ring, "ring flipped": bands, "ring with no other side": ring, growth: null, code: null };
+  /** @type {Record<string, number>} */
+  const seen = {};
+  for (const [name, page] of Object.entries(server)) {
+    for (const tab of page.tabs) {
+      const draw = tab.body.draw;
+      for (const flip of [false, true]) {
+        const box = look.moves?.(frame(page, tab.id, { flip, still: false }));
+        const kind = draw === null ? "none" : draw.kind === "ring" && flip && draw.split !== undefined ? "ring flipped" : draw.kind === "ring" && flip ? "ring with no other side" : draw.kind;
+        assert.ok(Object.hasOwn(due, kind), `${name} ${tab.id}: ${kind}`);
+        assert.deepEqual(box, due[kind], `${name} ${tab.id} ${flip ? "flipped" : ""}: ${kind}`);
+        assert.deepEqual(look.moves?.(frame(page, tab.id, { flip, still: false, t: 80_000 })), due[kind], "whatever the time");
+        seen[kind] = (seen[kind] ?? 0) + 1;
+      }
+    }
+  }
+  assert.deepEqual(Object.keys(seen).sort(), Object.keys(due).sort());
+  assert.deepEqual(look.moves?.(frame(server.full, "health", { still: false, draw: { ...server.full.tabs[1].body.draw, pulse: null } })), beat);
+  assert.equal(look.moves?.(frame(server.full, "server", { still: false, draw: { kind: "castle" } })), null);
+  const [x, y] = orbAt;
+  for (const [x0, y0, x1, y1] of [city, beat, bands, ring]) {
+    assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 1920 && y1 <= 1080 && x1 > x0 && y1 > y0);
+    assert.ok(x0 >= x + orbReach || y0 >= y + orbReach, "clear of Jarvis's ring, or it would be drawn whole every time");
+  }
+});
+
+test("everything in the city that sways stays inside the part it says moves, however tall the buildings", () => {
+  const box = /** @type {[number, number, number, number]} */ (look.moves?.(frame(server.full, "server", { still: false })));
+  const { pen } = pretend();
+  const halo = 3 * 3.4;
+  for (let sway = -0.06; sway <= 0.0601; sway += 0.004) {
+    pen.camera(0.76 + sway, 0.6, 47, 1275, 585);
+    const slab = pen.around(-6, -6, -0.55, 12, 12, 0.55, 0);
+    assert.ok(slab[0] - slab[2] / 2 - 8 >= box[0] && slab[0] + slab[2] / 2 + 8 <= box[2] && slab[1] + slab[3] / 2 + 8 <= box[3], `the ground at ${sway}`);
+    for (const [id, [px, py, w, d, base]] of Object.entries(plots)) {
+      const [cx, cy, wide, tall] = pen.around(px, py, 0, w, d, Math.max(base, 0.55 + 4.65));
+      assert.ok(cx - wide / 2 - halo - 8 >= box[0] && cy - tall / 2 - halo - 8 >= box[1] && cx + wide / 2 + halo + 8 <= box[2] && cy + tall / 2 + halo + 8 <= box[3], `${id} at ${sway}`);
+    }
+  }
 });

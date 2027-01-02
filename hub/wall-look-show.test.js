@@ -6,8 +6,10 @@ import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
 import { places } from "./wall-look-fixtures/places.js";
 import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
-import { createLookShow, holdMs, wantMs } from "./wall-look-show.js";
-import { homeTabMs } from "./wall-look.js";
+import { lookTall, lookWide } from "./wall-look-pen.js";
+import { grow, lift } from "./wall-look-seats.js";
+import { createLookShow, fitFor, holdMs, narrowest, wantMs } from "./wall-look-show.js";
+import { homeTabMs, lookScale } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-show.js").LookNow} LookNow */
 
@@ -487,4 +489,166 @@ test("pressing a place, a tile that leads away or the count does what each says"
   assert.deepEqual([went, mails()], [[["server", false], ["music", true]], 1]);
   assert.deepEqual(show.words({ kind: "place", key: "play" }), { title: "Watch and play", choose: "Open", page: "music" });
   assert.equal(show.words({ kind: "mail", key: "mail" }).title, "Inbox");
+});
+
+test("a canvas fitted to the screen is the screen's own width to the nearest 16, never under 640 or over the drawing's 1920, and always the drawing's shape", () => {
+  assert.deepEqual([narrowest, lookScale * lookWide, lookScale * lookTall], [640, 1280, 720]);
+  assert.deepEqual(fitFor(1, false), { wide: 1280, tall: 720, s: 1280 / 1920, x: 0, y: 0 });
+  assert.deepEqual(fitFor(0.75, false), { wide: 960, tall: 540, s: 0.5, x: 0, y: 0 });
+  assert.deepEqual(fitFor(1.5, false), { wide: 1920, tall: 1080, s: 1, x: 0, y: 0 });
+  const wides = (/** @type {number[]} */ ...by) => by.map((one) => fitFor(one, false).wide);
+  assert.deepEqual(wides(1.004, 1.006, 1.00625, 1.0125, 1.018, 1.019, 0.994, 0.9937), [1280, 1280, 1296, 1296, 1296, 1312, 1280, 1264], "to the nearest 16, up from halfway");
+  assert.deepEqual(wides(0.5, 0.506, 0.507, 0.49, 0.4, 0.1, 0.001), [640, 640, 656, 640, 640, 640, 640], "never narrower than the narrowest");
+  assert.deepEqual(wides(1.49, 1.493, 1.494, 1.5, 1.51, 2, 3, 40), [1904, 1904, 1920, 1920, 1920, 1920, 1920, 1920], "never wider than the drawing");
+  assert.deepEqual([fitFor(0.1, false), fitFor(3, false)], [{ wide: 640, tall: 360, s: 640 / 1920, x: 0, y: 0 }, { wide: 1920, tall: 1080, s: 1, x: 0, y: 0 }]);
+  for (let by = 0.05; by < 2.2; by += 0.0137) {
+    for (const grown of [false, true]) {
+      const { wide, tall, s, x, y } = fitFor(by, grown);
+      const q = wide / lookWide;
+      assert.deepEqual([wide % 16, wide >= narrowest, wide <= lookWide, tall, Math.abs(wide - Math.min(lookWide, Math.max(narrowest, 1280 * by))) <= 8], [0, true, true, (wide * 9) / 16, true], String(by));
+      assert.ok(Math.abs(s - (grown ? q * grow : q)) < 1e-12 && Math.abs(x - (grown ? q * lift.x : 0)) < 1e-9 && Math.abs(y - (grown ? q * lift.y : 0)) < 1e-9, `${by} ${grown}`);
+    }
+  }
+});
+
+test("grown, the fit puts the drawing where the sheet's own enlarging put it, at any size of screen, and the sheet stops enlarging a fitted canvas", () => {
+  const css = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+  const rule = /#look\.lk-on-places \.lk-canvas \{\n  transform-origin: 0 0;\n  transform: translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\);\n\}/.exec(css);
+  assert.notEqual(rule, null);
+  const [, left, top, by] = /** @type {RegExpExecArray} */ (rule).map(Number);
+  assert.deepEqual([left, top, by], [-83.27, -35.3, 1.09123]);
+  const onScreen = (/** @type {number} */ x, /** @type {number} */ y) => [left + x * lookScale * by, top + y * lookScale * by];
+  for (const screen of [0.5, 0.75, 1, 1.25, 1.5, 3]) {
+    const { wide, s, x, y } = fitFor(screen, true);
+    const dot = 1280 / wide;
+    assert.ok(Math.abs((s * dot) / lookScale - by) < 1e-5, String(screen));
+    for (const [px, py] of [[0, 0], [690, 175], [1830, 900], [lookWide, lookTall]]) {
+      const [cx, cy] = onScreen(px, py);
+      assert.ok(Math.abs((px * s + x) * dot - cx) < 0.05 && Math.abs((py * s + y) * dot - cy) < 0.05, `${screen} ${px} ${py}`);
+    }
+  }
+  const one = fitFor(1, true);
+  assert.deepEqual([one.wide, one.tall, one.s.toFixed(5), one.x.toFixed(1), one.y.toFixed(1)], [1280, 720, "0.72749", "-83.3", "-35.3"]);
+  assert.deepEqual([fitFor(1.5, true).s, fitFor(1.5, true).x, fitFor(1.5, true).y], [grow, lift.x, lift.y]);
+  assert.match(css, /#look\.lk-on-places\.lk-on-code \.lk-canvas,\n#look\.lk-fit\.lk-on-places \.lk-canvas \{\n  transform: none;\n\}/);
+  assert.ok(css.indexOf("#look.lk-fit.lk-on-places .lk-canvas") > /** @type {RegExpExecArray} */ (rule).index, "after the rule it undoes");
+});
+
+const unmoved = [1, 0, 0, 1, 0, 0];
+
+/** @param {{ wide: number, tall: number, s: number, x: number, y: number }} fit @returns {number[]} */
+const homeOf = ({ s, x, y }) => [s, 0, 0, s, x, y];
+
+/** @param {() => number} [screen] @param {any} [more] */
+async function sizedShow(screen, more = {}) {
+  const { context } = standInCanvas();
+  /** @type {number[][]} */
+  const moves = [];
+  let at = unmoved;
+  let sets = 0;
+  const size = { width: 1920, height: 1080, ...more.size };
+  const canvas = {
+    getContext: () => (more.blind ? null : context),
+    get width() {
+      return size.width;
+    },
+    set width(value) {
+      sets++;
+      size.width = value;
+    },
+    get height() {
+      return size.height;
+    },
+    set height(value) {
+      sets++;
+      size.height = value;
+    },
+  };
+  Object.assign(context, {
+    canvas,
+    setTransform: (/** @type {number[]} */ ...to) => {
+      at = to;
+      moves.push(to);
+    },
+    getTransform: () => ({ a: at[0], b: at[1], c: at[2], d: at[3], e: at[4], f: at[5] }),
+  });
+  const got = await placedShow({ ...more, parts: { canvas, ...(screen === undefined ? {} : { screen }), ...more.parts } });
+  return { ...got, size, moves, sets: () => sets, fitted: () => got.box.classList.list.has("lk-fit"), home: () => moves.findLast((one) => String(one) !== String(unmoved)) ?? unmoved };
+}
+
+test("a show that isn't told the screen's size, or is told nothing it can use, leaves the canvas as the page made it and never moves the drawing", async () => {
+  for (const screen of [undefined, () => 0, () => -1, () => NaN]) {
+    const { size, moves, sets, fitted, open, home, show } = await sizedShow(screen);
+    await open("sky");
+    assert.deepEqual([size, sets(), fitted(), home()], [{ width: 1920, height: 1080 }, 0, false, unmoved], String(screen));
+    assert.ok(moves.length > 0 && moves.every((one) => String(one) === String(unmoved)), String(screen));
+    assert.deepEqual([show.stage?.pen.fitted, show.stage?.pen.fits()], [{ s: 1, x: 0, y: 0 }, false], String(screen));
+  }
+});
+
+test("told the screen's size, the canvas is made that size once, the box says it's fitted, and the drawing is grown inside it beside the places", async () => {
+  let by = 1;
+  const { size, sets, fitted, open, put, home, moves } = await sizedShow(() => by);
+  assert.deepEqual([size, sets(), fitted(), home()], [{ width: 1280, height: 720 }, 2, true, homeOf(fitFor(1, true))]);
+  await open("sky");
+  await put({ clock: "18:25" });
+  by = 1.004;
+  await put({ clock: "18:26" });
+  assert.deepEqual([size, sets(), home()], [{ width: 1280, height: 720 }, 2, homeOf(fitFor(1, true))], "a canvas is wiped when its size is set, so the same size is never set again");
+  assert.ok(moves.every((one) => [String(unmoved), String(homeOf(fitFor(1, true)))].includes(String(one))));
+  by = 1.5;
+  const before = moves.length;
+  await put({ still: true });
+  assert.deepEqual([size, sets(), fitted(), home()], [{ width: 1920, height: 1080 }, 4, true, [grow, 0, 0, grow, lift.x, lift.y]], "a bigger screen is a bigger canvas, drawn on again though nothing's moving");
+  assert.ok(moves.length > before);
+  by = 0.2;
+  await put({});
+  assert.deepEqual([size, sets(), home()], [{ width: 640, height: 360 }, 6, homeOf(fitFor(0.2, true))]);
+  by = 0;
+  await put({});
+  assert.deepEqual([size, sets(), fitted(), home()], [{ width: 640, height: 360 }, 6, true, homeOf(fitFor(0.2, true))], "with nothing to go by it stays as it was");
+});
+
+test("fitted, the Wi-Fi code and a wall with no places on it are the screen's size but not grown, and the growing comes back with the places", async () => {
+  const code = page("settings", ["wifi"]);
+  code.tabs[0].body = { ...code.tabs[0].body, draw: { kind: "code" } };
+  const { size, fitted, open, put, home, box } = await sizedShow(() => 1, { answers: { settings: code } });
+  const grown = homeOf(fitFor(1, true));
+  const plain = homeOf(fitFor(1, false));
+  assert.deepEqual(plain, [1280 / 1920, 0, 0, 1280 / 1920, 0, 0]);
+  await open("sky");
+  assert.deepEqual([home(), box.classList.list.has("lk-on-places")], [grown, true]);
+  await open("settings");
+  assert.deepEqual([home(), size, fitted(), box.classList.list.has("lk-on-code")], [plain, { width: 1280, height: 720 }, true, true]);
+  await open("sky");
+  assert.deepEqual([home(), size, fitted()], [grown, { width: 1280, height: 720 }, true]);
+  await put({ moment: "ringing", open: null, local: page("ringing", ["ringing"]) });
+  assert.deepEqual([home(), size, fitted(), box.classList.list.has("lk-on-places")], [plain, { width: 1280, height: 720 }, true, false]);
+  await put({ moment: "home", local: null });
+  assert.deepEqual(home(), grown);
+  const old = await sizedShow(() => 1, { parts: { places: false } });
+  assert.deepEqual([old.home(), old.size, old.fitted()], [plain, { width: 1280, height: 720 }, true], "a screen that has no places at all");
+});
+
+test("a canvas that can't be drawn on is never made the screen's size", async () => {
+  const { size, sets, fitted, open } = await sizedShow(() => 1, { blind: true });
+  await open("sky");
+  assert.deepEqual([size, sets(), fitted()], [{ width: 1920, height: 1080 }, 0, false]);
+});
+
+test("a canvas made the screen's size is drawn on again even where the fit itself is the one it had, since setting its size wiped it", async () => {
+  let by = 0;
+  const { size, sets, moves, put, home, show } = await sizedShow(() => by, { size: { width: 1280, height: 720 }, parts: { places: false } });
+  await put({ still: true });
+  await put({});
+  const rested = moves.length;
+  await put({});
+  assert.deepEqual([moves.length, size, sets()], [rested, { width: 1280, height: 720 }, 0], "at rest nothing's drawn");
+  by = 1.5;
+  await put({});
+  assert.deepEqual([size, sets(), home(), show.stage?.pen.fitted], [{ width: 1920, height: 1080 }, 2, unmoved, { s: 1, x: 0, y: 0 }]);
+  assert.ok(moves.length > rested, "drawn again");
+  const after = moves.length;
+  await put({});
+  assert.equal(moves.length, after, "and only the once");
 });

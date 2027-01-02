@@ -5,8 +5,8 @@ import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
 import { Pen } from "./wall-look-pen.js";
-import { canPaint, createStage, heldAgainMs, loadingMs, settlingMs } from "./wall-look-stage.js";
-import { paceLooked, stepKeptMs } from "./wall-look.js";
+import { canPaint, createStage, heldAgainMs, loadingMs, orbReach, settlingMs, wholeEvery } from "./wall-look-stage.js";
+import { changeMs, paceLooked, stepKeptMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-stage.js").Scene} Scene */
 
@@ -455,4 +455,442 @@ test("a drawing that keeps something of its own outside the picture is told the 
   stage.show(scene({ look: mine }));
   stage.blank();
   assert.deepEqual(told, ["left", "left", "left"]);
+});
+
+/** @typedef {{ width: number, height: number, getContext: () => any }} Sheet */
+
+/** @param {Partial<import("./wall-look-stage.js").StageParts>} [more] @param {number} [step] */
+function watched(more = {}, step = 0) {
+  /** @type {any[][]} */
+  const log = [];
+  /** @type {Sheet[]} */
+  const sheets = [];
+  /** @type {Set<Sheet>} */
+  const orbs = new Set();
+  /** @type {number[][]} */
+  const kept = [];
+  let matrix = [1, 0, 0, 1, 0, 0];
+  /** @type {any} */
+  const known = { canvas: { width: 1920, height: 1080 } };
+  const context = new Proxy(known, {
+    get: (from, name) => {
+      const key = String(name);
+      if (Object.hasOwn(from, key)) return from[key];
+      return (/** @type {any[]} */ ...given) => {
+        log.push([key, ...given]);
+        if (key === "setTransform") matrix = given;
+        if (key === "save") kept.push(matrix);
+        if (key === "restore") matrix = kept.pop() ?? matrix;
+        if (key === "getTransform") return { a: matrix[0], b: matrix[1], c: matrix[2], d: matrix[3], e: matrix[4], f: matrix[5] };
+        if (key === "measureText") return { width: String(given[0]).length * 14 };
+        if (key === "createImageData" || key === "getImageData") return { width: given[0], height: given[1], data: new Uint8ClampedArray(16) };
+        if (key.startsWith("create")) return { addColorStop: () => undefined };
+        return undefined;
+      };
+    },
+    set: (from, name, value) => {
+      from[String(name)] = value;
+      log.push([`${String(name)}=`, value]);
+      return true;
+    },
+  });
+  const makeCanvas = (/** @type {number} */ width, /** @type {number} */ height) => {
+    const plain = standInCanvas().context;
+    /** @type {Sheet} */
+    const sheet = { width, height, getContext: () => inner };
+    const inner = new Proxy(plain, {
+      get: (from, name) => {
+        if (name !== "drawImage") return from[name];
+        return (/** @type {any[]} */ ...given) => {
+          if (given[0] !== known.canvas) return;
+          orbs.add(sheet);
+          log.push(["copy", sheet, ...given.slice(1)]);
+        };
+      },
+    });
+    sheets.push(sheet);
+    return /** @type {any} */ (sheet);
+  };
+  const clock = handClock();
+  const stage = createStage(context, { now: clock.now, ask: clock.ask, cancel: clock.cancel, later: clock.later, unlater: clock.unlater, visible: () => true, makeCanvas, ...more }, step);
+  /** @param {number} ms @returns {{ at: number, calls: any[][] }[]} */
+  const pictures = (ms) => {
+    const drawn = [];
+    for (let gone = 0; gone < ms; gone += 16) {
+      const from = log.length;
+      clock.pass(16);
+      if (log.length > from) drawn.push({ at: clock.now(), calls: log.slice(from) });
+    }
+    return drawn;
+  };
+  /** @param {{ calls: any[][] }} picture */
+  const part = (picture) => picture.calls.some(([name, first]) => name === "drawImage" && orbs.has(first));
+  /** @param {number} many @returns {{ at: number, calls: any[][] }[]} */
+  const next = (many) => {
+    /** @type {{ at: number, calls: any[][] }[]} */
+    const drawn = [];
+    for (let tries = 0; drawn.length < many && tries < many * 40; tries++) drawn.push(...pictures(16));
+    return drawn;
+  };
+  /** @param {{ at: number, calls: any[][] }[]} drawn @returns {string} */
+  const said = (drawn) => drawn.map((one) => (part(one) ? "p" : "W")).join("");
+  /** @param {number} many @returns {string} */
+  const kinds = (many) => said(next(many));
+  return { stage, clock, log, sheets, orbs, pictures, next, said, part, kinds, paint: () => void log.push(["paint"]) };
+}
+
+/** @param {{ calls: any[][] }} picture @param {string} name @returns {number[]} */
+const places = (picture, name) => picture.calls.flatMap(([called], i) => (called === name ? [i] : []));
+/** @param {{ calls: any[][] }} picture @param {string} name @returns {any[][]} */
+const called = (picture, name) => picture.calls.filter(([one]) => one === name);
+/** @param {{ at: number }[]} drawn @returns {number[]} */
+const gaps = (drawn) => [...new Set(drawn.slice(1).map((one, i) => one.at - drawn[i].at))].sort((a, b) => a - b);
+/** @param {any[][]} calls @param {string} name @returns {any[] | undefined} */
+const last = (calls, name) => calls.filter(([one]) => one === name).at(-1);
+const inner = /** @type {[number, number, number, number]} */ ([900, 300, 1500, 700]);
+const other = full.home.tabs[1];
+
+test("a drawing that doesn't say what moves is drawn whole every time, and never clipped, saved or restored", () => {
+  const made = watched();
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: made.paint }) }));
+  const drawn = made.pictures(8_000);
+  assert.ok(drawn.length > wholeEvery * 2, String(drawn.length));
+  for (const one of drawn) {
+    assert.equal(made.part(one), false);
+    assert.deepEqual(one.calls.map(([name]) => name).filter((name) => ["save", "restore", "clip", "rect", "copy", "paint"].includes(name)), ["paint"]);
+    assert.deepEqual(one.calls.map(([name]) => name), drawn[0].calls.map(([name]) => name), "every picture is made of the same calls");
+  }
+  assert.equal(made.orbs.size, 0, "nothing is kept of what's under the ring");
+  const real = watched();
+  real.stage.feel(mood);
+  real.stage.show(scene({ look: { ...homeLook, moves: undefined } }));
+  const home = real.pictures(5_000);
+  assert.ok(home.length > wholeEvery && home.every((one) => !real.part(one) && places(one, "clip").length === 0));
+  assert.equal(real.orbs.size, 0);
+});
+
+test("a resting drawing that says what moves is drawn whole once, then only that part, and whole again after every so many", () => {
+  const made = watched();
+  /** @type {import("./wall-look-pen.js").LookFrame[]} */
+  const asked = [];
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: made.paint, moves: (f) => (asked.push(f), inner) }) }));
+  const kinds = made.kinds(wholeEvery * 3 + 6);
+  const runs = kinds.split("W");
+  assert.equal(kinds[0], "W");
+  assert.ok(runs.length >= 4, kinds);
+  assert.deepEqual([...new Set(runs.slice(1, -1).map((run) => run.length))], [wholeEvery], kinds);
+  assert.equal(wholeEvery, 48);
+  assert.ok(asked.length > wholeEvery * 2);
+  assert.ok(asked.every((f) => f.e === 1 && f.a === 1 && f.from === f.tab && f.tab === "next" && f.still === false && f.draw === full.home.tabs[0].body.draw));
+  assert.ok(asked[asked.length - 1].t > asked[0].t, "with the time of the picture it's about to draw");
+});
+
+test("a part picture clips to the box, lays the ground and the drawing inside it, puts back what was under the ring and draws the ring on that", () => {
+  const made = watched();
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: made.paint, moves: () => inner }) }));
+  const [first, second, third] = made.next(3);
+  assert.deepEqual([made.part(first), made.part(second), made.part(third)], [false, true, true]);
+  assert.deepEqual(called(first, "copy").map((one) => one.slice(2)), [[132 - orbReach, 96 - orbReach, orbReach * 2, orbReach * 2, 0, 0, orbReach * 2, orbReach * 2]]);
+  assert.ok(places(first, "copy")[0] > places(first, "paint")[0], "the copy is of the finished picture");
+  const [sheet] = made.orbs;
+  assert.deepEqual([sheet.width, sheet.height], [orbReach * 2, orbReach * 2]);
+  for (const one of [second, third]) {
+    const names = one.calls.map(([name]) => name);
+    const at = (/** @type {string} */ name) => names.indexOf(name);
+    assert.deepEqual(called(one, "rect"), [["rect", 900, 300, 600, 400]]);
+    assert.deepEqual(one.calls[at("rect") - 2], ["setTransform", 1, 0, 0, 1, 0, 0], "the box is set in the canvas's own dots");
+    assert.equal(names[at("rect") - 1], "beginPath");
+    assert.ok(at("save") < at("rect") && at("rect") < at("clip") && at("clip") < at("paint") && at("paint") < at("restore"));
+    const ground = one.calls.findIndex(([name, what], i) => i > at("clip") && name === "drawImage" && made.sheets.includes(what) && !made.orbs.has(what));
+    assert.ok(ground > at("clip") && ground < at("paint"), "the ground is laid inside the clip, under the drawing");
+    const back = one.calls.findIndex(([name, what]) => name === "drawImage" && what === sheet);
+    assert.ok(back > at("restore"));
+    assert.deepEqual(one.calls[back], ["drawImage", sheet, 132 - orbReach, 96 - orbReach]);
+    assert.deepEqual(last(one.calls.slice(0, back), "setTransform"), ["setTransform", 1, 0, 0, 1, 0, 0]);
+    assert.deepEqual(last(one.calls.slice(0, back), "globalAlpha="), ["globalAlpha=", 1]);
+    const rings = called(one, "arc");
+    assert.deepEqual(rings.map(([, x, y, r]) => [x, y, r]), [[132, 96, 22], [132, 96, 33], [132, 96, 40]]);
+    assert.ok(places(one, "arc")[0] > back && places(one, "stroke").length === 3 && places(one, "stroke")[0] > back);
+    assert.equal(called(one, "copy").length, 0);
+    assert.equal(names.filter((name) => name === "save").length, 1);
+    assert.equal(names.filter((name) => name === "restore").length, 1);
+  }
+  assert.notEqual(called(second, "arc")[1][4], called(third, "arc")[1][4], "the ring has turned");
+  assert.ok(second.calls.length < first.calls.length + 12);
+});
+
+test("the clip is the box rounded outwards to whole dots of the canvas, wherever the picture has been fitted", () => {
+  const made = watched();
+  const [s, x, y] = [1.09123, -124.9, -52.95];
+  const box = /** @type {[number, number, number, number]} */ ([850.3, 250.7, 1700.2, 850.9]);
+  made.stage.feel(mood);
+  made.stage.fit(s, x, y);
+  made.stage.show(scene({ look: drawing({ paint: made.paint, moves: () => box }) }));
+  const [first, second] = made.next(2);
+  assert.deepEqual([made.part(first), made.part(second)], [false, true]);
+  const left = Math.floor(box[0] * s + x), top = Math.floor(box[1] * s + y);
+  const [rect] = called(second, "rect");
+  assert.deepEqual(rect, ["rect", left, top, Math.ceil(box[2] * s + x) - left, Math.ceil(box[3] * s + y) - top]);
+  assert.deepEqual(rect, ["rect", 802, 220, 929, 656]);
+  assert.ok(rect.slice(1).every(Number.isInteger));
+  assert.deepEqual(second.calls[places(second, "rect")[0] - 2], ["setTransform", 1, 0, 0, 1, 0, 0]);
+  assert.deepEqual(last(second.calls.slice(0, places(second, "paint")[0]), "setTransform"), ["setTransform", s, 0, 0, s, x, y], "the drawing is painted where it always is");
+  const orbLeft = Math.floor((132 - orbReach) * s + x), orbTop = Math.floor((96 - orbReach) * s + y);
+  const wide = Math.ceil((132 + orbReach) * s + x) - orbLeft, tall = Math.ceil((96 + orbReach) * s + y) - orbTop;
+  const [sheet] = made.orbs;
+  assert.deepEqual(called(first, "copy"), [["copy", sheet, orbLeft, orbTop, wide, tall, 0, 0, wide, tall]]);
+  assert.deepEqual([sheet.width, sheet.height], [wide, tall]);
+  assert.deepEqual(second.calls.find(([name, what]) => name === "drawImage" && what === sheet), ["drawImage", sheet, orbLeft, orbTop]);
+});
+
+test("new words, another tab, a picture that loaded late and being asked again each get a whole picture, then it's parts again", () => {
+  const made = watched();
+  const look = drawing({ paint: made.paint, moves: () => inner });
+  const body = full.home.tabs[0].body;
+  made.stage.feel(mood);
+  made.stage.show(scene({ look }));
+  assert.equal(made.kinds(4), "Wppp");
+  made.stage.show(scene({ look }));
+  assert.equal(made.kinds(3), "ppp", "the same thing shown again isn't new");
+  made.stage.show(scene({ look, body: { ...body, big: "new" } }));
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.again();
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.pen.again();
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.fresh();
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.show(scene({ look, pick: "one" }));
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.show(scene({ look: { ...look } }));
+  assert.equal(made.kinds(3), "Wpp", "another drawing for the same page");
+});
+
+test("all through a change to another tab every picture is whole, and parts only begin once it's over", () => {
+  const made = watched();
+  const look = drawing({ paint: made.paint, moves: () => inner });
+  made.stage.feel(mood);
+  made.stage.show(scene({ look }));
+  assert.equal(made.kinds(4), "Wppp");
+  made.stage.show(scene({ look, tab: other.id, body: other.body }));
+  const during = made.pictures(changeMs);
+  assert.equal(made.stage.changing(), true);
+  assert.ok(during.length > 30, String(during.length));
+  assert.ok(during.every((one) => !made.part(one) && called(one, "copy").length === 0 && places(one, "clip").length === 0), "nothing under the ring is kept from a picture that's half way");
+  const after = made.next(6);
+  assert.equal(made.stage.changing(), false);
+  assert.equal(after.map((one) => (made.part(one) ? "p" : "W")).join("").replace(/^W+/, "W"), `W${"p".repeat(after.filter(made.part).length)}`);
+  assert.ok(after.filter(made.part).length >= 3);
+  assert.equal(called(after.filter((one) => !made.part(one)).at(-1) ?? after[0], "copy").length, 1);
+});
+
+test("a flip to the other side is whole all the way too", () => {
+  const made = watched();
+  const look = drawing({ paint: made.paint, moves: () => inner });
+  made.stage.feel(mood);
+  made.stage.show(scene({ look }));
+  made.kinds(4);
+  made.stage.show(scene({ look, flip: true }));
+  assert.match(made.said(made.pictures(changeMs)), /^W+$/);
+  assert.match(made.kinds(6), /^W+p+$/);
+});
+
+test("fitted to another size, dimmed, or with the ring moved, the next picture is whole and what's under the ring is kept afresh from it", () => {
+  const made = watched();
+  const look = drawing({ paint: made.paint, moves: () => inner });
+  const orb = /** @type {[number, number]} */ ([193, 123]);
+  made.stage.feel(mood);
+  made.stage.show(scene({ look }));
+  assert.equal(made.kinds(3), "Wpp");
+  /** @param {() => void} change @param {[number, number]} at @param {number[]} fitted */
+  const after = (change, at, fitted) => {
+    change();
+    const [first, second] = made.next(2);
+    assert.deepEqual([made.part(first), made.part(second)], [false, true]);
+    const [s, x, y] = fitted;
+    const left = Math.floor((at[0] - orbReach) * s + x), top = Math.floor((at[1] - orbReach) * s + y);
+    const wide = Math.ceil((at[0] + orbReach) * s + x) - left, tall = Math.ceil((at[1] + orbReach) * s + y) - top;
+    const [copy] = called(first, "copy");
+    assert.deepEqual(copy.slice(2), [left, top, wide, tall, 0, 0, wide, tall]);
+    assert.deepEqual([copy[1].width, copy[1].height], [wide, tall]);
+    assert.ok(places(first, "copy")[0] > places(first, "paint")[0]);
+    assert.deepEqual(second.calls.filter(([name, what]) => name === "drawImage" && made.orbs.has(what)), [["drawImage", copy[1], left, top]]);
+    return { first, second };
+  };
+  after(() => made.stage.feel({ ...mood, orb }), orb, [1, 0, 0]);
+  after(() => made.stage.fit(1.5, -300, -200), orb, [1.5, -300, -200]);
+  assert.ok(made.orbs.size >= 2, "a square of another size is a new sheet");
+  const dimmed = after(() => made.stage.feel({ ...mood, orb, dim: true }), orb, [1.5, -300, -200]);
+  const dark = dimmed.second.calls.findIndex(([name, value]) => name === "fillStyle=" && value === "#040409");
+  assert.ok(dark > places(dimmed.second, "paint")[0] && dark < places(dimmed.second, "restore")[0], "a dimmed wall is dimmed inside the part too");
+  assert.equal(dimmed.second.calls[dark + 1][0], "fillRect");
+  after(() => made.stage.feel({ ...mood, orb, awake: false }), orb, [1.5, -300, -200]);
+  after(() => made.stage.fit(1, 0, 0), orb, [1, 0, 0]);
+  made.stage.fit(1, 0, 0);
+  assert.match(made.kinds(3), /^p+$/, "fitted where it already is, nothing's owed");
+});
+
+test("a box of nothing draws only the ring: the drawing isn't painted at all between whole pictures", () => {
+  const made = watched();
+  let spots = 0;
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: made.paint, moves: () => [0, 0, 0, 0], spots: () => (spots++, [{ key: "one", box: [900, 300, 1000, 400], tab: "one" }]) }) }));
+  const drawn = made.next(wholeEvery + 2);
+  const parts = drawn.filter(made.part);
+  assert.equal(parts.length, wholeEvery);
+  assert.equal(drawn.filter((one) => places(one, "paint").length > 0).length, drawn.length - parts.length, "painted only in the whole ones");
+  for (const one of parts) {
+    assert.deepEqual(one.calls.map(([name]) => name).filter((name) => ["save", "restore", "clip", "rect", "paint", "fillRect"].includes(name)), []);
+    assert.equal(called(one, "drawImage").filter(([, what]) => made.orbs.has(what)).length, 1);
+    assert.deepEqual(called(one, "arc").map(([, , , r]) => r), [22, 33, 40]);
+  }
+  assert.equal(new Set(parts.map((one) => called(one, "arc")[1][4])).size, parts.length, "the ring turns in every one");
+  assert.equal(spots, drawn.length, "and what can be pressed is still asked for");
+  assert.equal(made.stage.spots().length, 1);
+  for (const empty of [[500, 300, 500, 700], [500, 300, 900, 300], [900, 300, 500, 700]]) {
+    const thin = watched();
+    thin.stage.feel(mood);
+    thin.stage.show(scene({ look: drawing({ paint: thin.paint, moves: () => /** @type {any} */ (empty) }) }));
+    const [, second] = thin.next(2);
+    assert.deepEqual([thin.part(second), places(second, "paint").length, places(second, "clip").length], [true, 0, 0], String(empty));
+  }
+});
+
+test("a box that reaches the ring's square is drawn whole, and one that only meets its edge isn't", () => {
+  const orb = /** @type {[number, number]} */ ([193, 123]);
+  /** @param {number[]} box @param {[number, number]} [at] */
+  const kinds = (box, at) => {
+    const made = watched();
+    made.stage.feel(at === undefined ? mood : { ...mood, orb: at });
+    made.stage.show(scene({ look: drawing({ paint: made.paint, moves: () => /** @type {any} */ (box) }) }));
+    return made.kinds(4);
+  };
+  assert.equal(orbReach, 96);
+  assert.equal(kinds([132 + orbReach, 0, 600, 400]), "Wppp");
+  assert.equal(kinds([132 + orbReach - 1, 0, 600, 400]), "WWWW");
+  assert.equal(kinds([0, 96 + orbReach, 600, 400]), "Wppp");
+  assert.equal(kinds([0, 96 + orbReach - 1, 600, 400]), "WWWW");
+  assert.equal(kinds([0, 0, 1920, 1080]), "WWWW");
+  assert.equal(kinds([100, 50, 140, 90]), "WWWW", "one wholly inside the square");
+  assert.equal(kinds([193 + orbReach, 0, 600, 400], orb), "Wppp");
+  assert.equal(kinds([193 + orbReach - 0.5, 0, 600, 400], orb), "WWWW");
+  assert.equal(kinds([132 + orbReach, 0, 600, 400], orb), "WWWW", "the square goes where the ring is");
+  assert.equal(kinds([0, 123 + orbReach, 600, 400], orb), "Wppp");
+  assert.equal(kinds([0, 0, 193 - orbReach, 400], orb), "Wppp");
+  assert.equal(kinds([0, 0, 193 - orbReach + 1, 400], orb), "WWWW");
+  assert.equal(kinds([0, 0, 600, 123 - orbReach], orb), "Wppp");
+  assert.equal(kinds([0, 0, 600, 123 - orbReach + 1], orb), "WWWW");
+});
+
+test("a drawing that can't say where it moves, or breaks saying so, or can't be drawn, gets whole pictures", () => {
+  /** @param {Partial<import("./wall-look-pen.js").Look>} more @param {Partial<Scene>} [given] */
+  const kinds = (more, given = {}) => {
+    const made = watched();
+    made.stage.feel(mood);
+    made.stage.show(scene({ look: drawing({ paint: made.paint, ...more }), ...given }));
+    return { kinds: made.kinds(5), made };
+  };
+  assert.equal(kinds({ moves: () => null }).kinds, "WWWWW");
+  assert.equal(kinds({ moves: () => { throw new Error("no"); } }).kinds, "WWWWW");
+  assert.equal(kinds({ moves: () => inner, fits: () => false }).kinds, "WWWWW");
+  assert.equal(kinds({ moves: () => inner, paint: () => { throw new Error("no"); } }).kinds, "WWWWW");
+  assert.equal(kinds({ moves: () => inner }, { body: { ...full.home.tabs[0].body, state: "failed" } }).kinds, "WWWWW");
+  let calls = 0;
+  const sometimes = kinds({ moves: () => (++calls % 2 === 0 ? null : inner) });
+  assert.equal(sometimes.kinds, "WpWpW", "asked afresh for every picture");
+  let good = true;
+  const breaks = watched();
+  breaks.stage.feel(mood);
+  breaks.stage.show(scene({ look: drawing({ moves: () => inner, paint: () => { if (!good) throw new Error("no"); } }) }));
+  assert.equal(breaks.kinds(3), "Wpp");
+  good = false;
+  assert.match(breaks.kinds(4), /^pW+$/, "one that breaks in a part picture is whole from the next");
+});
+
+test("still, turning by hand or gliding round, every picture is whole", () => {
+  const made = watched();
+  const look = drawing({ paint: made.paint, moves: () => inner });
+  made.stage.feel(mood);
+  made.stage.show(scene({ look }));
+  assert.equal(made.kinds(3), "Wpp");
+  made.stage.feel({ ...mood, spin: 1 });
+  const gliding = made.pictures(600);
+  assert.ok(gliding.length > 8 && gliding.every((one) => !made.part(one)), "while it glides round");
+  assert.ok(gliding.slice(0, 8).every((one) => called(one, "copy").length === 0));
+  assert.match(made.said(made.pictures(3_000)), /^W+p+$/, "and parts again once it's there");
+  made.stage.feel({ ...mood, spin: 1, still: true });
+  assert.equal(made.said(made.pictures(1_000)), "W");
+  const slow = watched({}, 3);
+  slow.stage.feel(mood);
+  slow.stage.show(scene({ look }));
+  assert.equal(slow.said(slow.pictures(1_000)), "W");
+  assert.equal(slow.orbs.size, 0, "a still picture keeps nothing");
+});
+
+test("what was kept under the ring at one step of grains is never put back at another", () => {
+  const made = watched({}, 1);
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: made.paint, moves: () => inner }) }));
+  assert.equal(made.kinds(4), "Wppp", "with thinner grains it's still drawn in parts");
+  assert.equal(made.stage.pen.grains, 0.4);
+  made.clock.pass(16);
+  made.clock.move(stepKeptMs);
+  const [first, second] = made.next(2);
+  assert.deepEqual([made.stage.step(), made.stage.pen.grains], [0, 1]);
+  assert.deepEqual([made.part(first), made.part(second)], [false, true], "the first picture with all its grains back is whole");
+  assert.equal(called(first, "copy").length, 1);
+});
+
+test("a screen that's stepped down for being slow gets a whole picture at each step", () => {
+  /** @type {number[]} */
+  const steps = [];
+  /** @type {any} */
+  const rig = {};
+  const made = watched({ stepped: (step) => void steps.push(step) });
+  rig.clock = made.clock;
+  made.stage.feel(mood);
+  made.stage.show(scene({ look: drawing({ paint: () => { made.paint(); rig.clock.move(90); }, moves: () => inner }) }));
+  let kinds = "";
+  let owed = false;
+  while (steps.length < 2 && made.clock.now() < 1_000_000 + 120_000) {
+    const before = steps.length;
+    const [one] = made.pictures(16);
+    if (one === undefined) continue;
+    if (owed) assert.equal(made.part(one), false, `the picture after step ${steps.at(-1)}`);
+    owed = steps.length > before;
+    kinds += made.part(one) ? "p" : "W";
+  }
+  assert.equal(made.said(made.next(1)), "W");
+  assert.deepEqual(steps, [1, 2]);
+  assert.ok(kinds.includes("p"));
+});
+
+test("drawing in parts doesn't change how often it draws: the same pictures at rest and through a change as a drawing drawn whole", () => {
+  /** @param {Partial<import("./wall-look-pen.js").Look>} more */
+  const run = (more) => {
+    const made = watched();
+    const look = drawing({ paint: made.paint, ...more });
+    made.stage.show(scene({ look }));
+    const rest = made.pictures(8_000);
+    made.stage.show(scene({ look, tab: other.id, body: other.body }));
+    const change = made.pictures(changeMs - 64);
+    const after = made.pictures(4_000);
+    return { rest, change, after, made };
+  };
+  const whole = run({});
+  const parts = run({ moves: () => inner });
+  const none = run({ moves: () => [0, 0, 0, 0] });
+  assert.ok(parts.rest.some(parts.made.part) && none.rest.some(none.made.part) && !whole.rest.some(whole.made.part));
+  for (const one of [parts, none]) {
+    assert.deepEqual(one.rest.map((each) => each.at), whole.rest.map((each) => each.at));
+    assert.deepEqual(one.change.map((each) => each.at), whole.change.map((each) => each.at));
+    assert.deepEqual(one.after.map((each) => each.at), whole.after.map((each) => each.at));
+  }
+  assert.deepEqual(gaps(parts.rest), [64], "one every 62 ms, on the next frame");
+  assert.deepEqual(gaps(parts.change), [32], "and every 31 ms through a change");
+  assert.equal(parts.rest.length, 125);
+  assert.equal(parts.change.length, 39);
 });
