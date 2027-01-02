@@ -45,7 +45,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | opens | `hub-pages.md` |
 | voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
 | circuits, guides, bench | `circuits.md`, `lesson-show.md`, then `docs/circuits.md` |
-| benchcam (Build with Jarvis), benchlight | `benchcam.md`, `bench-light.md` |
+| benchcam, benchlight, scan | `benchcam.md`, `bench-light.md`, `scan.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (Design studio) | `forge.md`, then `docs/forge.md` |
 | robots | `robots.md`, then `docs/robots.md` |

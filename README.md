@@ -3931,6 +3931,16 @@ In plain words: the wall draws the thing you're really printing, growing as it p
 - What's kept: `api/data/shapes/`, one small file each, 400 at most. One goes when the file it came from does. It's "Drawn shapes of your prints and models" on the privacy page, with Forget.
 - Private: `GET /shapes/<key>` answers the wall and your phone only, never Jarvis or the hub's own token, a 409 while guests are here and a 423 while the hub's locked down.
 
+### Scanning a thing in 3D
+In plain words: **Scan a thing**, on **Your models**, makes a 3D model of something real. You print a sheet of A4 covered in marks, stand the thing on it (it can be up to 7 cm tall), and go round it with your phone. The pictures take themselves. Then you can save the model, or point a projector's light at any part of the real thing by tapping the model.
+
+- The mat: **Print the mat** on A4 at 100%, never "fit to page". Measure the line under it and type what you get, since a printer can be a little out and the model's size comes from it. Keep it flat.
+- Filming: low down first, then half way up, then from high, until the rings on the page are full. From 16 pictures you can make it, and it's much better from 30. A camera on a stand works too: keep it still and turn the mat. To add another camera, take its pictures in the same go by picking it in the list.
+- What comes out well: things with a pattern, like a breadboard. A plain flat top can come out a few millimetres high, thin wires often go missing, deep holes come out shallow, and what the camera can't see, like underneath, is a guess. Shiny things are untested.
+- Saving: **Save it in colour** is a 3MF and **Save it to print** is an STL. Both go to Your models.
+- The light: open Bench light on the projector (`BENCH_CAMERA=on`), then **Point a light at it**. The phone watches about 60 dots land, which takes around a minute, then its camera goes off and a tap on the model lights that spot. Line it up again if the mat, the thing or the projector moves. It goes off when you leave the page, or after 20 minutes without a tap, and it needs three flat, level spots on top of the thing to check itself against.
+- Private: it's all worked out on the phone or laptop. No picture is sent or saved, and only the finished model goes to the hub, when you save it (record 0410).
+
 ### Putting a printed model together
 In plain words: when a model comes in several pieces, open it in Your models and tap **Put it together**. Claude looks at drawings of the pieces and writes the steps: which piece, which way up, where it goes, what holds it, and what it looks like when it's done. The model is drawn in 3D at the top of the sheet and stays there as you go down the steps: tap one and its piece lights up orange and slides into place, with what's done solid in the model's own colour and what's to come faint. Then **Build with Jarvis** takes you through them at your desk, or **Show the steps on the wall** puts them on the workbench page.
 

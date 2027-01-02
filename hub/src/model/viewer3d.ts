@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLi
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { bedLines, bedReach, sizeOf, wholeZoom } from "./bed.js";
 import { creased, mostCreased } from "./crease.js";
-import { marked, pointAt, type Marks } from "./measure.js";
+import { hitOf, marked, pointAt, type Marks } from "./measure.js";
 import { createPieces3d, type Pieces3d, type Placing } from "./pieces3d.js";
 import { boundsOf, clampOrbit, clipPlanes, eyeOf, fov, homeOrbit, paintOf, pixelRatioFor, rayAt, reachOf, sameOrbit, screenOf, turned, weld, zoomLimits, zoomed, type Bounds, type Orbit, type PlateMesh, type Vec } from "./view.js";
 
@@ -31,6 +31,7 @@ export type Hooks = {
   still?: boolean;
   stl?: (bytes: ArrayBuffer) => ArrayLike<number>;
   measured?: (marks: Marks | null) => void;
+  tapped?: (at: Vec) => boolean;
 };
 
 const tapFor = 350;
@@ -231,7 +232,10 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
     const aspect = size.width / size.height;
     const spot = { x: ((x - box.left) / size.width) * 2 - 1, y: 1 - ((y - box.top) / size.height) * 2 };
     const shape = { positions: shown.geometry.getAttribute("position").array, indices: (shown.geometry.index as BufferAttribute).array };
-    mark(marked(marks, pointAt(shape, rayAt(orbit, bounds, aspect, spot.x, spot.y), screenOf(orbit, bounds, aspect), spot, { wide: size.width / 2, tall: size.height / 2 }, reachOf(bounds))));
+    const ray = rayAt(orbit, bounds, aspect, spot.x, spot.y);
+    const hit = hooks.tapped === undefined ? null : hitOf(shape.positions, shape.indices, ray.eye, ray.way);
+    if (hit !== null && hooks.tapped?.(hit.at) === true) return mark({ from: hit.at, to: null });
+    mark(marked(marks, pointAt(shape, ray, screenOf(orbit, bounds, aspect), spot, { wide: size.width / 2, tall: size.height / 2 }, reachOf(bounds))));
   };
   const onMove = (event: PointerEvent): void => {
     const before = pointers.get(event.pointerId);

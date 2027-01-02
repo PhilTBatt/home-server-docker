@@ -525,6 +525,34 @@ test("two taps measure between two points in mm, a corner near the tap is the po
   assert.deepEqual([says.at(-1), pins()], ["", 0], "a new model starts with nothing measured");
 });
 
+test("a page that takes the taps itself gets the place under the finger and one mark, and hands them back when it doesn't want them", () => {
+  const taps = /** @type {number[][]} */ ([]);
+  let wants = true;
+  const made = fakeView({ tapped: (/** @type {number[]} */ at) => (taps.push(at), wants) });
+  made.view.resize();
+  made.view.setStl(stlBytes());
+  made.run();
+  const screen = lib.screenOf(lib.homeOrbit, { min: [0, 0, 0], max: [10, 10, 10] }, 412 / 500);
+  const pins = () => everything(made.renderer.world).filter((one) => one.isMesh && one.material.depthTest === false).length;
+  let clock = 1000;
+  const tap = (/** @type {number[]} */ at) => {
+    const [x, y] = screen(at[0], at[1], at[2]);
+    const spot = { clientX: ((x + 1) / 2) * 412, clientY: ((1 - y) / 2) * 500 };
+    clock += 1000;
+    made.canvas.fire("pointerdown", { ...spot, timeStamp: clock });
+    made.canvas.fire("pointerup", { ...spot, timeStamp: clock + 60 });
+  };
+  tap([3, 3, 4]);
+  tap([4, 2, 4]);
+  assert.deepEqual([taps.map((at) => at.map((v) => Math.round(v * 100) / 100)), pins()], [[[3, 3, 4], [4, 2, 4]], 1], "not snapped to a corner, and only the newest is marked");
+  tap([60, 60, 60]);
+  assert.equal(taps.length, 2, "off the model is nothing");
+  tap([3, 3, 4]);
+  wants = false;
+  tap([4, 2, 4]);
+  assert.equal(pins(), 3, "then it measures as it always did");
+});
+
 test("a point behind the model isn't picked through it, and a tap in the middle of a flat face is the point under the finger", () => {
   const orbit = { yaw: 0, pitch: 0, zoom: 1 };
   const bounds = { min: [0, 0, 0], max: [10, 10, 10] };

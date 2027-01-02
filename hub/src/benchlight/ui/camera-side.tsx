@@ -11,9 +11,9 @@ import { whyWords } from "../words.js";
 import { keepAwake } from "./awake.js";
 import { BenchStage } from "./bench-stage.js";
 import { FlowPanel } from "./flow-panel.js";
+import { nextFrame } from "./next-frame.js";
 import { TopBar } from "./top-bar.js";
 
-const frameMs = 500;
 const lookEveryMs = 5_000;
 export const hiddenWords = "The camera went off because this page went out of view. Start it again, then line it up again.";
 export const lostWords = "The camera stopped: another app took it, or it was unplugged.";
@@ -28,11 +28,6 @@ function remembered(): string {
   } catch {
     return "";
   }
-}
-
-function nextFrame(video: HTMLVideoElement): Promise<void> {
-  if (typeof video.requestVideoFrameCallback !== "function") return later(60);
-  return Promise.race([new Promise<void>((done) => video.requestVideoFrameCallback(() => done())), later(frameMs)]);
 }
 
 export function CameraSide({ onLeave }: { onLeave: () => void }) {

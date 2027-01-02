@@ -29,3 +29,4 @@ paths:
 - Nothing is trusted on the fit's own word, since a fit can agree with its own dots and still be holes out at a far corner. `lineUpBench` lights one dot again at the end. `lineUpBoard` lights four new ones near the corners, refuses if any lands more than `boardWithin` out and needs three seen. `checkHole` says how many holes out one light was.
 - A `BoardLight` is kept as camera to screen, never hole to screen, so a board slid along the table still works: the camera finds it again and `holeRing` goes from where it is now. Moving the phone or the screen means lining up again.
 - A rail hole the camera can't place (`found.missing`) gets no light.
+- `hub/src/scan/` (Scan a thing) lights its dots through `createLightHub` and finds them with `newLight`, so a change to either is a change there too (`scan.md`).

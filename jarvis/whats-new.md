@@ -386,6 +386,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2027-01-01: Your room, the printer and the drive screen on the wall have proper lit pictures now. Your lamps light the room as bright as they really are, and the car turns slowly while drive mode's off.
 - 2027-01-01 HUB: Ask me for a proper picture of the model you've got open, or a film of it turning, and I make it on the server and say when it's ready. Say stop the render if you change your mind.
 - 2027-01-01: Claude can put a finished zip on the server by itself, once you've turned that on from the server. Your phone says when one has come. You still start every apply.
+- 2027-01-01: I can make a 3D model of a real thing now. Print the mat, stand it on top and go round it with your phone: Workshop, Your models, Scan a thing. With a projector, tap the model and a light lands on the real part.
 
 ## Already told
 
