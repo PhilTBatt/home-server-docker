@@ -20,7 +20,7 @@ test("every set phrase is in exactly one group, so a new one has to be given a g
 });
 
 test("the ones only Phil can say, and the ones that need his yes, are the ones he chose", () => {
-  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "drive-himself", "drive-on", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
+  assert.deepEqual([...phraseWays.never].sort(), ["cant-do-clear", "conversation", "drive-himself", "drive-on", "fault-report", "favourite-add", "favourite-remove", "forget-page", "guest-off", "guest-on", "keep-page", "list-clear", "lockdown", "lockdown-undo", "page-mode", "review-bin", "routine", "routine-run-after-all", "stop-listening"]);
   assert.deepEqual([...phraseWays.asks].sort(), ["away", "away-until", "day-off"]);
   for (const said of himselfWords) assert.equal(wayOf(said), "never", `${said}: no tool of Claude's may send the robot off`);
 });

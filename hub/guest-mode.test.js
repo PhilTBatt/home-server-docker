@@ -37,6 +37,7 @@ function guestReplies() {
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },
     "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
+    "/api/faults": { ...good["/api/faults"], faults: [], guest: true },
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
     "/api/projects/last": { guest: true, last: null },
     "/api/playtime": { guest: true },
@@ -69,7 +70,7 @@ test("each card whose routes the hub answers differently with guests here is on 
   const told = {
     "/drone": null,
     "/email": null, "/mail": null, "/air-moves": null,
-    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/network": null, "/library": "lib-card", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/projects/making": "making-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
+    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/network": null, "/library": "lib-card", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/projects/making": "making-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/faults": "faults-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
     "/bench": null, "/benchcam": null, "/benchlight": null, "/circuits": null, "/diagnostics/speed": null, "/door": null, "/drive": null, "/design": null, "/explainer": null, "/explainer/films": null, "/five-a-side": null, "/forge": null, "/forge/ideas": null, "/gadget-studio": null, "/gadgets": "gadgets-card", "/google": null, "/guides": null, "/opens": "uses-card", "/page-review": null, "/parts/box": null, "/pc/photo-check": null, "/pieces": null, "/renders": null, "/restart": null, "/roadmap": "patches-card", "/roadmap/apply": null, "/robots": null, "/room-twin": null, "/system": null, "/system/use": null, "/playtime": "playtime-card", "/expiry": "expiry", "/catch-up": "catch-up", "/events": "today-card", "/search": null, "/settings": null, "/shapes": null, "/spotify": null, "/talk": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/trains/home": null, "/voice": null, "/wall": null, "/wall/claudepage": null, "/wall/favourites": null, "/wall/look": null, "/wall/map/marks": null, "/wall/opened": null, "/wall/speed": null,
     "/flights": null,
   };

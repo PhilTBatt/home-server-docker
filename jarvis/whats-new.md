@@ -392,6 +392,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2027-01-02 JARVIS_HUB_ACTIONS: When I ask to cancel a reminder, a countdown or a watcher, I say which one it is, not its code.
 - 2027-01-02 HUB: Tell me how big something is once, like my battery box is 73 by 62 by 21, and I keep it. Then ask for a box for it, and the print comes out the right size.
 - 2027-01-02: There's a pretend drone to learn on, in Drive mode: fly it with your thumbs, the Nunchuk, a controller or the keyboard. While its page is open you can tell me drone, take off, drone, forward 50 or drone, land.
+- 2027-01-01 FAULT_REPORTS: When something's not right, say that's wrong, or report a fault and what happened. I save the last few minutes as a report, so a chat with Claude can see what went wrong.
 
 ## Already told
 

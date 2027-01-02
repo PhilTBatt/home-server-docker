@@ -33,6 +33,7 @@ export const twins: readonly Twin[] = [
   { hub: "DRIVE_MODE", key: "driveMode", field: "driveMode" },
   { hub: "JARVIS_DRIVES", key: "jarvisDrives", field: "jarvisDrives" },
   { hub: "EXPLAINER_FILMS", key: "explainerFilms", field: "explainerFilms" },
+  { hub: "FAULT_REPORTS", key: "faultReports", field: "faultReports" },
 ];
 
 type Needed = Pick<Config, "hubToken" | "hubActions" | "ears" | "log">;
@@ -77,6 +78,7 @@ export function withHub(config: Config, hub: HubFeatures | null): Config {
     driveMode: on("driveMode"),
     jarvisDrives: on("jarvisDrives"),
     explainerFilms: on("explainerFilms"),
+    faultReports: on("faultReports"),
   };
 }
 

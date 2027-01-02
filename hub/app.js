@@ -129,6 +129,7 @@ import { forgetTile, onTileRead, tileFailed, tileRead, tileSeen } from "./tile-r
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { askMostMs, backOnline, cardWaitMs, copyOpenMs, createKept, fromCopy, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
+import { createFaults } from "./faults.js";
 import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
@@ -868,6 +869,7 @@ const leads = createLeads({
     readHeard();
   },
 });
+const faults = createFaults({ page: window, place: () => levels.now(), typed: { read: () => /** @type {HTMLTextAreaElement} */ (byId("talk-type-text")).value, forget: () => typeBox.forget() }, say: (text) => void (talkStatus.textContent = text) });
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: (shown) => {
   homeTiles.show(shown);
   home.draw();
@@ -903,6 +905,7 @@ const home = createHome({
 /** @param {string} page */
 function pageDrawn(page) {
   tops.ready(page);
+  faults.seen(levels.now());
   drawPictures(byId(`page-${page}`));
 }
 
@@ -2196,6 +2199,7 @@ function guestsChanged() {
   findBox.again();
   think.guests(modeSeen === "guest");
   recentSheet.guests(modeSeen === "guest");
+  faults.guests(modeSeen === "guest");
   if (modeSeen === "guest") hushTalk("guest");
   else unhushTalk("guest");
   refreshHome();
@@ -3307,6 +3311,7 @@ function showHome(features) {
   showRoutines(features.routines === true, sheets);
   showCountdowns(features.countdowns === true, sheets);
   showChanges(features.talk === true, followTalk);
+  faults.show(features.faultReports === true);
   byId("talk-recent").hidden = features.talk !== true;
   showCantDo(features.phoneInbox === true);
   showPatches(true);
@@ -3426,6 +3431,7 @@ const cardLoads = {
   "backup-card": { every: statusEveryMs, load: () => loadBackup() },
   "status-card": { every: statusEveryMs, load: () => loadServer() },
   "wifi-card": { every: statusEveryMs, load: () => loadWifi() },
+  "faults-card": { every: 0, load: () => faults.load() },
   "speed-card": { every: slowEveryMs, load: () => speed.load(), busy: () => speed.busy() },
   "explain-card": { every: statusEveryMs, load: (tapped) => explainer.load(tapped), busy: () => explainer.busy() },
   "lockdown-card": { every: 0, load: () => lockdown.load(), busy: () => lockdown.busy() },

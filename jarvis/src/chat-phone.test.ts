@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { FaultTurn } from "./fault.js";
 import type { Bench } from "./benchcam.js";
 import { benchWordIn } from "./benchcam-words.js";
 import type { JournalStore } from "./changes-told.js";
@@ -1561,4 +1562,19 @@ test("a change he said no to isn't given to Claude as one it made when he correc
   assert.equal(chat.asked.length, 2);
   assert.doesNotMatch(chat.asked[1] ?? "", /set_reminder|corrects his last request/);
   await chat.end();
+});
+
+test("that's wrong from the phone saves a fault straight away, with no yes to give, and a question from there is kept as the phone's", { timeout: 5_000 }, async () => {
+  for (const heard of ["That's wrong, the map's stuck", "what's on today"]) {
+    const turns: FaultTurn[] = [];
+    const acts: string[] = [];
+    const chat = phoneChat({ words: true, heard, answers: [], extra: { faults: { on: () => true, turn: (turn) => void turns.push(turn), act: async (word, where) => (acts.push(`${where}: ${word.words}`), { say: "Saved." }), close: () => {} } } });
+    await chat.record();
+    const fault = heard.startsWith("That");
+    assert.deepEqual(acts, fault ? ["phone: the map's stuck"] : []);
+    assert.deepEqual(turns.map((turn) => [turn.where, turn.asked]), fault ? [] : [["phone", "what's on today"]]);
+    assert.equal(chat.calls.some((call) => call[0] === "ask"), false);
+    if (fault) assert.ok(chat.calls.some((call) => call[0] === "reply" && call[2] === "Saved."), JSON.stringify(chat.calls));
+    await chat.end();
+  }
 });

@@ -122,6 +122,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "FORGE_PHOTO", name: "a model from a photo of a thing, by Claude", category: "phone", phone: "desk" },
   { key: "EXPLAINER_FILMS", name: "asking Jarvis to make a film, by Claude", category: "phone", phone: "desk" },
   { key: "TALK_PHOTO", name: "asking Jarvis about a photo, by Claude", category: "phone", phone: "desk" },
+  { key: "FAULT_REPORTS", name: "saving what was going on when you say it's wrong", category: "phone", phone: "off-only" },
   { key: "SETTINGS_FLIP", name: "flipping a switch from that page, with a yes", category: "phone", phone: "desk" },
   { key: "DELIVERIES", name: "deliveries found in your email", category: "day", phone: "off-only" },
   { key: "EMAIL_READER", name: "finding what matters in your email, by Claude", category: "day", phone: "desk" },

@@ -156,6 +156,7 @@ export type Config = {
   driveMode?: true;
   jarvisDrives?: true;
   explainerFilms?: true;
+  faultReports?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

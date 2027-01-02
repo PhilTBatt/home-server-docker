@@ -13,6 +13,7 @@ import { findingsWords, researchWordIn, type ResearchWord } from "./research-wor
 import { correctWordWays, forgetWordWays, saidWordIn, teachWordWays, type SaidHeard } from "./say-it.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
+import { faultSays, faultWordIn } from "./fault.js";
 import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
 import { favouriteAddWords, favouriteReadWords, favouriteRemoveWords, favouriteWordIn, type FavouriteWord } from "./favourite-words.js";
 import { printWordIn, type PrintWord } from "./print-list.js";
@@ -119,6 +120,7 @@ export const matchers = {
   ringStopIn: { run: (said) => yes("stop ring", ringStopIn(said)), kinds: { "stop ring": true } },
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true, "mode until": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
+  faultWordOf: { run: (said) => faultWordIn(said), kinds: { fault: true } satisfies Record<NonNullable<ReturnType<typeof faultWordIn>>["kind"], boolean> },
   buildWordIn: { run: (said) => buildWordIn(said), kinds: { waiting: true, went: true, next: true, add: true, off: true } satisfies Record<NonNullable<ReturnType<typeof buildWordIn>>["kind"], boolean> },
   favouriteWordIn: { run: (said) => favouriteWordIn(said), kinds: { add: true, remove: true, read: true } satisfies Record<FavouriteWord["kind"], boolean> },
   printWordIn: { run: (said) => printWordIn(said), kinds: { add: true, read: true, remove: true, tick: true } satisfies Record<PrintWord["kind"], boolean> },
@@ -218,6 +220,7 @@ export const phrases: readonly Phrase[] = [
   { id: "mode-until", matcher: "spokenModeWord", kind: "mode until", does: "switch mode until a time, then back", says: ["gaming mode until 9", "coding mode until half past ten"], parts: "[gaming, coding or bedtime] mode until [a time of day]", phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["MODES", "REMINDERS"] },
   { id: "office-in", matcher: "officeWordIn", kind: "office", does: "make today or tomorrow an office day", says: goingIn.map((words) => `${words} tomorrow`), parts: "I'm going in [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["OFFICE_DAYS"] },
   { id: "office-home", matcher: "officeWordIn", kind: "home", does: "make today or tomorrow a home day", says: stayingHome.map((words) => `${words} today`), parts: "I'm working from home [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["OFFICE_DAYS"] },
+  { id: "fault-report", matcher: "faultWordOf", kind: "fault", does: "save a report of what just went wrong, for a chat with Claude to look at", says: [...faultSays, "that's wrong, the map's stuck"], parts: "report a fault, [what's wrong]", phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["FAULT_REPORTS"] },
   { id: "patches-waiting", matcher: "buildWordIn", kind: "waiting", does: "say which batches of patches are waiting to go in, as of the last time the patch script ran", says: waitingWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true },
   { id: "patches-went", matcher: "buildWordIn", kind: "went", does: "say which patches went in last", says: wentWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true },
   { id: "build-next", matcher: "buildWordIn", kind: "next", does: "say what's next on the build list and what you've asked for", says: buildNextWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true },

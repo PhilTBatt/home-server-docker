@@ -146,6 +146,7 @@ function emailChat(options: Options = {}) {
     record: async (outcome) => void kept.push(["record", outcome]),
     recordSpeech: async (report) => void kept.push(["speech", await report]),
     recent: (said) => void kept.push(["recent", said]),
+    faults: { on: () => true, turn: (turn) => void kept.push(["fault", turn]), act: async () => ({ say: "Saved." }), close: () => {} },
     cantDo: { add: async (entry) => void cant.push(entry), all: async () => cant, clear: async () => {} },
     changesTold: (changes) => void kept.push(["changes", changes()]),
     journalStore: { load: async () => [], save: async (journal) => void kept.push(["journal", structuredClone(journal)]) },
@@ -247,6 +248,14 @@ test("a made-up secret word from an email is said to Phil and shown on his phone
   assert.equal(isInstantLine(fromEmail), false, "his voice for it isn't kept on disk");
 });
 
+test("an email turn is kept for a fault report as private, with neither side's words", limit, async () => {
+  const chat = emailChat();
+  await chat.say("Anything important in my email?");
+  const turns = (chat.kept as [string, unknown][]).filter((one) => one[0] === "fault").map((one) => one[1]);
+  assert.deepEqual(turns, [{ where: "room", asked: null, said: null, missing: "private" }]);
+  await chat.end();
+});
+
 test("the same from the phone through Claude's tool: the words are in that answer only", limit, async () => {
   const chat = emailChat({ perAnswer: [[ask], []] });
   await chat.fromPhone("When's the letting agent round?");
@@ -256,6 +265,8 @@ test("the same from the phone through Claude's tool: the words are in that answe
   assert.equal(chat.replies().length, 2);
   assert.equal(chat.words.length, 1, "only the once");
   await chat.end();
+  const turns = (chat.kept as [string, { missing: string | null; asked: string | null }][]).filter((one) => one[0] === "fault").map((one) => one[1]);
+  assert.deepEqual([turns.some((turn) => turn.asked?.includes("letting") === true), turns[0]?.missing, turns.at(-1)?.asked], [false, "private", "And what's the weather?"]);
   for (const held of [chat.asked, chat.outcomes, chat.output(), chat.reports, chat.kept, chat.spoken]) assert.ok(!JSON.stringify(held).toLowerCase().includes(secret));
   const failing = emailChat({ perAnswer: [[ask]], fails: true });
   await failing.fromPhone("When's the letting agent round?");

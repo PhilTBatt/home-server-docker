@@ -660,6 +660,17 @@ no_picture = {
 }
 
 
+def is_picture(raw):
+    return raw[:3] == b"\xff\xd8\xff" and raw[-2:] == b"\xff\xd9" and len(raw) <= most_picture
+
+
+def put_picture(path, raw):
+    new = path + ".new"
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "wb") as file:
+        file.write(raw)
+    os.replace(new, path)
+
+
 def picture(shown):
     path = os.path.join(shown, "picture.jpg")
     head, line, rest = sys.stdin.buffer.read(3 * most_picture).partition(b"\n")
@@ -669,19 +680,113 @@ def picture(shown):
         raw = base64.b64decode(rest, validate=True) if why is None else b""
     except (ValueError, AttributeError):
         why, raw, facts = "silent", b"", {}
-    if why is None and not (raw[:3] == b"\xff\xd8\xff" and raw[-2:] == b"\xff\xd9" and len(raw) <= most_picture):
+    if why is None and not is_picture(raw):
         why = "failed"
     if why is not None:
         if os.path.lexists(path):
             os.unlink(path)
         return f"No picture now: {no_picture.get(why, 'the hub gave no answer') if isinstance(why, str) else 'the hub gave no answer'}.\n"
-    new = path + ".new"
-    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "wb") as file:
-        file.write(raw)
-    os.replace(new, path)
+    put_picture(path, raw)
     page = facts.get("page")
     page = page if isinstance(page, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", page) else "a page"
     return f"The wall, showing: {page}.\n"
+
+
+fault_id = re.compile(r"[0-9a-f]{8}")
+fault_from = {"room": "said in the room", "phone": "said on the phone", "button": "sent with the button in the app"}
+
+
+def one_line(value, most=600):
+    return re.sub(r"\s+", " ", value).strip()[:most] if isinstance(value, str) else ""
+
+
+def fault_time(value, seconds=True):
+    at = since(value) if isinstance(value, str) else None
+    return "at a time that wasn't kept" if at is None else datetime.datetime.fromtimestamp(at, utc).strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
+
+
+def faults_in(text):
+    try:
+        given = json.loads(text)
+    except ValueError:
+        return None, "silent"
+    if not isinstance(given, dict):
+        return None, "silent"
+    if given.get("why") in ("off", "guest", "locked"):
+        return [], given["why"]
+    listed = given.get("faults")
+    if not isinstance(listed, list):
+        return None, "silent"
+    return [one for one in listed if isinstance(one, dict) and isinstance(one.get("id"), str) and fault_id.fullmatch(one["id"]) and since(str(one.get("at")))][:20], None
+
+
+def fault_list():
+    listed, why = faults_in(sys.stdin.read())
+    if why == "silent":
+        return "silent\n"
+    return f"{why or 'told'}\n" + "".join(f"{one['id']} {int(since(one['at']))} {'yes' if one.get('picture') == 'yes' else 'no'}\n" for one in listed)
+
+
+def part(title, rows, none):
+    return ["", title] + ([f"  {row}" for row in rows] or [f"  {none}"])
+
+
+def each(value):
+    return [one for one in value if isinstance(one, dict)] if isinstance(value, list) else []
+
+
+def page_up(value, inside):
+    if not isinstance(value, dict) or not one_line(value.get("page")):
+        return None
+    more = one_line(value.get(inside), 60)
+    return one_line(value["page"], 60) + (f", {more}" if more else "")
+
+
+def turn_row(one):
+    where = {"room": "in the room", "phone": "on the phone", "typed": "typed"}.get(one.get("where"), "somewhere")
+    said = one_line(one.get("said"))
+    left = {"outside": "left out, as it held words from outside", "private": "left out, as it was private"}.get(one.get("missing"), "not kept")
+    return [f"{fault_time(one.get('at'))}, {where}. Asked: {one_line(one.get('asked')) or 'not kept'}", f"  Jarvis: {said or left}"]
+
+
+def fault_words(mark):
+    listed, _ = faults_in(sys.stdin.read())
+    fault = next((one for one in listed or [] if one["id"] == mark), None)
+    if fault is None:
+        sys.exit(1)
+    words = one_line(fault.get("words"))
+    picture = fault.get("picture")
+    said = [f"{fault_time(fault['at'])} UTC, {fault_from.get(fault.get('from'), 'sent')}: {words or 'no words with it'}", "", "All times are UTC."]
+    said.append(f"The wall was showing: {page_up(fault.get('wall'), 'tab') or 'not known'}.")
+    said.append(f"The phone was showing: {page_up(fault.get('phone'), 'view') or 'not known'}.")
+    patch = fault.get("patch")
+    known = isinstance(patch, dict) and type(patch.get("number")) is int
+    said.append(f"The newest patch then: {patch['number']}, put in {fault_time(patch.get('at'), False)}." if known else "The newest patch then: not known.")
+    if picture == "yes":
+        said.append("The wall's picture: one was taken. It comes with this only while the wall's picture is switched on.")
+    elif picture == "waiting":
+        said.append("The wall's picture: still being taken.")
+    elif picture in no_picture:
+        said.append(f"The wall's picture: none, as {no_picture[picture]}.")
+    else:
+        said.append("The wall's picture: none, as it was switched off.")
+    said += part("What was asked and answered just before, oldest first:", [row for one in sorted(each(fault.get("turns")), key=lambda one: str(one.get("at"))) for row in turn_row(one)], "nothing was kept")
+    said += part("What happened in the house and the hub:", [f"{fault_time(one.get('at'))}: {one_line(one.get('title'), 300)}" for one in each(fault.get("events"))], "nothing was noted")
+    said += part("Answers from the hub that failed:", [f"{fault_time(one.get('at'))}: {one_line(one.get('method'), 10)} {one_line(one.get('route'), 200)} answered {one_line(str(one.get('status')), 10)} after {one_line(str(one.get('ms')), 12)} ms" for one in each(fault.get("failed"))], "none")
+    said += part("Errors on the phone's own page:", [f"{fault_time(one.get('at'))}: {one_line(one.get('what'), 400)} ({one_line(one.get('where'), 200) or 'place not known'})" for one in each(fault.get("pageErrors"))], "none were sent")
+    return "\n".join(said) + "\n"
+
+
+def fault_picture(shown, mark):
+    if not fault_id.fullmatch(mark):
+        sys.exit(1)
+    try:
+        raw = base64.b64decode(sys.stdin.buffer.read(2 * most_picture).strip(), validate=True)
+    except ValueError:
+        raw = b""
+    if not is_picture(raw):
+        sys.exit(1)
+    put_picture(os.path.join(shown, f"fault-{mark}.jpg"), raw)
 
 
 kinds = {"pad": "game pad", "controller": "controller", "shortcuts": "button pad", "roombox": "room box", "filamentbox": "filament box", "doorboard": "door sensor", "windowboard": "window sensor", "test": "test board", "robot": "robot", "nunchuk": "Nunchuk", "camera": "camera", "handheld": "3DS", "face": "Jarvis's face", "littlescreen": "little screen", "clipon": "clip-on", "oldphone": "old phone or tablet"}
@@ -776,6 +881,12 @@ def main():
         out = changes(given[0], given[1], number(given[2]), float(given[3]), given[4])
     elif what == "picture":
         out = picture(given[0])
+    elif what == "fault-list":
+        out = fault_list()
+    elif what == "fault-words":
+        out = fault_words(given[0])
+    elif what == "fault-picture":
+        out = fault_picture(*given)
     elif what == "gadgets":
         out = gadgets(given[0], float(given[1]))
     elif what == "note":

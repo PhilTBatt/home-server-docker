@@ -83,6 +83,7 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   explainerFilms: "off",
   printWatch: "off",
   talkPhoto: "off",
+  faultReports: "off",
   settings: "kept",
   settingsGeneral: "kept",
   remindersLater: "off",

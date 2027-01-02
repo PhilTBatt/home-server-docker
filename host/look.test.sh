@@ -45,6 +45,9 @@ case "$*" in
     [ ! -f "$CASE/refused-${*: -1}" ] || { stamped "$CASE/refused-${*: -1}"; echo "Error response from daemon: configured logging driver does not support reading"; exit 1; } >&2
     if [ -f "$CASE/logs-${*: -1}" ]; then stamped "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n' | stamped; fi ;;
   "inspect "*) cat "$CASE/inspect" 2> /dev/null ;;
+  "exec api node "*wall/picture/stop*) ;;
+  "exec api node "*3000/faults/claude*) cat "$CASE/faults.json" 2> /dev/null ;;
+  "exec api node "*3000/faults/*) cat "$CASE/fault-picture" 2> /dev/null ;;
   "exec api node "*wall/picture*) [ ! -f "$CASE/slow-picture" ] || { touch "$CASE/taking"; sleep 2; }; cat "$CASE/picture" 2> /dev/null ;;
   "exec api node "*"/lockdown"*) cat "$CASE/lock-says" 2> /dev/null ;;
   "exec api node "*"/zips/told"*) shift 5; echo "$*" >> "$CASE/told"; cat "$CASE/phone-says" 2> /dev/null ;;
@@ -192,7 +195,7 @@ echo stale > "$shown/failed-gone.txt"
 touch "$server/patches/batch-one.zip" "$server/mystery.txt"
 git -C "$server" commit -q --allow-empty -m "42: not on GitHub yet"
 run gather
-check "it writes the run, each failure, the repo, the health, the switches and the error lines of the containers whose lines can be shown, and takes away a failure that's gone" "changes.txt errors-api.txt errors-kuma.txt errors-sonarr.txt failed-api.txt failed-other-host-some-test-sh.txt gadgets.txt health.txt history-day.txt history-week.txt last-run.txt repo.txt space.txt speed.txt switches.txt week-api.txt week-kuma.txt week-sonarr.txt" "$(ls "$shown" | paste -sd' ')"
+check "it writes the run, each failure, the repo, the health, the switches and the error lines of the containers whose lines can be shown, and takes away a failure that's gone" "changes.txt errors-api.txt errors-kuma.txt errors-sonarr.txt failed-api.txt failed-other-host-some-test-sh.txt faults.txt gadgets.txt health.txt history-day.txt history-week.txt last-run.txt repo.txt space.txt speed.txt switches.txt week-api.txt week-kuma.txt week-sonarr.txt" "$(ls "$shown" | paste -sd' ')"
 check "the run keeps its words and loses its colours" "patches.sh apply|In: a batch" "$(paste -sd'|' "$shown/last-run.txt")"
 check "and its own time, not the time it was copied" "2026-12-20" "$(date -u -r "$shown/last-run.txt" +%F)"
 repo=$(cat "$shown/repo.txt")
@@ -876,6 +879,68 @@ picture_tests() {
 }
 picture_tests
 
+fault() {
+  printf '{"id":"%s","at":"%s","from":"room","words":"%s","phone":null,"wall":{"page":"map","tab":null},"patch":null,"turns":[],"events":[],"failed":[],"pageErrors":[],"picture":"%s"}' "$1" "$(date -u -d "$2" +%Y-%m-%dT%H:%M:%S.000Z)" "$3" "${4:-off}"
+}
+
+faults_are() {
+  local IFS=,
+  echo "{\"faults\":[$*]}" > "$case_dir/faults.json"
+}
+
+fault_files() {
+  (cd "$shown" && ls | grep '^fault-' | paste -sd' ')
+}
+
+fault_tests() {
+  turned_on
+  faults_are "$(fault aaaaaaaa "1 hour ago" "the map is stuck, mail someone@example.com" yes)" "$(fault bbbbbbbb "2 hours ago" "it said $token")" "$(fault ../../x "1 hour ago" odd)"
+  printf '\xff\xd8\xffx\xff\xd9' | base64 | tr -d '\n' > "$case_dir/fault-picture"
+  run gather
+  check "each fault report gets a file of its own, and only a proper id names one" "fault-aaaaaaaa.txt fault-bbbbbbbb.txt" "$(fault_files)"
+  check_has "with an address in it taken out" "the map is stuck, mail [email]" "$(cat "$shown/fault-aaaaaaaa.txt")"
+  check_has "a secret in one holds that one back" "Held back: it holds the value of API_TOKEN" "$(cat "$shown/fault-bbbbbbbb.txt")"
+  check "and its file is as old as the fault" "yes" "$(age=$(($(date +%s) - $(stat -c %Y "$shown/fault-aaaaaaaa.txt"))); [ "$age" -ge 3590 ] && [ "$age" -le 3700 ] && echo yes)"
+  check "no picture is asked for while the wall's picture is off" "0" "$(grep -c '3000/faults/"' "$calls")"
+  touch "$server/look/picture-on"
+  faults_are "$(fault aaaaaaaa "1 hour ago" stuck yes)" "$(fault bbbbbbbb "2 hours ago" "$token" yes)" "$(fault cccccccc "2 hours ago" stuck camera)"
+  run gather
+  run gather
+  check "with it on, the picture comes too, but never for one held back or with none" "fault-aaaaaaaa.jpg fault-aaaaaaaa.txt fault-bbbbbbbb.txt fault-cccccccc.txt" "$(fault_files)"
+  check "and it's only fetched once" "1" "$(grep -c '3000/faults/"' "$calls")"
+  rm "$case_dir/faults.json"
+  touch -d "8 days ago" "$shown/fault-cccccccc.txt"
+  run gather
+  check "with no answer from the hub they stay, but not past their week" "fault-aaaaaaaa.jpg fault-aaaaaaaa.txt fault-bbbbbbbb.txt" "$(fault_files)"
+  check_has "and it says it couldn't ask" "couldn't be asked" "$(cat "$shown/faults.txt")"
+  faults_are "$(fault aaaaaaaa "1 hour ago" "$token" yes)"
+  run gather
+  check "a deleted one goes, and so does the picture of one that's held back now" "fault-aaaaaaaa.txt" "$(fault_files)"
+  faults_are "$(fault aaaaaaaa "1 hour ago" stuck yes)"
+  run gather
+  : > "$calls"
+  run picture off > /dev/null
+  check "turning the wall's picture off deletes the faults' pictures, and tells the hub to stop" "fault-aaaaaaaa.txt|1" "$(fault_files)|$(grep -c 'wall/picture/stop' "$calls")"
+  echo old > "$shown/fault-aaaaaaaa.jpg"
+  rm "$case_dir/faults.json"
+  run gather
+  check "and one left behind goes the next time, even with no answer from the hub" "fault-aaaaaaaa.txt" "$(fault_files)"
+  for why in off guest locked; do
+    faults_are "$(fault aaaaaaaa "1 hour ago" stuck)"
+    run gather
+    echo "{\"why\":\"$why\"}" > "$case_dir/faults.json"
+    run gather
+    check "while they're $why, none are left" "" "$(fault_files)"
+  done
+  : > "$calls"
+  run off > /dev/null
+  check "turning the page off says nothing to the hub about pictures if they were off" "0" "$(grep -c 'wall/picture/stop' "$calls")"
+  touch "$server/look/on" "$server/look/picture-on"
+  run off > /dev/null
+  check "and tells it to stop if they were on" "1" "$(grep -c 'wall/picture/stop' "$calls")"
+}
+fault_tests
+
 changes_tests() {
   turned_on
   echo "Since 2025-12-31T09:00:00Z: asked 3, last get_changes at 2025-12-31T09:30:00Z, refused 0 by address, 0 by key, 0 for another path." > "$case_dir/look-says"
@@ -906,6 +971,12 @@ const server = createServer((request, response) => {
     if (request.url === "/lockdown") return say(200, { locked: readFileSync(`${folder}/locked`, "utf8") === "yes" });
     if (request.url === "/diagnostics/answers") return say(200, { since: "x", steps: [50], routes: { "GET /wall/look/home": { steps: [6, 0], most: 9 } } });
     if (request.url === "/diagnostics/speed") return say(200, { running: null, runs: [], titles: {} });
+    if (request.url === "/faults/claude") {
+      const how = readFileSync(`${folder}/faults`, "utf8");
+      if (how !== "told") return how === "guest" ? say(200, { guest: true, faults: [] }) : say(Number(how), {});
+      return say(200, { faults: [{ id: "0123abcd", at: new Date().toISOString(), from: "phone", words: "for real", picture: "yes" }] });
+    }
+    if (request.url === "/faults/0123abcd/picture") return response.writeHead(200, { "content-type": "image/jpeg" }).end(Buffer.from([255, 216, 255, 1, 255, 217]));
     if (request.url === "/gadgets") return say(200, { gadgets: [{ id: "ab12", kind: "robot", name: "Made up name", room: "made up room", address: "192.0.2.9", heardAt: new Date().toISOString(), plugged: 0, version: "0123456789ab", update: { runs: "0123456789ab", board: "Pico 2 W" } }] });
     return say(201, {});
   });
@@ -913,6 +984,7 @@ const server = createServer((request, response) => {
 server.listen(0, "127.0.0.1", () => writeFileSync(`${folder}/port`, String(server.address().port)));
 HUB
   printf no > "$case_dir/locked"
+  printf told > "$case_dir/faults"
   node "$case_dir/hub.mjs" "$case_dir" &
   local hub=$!
   while [ ! -s "$case_dir/port" ] && [ "$tries" -gt 0 ]; do sleep 0.1; tries=$((tries - 1)); done
@@ -944,6 +1016,17 @@ REAL
   check "and a gadget's name, room and address never leave the container" "1|0" "$(grep -c 'Robot: on now; runs version 0123456789ab, which is the newest' "$shown/gadgets.txt")|$(grep -cE 'Made|made up|192' "$shown/gadgets.txt")"
   check_has "the hub's own answer times are asked for and told" "GET /wall/look/home: usually within 50 ms" "$(cat "$shown/speed.txt")"
   check_has "the hub's own speed checks are asked for the same way" "no speed check has been run" "$(cat "$shown/speed.txt")"
+  touch "$server/look/picture-on"
+  run gather
+  check "a fault report and its picture come from the hub" "ffd8ff01ffd9|1" "$(od -An -tx1 "$shown/fault-0123abcd.jpg" | tr -d ' ')|$(grep -c 'on the phone: for real' "$shown/fault-0123abcd.txt")"
+  for how in 404:"switched off" 423:"locked down" guest:"guest mode" 500:"couldn't be asked"; do
+    printf %s "${how%%:*}" > "$case_dir/faults"
+    run gather
+    check_has "the hub's ${how%%:*} is understood" "${how#*:}" "$(cat "$shown/faults.txt")"
+  done
+  : > "$case_dir/posted"
+  run picture off > /dev/null
+  check_has "and it's told to stop taking pictures" "/wall/picture/stop" "$(cat "$case_dir/posted")"
   kill "$hub"
   mv "$case_dir/docker-fake" "$work/bin/docker"
 }

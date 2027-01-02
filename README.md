@@ -103,6 +103,7 @@ What Claude can ask for, and nothing else:
 - each container's state and how many error lines it logged in the last hour (the count), with heat, disk, memory and load, whether the last backup worked, and how the brain's merge is going (how many notes are merged and left, and whether it's running, never a note's name);
 - what's changed since that was last asked, and over the last 7 days: what went in, what broke and what's filling up;
 - which of the hub's answers are slow, over the last 7 days, and what the last three speed checks found;
+- what was going on each time you said "that's wrong", if you've switched fault reports on ("Fault reports for Claude", below);
 - a picture of the wall, only if you turn that on ("A picture of the wall for Claude", below);
 - what the memory and the disk are full of: each container's memory, the size of the films, the downloads, each app's folder and Docker's images, and never a file's name;
 - the last day or week: the hottest it got, the least memory and disk free, how many error lines each container logged, and every start, stop and restart with its time;
@@ -124,7 +125,7 @@ What keeps others out: a request is refused before anything is read (a zip sent 
 | `bash host/look.sh key` | makes a new key and stops the old one at once |
 | `bash host/look.sh picture` | says whether Claude can see a picture of the wall |
 | `bash host/look.sh picture on` | lets it, from then on, every 5 minutes |
-| `bash host/look.sh picture off` | stops it and deletes the last picture |
+| `bash host/look.sh picture off` | stops it and deletes the last picture, and the ones shown with fault reports |
 | `bash host/look.sh notes` | says whether Claude can leave brain notes, how many are waiting and why, and what was turned away |
 | `bash host/look.sh notes on` | lets Claude leave them, and says the second address and where its key is |
 | `bash host/look.sh notes off` | stops it and deletes that key |
@@ -1970,6 +1971,22 @@ The Projects page on the phone (patch 107, record 0141) reads the same module. I
 - **The ProjectsApp board**: a line at the top with how many projects, how many were busy this week and the last commit, and a Show on the wall button; each card gets a strip of the last 28 days with a commit and big figures for the days this month, the open to-dos and the tests; a project's page puts its commits before its to-dos and gets a Show <name> on the wall button. The strip comes from the newest 30 commits read, so days before the oldest of them show as unknown.
 - **Add an idea** sends a note to the brain's inbox through `POST /memory/inbox`, titled "Idea for <repo>" unless you give a title, starting with a `Project: owner/repo` line.
 - **In the brain**: with `PROJECTS_BRAIN=on` (off unless set; it only counts while the projects are on, and isn't a switch chore), `GET /projects/<owner>/<repo>/brain` searches your notes for the repo's name the way Jarvis's `search_files` does: any capitals, the name as it is, with spaces for its dashes, dots and underscores, and run together (`card-game`, `card game`, `cardgame`); a name under 3 characters, like `ai`, is searched as it is and only as a whole word, so `said` doesn't count), in every file's first 50 KB, up to 2,000 files, never `.git`, never following a link, skipping files that aren't text. It gives up to 8 notes, each with its path (a note whose path has the name counts too) and up to 3 matching lines tidied to 200 characters, kept a minute per project. The hub's token only, never the wall's; refused in guest mode (403); the log has the state, a count of notes and milliseconds, never a word or path. For it, the API mounts `~/hub-memory` read-only at `/brain` (`docker-compose.yaml`), next to the inbox it already writes to: recreate the API (`docker compose up -d api`) after pulling this. The mount is there whether or not the switch is on; only the switch makes the API read it.
+
+### Telling Jarvis something's wrong
+With `FAULT_REPORTS=on` in `api/.env` (off unless set; record 0413), say "that's wrong", "that's not right", "that didn't work", "something's broken" or "report a fault", in the room or from the phone's popup. Put what happened after it if you like: "that's wrong, the map's stuck". Jarvis's own code saves it on the hub, with no Claude and no cost, and says so only once the hub has it.
+- In the app, **That's wrong** in Jarvis's popup saves one with a tap. **Something's wrong** on Server, Health has a box for a few words, the reports waiting, and **Delete** on each. Only those two also say which page the phone was on and what failed on it.
+- A report has the time, your words, the pages that were up, the newest patch, up to 12 things you asked and his answers from the last half hour, up to 15 lines from What happened, and the hub's own answers that failed. The newest 20 are kept, for 7 days each, in `api/data/faults/`. Nothing goes in from guest mode or a lockdown. Reports still go after their 7 days if you switch it off.
+- To switch it on: add `FAULT_REPORTS=on` to `api/.env`, then `docker compose up -d api`. Jarvis follows the hub's switch.
+- A correction still goes to Claude: "that's wrong, it's Tuesday" isn't a fault. On its own, "that's wrong" always saves one, so to have him think again say what's wrong with the answer.
+- While it's on he tells the hub each thing you ask and what he answered, which the hub holds in memory for a report. What came from outside (a list read out, the web) is left out and only marked, and so are Claude's later answers in the same chat once he's read any, since they can repeat it; email turns have neither side's words. Nothing is sent in guest mode, or for a voice that isn't yours, which can't save a report either.
+- While the bench camera, a build walk-through or a page you're making together is open, "that's wrong" belongs to that; "report a fault" always works.
+
+#### Fault reports for Claude
+With `FAULT_REPORTS=on` in `api/.env` (off unless you set it, record 0413), saying "Jarvis, that's wrong" or pressing the button in the app saves what was going on, and Claude can read it on his page. Tell a chat "look at that fault". `host/look.sh` fetches new ones every 5 minutes, so give it that long.
+
+Each report is checked for your secrets by itself, and emails, addresses and long codes are taken out as they are from error lines. What's left is still private: it has your words and Jarvis's answers in it. Claude can read one for 7 days from when it was saved, or until the next 5 minutes are up after you delete it on the phone. They're hidden in guest mode and in a lockdown, though one already on the page can still be read until the next time it's filled, up to 5 minutes later.
+
+A report has a picture of the wall only if you've run `bash host/look.sh picture on` ("A picture of the wall for Claude", above). `picture off` takes those away from Claude too.
 
 ### The build list
 The build list is two things side by side. First, what `host/patches.sh` did on the server: each time you run it, it leaves the hub the batches still waiting and why (`api/data/patches/waiting.json`), beside its own log of what went in. That's always on, needs nothing kept up to date by hand, and holds batch names, numbers, times and which commit the repo is on only. Second, the plan: `roadmap.md` at the top of your hub-memory repo, which the API already mounts read-only at `/brain` (see "In the brain", above). It lives there, not in this public repo, because it lists security items that aren't fixed yet. The planning chat keeps it up to date; you can edit it too.

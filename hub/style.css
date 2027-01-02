@@ -2854,10 +2854,13 @@ dialog::backdrop {
 .talk-sheet.thinks .photo-in,
 .talk-sheet.thinks #talk-photo,
 .talk-sheet.thinks #talk-not-me,
+.talk-sheet.thinks #talk-wrong,
 .talk-sheet.thinks:not(.think-over) .talk-type,
 .talk-sheet:has(.photo-in:not([hidden])) .talk-type,
 .talk-sheet:has(.photo-in:not([hidden])) #talk-think,
 .talk-sheet:has(.photo-in:not([hidden])) #talk-not-me,
+.talk-sheet:has(.photo-in:not([hidden])) #talk-wrong,
+.talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) #talk-wrong,
 .talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) :is(#talk-think, #talk-photo, #talk-not-me) {
   display: none;
 }

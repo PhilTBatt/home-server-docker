@@ -76,6 +76,7 @@ const whoMayUse = {
     GET /explain/:id /explain/latest
     POST /explain
     GET /explorer
+    POST /faults
     GET /filament
     GET /five-a-side
     POST /five-a-side
@@ -284,6 +285,7 @@ const whoMayUse = {
     POST /canvas /canvas/report
     PUT /changes
     POST /disruptions/heads-up/said
+    POST /faults/turn
     GET /gadgets/jarvis/next
     POST /gadget-studio/start
     POST /gadgets/jarvis/:id/done
@@ -351,6 +353,8 @@ const whoMayUse = {
     GET /explainer/films
     POST /explainer/:id/opened
     DELETE /explainer/films
+    GET /faults
+    DELETE /faults/:id
     POST /filament/prints/:print/spool /filament/spools /filament/spools/:id/box /filament/spools/:id/on
     PUT /filament/spools/:id
     DELETE /filament/spools/:id
@@ -423,7 +427,8 @@ const whoMayUse = {
   `,
   "hub only": `
     GET /diagnostics/answers
-    POST /wall/picture
+    GET /faults/claude /faults/:id/picture
+    POST /wall/picture /wall/picture/stop
     POST /design/scad
     POST /gadgets/pair/ask /gadgets/pair/claim
     POST /zips/told

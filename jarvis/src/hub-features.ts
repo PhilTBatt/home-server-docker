@@ -7,7 +7,7 @@ import { inTurn } from "./private-file.js";
 import { pause } from "./wake.js";
 
 const alwaysTold = ["reminders", "spotify", "talk", "wall", "modes", "trainAlerts", "projector"] as const;
-const toldWhileOn = ["morning", "remindersLater", "sessions", "lockdown", "lists", "trackpad", "wallPins", "achievements", "deckbuilder", "timings", "privacy", "spend", "disruptions", "recapSunday", "patterns", "dogLog", "lights", "door", "printer", "emailReader", "driveMode", "jarvisDrives", "explainerFilms"] as const;
+const toldWhileOn = ["morning", "remindersLater", "sessions", "lockdown", "lists", "trackpad", "wallPins", "achievements", "deckbuilder", "timings", "privacy", "spend", "disruptions", "recapSunday", "patterns", "dogLog", "lights", "door", "printer", "emailReader", "driveMode", "jarvisDrives", "explainerFilms", "faultReports"] as const;
 export const hubFeatureNames = [...alwaysTold, ...toldWhileOn] as const;
 export type HubFeature = (typeof hubFeatureNames)[number];
 export type HubFeatures = Record<(typeof alwaysTold)[number], boolean> & Partial<Record<(typeof toldWhileOn)[number], true>>;
@@ -48,6 +48,7 @@ const spoken: Record<HubFeature, string> = {
   driveMode: "drive mode",
   jarvisDrives: "driving the robot himself",
   explainerFilms: "making films that show how something works",
+  faultReports: "saving a report when he says something's wrong",
 };
 
 export function readHubFeatures(fields: Record<string, unknown>): HubFeatures | null {

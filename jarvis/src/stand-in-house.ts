@@ -3,6 +3,7 @@ import type { AgentSession, AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createBuildWalk } from "./build-walk.js";
+import { createFaultDesk } from "./fault.js";
 import { onBuildWord } from "./build-list.js";
 import { benchWordIn } from "./benchcam-words.js";
 import type { Bench, BenchEvent, BenchTake } from "./benchcam.js";
@@ -208,6 +209,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     if (at === "GET /print-list") return json({ items: hub.prints });
     if (at === "POST /print-list") return json({ id: "aaaa0009", text: body.text }, 201);
     if (path.startsWith("/print-list/")) return json({ ok: true });
+    if (at === "POST /faults") return json({ id: "0a1b2c3d", at: clock().toISOString() }, 201);
     if (at === "GET /roadmap") return json({ next: { title: "the lamp" }, patches: { seenAt: "2026-12-15T09:00:00Z", waiting: [], went: [{ name: "a-batch", others: 0, first: 890, last: 897, at: "2026-12-14T09:00:00Z" }], trouble: null, asked: [{ words: "a light for the desk" }] } });
     if (at === "POST /roadmap/asked") return json({ added: true }, 201);
     if (at === "DELETE /roadmap/asked/last") return json({ removed: { words: "a light for the desk" } });
@@ -354,6 +356,7 @@ export async function openHouse(options: HouseOptions): Promise<House> {
     voiceMore: { options: () => ({ pages: pages(), music: true }), actions: voiceMoreActions(token, true) },
     officeDays: (word, one) => setOfficeDay(token, word, one, undefined, clock()),
     dayOff: createDayOff(token, undefined, undefined, clock),
+    faults: { ...createFaultDesk({ token, on: () => false, note: () => {} }), on: () => true },
     buildList: (word, one) => onBuildWord(token, word, one),
     favouritePages: (word, one) => onFavouriteWord(token, word, one),
     printList: (word, one) => onPrintWord(token, word, one),

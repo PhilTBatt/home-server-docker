@@ -27,7 +27,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | morning, modes, reminders, bins, forecast, sky, countdowns, goodnight, recap, wrapped, diary, dogs | `your-day.md` |
 | google (calendar, mail, YouTube), email, deliveries | `google.md` |
 | lists, routines, watchers, search, patterns | `lists-and-watchers.md` |
-| talk, phone, inbox, shared, changes, recent, cantdo | `phone.md` |
+| talk, phone, inbox, shared, changes, recent, cantdo, faults | `phone.md` |
 | settings, chores, sessions | `settings-and-chores.md` |
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
 | projector, its LG TVs (`lg:` in `PROJECTOR_TVS`) | `lg-tv.md` |
@@ -71,7 +71,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | events, spend, timings, memory | `events-and-logs.md` |
 | notify, explain, expiry, system, beszel, kuma, memwatch, connections, diagnostics, updates, drill, imagewatch | `alerts-and-health.md` |
 
-README.md says what every setting does, for me. It's long: search it, don't read it whole.
+README.md says what every setting does, for me: search it, don't read it whole.
 
 ## Commands (from ~/docker)
 - Rebuild the API: `docker compose up --build --wait api`

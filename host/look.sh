@@ -234,7 +234,7 @@ for value, label in sorted(personal.items(), key=lambda one: -len(one[0])):
         text = text.replace(written, f"[{label}]")
 text = re.sub(r"://[^/\s@]+@", "://[login]@", text)
 text = text.replace(os.path.expanduser("~"), "~")
-if name.startswith(("errors-", "week-")):
+if name.startswith(("errors-", "week-", "fault-")):
     text = "\n".join(plainer(line) for line in text.split("\n"))
 if name.startswith("last-report"):
     text = "\n".join(line if len(line) <= 400 else line[:400] + " (cut)" for line in text.split("\n"))
@@ -517,6 +517,64 @@ show_picture() {
   picture_state | publish picture
 }
 
+stop_pictures() {
+  timeout --kill-after=2 10 docker exec api node -e '
+fetch("http://127.0.0.1:3000/wall/picture/stop", { method: "POST", headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(5000) }).catch(() => undefined);' > /dev/null 2>&1 || true
+}
+
+faults_state() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+const say = (it) => process.stdout.write(JSON.stringify(it));
+fetch("http://127.0.0.1:3000/faults/claude", { headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(10000) }).then(async (r) => {
+  if (r.status === 404) return say({ why: "off" });
+  if (r.status === 423) return say({ why: "locked" });
+  if (!r.ok) return say({});
+  const got = await r.json();
+  say(got.guest ? { why: "guest" } : got);
+}).catch(() => say({}));' 2> /dev/null
+}
+
+fault_picture() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+fetch("http://127.0.0.1:3000/faults/" + process.argv[1] + "/picture", { headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(10000) }).then(async (r) => {
+  if (r.ok) process.stdout.write(Buffer.from(await r.arrayBuffer()).toString("base64"));
+}).catch(() => undefined);' "$1" 2> /dev/null | python3 -I "$words" fault-picture "$shown" "$1"
+}
+
+show_faults() {
+  local given listed state mark at picture file kept_ones=" " until=$((SECONDS + 60))
+  given=$(faults_state | tr -d '\000')
+  listed=$(python3 -I "$words" fault-list <<< "$given")
+  state=${listed%%$'\n'*}
+  picture_on || rm -f "${shown:?}"/fault-*.jpg "${shown:?}"/fault-*.jpg.new
+  case "$state" in
+    told) publish faults <<< "Saved by the hub, for 7 days each." || return 1 ;;
+    off) publish faults <<< "Fault reports are switched off on the hub (FAULT_REPORTS), so none are saved." || return 1 ;;
+    guest) publish faults <<< "The hub is in guest mode, so fault reports are hidden and none are saved." || return 1 ;;
+    locked) publish faults <<< "The hub is locked down, so fault reports are hidden and none are saved." || return 1 ;;
+    *)
+      find "$shown" -maxdepth 1 -name 'fault-*' -mmin +10080 -delete 2> /dev/null
+      publish faults <<< "The hub couldn't be asked just now, so there may be newer reports than these."
+      return
+      ;;
+  esac
+  while read -r mark at picture; do
+    [[ "$mark" =~ ^[0-9a-f]{8}$ ]] && [[ "$at" =~ ^[0-9]{9,11}$ ]] || continue
+    file="$shown/fault-$mark"
+    python3 -I "$words" fault-words "$mark" <<< "$given" | publish "fault-$mark" || return 1
+    touch -d "@$at" "$file.txt"
+    kept_ones+="fault-$mark.txt "
+    [[ "$(head -c 11 "$file.txt")" != "Held back: " ]] || { rm -f "${file:?}.jpg"; continue; }
+    picture_on && [ "$picture" = yes ] || continue
+    [ -f "$file.jpg" ] || { [ "$SECONDS" -lt "$until" ] && fault_picture "$mark"; } || continue
+    touch -d "@$at" "$file.jpg"
+    kept_ones+="fault-$mark.jpg "
+  done < <(tail -n +2 <<< "$listed")
+  for file in "$shown"/fault-*; do
+    [ ! -e "$file" ] || [[ "$kept_ones" == *" ${file##*/} "* ]] || rm -f "${file:?}"
+  done
+}
+
 picture_command() {
   case "$1" in
     "") picture_words ;;
@@ -525,15 +583,16 @@ picture_command() {
       is_on || stop "Claude's page is off, and the picture is shown on it. Turn it on first: bash host/look.sh on"
       touch "$look/picture-on" || stop "Couldn't write in look/."
       gather || say "It's on, but the first picture couldn't be taken. It's tried again every 5 minutes."
-      say "On. Every 5 minutes, a screen with the wall open sends the hub a picture of it, and Claude can look at the newest one. It shows whatever the wall shows, your calendar too. It's never taken with a camera's picture, the Wi-Fi code or your words to Jarvis on it, in guest mode or in a lockdown."
+      say "On. Every 5 minutes, a screen with the wall open sends the hub a picture of it, and Claude can look at the newest one. It shows whatever the wall shows, your calendar too. A fault report saved while it's on can come with one too. It's never taken with a camera's picture, the Wi-Fi code or your words to Jarvis on it, in guest mode or in a lockdown."
       [ ! -f "$shown/picture.txt" ] || head -n 1 "$shown/picture.txt"
       ;;
     off)
       [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
       rm -f "${look:?}/picture-on"
       ! is_on || { exec 8> "$look/.lock" && flock -w "$off_waits" 8; }
-      rm -f "${shown:?}/picture.jpg" "${shown:?}/picture.jpg.new" "${shown:?}/picture.txt"
+      rm -f "${shown:?}/picture.jpg" "${shown:?}/picture.jpg.new" "${shown:?}/picture.txt" "${shown:?}"/fault-*.jpg "${shown:?}"/fault-*.jpg.new
       exec 8>&-
+      stop_pictures
       say "Off. The last picture is deleted, and no more are taken."
       ;;
     *) usage ;;
@@ -821,6 +880,7 @@ gather() {
   gadget_state 8>&- | publish gadgets || return 1
   speed_state 8>&- | publish speed || return 1
   show_changes "$(date +%s)" 8>&- || return 1
+  show_faults 8>&- || return 1
   show_picture 8>&-
 }
 
@@ -927,12 +987,15 @@ on() {
 
 off() {
   local left
+  local pictured=""
+  ! picture_on || pictured=yes
   rm -f "$look/on"
   docker rm -f look-tunnel > /dev/null 2>&1
   [ ! -d "$look" ] || keep_visits
   docker rm -f look-tunnel look > /dev/null 2>&1
   if [ -d "$look" ]; then exec 8> "$look/.lock" && flock -w "$off_waits" 8; fi
   rm -rf "${shown:?}" "${use:?}"
+  [ -z "$pictured" ] || stop_pictures
   [ "${1:-}" = failed ] || rm -rf "${kept:?}" "${look:?}/picture-on"
   left=$(docker ps -a --filter name='^look(-tunnel)?$' --format '{{.Names}}' 2> /dev/null) || stop "Couldn't ask Docker whether it stopped, so it may still be open to the internet. Check with: docker ps"
   [ -z "$left" ] || stop "Still there: $left. It may still be open to the internet. Try again: bash host/look.sh off"

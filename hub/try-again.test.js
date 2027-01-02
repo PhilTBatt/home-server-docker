@@ -32,6 +32,7 @@ const routes = {
   "changes-card": ["/api/changes"],
   "cantdo-card": ["/api/cant-do"],
   "patches-card": ["/api/roadmap/apply", "/api/roadmap/waiting"],
+  "faults-card": ["/api/faults"],
   "canvas-card": ["/api/canvas", "/api/canvas/pages"],
   "daymap-card": ["/api/daymap"],
   "today-card": ["/api/events/today"],

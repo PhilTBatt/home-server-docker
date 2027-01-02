@@ -2586,6 +2586,18 @@
             <summary><span class="fold-words"><span id="doctor-off-count" class="fold-name"></span><span id="doctor-off-first" class="fold-sub"></span></span></summary>
             <p id="doctor-off-all" class="small"></p>
           </details>
+          <section id="faults-card" hidden>
+            <details class="fold">
+              <summary><span class="fold-words"><span class="fold-name">Something's wrong</span><span id="faults-sub" class="fold-sub">Loading...</span></span></summary>
+              <p class="small">Saves what was just going on: the pages that were up, what you asked Jarvis, and anything that failed. Then tell Claude to look at it. Each one is deleted after 7 days.</p>
+              <form id="faults-form" class="lists-form">
+                <input id="faults-words" type="text" maxlength="200" placeholder="What's wrong? You can leave this out" aria-label="What's wrong" autocomplete="off" enterkeyhint="done">
+                <button id="faults-save" class="primary" type="submit">Save</button>
+              </form>
+              <ul id="faults-list" class="rows"></ul>
+            </details>
+            <p id="faults-status" class="small" aria-live="polite"></p>
+          </section>
           <section id="speed-card">
             <details id="speed-fold" class="fold">
               <summary><span class="fold-words"><span class="fold-name">Speed check</span><span id="speed-when" class="fold-sub">Loading...</span></span></summary>
@@ -3007,6 +3019,7 @@
             <input id="photo-in-take" type="file" accept="image/*" capture="environment" aria-label="Take a photo" hidden>
             <input id="photo-in-pick" type="file" accept="image/*" aria-label="Pick a photo" hidden>
             <button id="talk-not-me" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path><path d="M4 4l16 16"></path></svg><span>That wasn't me</span></button>
+            <button id="talk-wrong" type="button" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21 19.5H3Z"></path><path d="M12 10v4.5"></path><path d="M12 17h.01"></path></svg><span>That's wrong</span></button>
             <button id="talk-recent" type="button" aria-haspopup="dialog" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span>Recent</span></button>
           </div>
         </section>

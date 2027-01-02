@@ -1,0 +1,90 @@
+# fault-report
+= that's wrong
+That's wrong.
+No, that's wrong.
+That was wrong.
+Jarvis, that's wrong.
+That is wrong.
+Nope, that's just wrong.
+= that's not right
+That's not right.
+That isn't right.
+Hang on, that's not right.
+= that isn't working
+That isn't working.
+That's not working.
+That didn't work.
+Oh, that didn't work.
+= that's broken
+That's broken.
+That is broken.
+= something's broken
+Something's broken.
+Jarvis, something's broken.
+Something is broken.
+Something's broken, the clock stopped.
+Something's broken with the map.
+= something's gone wrong
+Something's gone wrong.
+Something has gone wrong.
+Something's gone wrong, nothing happens when I tap.
+= report a fault
+Report a fault.
+Can you report a fault please.
+Report a fault, the map's stuck.
+Report a fault with the weather page.
+Report a fault: the lights came on by themselves.
+Report a bug.
+Log a fault.
+= save a fault report
+Save a fault report.
+Save a fault report please, Jarvis.
+Save a fault report, the wall went black.
+Make a fault report.
+File a bug report.
+= save that as a fault
+Save that as a fault.
+Save this as a fault.
+Log that as a bug.
+= that's wrong, the map's stuck
+That's wrong, the map's stuck.
+No, that's wrong, the map's stuck.
+That's wrong, the page is blank.
+That's wrong, the lights didn't come on.
+That's wrong. The wall's frozen.
+That's not right, the clock's wrong.
+That isn't working, it's stuck.
+That didn't work, the page won't open.
+That was wrong, you opened the wrong page.
+That's broken, it's too slow.
+- That's wrong, it's Tuesday today.
+- That's wrong, it's the kitchen light I wanted.
+- That's not right, he should've been sent off for that.
+- The timer's broken on the oven.
+- That's wrong, it isn't Tuesday.
+- That's wrong, the bolt should slide left.
+- That's wrong, England didn't play.
+- That's wrong, the train doesn't stop there.
+- That's wrong, he broke the record.
+- That's wrong, the film isn't showing until Friday.
+- That's wrong, the capital didn't change.
+- That's not right, she's not coming back.
+- That's wrong, I'm not going back.
+- Make the bug bigger.
+- Make a bug that crawls across the screen.
+- Write a bug report email to the council.
+- Save the bug hotel model.
+- Record the bug noise.
+- Report a fault to the council about the street light.
+- Is that wrong?
+- That's wrong of him, though.
+- That's broken my heart.
+- What's wrong with the car?
+- Something's not right with my knee.
+- That's not right, Leeds won two nil.
+- That's wrong, the spring pulls it back.
+- I think something's gone wrong at work.
+- That's not working for me on Friday.
+- Whose fault is it?
+- It's my fault, sorry.
+- He said that's wrong.

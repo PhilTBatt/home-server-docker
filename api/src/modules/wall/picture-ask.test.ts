@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gadgetsApp, hub, jarvis, page, phone, wall } from "../gadgets/test-app.js";
-import { createPictureAsk, mostPictureBytes, pictureHubOnly, pictureNotAsked, pictureShape, pictureWallOnly } from "./picture-ask.js";
+import { createPictureAsk, pictureAllowedMs, mostPictureBytes, pictureHubOnly, pictureNotAsked, pictureShape, pictureWallOnly } from "./picture-ask.js";
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
 
@@ -63,6 +63,24 @@ test("one screen saying no waits a moment for another's picture, and with no scr
   const silent = none.ask.ask();
   none.waiting[0]?.run();
   assert.deepEqual([await silent, none.ask.relay()], [{ why: "nobody" }, null]);
+});
+
+test("a fault report gets one only for 11 minutes after the server's script last asked, and one on its way when it says stop is dropped", async () => {
+  let now = 0;
+  const ask = createPictureAsk({ stir: () => {}, refused: () => null, later: () => {}, newId: () => "0a1b2c3d", now: () => now });
+  assert.equal(ask.forReport(), null);
+  ask.wanted();
+  now = pictureAllowedMs - 1;
+  const first = ask.forReport();
+  ask.sent("0a1b2c3d", { page: "home", jpeg });
+  assert.deepEqual(await first, { page: "home", jpeg });
+  const second = ask.forReport();
+  ask.unwanted();
+  ask.sent("0a1b2c3d", { page: "home", jpeg });
+  assert.deepEqual(await second, { why: "off" });
+  ask.wanted();
+  now += pictureAllowedMs;
+  assert.equal(ask.forReport(), null);
 });
 
 test("the real hub gives none in guest mode, and none in a lockdown", async () => {

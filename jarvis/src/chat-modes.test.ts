@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { faultNotYoursSay, type FaultTurn, type FaultWord } from "./fault.js";
 import { walkStarts, walkWordIn, type WalkWord } from "./build-walk.js";
 import { saidNotYoursSay, fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
@@ -91,6 +92,7 @@ function fakeSession(label: string, asked: string[]): AgentSession & { closed: (
         listener.tool?.("mcp__hub__stop_phone_ring", {});
         listener.toolDone?.("mcp__hub__stop_phone_ring", !/and fail/i.test(question));
       }
+      if (/my calendar/i.test(question)) listener.tool?.("mcp__hub__get_calendar", {});
       const text = question.startsWith("This message comes from your own code, not from Phil") ? brainBlock : /pod bay doors/i.test(question) ? "I can't do that from here." : /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
       if (/started again/i.test(question)) {
         listener.text?.("Sure, ");
@@ -3462,5 +3464,74 @@ test("a can't-do list that can't be read is said to be that, never empty, and as
   await chat.say("How could you improve?");
   assert.deepEqual(chat.asked, ["normal: How could you improve?"]);
   assert.equal(chat.output().split(cantDoUnreadNote("no access")).length, 3);
+  await chat.end();
+});
+
+function faultsKept(on = true) {
+  const turns: FaultTurn[] = [];
+  const acts: string[] = [];
+  const desk = { on: () => on, turn: (turn: FaultTurn) => void turns.push(turn), act: async (word: FaultWord, where: string) => (acts.push(`${where}: ${word.words}`), { say: "Saved." }), close: () => {} };
+  return { turns, acts, desk };
+}
+
+test("each finished turn is kept for a fault report, set phrases and Claude's answers alike, and that's wrong saves one without being a turn itself", { timeout: 5_000 }, async () => {
+  const { turns, acts, desk } = faultsKept();
+  const chat = modeChat({ modes: true, lists: true, favourites: true, extra: { faults: desk } });
+  await chat.say("Add milk to the shopping list.");
+  await chat.say("What's on the shopping list?");
+  await chat.say("Why is the sky blue?");
+  await chat.say("That's wrong, the map's stuck.");
+  assert.deepEqual(acts, ["room: the map's stuck."]);
+  assert.equal(chat.spoken.at(-1), "Saved.");
+  assert.equal(chat.asked.length, 1);
+  assert.deepEqual(turns.map((turn) => [turn.where, turn.asked, turn.said !== null, turn.missing]), [["room", "Add milk to the shopping list.", true, null], ["room", "What's on the shopping list?", false, "outside"], ["room", "Why is the sky blue?", true, null]]);
+  await chat.end();
+});
+
+test("with fault reports off in the hub, that's wrong goes to Claude as it always did and no turn is kept", { timeout: 5_000 }, async () => {
+  const { turns, acts, desk } = faultsKept(false);
+  const chat = modeChat({ modes: true, favourites: true, extra: { faults: desk } });
+  await chat.say("That's wrong.");
+  assert.deepEqual([acts, turns, chat.asked], [[], [], ["normal: That's wrong."]]);
+  await chat.end();
+});
+
+test("in guest mode nothing is kept or sent, and that's wrong gets the usual line", { timeout: 5_000 }, async () => {
+  const { turns, acts, desk } = faultsKept();
+  const chat = modeChat({ modes: true, favourites: true, extra: { faults: desk } });
+  await chat.say("Guest mode.");
+  const before = turns.length;
+  await chat.say("Why is the sky blue?");
+  await chat.say("That's wrong.");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  assert.deepEqual([acts, turns.slice(before)], [[], []]);
+  await chat.end();
+});
+
+test("once Claude has read words from outside, his later answers in that chat aren't kept either, until a new chat", { timeout: 5_000 }, async () => {
+  const { turns, desk } = faultsKept();
+  const chat = modeChat({ modes: true, extra: { faults: desk } });
+  await chat.say("Why is the sky blue?");
+  await chat.say("What's in my calendar?");
+  await chat.say("Who was that one with again?");
+  await chat.type("new");
+  await chat.say("Why is grass green?");
+  const claude = turns.filter((turn) => turn.asked?.endsWith("?"));
+  assert.deepEqual(claude.map((turn) => [turn.said === null, turn.missing]), [[false, null], [true, "outside"], [true, "outside"], [false, null]]);
+  await chat.end();
+  const resumed = faultsKept();
+  const again = modeChat({ modes: true, extra: { faults: resumed.desk, startsOutside: true } });
+  await again.say("Who was that one with again?");
+  assert.deepEqual(resumed.turns.map((turn) => turn.missing), ["outside"], "a chat picked up again may hold them already");
+  await again.end();
+});
+
+test("somebody else's words aren't kept when he can tell voices apart, and only Phil can save a report", { timeout: 5_000 }, async () => {
+  const { turns, acts, desk } = faultsKept();
+  const chat = modeChat({ modes: true, lists: true, voices: "answer", extra: { faults: desk } });
+  await chat.say("Add milk to the shopping list.", { owner: false, score: 0.1 } as unknown as EarsVoice);
+  await chat.say("Why is the sky blue?", { owner: false, score: 0.1 } as unknown as EarsVoice);
+  await chat.say("That's wrong, the map's stuck.", { owner: false, score: 0.1 } as unknown as EarsVoice);
+  assert.deepEqual([turns, acts, chat.spoken.at(-1)], [[], [], faultNotYoursSay]);
   await chat.end();
 });

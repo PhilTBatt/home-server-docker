@@ -171,6 +171,29 @@ for given in '{"why":"camera"}|a camera' '{"why":["odd"]}|the hub gave no answer
   check "with none the last one goes, and it says why" "No picture now: ${given#*|}|gone" "$(echo "${given%|*}" | words picture "$work/shown" | sed -E 's/(a camera).*/\1/; s/\.$//')|$([ -e "$work/shown/picture.jpg" ] || echo gone)"
 done
 
+cat > "$work/faults.json" << 'FAULTS'
+{"faults":[{"id":"0123abcd","at":"2025-12-31T18:30:05.000Z","from":"room","words":"the map's\nstuck","phone":{"page":"house","view":"map"},"wall":{"page":"map","tab":null},"patch":{"number":1228,"at":"2025-12-30T12:00:00Z"},
+"turns":[{"at":"2025-12-31T18:30:00Z","where":"room","asked":"what's in my mail","said":null,"missing":"outside"},{"at":"2025-12-31T18:29:00Z","where":"phone","asked":"show me the map","said":"Here it is.","missing":null}],
+"events":[{"at":"2025-12-31T18:20:00Z","title":"The map opened"}],"failed":[{"at":"2025-12-31T18:29:59Z","method":"GET","route":"/devices/:id","status":502,"ms":5010}],
+"pageErrors":[{"at":"2025-12-31T18:29:58Z","what":"x is not a function","where":"house-map.js:10"}],"picture":"talk"},
+{"id":"nothex00","at":"2025-12-31T18:30:05Z"},{"id":"0123abce","at":"never"},{"id":"0123abcf","at":"2025-12-31T18:00:00Z","picture":"yes","turns":"odd","events":[3]},null]}
+FAULTS
+check "the fault reports are listed by id, time and whether there's a picture, without the odd ones" "told|0123abcd 1767205805 no|0123abcf 1767204000 yes" "$(words fault-list < "$work/faults.json" | paste -sd'|')"
+check "off, guest, locked and no answer are told apart" "off guest locked silent silent silent" "$(for one in '{"why":"off"}' '{"why":"guest"}' '{"why":"locked"}' '{}' '' '[1]'; do words fault-list <<< "$one"; done | paste -sd' ')"
+output=$(words fault-words 0123abcd < "$work/faults.json")
+check "one starts with when, how and the words, on one line" "2025-12-31 18:30:05 UTC, said in the room: the map's stuck" "$(head -n 1 <<< "$output")"
+for given in "The wall was showing: map." "The phone was showing: house, map." "The newest patch then: 1228, put in 2025-12-30 12:00." "none, as it showed what's being said to Jarvis" "in the room. Asked: what's in my mail" "    Jarvis: left out, as it held words from outside" "18:20:00: The map opened" "GET /devices/:id answered 502 after 5010 ms" "x is not a function (house-map.js:10)"; do
+  check_has "a fault report tells: $given" "$given" "$output"
+done
+check "what was asked is oldest first" "show what" "$(grep -oE 'Asked: [a-z]+' <<< "$output" | cut -d' ' -f2 | paste -sd' ')"
+output=$(words fault-words 0123abcf < "$work/faults.json")
+check_has "one with hardly anything in it still reads" "no words with it" "$output"
+check_has "and says what isn't known" "The wall was showing: not known." "$output"
+check "an id that isn't there gives nothing" "1|" "$(out=$(words fault-words ffffffff < "$work/faults.json"); echo "$?|$out")"
+printf '\xff\xd8\xffx\xff\xd9' | base64 | words fault-picture "$work/shown" 0123abcd
+check "a fault's picture is kept under its id" "6" "$(stat -c %s "$work/shown/fault-0123abcd.jpg")"
+check "anything but a JPEG, or an id that isn't one, is refused" "1 1|1" "$(echo aGVsbG8= | words fault-picture "$work/shown" ffffffff; a=$?; printf '\xff\xd8\xffx\xff\xd9' | base64 | words fault-picture "$work/shown" ../x; echo "$a $?|$(ls "$work/shown" | grep -c fault)")"
+
 past="$work/past"
 mkdir "$past" "$work/runs"
 hours_ago() { echo $((now - $1 * 3600)); }

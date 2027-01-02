@@ -61,6 +61,7 @@ export const cardRules = {
   "health-card": always,
   "lockdown-card": always,
   "doctor-card": always,
+  "faults-card": (on) => on.faultReports === true,
   "speed-card": always,
   "explain-card": (on) => on.explain === true,
   "alerts-card": always,
@@ -108,7 +109,7 @@ export const cardRules = {
 
 export const guestCards = [
   "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
-  "cantdo-card", "patches-card", "sensors-card",
+  "cantdo-card", "patches-card", "sensors-card", "faults-card",
   "printlist-card",
   "wake-card",
   "scenes-card",
@@ -168,7 +169,7 @@ export const pages = [
   { id: "flights", tab: "workshop", place: "workshop", name: "Flight tracker", about: "How far, how fast and how it flew, from a video", icon: "plane", tone: "accent", views: [], file: "flight.html" },
   { id: "room", tab: "room", place: "tab", name: "House", about: "Lights, scenes, the door, sensors and build walk-throughs", icon: "bulb", tone: "warm", holds: true, views: [{ id: "lights", name: "Lights", cards: ["lights-card", "wake-card", "scenes-card"] }, { id: "door", name: "Door", cards: ["door-card"] }, { id: "sensors", name: "Sensors", cards: ["sensors-card"] }, { id: "build", name: "Build", cards: ["guide-card"] }] },
   { id: "gadgets", tab: "room", place: "room", name: "Gadgets", about: "Game pads, your own gadgets and sensor boards", icon: "pad", tone: "purple", views: [{ id: "all", name: "Gadgets", cards: ["gadgets-card"] }] },
-  { id: "health", tab: "more", place: "more", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "speed-card"] }] },
+  { id: "health", tab: "more", place: "more", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "faults-card", "speed-card"] }] },
   { id: "house", tab: "room", place: "room", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
   { id: "security", tab: "more", place: "more", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", holds: true, views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
   { id: "privacy", tab: "more", place: "security", name: "What the hub knows about me", about: "Everything it keeps, and how to forget it", icon: "eye", tone: "purple", views: [{ id: "all", name: "What the hub knows about me", cards: ["privacy"] }] },

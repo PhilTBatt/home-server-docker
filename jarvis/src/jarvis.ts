@@ -59,6 +59,7 @@ import { askHubForDisruption, tellHubDisruptionSaid, watchDisruptions } from "./
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { changesToHub, fileJournal, putBackThrough, tellChanges, type ChangesTeller } from "./changes-told.js";
+import { createFaultDesk, type FaultDesk } from "./fault.js";
 import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
 import { onFavouriteWord } from "./favourite-words.js";
@@ -188,6 +189,7 @@ let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let changesTeller: ChangesTeller | undefined;
 let recentTeller: RecentTeller | undefined;
+let faultDesk: FaultDesk | undefined;
 let volumesTeller: VolumesTeller | undefined;
 let answersTeller: AnswersTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
@@ -243,6 +245,8 @@ try {
   tapAnswers = follows.includes("talk") && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
   changesTeller = follows.includes("talk") && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
   recentTeller = follows.includes("talk") && config.hubToken !== null ? tellRecent({ send: recentToHub(config.hubToken), note: noteLine }) : undefined;
+  const faultsOn = () => followed().faultReports === true;
+  faultDesk = follows.includes("faultReports") && config.hubToken !== null ? createFaultDesk({ token: config.hubToken, on: faultsOn, note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   volumesTeller = config.volumesShown === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
   const volumesSeen = volumesTeller;
@@ -443,6 +447,7 @@ try {
       lengthNote: hints.newLengthNote(),
       knownSize: setup.knownSize,
       rememberSize: setup.rememberSize,
+      startsOutside: resumedWithHistory,
       factsChange: withResearchLine(withPageLine(withLockdownLine(withPatternLine(factsChange, guest ? undefined : patternWatch), lockdownWatch), guest ? undefined : pageMaker), guest ? undefined : researcher),
       philSaid: guest
         ? undefined
@@ -655,6 +660,7 @@ try {
     },
     morning: config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     ...(config.hubToken === null ? {} : { journalStore: fileJournal(undefined, noteLine), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken), recent: (said) => recentTeller?.tell(said) }),
+    faults: faultDesk === undefined ? undefined : { ...faultDesk, on: faultsOn },
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
@@ -710,6 +716,7 @@ try {
   switchTeller?.close();
   changesTeller?.close();
   recentTeller?.close();
+  faultDesk?.close();
   volumesTeller?.close();
   answersTeller?.close();
   phrasesTeller?.close();

@@ -55,6 +55,7 @@ const shownSources = {
   explainerFilms: (config: Config) => config.explainerFilms?.on === true,
   printWatch: (config: Config) => config.printWatch?.on === true,
   talkPhoto: (config: Config) => config.talkPhoto?.on === true,
+  faultReports: (config: Config) => config.faultReports?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
   hands: (config: Config) => config.features.wall && config.wall.wand && config.wall.hands === true,
   pairWindow: (config: Config) => config.features.wall && config.wall.pairWindow === true,

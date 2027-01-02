@@ -46,7 +46,7 @@ export const openSheets = ["menu-sheet", "board-sheet", "countdowns-sheet", "phr
 export const openCards = [
   "ring", "morning-card", "mode", "train-card", "reminders-card", "lists-section", "here-card", "board-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "commute-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "changes-card", "bins-card", "countdowns-card", "needs-card", "inbox-card", "shared-card", "trackpad-card", "nunchuk-card", "deckbuilder-card", "txc-card", "jny-card", "tsh-card", "lpl-card", "canvas-card", "parts-card", "spotify-card", "downloads-card", "lib-card", "library-card", "wand-card", "health-card",
   "lockdown-card", "doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "speed-card", "home-devices", "home-explorer", "house-map", "room-twin-card", "expiry", "catch-up", "pair-screen", "devices", "image-updates", "privacy", "switches-card", "deals-hunt", "deals-ideas", "deals", "deals-types", "deals-watching", "deals-worth", "watchers", "projects-card", "uses-card",
-  "cantdo-card", "patches-card",
+  "cantdo-card", "patches-card", "faults-card",
   "printlist-card",
   "lights-card", "sensors-card",
   "wake-card",
