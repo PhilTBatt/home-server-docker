@@ -13,6 +13,11 @@ notes="$look/notes"
 words="$root/host/look-words.py"
 notes_file=compose/docker-compose.look-notes.yaml
 notes_a_day=20
+zips="$look/zips"
+zip_drop="$root/host/zip-drop.py"
+zips_file=compose/docker-compose.look-zips.yaml
+zips_a_day=20
+units=${LOOK_UNITS:-/etc/systemd/system}
 disk_every=21600
 off_waits=60
 heat_from=${LOOK_SYS:-/sys}
@@ -25,7 +30,7 @@ timer="home-hub-look@$(id -un).timer"
 errors_of=" api beszel beszel-agent blender byparr caddy homepage jellyfin kuma openscad prowlarr qbittorrent radarr robots seerr sonarr "
 
 usage() {
-  echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh | notes [on | off | key] | picture [on | off]]" >&2
+  echo "Usage: bash host/look.sh [status | on | off | key | gather [run] | refresh | notes [on | off | key] | zips [on | off | key] | picture [on | off]]" >&2
   exit 2
 }
 
@@ -207,7 +212,7 @@ def plainer(line):
 if name == "switches":
     raw = switches().encode()
 
-for fresh in ("new-key.txt", "new-notes-key.txt"):
+for fresh in ("new-key.txt", "new-notes-key.txt", "new-zips-key.txt"):
     fresh = os.path.join(root, "look", fresh)
     if os.path.exists(fresh):
         note(small(fresh).strip(), "Claude's own new key", 6)
@@ -429,6 +434,7 @@ health_state() {
   awk '/^MemTotal:/ { all = $2 } /^MemAvailable:/ { free = $2 } /^SwapTotal:/ { swap = $2 } /^SwapFree:/ { left = $2 } END { printf "Memory: %d MB free of %d. Swap used: %d MB of %d.\n", free / 1024, all / 1024, (swap - left) / 1024, swap / 1024 }' /proc/meminfo
   df -Pm "$root" | awk 'NR == 2 { printf "Disk: %d MB free of %d (%s used).\n", $4, $2, $5 }'
   notes_words
+  zips_words
   picture_words
   backup_words
   merge_words
@@ -662,6 +668,110 @@ process.stdin.on("data", (part) => parts.push(part)).on("end", async () => {
   done < <(find "$notes/in" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{32}\.json' -printf '%T@ %p\n' 2> /dev/null | LC_ALL=C sort -n | cut -d' ' -f2- | head -n 10)
 }
 
+zips_on() {
+  [ -s "$look/key/zips-sha256" ]
+}
+
+zips_lately() {
+  awk -F'\t' -v from="$(($(date +%s) - 86400))" -v what="$1" '$1 >= from && (what == "" || $2 == what)' "$zips/log.txt" 2> /dev/null
+}
+
+waiting_zips() {
+  find "$zips/in" -maxdepth 1 -type f -name '*.zip' 2> /dev/null | wc -l
+}
+
+zips_words() {
+  local why refused
+  if ! zips_on; then
+    say "Zips: Claude can't send any (switched off)."
+    return
+  fi
+  why=$(head -n 1 "$zips/stuck.txt" 2> /dev/null)
+  [ -z "$why" ] || why=" They're waiting because $why."
+  refused=$(zips_lately refused | tail -n 5 | awk -F'\t' '{ printf "%s%s (%s)", (NR > 1 ? "; " : ""), $3, $4 }')
+  [ -z "$refused" ] || refused=" Turned away in the last day: $refused."
+  say "Zips: switched on. $(waiting_zips) waiting to be checked, $(zips_lately placed | wc -l) put in patches/ in the last day.$why$refused"
+}
+
+zip_log() {
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$1" "$2" "$3" >> "$zips/log.txt"
+  awk -F'\t' -v from="$(($(date +%s) - 172800))" '$1 >= from' "$zips/log.txt" > "$zips/.log.new" && mv -f "$zips/.log.new" "$zips/log.txt"
+}
+
+hub_lock() {
+  timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+fetch("http://127.0.0.1:3000/lockdown", { headers: { authorization: "Bearer " + process.env.API_TOKEN }, signal: AbortSignal.timeout(10000) }).then(async (r) => {
+  console.log(r.status === 404 || (r.ok && (await r.json()).locked === false) ? "open" : r.ok ? "locked" : "unsure");
+}).catch(() => console.log("unsure"));' 2> /dev/null
+}
+
+tell_phone() {
+  local what file about said
+  [ -s "$zips/untold.txt" ] || return 0
+  while IFS=$'\t' read -r what file about; do
+    said=$(timeout --kill-after=5 "$docker_seconds" docker exec api node -e '
+const [what, file, about] = process.argv.slice(1);
+fetch("http://127.0.0.1:3000/zips/told", { method: "POST", headers: { authorization: "Bearer " + process.env.API_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ what, file, about }), signal: AbortSignal.timeout(20000) }).then((r) => console.log(r.status)).catch(() => console.log("unsure"));' "$what" "$file" "$about" 2> /dev/null)
+    case "$said" in
+      200 | 400 | 404) sed -i 1d "$zips/untold.txt" ;;
+      *) return 0 ;;
+    esac
+  done < <(cat "$zips/untold.txt")
+}
+
+take_zips() {
+  local file sha how name chat rest work="$zips/.check" batch
+  zip_came=""
+  zips_on && [ -d "$zips/in" ] || return 0
+  rm -f "${zips:?}/stuck.txt"
+  while IFS= read -r file; do
+    [ -e "${file%.json}.zip" ] || rm -f -- "$file"
+  done < <(find "$zips/in" -maxdepth 1 -type f ! -name '*.zip' -mmin +60 2> /dev/null)
+  [ "$(waiting_zips)" -gt 0 ] || [ -s "$zips/untold.txt" ] || return 0
+  case "$(hub_lock)" in
+    open) ;;
+    locked) echo "the hub is locked down" > "$zips/stuck.txt"; return 0 ;;
+    *) echo "the hub didn't say whether it's locked down" > "$zips/stuck.txt"; return 0 ;;
+  esac
+  while IFS= read -r file; do
+    [ "$(zips_lately "" | wc -l)" -lt "$zips_a_day" ] || { echo "$zips_a_day have come within a day, which is the most" > "$zips/stuck.txt"; break; }
+    sha=$(basename "$file" .zip)
+    rm -rf "${work:?}"
+    mkdir -p "$work" || break
+    IFS=$'\t' read -r how name chat rest < <(python3 -I "$zip_drop" fetch "$zips/in" "$sha" "$work")
+    if [ "$how" = fetched ]; then
+      if batch=$(timeout 60 bash host/patches.sh check "$work/zip" 2> /dev/null); then
+        IFS=$'\t' read -r how rest < <(python3 -I "$zip_drop" place "$work" patches "$zips/untold.txt" "$sha" "$name" "$chat" "$batch")
+      elif [ -n "$batch" ]; then
+        how=refused
+        rest=$batch
+      else
+        how=stuck
+        rest="the patch script couldn't check one of them"
+      fi
+    elif [ "$how" = nameless ]; then
+      how=refused
+      rest=$name
+      name="a zip with no name"
+      chat=""
+    fi
+    case "$how" in
+      placed | same)
+        zip_log placed "$name" "$chat"
+        zip_came=yes
+        ;;
+      refused)
+        zip_log refused "$name" "$rest"
+        [ -z "$chat" ] || python3 -I "$zip_drop" add "$zips/untold.txt" "refused"$'\t'"$name"$'\t'"$rest"
+        ;;
+      *) echo "${rest:-one of them could not be checked}" > "$zips/stuck.txt"; break ;;
+    esac
+    rm -f -- "${file:?}" "${file%.zip}.json"
+  done < <(find "$zips/in" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{64}\.zip' -printf '%T@ %p\n' 2> /dev/null | LC_ALL=C sort -n | cut -d' ' -f2- | head -n 5)
+  rm -rf "${work:?}"
+  tell_phone
+}
+
 keep_visits() {
   local new="$look/.visits.$BASHPID"
   [ "$(id -u)" -ne 0 ] || return 0
@@ -702,7 +812,9 @@ gather() {
   publish switches < /dev/null || return 1
   keep_visits 8>&-
   file_notes 8>&-
+  take_zips 8>&-
   is_on || return 0
+  if [ -n "$zip_came" ]; then repo_state 8>&- 2>&1 | publish repo || return 1; fi
   health_state 8>&- | publish health || return 1
   show_history "$(date +%s)" 8>&- || return 1
   show_space 8>&- || return 1
@@ -761,6 +873,11 @@ start_both() {
     mkdir -p "$notes/in" || return 1
     files=(-f docker-compose.yaml -f "$notes_file")
   fi
+  if zips_on; then
+    mkdir -p "$zips/in" || return 1
+    [ ${#files[@]} -gt 0 ] || files=(-f docker-compose.yaml)
+    files+=(-f "$zips_file")
+  fi
   docker compose build look || return 1
   is_on || return 1
   keep_visits
@@ -796,6 +913,7 @@ on() {
     say "On. Claude's address is https://$address/mcp"
     [ ! -f "$look/new-key.txt" ] || key_words
     ! notes_on || notes_words
+    ! zips_on || zips_words
   elif [ "${state:-}" = NeedsLogin ] && [ "${link:--}" != - ]; then
     say "Started, but it isn't on your Tailscale yet. Open this link and approve it (it lasts half an hour at most): $link"
     say "Then run this again: bash host/look.sh on"
@@ -843,6 +961,7 @@ status() {
   keep_visits
   visits
   notes_words
+  zips_words
   picture_words
   say "What Claude can read, and when each was written:"
   find "$shown" -maxdepth 1 -name '*.txt' -printf '  %f, %TY-%Tm-%Td %TH:%TM\n' 2> /dev/null | LC_ALL=C sort
@@ -894,6 +1013,67 @@ notes_command() {
   esac
 }
 
+unit_words() {
+  local unit=home-hub-look@.service
+  cmp -s "host/$unit" "$units/$unit" || say "One more thing: the timer isn't allowed to put zips in patches/ until you install its new file, so until then they'd wait. Do that with: sudo install -m 644 host/$unit $units/ && sudo systemctl daemon-reload"
+}
+
+forget_zips() {
+  rm -f "${zips:?}/stuck.txt"
+  [ ! -d "$zips/in" ] || find "$zips/in" -mindepth 1 -maxdepth 1 -type f -delete
+}
+
+zips_command() {
+  local address made=no
+  case "$1" in
+    "")
+      zips_words
+      [ ! -f "$look/new-zips-key.txt" ] || say "The zips key is still written in look/new-zips-key.txt. Once it's in Claude, delete it: rm look/new-zips-key.txt"
+      ;;
+    on)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      is_on || stop "Claude's page is off, and zips come in through it. Turn it on first: bash host/look.sh on"
+      mkdir -p patches || stop "Couldn't make patches/."
+      if ! zips_on; then
+        forget_zips
+        new_key zips- || stop "Couldn't make the zips key."
+        made=yes
+      fi
+      if ! start_both --force-recreate || ! gather; then
+        [ "$made" = yes ] || stop "The page couldn't be made again. Zips are still on, as they were. What went wrong is above."
+        rm -f "${look:?}/key/zips-sha256" "${look:?}/new-zips-key.txt"
+        start_both --force-recreate > /dev/null 2>&1
+        stop "It didn't start, so zips are off again. What went wrong is above."
+      fi
+      read -r _ address _ < <(tunnel_state) || true
+      [ "${address:--}" != - ] || address="(run bash host/look.sh for the name)"
+      say "On. Claude can now put a finished zip in patches/, and do nothing else there. You still start every apply. Its address is https://$address/zips"
+      [ ! -f "$look/new-zips-key.txt" ] || say "Its own key is in look/new-zips-key.txt. In Claude, add another connector with that address and that key, and never paste the key into a chat. Then delete the file: rm look/new-zips-key.txt"
+      say "Chats in the cloud also have to be allowed to reach $address: README, \"Zips from Claude\"."
+      unit_words
+      ;;
+    off)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      rm -f "${look:?}/key/zips-sha256" "${look:?}/new-zips-key.txt"
+      if [ -d "$look" ]; then exec 8> "$look/.lock" && flock -w "$off_waits" 8; fi
+      forget_zips
+      exec 8>&-
+      if is_on && ! start_both --force-recreate; then stop "Its key is gone, so no zip can come in, but the page didn't start again. Try: bash host/look.sh on"; fi
+      say "Off. Its key has stopped working, and any zip still waiting to be checked is deleted. Zips already in patches/ are left alone: bash host/patches.sh list says which came this way."
+      ;;
+    key)
+      [ "$(id -u)" -ne 0 ] || stop "Run this as yourself, not with sudo."
+      zips_on || stop "Zips are off, so there's no key to change. Turn them on with: bash host/look.sh zips on"
+      new_key zips- || stop "Couldn't make a new key."
+      exec 8> "$look/.lock" && flock -w "$off_waits" 8
+      forget_zips
+      exec 8>&-
+      say "A new zips key is made, the old one has stopped working, and any zip still waiting to be checked is deleted. It's in look/new-zips-key.txt. Paste it into the zips connector in Claude, then delete the file: rm look/new-zips-key.txt"
+      ;;
+    *) usage ;;
+  esac
+}
+
 [ $# -le 2 ] || usage
 case "${1:-status}" in
   status) [ $# -le 1 ] || usage; status ;;
@@ -903,6 +1083,7 @@ case "${1:-status}" in
   gather) [ $# -eq 1 ] || [ "$2" = run ] || usage; gather "${2:-all}" ;;
   refresh) [ $# -eq 1 ] || usage; is_on || exit 0; start_both --force-recreate && gather || say "Claude's page couldn't be brought up to date, so it may be the one from before, or down. Everything else carries on. Try: bash host/look.sh on" ;;
   notes) notes_command "${2:-}" ;;
+  zips) zips_command "${2:-}" ;;
   picture) picture_command "${2:-}" ;;
   *) usage ;;
 esac

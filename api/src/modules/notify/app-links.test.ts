@@ -62,6 +62,7 @@ const opens: Record<string, string> = {
   "trains/leave.ts": "Travel, at Now, or the address in LEAVE_APP_URL",
   "watchers/kinds.ts": "Downloads, Health or Watching",
   "watchers/train.ts": "Travel, at Now",
+  "zips/routes.ts": "Jarvis's inbox, where the waiting zips are",
 };
 
 function files(folder: string): string[] {

@@ -12,7 +12,7 @@ I built it using my own ideas, with AI helping me plan and learn what I needed t
 - Everything runs on one Ubuntu server, from one compose file: `docker-compose.yaml`.
 - Caddy is the front door. Each service has a `.home` name, and AdGuard Home answers DNS on the home network, which is how those names reach Caddy.
 - `hub.home` and `api.home` also answer over HTTPS, using Caddy's own certificate authority. Only devices that have installed Caddy's root certificate trust it, so plain HTTP still works everywhere.
-- Nothing is open to the internet, apart from one page for Claude if you turn it on ("Claude's page", below; it starts off, and only reads unless you also let it leave brain notes). Away from home, everything goes through Tailscale.
+- Nothing is open to the internet, apart from one page for Claude if you turn it on ("Claude's page", below; it starts off, and only reads unless you also let it leave brain notes or send zips). Away from home, everything goes through Tailscale.
 - The API (`api/`) is the centre: one module per capability, and every route except logging in needs a token. It reads from qBittorrent and Jellyfin, watches the server's Wi-Fi reconnect log, can count and add notes in the brain's inbox, and with catch-up on, reads recent commits from GitHub.
 - Every 5 minutes the API checks for problems (low disk or memory, Wi-Fi reconnects, a failed backup) and sends any change to my phone through ntfy. What it last told me is kept in `api/data/alert-codes.json`, so a restart never says the same problem twice and the "all clear" still comes. It also pings Healthchecks.io (the check's address is `HEALTHCHECK_URL` in `api/.env`, a secret), which tells me if the server goes quiet, and sends a daily summary at 08:00. If a ping fails, the API's log says the status and one of Healthchecks' own short answers, never the page that came back or the address. The ping doesn't follow a redirect: an address that answers by sending it elsewhere counts as a failed ping, so the fix is to put the address Healthchecks shows for the check into `HEALTHCHECK_URL` as it is.
 - The phone page (`hub/`, at `hub.home`) is plain JavaScript served by Caddy, which passes `/api/*` on to the API. Wall pages that are redone move to Preact (`hub/src/*.tsx`), built by esbuild into `hub/dist/` (git-ignored) by `bash host/hub-build.sh`, which runs inside the API's own image so the server needs no Node; `bash host/hub-update.sh` runs it after a pull.
@@ -94,7 +94,7 @@ Switching it on, from `~/docker` on the server:
 To switch it off again, change the line to `HANDS=off` (or remove it) and run step 4 again: both `printenv` commands then print `off`, the first `curl` in step 6 prints `0`, and the row goes from the phone. The built files stay in `hub/dist` and do nothing. Switch `HANDS` off before you take `WALL_TOKEN` out: with `HANDS=on` and no wall, the API stops at the first step of starting and its log says `HANDS (in the top-level .env: on needs WALL_TOKEN set in api/.env too)`.
 
 ### Claude's page
-In plain words: with it on, Claude can ask the server how the last patch run went, instead of you pasting it into a chat. It's one page on the internet that answers only Claude, only with your key, and only by reading. It starts off, and nothing about it runs until you turn it on (record 0368). Letting it leave a note for the brain is a second switch, off by itself, with a key of its own ("Brain notes from Claude", below).
+In plain words: with it on, Claude can ask the server how the last patch run went, instead of you pasting it into a chat. It's one page on the internet that answers only Claude, only with your key, and only by reading. It starts off, and nothing about it runs until you turn it on (record 0368). Letting it leave a note for the brain is a second switch, off by itself, with a key of its own ("Brain notes from Claude", below). Letting it send a finished zip is a third ("Zips from Claude", below).
 
 What Claude can ask for, and nothing else:
 - the last five runs of `bash host/patches.sh apply` or `undo`: a short report of each (whether it worked, what went in or was left out, the tests, how long each part took, the error, whether the server changed and what to do next), and everything it printed if that's asked for (kept only while the page is on);
@@ -114,7 +114,7 @@ Error lines are the most private thing here. They can hold film, show and torren
 
 How it works: `host/look.sh` writes those answers as text files into `look/shown/` (git-ignored), after each patch run and every 5 minutes. What it needs to look back a week (the numbers, and the newest line of each kind of error from the containers in `errors_of`) is kept in `look/history/`, which the page can't read, for 8 days at most. The disk is measured every 6 hours while the page is on. The `look` container can read that folder and the hash of its key, both read-only, and nothing else: no settings files, no Docker, no hub token, no way to the hub or the internet. The `look-tunnel` container is a Tailscale machine of its own, which passes one public https address on to it (Tailscale Funnel). It's separate because Funnel on the server itself would take over port 443 on the server's Tailscale address, which is where `hub.home` answers. No port is opened on the router.
 
-What keeps others out: a request is refused before anything is read unless it comes from one of [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) and carries the key. Everyone who uses Claude shares those addresses, so the key is the real lock. Before anything is written it's checked for every secret in the settings files and the saved sign-ins. If one is there, that whole answer is replaced by a line naming the setting. If a file, or a line of one, can't be read to check, everything is held back, and it says which. That catches a secret as it's written in the file, not one that's been encoded or cut up some other way, nor one under 6 characters.
+What keeps others out: a request is refused before anything is read (a zip sent to its one-time link aside, "Zips from Claude", below) unless it comes from one of [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) and carries the key. Everyone who uses Claude shares those addresses, so the key is the real lock. Before anything is written it's checked for every secret in the settings files and the saved sign-ins. If one is there, that whole answer is replaced by a line naming the setting. If a file, or a line of one, can't be read to check, everything is held back, and it says which. That catches a secret as it's written in the file, not one that's been encoded or cut up some other way, nor one under 6 characters.
 
 | Command | What it does |
 |---|---|
@@ -129,6 +129,10 @@ What keeps others out: a request is refused before anything is read unless it co
 | `bash host/look.sh notes on` | lets Claude leave them, and says the second address and where its key is |
 | `bash host/look.sh notes off` | stops it and deletes that key |
 | `bash host/look.sh notes key` | makes a new notes key and stops the old one at once |
+| `bash host/look.sh zips` | says whether Claude can send zips, how many are waiting and why, and what was turned away |
+| `bash host/look.sh zips on` | lets Claude send them, and says the third address and where its key is |
+| `bash host/look.sh zips off` | stops it, deletes that key and any zip not checked yet, and leaves what's in `patches/` |
+| `bash host/look.sh zips key` | makes a new zips key, stops the old one and its links at once, and deletes any zip not checked yet |
 
 The page tells its own log what it's been asked and refused, in one line for each question and at most one a minute for refusals, and `host/look.sh` adds that up in `look/visits.txt`, which the page can't read. "A wrong key" from one of Claude's addresses is someone else's Claude, or yours with an old key. A question you didn't ask for means someone has your key: `bash host/look.sh key`.
 
@@ -148,6 +152,24 @@ The page has no way to the brain or the hub. It leaves the note in `look/notes/i
 
 A note with characters you couldn't see is refused. At most 45,000 bytes a note (a longer one is refused, never cut), 10 an hour, 10 waiting and 20 a day. It needs `MEMORY_UPLOAD=on` in `api/.env`. A note is words from a chat, which may have read a web page or a file from someone else, so read what a merge is about to file. Someone with the notes key, sending from one of Claude's addresses, could fill your inbox with 20 notes a day, and could read nothing.
 
+#### Zips from Claude
+With `bash host/look.sh zips on`, a chat can put its finished zip straight into `patches/`, so there's no laptop in it. Beside brain notes, it's the only thing on the page that writes. It's off until you run that (record 0408). You still start every apply, and nothing here can.
+
+It's a third address, `/zips`, with its own key, so in Claude it's one more connector. Its one tool takes the zip's name, size and SHA-256 (a number worked out from every byte of a file, so a changed file has a different one) and gives back a link. The chat sends the file to that link, which works once, for 10 minutes, for that exact file. The link takes it from any address and asks for no key, since a chat's workspace isn't on Anthropic's list, but someone else who finds it can send nothing but that same file.
+
+The page leaves the file in `look/zips/in/`. Within about 5 minutes `host/look.sh` checks it's the file that was promised, reads it the way `host/patches.sh` does, and puts it in `patches/`. It never replaces one: a file name that's there or in `patches/done/`, or a batch that's already waiting, is turned away. Your phone is told what came and who it says it's from, or why it was turned away (one that comes with no readable name is only in `bash host/look.sh zips`), and `bash host/patches.sh list` marks the ones that came this way, as does the question on your phone before each fingerprint. "Who it says it's from" is only what the sender typed.
+
+If you ever think the hub itself has been broken into, go by `bash host/patches.sh list` on the server and not by the phone, since the phone only shows what the hub tells it.
+
+**If your phone says a zip has come and you don't know it, don't apply it.** An apply runs the zip's tests on the server as you. Run `bash host/look.sh zips key`, then delete the zip from `patches/`.
+
+Two things to do once:
+- The timer's job needs its new file before it may write in `patches/`. `zips on` gives the command while it's needed.
+- A chat's workspace only reaches addresses it's allowed to. In the project's settings on claude.ai, open its cloud environment and add the page's name (`look.` and the rest, with no `https://`) under Allowed domains, keeping the package managers ticked. It only lets your chats send to that name; it doesn't let anything in.
+
+At most 8 MB a zip, 12 links an hour, 5 waiting and 20 a day. During a lockdown they wait. Run `bash host/look.sh zips off` before you undo the batch this came in, or putting it back in turns zips on again by itself.
+
+#### Setting it up
 Before the first `on`, Tailscale's access controls need the tag it logs in with, and that tag allowed to use Funnel. In its admin page both are under Access controls, Definitions (Tags, then Node attributes). In the policy file they're:
 ```
 "tagOwners": { "tag:look": ["autogroup:admin"] },
@@ -161,7 +183,7 @@ sudo systemctl enable --now home-hub-look@$USER.timer
 ```
 The first `on` gives a link that puts it on your Tailscale. The link works for half an hour (`TS_BOOT_TIMEOUT` in `docker-compose.yaml`; Tailscale's own container gives up after a minute, and each try has a new link). Approve it, then run `on` again for the address and where the key is.
 
-Claude Code on the server is refused turning it on, its key and its Tailscale login (`.claude/settings.json`). Turn it off before moving the hub to a new server, and on again there: both would be the same Tailscale machine. `bash host/look.test.sh` tests the script and `mcp/src/look.test.ts` the page.
+Claude Code on the server is refused turning it on, its key and its Tailscale login (`.claude/settings.json`). Turn it off before moving the hub to a new server, and on again there: both would be the same Tailscale machine. `bash host/look.test.sh` tests the script and `mcp/src/look.test.ts` and `look-zips.test.ts` the page.
 
 ## The hub page on the phone
 `hub.home` can be installed on the phone as an app (record 0077): it has a web app manifest (`hub/manifest.webmanifest`) and icons, and opens full screen on its own. Browsers only install, and only give a page the microphone, over https, so use `https://hub.home`, which Caddy serves with a certificate from its own certificate authority (`tls internal`). A phone only trusts that once Caddy's root certificate is installed on it:

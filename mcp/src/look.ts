@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import { judge } from "./look-door.js";
 import { buildNotes, createNoteDrop, mostNoteBody } from "./look-notes.js";
 import { buildLook } from "./look-tools.js";
+import { buildZips, createZipDrop, dropPath, mostZipAsk } from "./look-zips.js";
 
 export const mostBody = 64 * 1024;
+export const bodyMs = 15_000;
 
-export type LookOptions = { folder: string; keyFile: string; notesFolder?: string; notesKeyFile?: string; log?: (line: string) => void; now?: () => number; tellEveryMs?: number };
+export type LookOptions = { folder: string; keyFile: string; notesFolder?: string; notesKeyFile?: string; zipsFolder?: string; zipsKeyFile?: string; log?: (line: string) => void; now?: () => number; tellEveryMs?: number; bodyMs?: number };
 
 const iso = (ms: number): string => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 
@@ -62,13 +64,26 @@ export function createLook(options: LookOptions): Server {
     clearTimeout(waiting);
     tell();
   };
-  const page = { path: "/mcp", keyFile: options.keyFile, most: mostBody, handler: createMcpHandler(() => buildLook(options.folder, heard), { maxSubscriptions: 1, maxRequestBodySize: mostBody, onerror: () => undefined }) };
-  const drop = options.notesFolder === undefined ? undefined : createNoteDrop(options.notesFolder, now);
-  const notes = drop === undefined || options.notesKeyFile === undefined ? undefined : { path: "/notes", keyFile: options.notesKeyFile, most: mostNoteBody, handler: createMcpHandler(() => buildNotes(drop, heard), { maxSubscriptions: 1, maxRequestBodySize: mostNoteBody, onerror: () => undefined }) };
+  const doorTo = (path: string, keyFile: string, most: number, build: (request: Request | undefined) => McpServer) => ({ path, keyFile, most, handler: createMcpHandler(({ requestInfo }) => build(requestInfo), { maxSubscriptions: 1, maxRequestBodySize: most, onerror: () => undefined }) });
+  const page = doorTo("/mcp", options.keyFile, mostBody, () => buildLook(options.folder, heard));
+  const extras: (typeof page)[] = [];
+  if (options.notesFolder !== undefined && options.notesKeyFile !== undefined) {
+    const drop = createNoteDrop(options.notesFolder, now);
+    extras.push(doorTo("/notes", options.notesKeyFile, mostNoteBody, () => buildNotes(drop, heard)));
+  }
+  const zipsKeyFile = options.zipsKeyFile;
+  const zips = options.zipsFolder === undefined || zipsKeyFile === undefined ? undefined : createZipDrop(options.zipsFolder, now, () => readKey(zipsKeyFile));
+  if (zips !== undefined && zipsKeyFile !== undefined) extras.push(doorTo("/zips", zipsKeyFile, mostZipAsk, (request) => buildZips(zips, request?.headers.get("x-forwarded-host") ?? undefined, heard)));
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const from = request.headers["x-forwarded-for"];
-    const door = notes !== undefined && request.url === notes.path && readKey(notes.keyFile) !== "" ? notes : page;
-    const verdict = judge({ path: request.url ?? "", from, authorization: request.headers.authorization }, () => readKey(door.keyFile), door.path);
+    const path = request.url ?? "";
+    if (zips !== undefined && path.startsWith(dropPath) && zips.knows(path)) {
+      const { status, say } = await zips.take(path, request);
+      if (!response.destroyed) response.writeHead(status, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", connection: "close" }).end(`${say}\n`);
+      return;
+    }
+    const door = extras.find((one) => one.path === path && readKey(one.keyFile) !== "") ?? page;
+    const verdict = judge({ path, from, authorization: request.headers.authorization }, () => readKey(door.keyFile), door.path);
     if (verdict !== "in") {
       if (from !== undefined) {
         refused[verdict] += 1;
@@ -77,10 +92,11 @@ export function createLook(options: LookOptions): Server {
       return verdict === "key" ? refuse(response, 401, { "www-authenticate": "Bearer" }) : refuse(response, 404);
     }
     if (request.method !== "POST") return refuse(response, 405, { allow: "POST" });
-    const body = await readBody(request, door.most);
+    const late = setTimeout(() => request.destroy(), options.bodyMs ?? bodyMs);
+    const body = await readBody(request, door.most).finally(() => clearTimeout(late));
     if (body === null) return refuse(response, 413);
     const headers = new Headers();
-    for (const name of ["accept", "content-type", "mcp-protocol-version", "mcp-method", "mcp-name"]) {
+    for (const name of ["accept", "content-type", "mcp-protocol-version", "mcp-method", "mcp-name", "x-forwarded-host"]) {
       const value = request.headers[name];
       if (typeof value === "string") headers.set(name, value);
     }
@@ -91,7 +107,7 @@ export function createLook(options: LookOptions): Server {
     if (reply.body !== null) for await (const part of reply.body) response.write(part);
     response.end();
   };
-  const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000, maxHeaderSize: 8 * 1024 }, (request, response) => {
+  const server = createServer({ requestTimeout: 130_000, headersTimeout: 10_000, maxHeaderSize: 8 * 1024 }, (request, response) => {
     answer(request, response).catch(() => {
       if (response.headersSent) response.destroy();
       else refuse(response, 500);
@@ -106,8 +122,10 @@ export function createLook(options: LookOptions): Server {
   return server;
 }
 
+export const livePlaces: LookOptions = { folder: "/look/shown", keyFile: "/look/key/sha256", notesFolder: "/look/notes", notesKeyFile: "/look/key/notes-sha256", zipsFolder: "/look/zips", zipsKeyFile: "/look/key/zips-sha256" };
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const server = createLook({ folder: "/look/shown", keyFile: "/look/key/sha256", notesFolder: "/look/notes", notesKeyFile: "/look/key/notes-sha256" });
+  const server = createLook(livePlaces);
   server.listen(8080, () => process.stdout.write("Ready for Claude.\n"));
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => {
     server.close(() => process.exit(0));

@@ -13,7 +13,7 @@ const code = await codeOf(key.buffer);
 const now = Date.parse("2026-12-14T08:05:00Z");
 const until = "2026-12-14T09:00:00Z";
 const on = { ...off, paired: "2026-12-10T08:00:00Z", code };
-const ask = { kind: "test", text: "Home Hub patches\ntest\nabc\n", until, zips: ["batch-see-zips.zip"], numbers: null, names: [], left: [], built: [], outside: [], data: 0 };
+const ask = { kind: "test", text: "Home Hub patches\ntest\nabc\n", until, zips: ["batch-see-zips.zip"], sent: /** @type {string[]} */ ([]), numbers: null, names: [], left: [], built: [], outside: [], data: 0 };
 const putIn = { ...ask, kind: "put in", text: "Home Hub patches\nput in\ndef\n", zips: [], numbers: /** @type {[number, number]} */ ([1260, 1261]), names: ["see-zips"], left: ["heating-page: clashes"], outside: ["host/runner.sh"], data: 1 };
 const doing = { what: "test", stage: "testing", line: "Step 2 of 9: the API's tests, usually about 6 minutes. About 14 minutes left.", since: "2026-12-14T08:01:00Z" };
 const last = { what: "test", how: "in", at: "2026-12-14T08:04:00Z", numbers: /** @type {[number, number]} */ ([1260, 1261]), names: ["see-zips"], todo: ["sudo install a b"], said: ["Done"] };
@@ -78,6 +78,14 @@ test("before his yes he sees the numbers, what's in, what's left out, and what r
   assert.equal(face.title, "1260 to 1261 passed the tests");
   assert.deepEqual(face.list, ["In: see-zips", "Left out: heating-page: clashes", "1 change to how saved data is written, which taking out can't put back", "Runs outside the containers: host/runner.sh"]);
   assert.deepEqual([face.not, face.line], ["Not now", "Nothing has changed yet. Waiting until 09:00."]);
+});
+
+test("a zip Claude sent here by itself is marked before both yeses, with who it says it's from", () => {
+  const from = ["batch-see-zips.zip, which says it's from the zips chat"];
+  const marked = "Sent here by Claude: batch-see-zips.zip, which says it's from the zips chat";
+  assert.deepEqual(faceOf({ ...on, ask: { ...ask, sent: from } }, here).list, [marked]);
+  assert.deepEqual(faceOf({ ...on, doing, ask: { ...putIn, sent: from } }, here).list.slice(0, 2), ["In: see-zips", marked]);
+  assert.deepEqual(faceOf({ ...on, ask }, here).list, []);
 });
 
 test("afterwards it says how it ended, what's left to do on the server, and why if it stopped", () => {
@@ -173,7 +181,7 @@ test("in a lockdown or for guests there's no button at all", async () => {
 
 test("the server's reply is taken as it is, and anything odd in it is refused whole", () => {
   for (const good of [off, on, { ...on, ask: putIn, doing, last }]) assert.ok(isApply(good));
-  for (const bad of [null, {}, { ...on, quiet: "no" }, { ...on, code: 4 }, { ...on, ask: { ...ask, zips: [4] } }, { ...on, ask: { ...ask, numbers: [1] } }, { ...on, doing: { ...doing, since: "x" } }, { ...on, last: { ...last, todo: "x" } }]) assert.equal(isApply(bad), false, JSON.stringify(bad)?.slice(0, 100));
+  for (const bad of [null, {}, { ...on, quiet: "no" }, { ...on, code: 4 }, { ...on, ask: { ...ask, zips: [4] } }, { ...on, ask: { ...ask, sent: "x" } }, { ...on, ask: { ...ask, numbers: [1] } }, { ...on, doing: { ...doing, since: "x" } }, { ...on, last: { ...last, todo: "x" } }]) assert.equal(isApply(bad), false, JSON.stringify(bad)?.slice(0, 100));
   assert.deepEqual([...unpacked(packed(new Uint8Array([251, 255, 0, 62])))], [251, 255, 0, 62]);
   assert.ok(waiting.waiting.length > 0);
 });

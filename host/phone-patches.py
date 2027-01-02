@@ -163,6 +163,25 @@ def zips():
     return found
 
 
+def zip_drop(*asked):
+    try:
+        return subprocess.run([sys.executable, "-I", os.path.join(hub, "host", "zip-drop.py"), *asked], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def sent(batches=None):
+    found = []
+    for name in sorted(os.listdir(store)):
+        if not name_shape.match(name) or len(found) == most_zips:
+            continue
+        path = os.path.join(store, name)
+        who = zip_drop("sent", store, path)
+        if who and (batches is None or zip_drop("named", path) in batches):
+            found.append(plain(f"{name}, which says it's from {who}"))
+    return found
+
+
 def unfinished():
     return os.path.lexists(os.path.join(store, ".state"))
 
@@ -206,7 +225,7 @@ def offer():
     found = [] if unfinished() else zips()
     if unfinished() or found:
         kind = "finish" if unfinished() else "test"
-        make_ask(kind, start_minutes, lines_now(kind), {"zips": [name for name, _ in found]})
+        make_ask(kind, start_minutes, lines_now(kind), {"zips": [name for name, _ in found], "sent": sent() if kind == "test" else []})
     show()
 
 
@@ -339,7 +358,7 @@ def run(kind, lock):
             if asked is None:
                 write(answer_file, "no\n")
             else:
-                make_ask("take out" if kind == "undo" else "put in", answer_minutes, [asked["before"], asked["tip"]], asked)
+                make_ask("take out" if kind == "undo" else "put in", answer_minutes, [asked["before"], asked["tip"]], {**asked, "sent": [] if kind == "undo" else sent(asked["in"])})
         stage = "asking" if waiting is not None and os.path.exists(ask_file) else "going" if asked is not None or kind == "finish" else "testing"
         if ended is not None:
             break

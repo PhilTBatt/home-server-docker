@@ -181,7 +181,7 @@ if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose rest
 if grep -qE '^(docker-compose\.yaml|caddy/Caddyfile)$' <<< "$changed"; then steps+=("bash host/hub-update.sh --still-up"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi
 if grep -qE '^(mcp/|docker-compose\.yaml$|host/hub-mcp\.sh$)' <<< "$changed" && git show "$after:host/hub-mcp.sh" 2> /dev/null | grep -qx '  check)'; then steps+=("bash host/hub-mcp.sh check"); fi
-if [ -f look/on ] && git cat-file -e "$after:host/look.sh" 2> /dev/null && grep -qE '^(mcp/|docker-compose\.yaml$|compose/docker-compose\.look-notes\.yaml$)' <<< "$changed"; then steps+=("bash host/look.sh refresh"); fi
+if [ -f look/on ] && git cat-file -e "$after:host/look.sh" 2> /dev/null && grep -qE '^(mcp/|docker-compose\.yaml$|compose/docker-compose\.look-(notes|zips)\.yaml$)' <<< "$changed"; then steps+=("bash host/look.sh refresh"); fi
 if grep -q '^jarvis/package-lock\.json$' <<< "$changed"; then steps+=("$(npm_in jarvis ci)" "$(npm_in jarvis "run engine-check")"); fi
 if [ -f jarvis/.env ] && [ -d jarvis/node_modules ] && grep -q '^docker-compose\.yaml$' <<< "$changed" && [ "$(jarvis_service "$before")" != "$(jarvis_service "$after")" ] && git show "$after:host/jarvis.sh" 2> /dev/null | grep -q '"\$1" = start-check'; then steps+=("bash host/jarvis.sh start-check"); fi
 if git cat-file -e "$after:hub/package.json" 2> /dev/null && { grep '^hub/' <<< "$changed" | grep -qv '\.test\.js$' || [ -z "$(ls -A hub/dist 2> /dev/null)" ]; }; then steps+=("bash host/hub-build.sh"); fi
@@ -295,6 +295,8 @@ by_hand() {
     echo "  $1: nothing to install or do. You run it from this folder to try a whole restore: sudo bash host/restore.sh try"
   elif [ "$1" = host/look.sh ]; then
     echo "  $1: nothing to install or do. You run it from this folder to turn Claude's page on or off: bash host/look.sh"
+  elif [ "$1" = host/zip-drop.py ]; then
+    echo "  $1: nothing to install or do. host/look.sh and host/patches.sh run it from this folder"
   elif [ "$1" = host/look-words.py ]; then
     echo "  $1: nothing to install or do. host/look.sh and host/patches.sh run it from this folder"
   elif [ "$1" = host/old-builds.sh ]; then

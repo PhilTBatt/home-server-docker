@@ -419,6 +419,7 @@ const whoMayUse = {
     POST /wall/picture
     POST /design/scad
     POST /gadgets/pair/ask /gadgets/pair/claim
+    POST /zips/told
   `,
   "Jarvis only": `
     GET /benchcam/look/next /benchcam/next

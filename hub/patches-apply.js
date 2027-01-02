@@ -3,7 +3,7 @@ import { within } from "./kept.js";
 import { clockAt } from "./load-line.js";
 
 /**
- * @typedef {{ kind: string, text: string, until: string, zips: string[], numbers: [number, number] | null, names: string[], left: string[], built: string[], outside: string[], data: number }} Ask
+ * @typedef {{ kind: string, text: string, until: string, zips: string[], sent: string[], numbers: [number, number] | null, names: string[], left: string[], built: string[], outside: string[], data: number }} Ask
  * @typedef {{ what: string, stage: string, line: string | null, since: string }} Doing
  * @typedef {{ what: string, how: string, at: string, numbers: [number, number] | null, names: string[], todo: string[], said: string[] }} Last
  * @typedef {{ able: boolean, paired: string | null, code: string | null, quiet: boolean, unfinished: boolean, ask: Ask | null, doing: Doing | null, last: Last | null }} Apply
@@ -32,7 +32,7 @@ export function isApply(reply) {
   if (!isObject(reply) || typeof reply.able !== "boolean" || typeof reply.quiet !== "boolean" || typeof reply.unfinished !== "boolean" || !(reply.paired === null || isTime(reply.paired)) || !(reply.code === null || typeof reply.code === "string")) return false;
   const { ask, doing, last } = reply;
   return (
-    (ask === null || (isObject(ask) && typeof ask.kind === "string" && typeof ask.text === "string" && isTime(ask.until) && areNumbers(ask.numbers) && Number.isSafeInteger(ask.data) && [ask.zips, ask.names, ask.left, ask.built, ask.outside].every(areWords))) &&
+    (ask === null || (isObject(ask) && typeof ask.kind === "string" && typeof ask.text === "string" && isTime(ask.until) && areNumbers(ask.numbers) && Number.isSafeInteger(ask.data) && [ask.zips, ask.sent, ask.names, ask.left, ask.built, ask.outside].every(areWords))) &&
     (doing === null || (isObject(doing) && typeof doing.what === "string" && typeof doing.stage === "string" && (doing.line === null || typeof doing.line === "string") && isTime(doing.since))) &&
     (last === null || (isObject(last) && typeof last.what === "string" && typeof last.how === "string" && isTime(last.at) && areNumbers(last.numbers) && [last.names, last.todo, last.said].every(areWords)))
   );
@@ -42,6 +42,9 @@ export function isApply(reply) {
 const numbered = (numbers) => (numbers === null ? "" : numbers[0] === numbers[1] ? `${numbers[0]}` : `${numbers[0]} to ${numbers[1]}`);
 /** @param {number} count @param {string} one */
 const counted = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** @param {Ask} ask */
+const sentHere = (ask) => ask.sent.map((one) => `Sent here by Claude: ${one}`);
 
 /** @param {Last | null} last @param {number} now @returns {Pick<Face, "title" | "line" | "runs" | "said">} */
 function lastWords(last, now) {
@@ -72,6 +75,7 @@ export function faceOf(view, here) {
   if (ask !== null && (ask.kind === "put in" || ask.kind === "take out")) {
     const list = [
       ...ask.names.map((name) => `In: ${name}`),
+      ...sentHere(ask),
       ...ask.left.map((why) => `Left out: ${why}`),
       ...(ask.data > 0 ? [ask.kind === "put in" ? `${counted(ask.data, "change")} to how saved data is written, which taking out can't put back` : `${counted(ask.data, "change")} to saved data stays as it is`] : []),
       ...(ask.outside.length > 0 ? [`Runs outside the containers: ${ask.outside.join(", ")}`] : []),
@@ -88,7 +92,7 @@ export function faceOf(view, here) {
   const undo = here.went && sign;
   if (ask !== null) {
     const line = ask.kind === "finish" ? "The last run never finished. This carries on from where it stopped." : `Runs the tests for ${counted(ask.zips.length, "zip")}, then asks you again.`;
-    return { ...nothing, line: sign ? line : cant, go: sign ? (ask.kind === "finish" ? "Finish it" : "Test them") : "", does: sign ? "sign" : "", ...(sign ? {} : again), undo: false };
+    return { ...nothing, line: sign ? line : cant, list: sentHere(ask), go: sign ? (ask.kind === "finish" ? "Finish it" : "Test them") : "", does: sign ? "sign" : "", ...(sign ? {} : again), undo: false };
   }
   if (view.unfinished) return { ...nothing, title: "The last run never finished", line: sign ? "" : cant, go: sign ? "Carry on with it" : "", does: sign ? "offer" : "", ...(sign ? {} : again), said: last.said };
   if (here.ready === 0) return { ...nothing, ...last, undo };

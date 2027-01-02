@@ -385,6 +385,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2027-01-01 HUB: Once it's switched on at the server, your room in 3D is live, under House on your phone. The TV shows what the wall's on, the server goes red when it's struggling, and it's dark when it's dark out. Tap one to open it.
 - 2027-01-01: Your room, the printer and the drive screen on the wall have proper lit pictures now. Your lamps light the room as bright as they really are, and the car turns slowly while drive mode's off.
 - 2027-01-01 HUB: Ask me for a proper picture of the model you've got open, or a film of it turning, and I make it on the server and say when it's ready. Say stop the render if you change your mind.
+- 2027-01-01: Claude can put a finished zip on the server by itself, once you've turned that on from the server. Your phone says when one has come. You still start every apply.
 
 ## Already told
 

@@ -57,7 +57,7 @@ check "and only one service does, however its network_mode is written" "1" "$wri
 overlays=0
 for file in "${others[@]}" "${addons[@]}"; do overlays=$((overlays + $(grep -cE '^[[:space:]]*ports:' "$file"))); done
 check "the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "0" "$overlays"
-check "the add-on compose files are the seven in compose/, and none is left beside the main one" "docker-compose.lab-ai.yaml docker-compose.lab.yaml docker-compose.look-notes.yaml docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
+check "the add-on compose files are the eight in compose/, and none is left beside the main one" "docker-compose.lab-ai.yaml docker-compose.lab.yaml docker-compose.look-notes.yaml docker-compose.look-zips.yaml docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
 
 joined() {
   awk '
@@ -105,6 +105,7 @@ mounts() {
 closed='bind: create_host_path: false'
 check "Claude's page is given what it shows and its key's hash, both read-only, and nothing else of the server's" "- type: bind source: ./look/shown target: /look/shown read_only: true $closed - type: bind source: ./look/key target: /look/key read_only: true $closed" "$(mounts look)"
 check "turning brain notes on adds one folder it can write to and nothing else, and it isn't the brain's inbox" "services: look: volumes: - type: bind source: ./look/notes/in target: /look/notes $closed" "$(sed 's/^ *//' "$repo/compose/docker-compose.look-notes.yaml" | paste -sd ' ')"
+check "turning zips on adds one folder it can write to and nothing else, and it isn't patches/" "services: look: volumes: - type: bind source: ./look/zips/in target: /look/zips $closed" "$(sed 's/^ *//' "$repo/compose/docker-compose.look-zips.yaml" | paste -sd ' ')"
 check "its tunnel waits half an hour for you to approve its login, as look.sh says, not Tailscale's own minute" "TS_BOOT_TIMEOUT: 30m|1" "$(block look-tunnel | grep -o 'TS_BOOT_TIMEOUT: .*')|$(grep -c 'it lasts half an hour at most' "$repo/host/look.sh" 2> /dev/null)"
 check "and its tunnel only its own Tailscale login and what to pass on" "- type: bind source: ./look/tunnel target: /state $closed - ./mcp/look-serve.json:/serve/look-serve.json:ro" "$(mounts look-tunnel)"
 check "which is one address, over https, to that page alone" '{"AllowFunnel":{"${TS_CERT_DOMAIN}:443":true},"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://look:8080"}}}}}' "$(python3 -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True, separators=(",", ":")))' "$repo/mcp/look-serve.json")"
@@ -218,7 +219,7 @@ if [ -z "${PORTS_TEST_COPY:-}" ]; then
   out=$(PORTS_TEST_COPY=1 bash "$copy/host/ports.test.sh")
   rm -rf "$copy"
   seen=0
-  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the seven in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show" "FAIL: every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable and has no backtick, so no secret can be put on its command line"; do
+  for want in "FAIL: the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "FAIL: the add-on compose files are the eight in compose/, and none is left beside the main one" "FAIL: only the Beszel agent uses the server's own network" "FAIL: its privileged services are the compose files'" "FAIL: no compose file adds Linux capabilities, which the page's risky settings don't show" "FAIL: every healthcheck in every compose file runs its command directly, never through a shell, and fills in no variable and has no backtick, so no secret can be put on its command line"; do
     grep -qxF "$want" <<< "$out" && seen=$((seen + 1))
   done
   check "a .yml add-on in compose/ and a compose.yml beside the main file are read too, and a made-up healthcheck with a backtick in one is refused" "6" "$seen"

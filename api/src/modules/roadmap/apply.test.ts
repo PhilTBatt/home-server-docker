@@ -11,7 +11,7 @@ import { applyWhys, buzzOf, createPhoneApply, quietMs, readApply, tellWithinMs }
 
 const now = new Date("2026-12-31T12:00:00Z");
 const code = "a1b2 c3d4 e5f6";
-const ask = { kind: "put in", text: "Home Hub patches\nput in\n", until: "2026-12-31T13:00:00Z", about: { first: 42, last: 43, in: ["lights"], left: ["trains: clashes"], built: [], outside: ["host/a.sh"], data: 1 } };
+const ask = { kind: "put in", text: "Home Hub patches\nput in\n", until: "2026-12-31T13:00:00Z", about: { first: 42, last: 43, in: ["lights"], sent: ["batch-lights.zip, which says it's from the lights chat", "\u202e"], left: ["trains: clashes"], built: [], outside: ["host/a.sh"], data: 1 } };
 const last = { what: "test", how: "in", at: "2026-12-31T11:59:00Z", about: { first: 42, last: 43, in: ["lights"] }, todo: ["sudo install a b"], said: ["Done"] };
 const told = (more: Record<string, unknown> = {}) => JSON.stringify({ at: "2026-12-31T12:00:00Z", paired: "2026-12-30T12:00:00Z", code, doing: null, ask: null, last: null, ...more });
 const proof = { client: "abc", authenticator: "def", signature: "ghi" };
@@ -20,7 +20,7 @@ test("what the server says is read piece by piece, and anything odd reads as off
   const off = { able: true, paired: null, code: null, quiet: false, unfinished: false, ask: null, doing: null, last: null };
   for (const text of ["", "{", "[]", told({ paired: null }), told({ code: "none" }), told({ at: "now" }), "x".repeat(70_000)]) assert.deepEqual(readApply(text, now), off, text.slice(0, 60));
   const read = readApply(told({ ask, last }), now);
-  assert.deepEqual(read.ask, { kind: "put in", text: ask.text, until: ask.until, zips: [], numbers: [42, 43], names: ["lights"], left: ["trains: clashes"], built: [], outside: ["host/a.sh"], data: 1 });
+  assert.deepEqual(read.ask, { kind: "put in", text: ask.text, until: ask.until, zips: [], sent: ["batch-lights.zip, which says it's from the lights chat"], numbers: [42, 43], names: ["lights"], left: ["trains: clashes"], built: [], outside: ["host/a.sh"], data: 1 });
   assert.deepEqual(read.last, { what: "test", how: "in", at: last.at, numbers: [42, 43], names: ["lights"], todo: ["sudo install a b"], said: ["Done"] });
   for (const odd of [{ ...ask, kind: "anything" }, { ...ask, text: "\u202e" }, { ...ask, until: "later" }, { ...ask, until: "2026-12-31T11:59:59Z" }]) assert.equal(readApply(told({ ask: odd }), now).ask, null, JSON.stringify(odd));
   const doing = { what: "test", stage: "testing", line: "Step 1 of 9: the API's tests", since: "2026-12-31T11:58:00Z" };

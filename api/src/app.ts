@@ -535,6 +535,7 @@ import { claudePageId, claudePageRoutes, claudePageWallReach, claudePageWallRout
 import { createMusicNow, forgetting, type MusicReader } from "./modules/spotify/now-playing.js";
 import { buildPicture, deviceWord, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 import { quietLogger, type QuietLogger } from "./request-logs.js";
+import { zipsRoutes } from "./modules/zips/routes.js";
 
 export const wallTokenRoutes = new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, wallPictureRoute, ...controlsWallRoutes, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, ...driveModeWallReads, benchFrameRead, rendersWallRead]);
 
@@ -721,6 +722,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(memory, { prefix: "/memory", features: options.config.features });
   const feed = options.config.features.events ? options.events : undefined;
   const phoneWatch = createPhoneWatch();
+  app.register(zipsRoutes, { prefix: "/zips", ntfyTopic: options.config.ntfyTopic });
   app.register(phone, { prefix: "/phone", features: options.config.features, ntfyTopic: options.config.ntfyTopic, ring: options.config.phone, events: feed, watch: phoneWatch });
   app.register(trains, { prefix: "/trains", locked: () => lockdownStore?.locked() === true, features: options.config.features, settings: options.config.trains, changes: options.config.features.trainAlerts ? options.trainChanges : undefined, ...(tramsRead === undefined ? {} : { board: trainBoard }) });
   const shareTaps = options.config.trainShare !== undefined && options.config.trainExplorer !== undefined ? createShareTaps() : undefined;

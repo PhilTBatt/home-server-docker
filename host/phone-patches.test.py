@@ -66,7 +66,7 @@ class Server:
         self.git(self.work, "clone", "-q", origin, self.hub)
         for folder in ("host", "api", "docs/decisions", "jarvis"):
             os.makedirs(os.path.join(self.hub, folder))
-        for name in ("patches.sh", "phone-patches.sh", "phone-patches.py", "settings-check.sh"):
+        for name in ("patches.sh", "phone-patches.sh", "phone-patches.py", "zip-drop.py", "settings-check.sh"):
             shutil.copy(os.path.join(here, name), os.path.join(self.hub, "host", name))
         self.put("host/hub-update.sh", update)
         self.put("README.md", readme)
@@ -259,6 +259,40 @@ def in_and_out():
     server.end()
 
 
+def who_sent_it():
+    server = Server()
+    server.pair()
+    server.zip("lights", "the lights dim", "two")
+    server.zip("trains", "late trains", "three", "api/more.txt")
+    digest = hashlib.sha256(open(os.path.join(server.hub, "patches/batch-lights.zip"), "rb").read()).hexdigest()
+    server.put("patches/.delivered.tsv", f"{digest}\t2026-12-31T12:00:00Z\tbatch-lights.zip\tthe lights chat\n")
+    marked = ["batch-lights.zip, which says it's from the lights chat"]
+    server.ask("offer")
+    check("before the first yes, the zip Claude sent is marked and the one he copied isn't", marked, server.view()["ask"]["about"]["sent"])
+    server.start()
+    check("and again before the second", marked, server.until(asking)["ask"]["about"]["sent"])
+    server.proof(server.key.answer(server.view()["ask"]["text"]))
+    server.until(over)
+    server.ask("undo")
+    check("taking out says nothing of zips", [], server.until(asking)["ask"]["about"]["sent"])
+    server.ask("no")
+    server.until(over)
+    spec = importlib.util.spec_from_file_location("phone_patches", os.path.join(server.hub, "host/phone-patches.py"))
+    ours = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ours)
+    ours.hub, ours.store = server.hub, os.path.join(server.hub, "patches")
+    server.zip("late", "came during the tests", "five", "api/late.txt")
+    digest = hashlib.sha256(open(os.path.join(server.hub, "patches/batch-late.zip"), "rb").read()).hexdigest()
+    with open(os.path.join(server.hub, "patches/.delivered.tsv"), "a", encoding="utf-8") as file:
+        file.write(f"{digest}\t2026-12-31T12:00:00Z\tbatch-late.zip\tthe late chat\n")
+    check("one that came while the tests ran isn't shown as part of that run", ([], ["batch-late.zip, which says it's from the late chat"]), (ours.sent(["lights"]), ours.sent(["late"])))
+    os.remove(os.path.join(server.hub, "patches/batch-late.zip"))
+    server.zip("lights", "the lights dim", "four")
+    server.ask("offer")
+    check("a zip changed since it came isn't marked", [], server.view()["ask"]["about"]["sent"])
+    server.end()
+
+
 def no_and_late():
     server = Server()
     server.pair()
@@ -350,7 +384,7 @@ def jarvis_stays_down():
     server.end()
 
 
-for one in (off_until_paired, only_his_phone, in_and_out, no_and_late, a_run_cut_off, finishing_runs_no_new_zip, an_undo_cut_off, jarvis_stays_down):
+for one in (off_until_paired, only_his_phone, in_and_out, who_sent_it, no_and_late, a_run_cut_off, finishing_runs_no_new_zip, an_undo_cut_off, jarvis_stays_down):
     try:
         one()
     except Exception as error:

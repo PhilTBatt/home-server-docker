@@ -1,0 +1,8 @@
+services:
+  look:
+    volumes:
+      - type: bind
+        source: ./look/zips/in
+        target: /look/zips
+        bind:
+          create_host_path: false

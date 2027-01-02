@@ -46,11 +46,13 @@ case "$*" in
     if [ -f "$CASE/logs-${*: -1}" ]; then stamped "$CASE/logs-${*: -1}"; else printf '{"level":50,"msg":"a line that must never be shown"}\nfine\n' | stamped; fi ;;
   "inspect "*) cat "$CASE/inspect" 2> /dev/null ;;
   "exec api node "*wall/picture*) [ ! -f "$CASE/slow-picture" ] || { touch "$CASE/taking"; sleep 2; }; cat "$CASE/picture" 2> /dev/null ;;
+  "exec api node "*"/lockdown"*) cat "$CASE/lock-says" 2> /dev/null ;;
+  "exec api node "*"/zips/told"*) shift 5; echo "$*" >> "$CASE/told"; cat "$CASE/phone-says" 2> /dev/null ;;
   "exec api node "*) cat "$CASE/gadgets.json" 2> /dev/null ;;
   "exec -i api node "*) cat > "$CASE/sent-$(date +%s%N)"; cat "$CASE/hub-says" 2> /dev/null ;;
   "logs look") cat "$CASE/look-says" 2> /dev/null ;;
   "compose build look") [ -z "${BUILD_FAILS:-}" ] || { echo "no such image"; exit 1; }; [ -z "${OFF_MEANWHILE:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
-  "compose up -d look look-tunnel" | "compose up -d --force-recreate look look-tunnel" | "compose -f docker-compose.yaml -f compose/docker-compose.look-notes.yaml up -d "*"look look-tunnel") [ -z "${UP_FAILS:-}" ] || exit 1; touch "$CASE/up"; rm -f "$CASE/look-says"; [ -z "${OFF_AS_IT_STARTS:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
+  "compose up -d look look-tunnel" | "compose up -d --force-recreate look look-tunnel" | "compose -f docker-compose.yaml -f compose/docker-compose.look-"*" up -d "*"look look-tunnel") [ -z "${UP_FAILS:-}" ] || exit 1; touch "$CASE/up"; rm -f "$CASE/look-says"; [ -z "${OFF_AS_IT_STARTS:-}" ] || rm -f "$CASE/home/docker/look/on" ;;
   "exec look node "*) [ -z "${PAGE_DOWN:-}" ] || exit 1 ;;
   "exec look-tunnel tailscale "*) cat "$CASE/tailscale.json" 2> /dev/null ;;
   "rm -f look-tunnel look") rm -f "$CASE/look-says"; [ -n "${STAYS:-}" ] || rm -f "$CASE/up" ;;
@@ -80,9 +82,9 @@ fresh() {
   server="$home/docker"
   shown="$server/look/shown"
   calls="$case_dir/calls"
-  mkdir -p "$server/host" "$server/api" "$server/google" "$server/patches"
+  mkdir -p "$server/host" "$server/api" "$server/google" "$server/patches" "$case_dir/units"
   : > "$calls"
-  cp "$here/look.sh" "$here/look-words.py" "$server/host/"
+  cp "$here/look.sh" "$here/look-words.py" "$here/zip-drop.py" "$here/patches.sh" "$here/home-hub-look@.service" "$server/host/"
   cat > "$server/host/runner.sh" << 'RUNNER'
 echo "runner $*" >> "$CALLS"
 [ ! -f "$CASE/$2.json" ] || cp "$CASE/$2.json" "$3/$2.json"
@@ -105,7 +107,7 @@ turned_on() {
 }
 
 run() {
-  (cd "$work" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$calls" CASE="$case_dir" LOOK_SYS="$case_dir/sys" LOOK_BACKUP="$case_dir/backup" LOOK_LOGIN_SECONDS="${LOOK_LOGIN_SECONDS:-1}" bash "$server/host/look.sh" "$@" 2>&1)
+  (cd "$work" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$calls" CASE="$case_dir" LOOK_SYS="$case_dir/sys" LOOK_BACKUP="$case_dir/backup" LOOK_UNITS="$case_dir/units" LOOK_LOGIN_SECONDS="${LOOK_LOGIN_SECONDS:-1}" bash "$server/host/look.sh" "$@" 2>&1)
 }
 
 there() {
@@ -612,6 +614,187 @@ notes_tests() {
 }
 notes_tests
 
+zips_tests() {
+  local output key name sha old
+  make_zip() {
+    python3 -I - "$1" "$2" "${3:-}" << 'PY'
+import json, sys, zipfile
+path, name, more = sys.argv[1:4]
+batch = {"format": 1, "name": name, "base": {"commit": "a" * 40, "tree": "b" * 40}, "patches": [{"name": "one", "file": "01-one.patch", "subject": "One plain line", "tree": "c" * 40}]}
+with zipfile.ZipFile(path, "w") as out:
+    out.writestr("batch.json", json.dumps(batch))
+    out.writestr("01-one.patch", "a patch " + more)
+    if more == "sneaky":
+        out.writestr("run.sh", "echo no")
+PY
+  }
+  arrive() {
+    local made="$case_dir/made.zip"
+    [ -z "${3:-}" ] || cp "$3" "$made"
+    [ -n "${3:-}" ] || make_zip "$made" "$2" "${4:-$1}"
+    sha=$(sha256sum "$made" | cut -d' ' -f1)
+    cp "$made" "$server/look/zips/in/$sha.zip"
+    printf '{"file":"%s","chat":"%s"}' "$1" "${5:-A made up chat}" > "$server/look/zips/in/$sha.json"
+  }
+  in_store() { find "$server/patches" -maxdepth 1 -name '*.zip' -printf '%f\n' | LC_ALL=C sort | paste -sd' '; }
+  told() { cat "$case_dir/told" 2> /dev/null | paste -sd';'; }
+  fresh
+  check "zips can't be turned on while the page is off" "1|Claude's page is off, and zips come in through it. Turn it on first: bash host/look.sh on|no" "$(out=$(run zips on); echo "$?|$out|$(there "$server/look/key/zips-sha256")")"
+  turned_on
+  tailscale_says Running "$address" "" '{"funnel":null}'
+  echo open > "$case_dir/lock-says"
+  echo 200 > "$case_dir/phone-says"
+  run on > /dev/null
+  check "the page on by itself takes no zips: no key for them, and nothing it can write to" "no|0|Zips: Claude can't send any (switched off)." "$(there "$server/look/key/zips-sha256")|$(grep -c 'look-zips.yaml' "$calls")|$(run zips)"
+  mkdir -p "$server/look/zips/in"
+  arrive batch-early.zip early
+  run gather
+  check "and one that's in its folder anyway goes nowhere" "" "$(in_store)"
+  rm "$server/look/zips/in/"*
+  output=$(run zips on)
+  key=$(cat "$server/look/new-zips-key.txt")
+  check_has "turned on, it gives the zips' own address" "https://look.example.ts.net/zips" "$output"
+  check_has "and says the timer's new file has to be installed while it isn't" "sudo install -m 644 host/home-hub-look@.service" "$output"
+  cp "$server/host/home-hub-look@.service" "$case_dir/units/"
+  check "but not once it is" "0" "$(run zips on | grep -c 'sudo install')"
+  check "its own key is never printed, and only its hash is where the page reads" "different|0|$(printf %s "$key" | sha256sum | cut -d' ' -f1)|600" "$([ "$key" = "$(cat "$server/look/new-key.txt")" ] && echo same || echo different)|$(grep -cF -- "$key" <<< "$output")|$(cat "$server/look/key/zips-sha256")|$(stat -c %a "$server/look/new-zips-key.txt")"
+  check "and only then is the page made with the folder it can write to" "2" "$(grep -c 'compose -f docker-compose.yaml -f compose/docker-compose.look-zips.yaml up -d --force-recreate look look-tunnel' "$calls")"
+  check "with notes on too it has both folders" "1" "$(run notes on > /dev/null; grep -c -- '-f compose/docker-compose.look-notes.yaml -f compose/docker-compose.look-zips.yaml up -d --force-recreate' "$calls")"
+  run notes off > /dev/null
+
+  arrive batch-made-up.zip made-up
+  run gather
+  check "a zip goes into patches/ exactly as it was sent, and is gone from the page's folder" "$sha|0" "$(sha256sum "$server/patches/batch-made-up.zip" | cut -d' ' -f1)|$(find "$server/look/zips/in" -type f | wc -l)"
+  check "with one line saying what it is, when, and who says they sent it" "$sha|batch-made-up.zip|A made up chat|1" "$(cut -f1,3,4 "$server/patches/.delivered.tsv" | tr '\t' '|')|$(grep -cE $'\t20[0-9-]{8}T[0-9:]{8}Z\t' "$server/patches/.delivered.tsv")"
+  check "the phone is told once, with both" "placed batch-made-up.zip A made up chat" "$(told)"
+  run gather
+  check "and not again" "placed batch-made-up.zip A made up chat" "$(told)"
+  check "nothing is ever applied by it" "0" "$(grep -cE 'patches.sh (apply|undo)' "$server/host/look.sh")"
+  check_has "health counts it" "Zips: switched on. 0 waiting to be checked, 1 put in patches/ in the last day." "$(cat "$shown/health.txt")"
+  check_has "and the list says it came by itself, and from whom" "Who it says it's from: A made up chat" "$(bash "$server/host/patches.sh" list)"
+  echo more >> "$server/patches/batch-made-up.zip"
+  check "but not of a file that's been changed since" "0" "$(bash "$server/host/patches.sh" list | grep -c 'Who it says')"
+
+  old=$(sha256sum "$server/patches/batch-made-up.zip")
+  arrive batch-made-up.zip other-name "" different
+  run gather
+  check "another with the same file name never replaces the one there" "$old|0" "$(sha256sum "$server/patches/batch-made-up.zip")|$(find "$server/look/zips/in" -type f | wc -l)"
+  check_has "and health says it was turned away and why" "Turned away in the last day: batch-made-up.zip (a different zip with that file name is already waiting" "$(cat "$shown/health.txt")"
+  check_has "as the phone is told" "refused batch-made-up.zip a different zip" "$(told)"
+  arrive batch-second.zip made-up "" different
+  run gather
+  check "nor does one with the same batch name go in beside it" "batch-made-up.zip" "$(in_store)"
+  mkdir -p "$server/patches/done"
+  mv "$server/patches/batch-made-up.zip" "$server/patches/done/"
+  arrive batch-made-up.zip made-up "" again
+  run gather
+  check "nor one named like a zip that has gone in" "" "$(in_store)"
+  arrive batch-sneaky.zip sneaky "" sneaky
+  run gather
+  check "nor one the patch script itself wouldn't take" "|1" "$(in_store)|$(run zips | grep -c "batch-sneaky.zip (it holds something that isn't batch.json or a .patch file)")"
+  echo "not a zip" > "$case_dir/other"
+  arrive batch-other.zip x "$case_dir/other"
+  run gather
+  check "nor something that isn't a zip" "" "$(in_store)"
+  ln -s /etc/hostname "$server/patches/batch-link.zip"
+  arrive batch-link.zip linked
+  run gather
+  check "a link waiting under that name is left alone, and nothing is written through it" "/etc/hostname" "$(readlink "$server/patches/batch-link.zip")"
+  rm "$server/patches/batch-link.zip"
+
+  : > "$server/look/zips/log.txt"
+  arrive batch-wrong.zip wrong
+  echo x >> "$server/look/zips/in/$sha.zip"
+  arrive ../batch-out.zip out
+  arrive batch-chat.zip chat "" "" 'bad\u0007words'
+  arrive batch-big.zip big
+  truncate -s 9M "$server/look/zips/in/$sha.zip"
+  ln -s "$server/api/.env" "$server/look/zips/in/$(printf 'd%.0s' $(seq 64)).zip"
+  cp "$case_dir/made.zip" "$server/look/zips/in/odd.zip"
+  run gather
+  check "changed bytes, an odd name, hidden characters, a file over the most, a link and any other file all go nowhere" "|no|4" "$(in_store)|$(there "$server/batch-out.zip")|$(grep -c refused "$server/look/zips/log.txt")"
+  rm -f "$server/look/zips/in/"*
+
+  : > "$server/look/zips/log.txt"
+  arrive batch-unsure.zip unsure
+  mv "$server/host/patches.sh" "$case_dir/patches-kept"
+  run gather
+  check "one the patch script couldn't check is kept, not turned away" "|yes|0" "$(in_store)|$(there "$server/look/zips/in/$sha.zip")|$(grep -c refused "$server/look/zips/log.txt")"
+  mv "$case_dir/patches-kept" "$server/host/patches.sh"
+  rm -f "$case_dir/told"
+  cp "$case_dir/made.zip" "$server/patches/batch-unsure.zip"
+  run gather
+  check "one a run put in before it was cut off is told to the phone by the next, and counted" "placed batch-unsure.zip A made up chat|0|1" "$(told)|$(find "$server/look/zips/in" -type f | wc -l)|$(grep -c placed "$server/look/zips/log.txt")"
+  rm "$server/patches/batch-unsure.zip"
+  for said in 400 404; do
+    echo "$said" > "$case_dir/phone-says"
+    printf 'placed\tbatch-x.zip\tA chat\n' > "$server/look/zips/untold.txt"
+    run gather
+    check "a phone message the hub answers with $said isn't tried for ever" "0" "$(wc -l < "$server/look/zips/untold.txt")"
+  done
+  echo 200 > "$case_dir/phone-says"
+
+  : > "$server/look/zips/log.txt"
+  arrive batch-later.zip later
+  for said in locked unsure ""; do
+    echo "$said" > "$case_dir/lock-says"
+    run gather
+    check "with the hub's lock '$said' it waits" "|yes" "$(in_store)|$(there "$server/look/zips/in/$sha.zip")"
+  done
+  echo locked > "$case_dir/lock-says"
+  run gather
+  check_has "and says why" "1 waiting to be checked, 0 put in patches/ in the last day. They're waiting because the hub is locked down." "$(cat "$shown/health.txt")"
+  touch -d '61 minutes ago' "$server/look/zips/in/"*
+  printf x > "$server/look/zips/in/.$sha.part"
+  printf '{}' > "$server/look/zips/in/$(printf alone | sha256sum | cut -d' ' -f1).json"
+  touch -d '61 minutes ago' "$server/look/zips/in/.$sha.part" "$server/look/zips/in/$(printf alone | sha256sum | cut -d' ' -f1).json"
+  run gather
+  check "one that waits over an hour keeps the file that says whose it is, and only leftovers are cleared" "$sha.json $sha.zip" "$(ls -A "$server/look/zips/in" | LC_ALL=C sort | paste -sd' ')"
+  echo open > "$case_dir/lock-says"
+  for n in $(seq 20); do printf '%s\trefused\tx\ty\n' "$(date +%s)"; done > "$server/look/zips/log.txt"
+  run gather
+  check "after 20 in a day, turned away ones counted, the next waits" "|yes" "$(in_store)|$(there "$server/look/zips/in/$sha.zip")"
+  : > "$server/look/zips/log.txt"
+  rm -f "$case_dir/told"
+  echo 502 > "$case_dir/phone-says"
+  run gather
+  check "with the phone not reached the zip still goes in" "batch-later.zip" "$(in_store)"
+  check_has "and Claude's page lists it straight away" "batch-later.zip" "$(cat "$shown/repo.txt")"
+  echo 200 > "$case_dir/phone-says"
+  rm -f "$case_dir/told"
+  run gather
+  check "and the phone is told the next time" "placed batch-later.zip A made up chat" "$(told)"
+  if [ "$(/usr/bin/id -u)" -ne 0 ]; then
+    arrive batch-shut.zip shut
+    chmod 500 "$server/patches"
+    run gather
+    chmod 700 "$server/patches"
+    check_has "if the timer can't write in patches/ the zip is kept, and that's said" "They're waiting because the timer isn't allowed to write in patches/ yet." "$(cat "$shown/health.txt")"
+    rm -f "$server/look/zips/in/"*
+  fi
+
+  arrive batch-thief.zip thief
+  check "root is refused" "1|1" "$(FAKE_UID=0 run zips off > /dev/null; echo $?)|$(FAKE_UID=0 run zips key > /dev/null; echo $?)"
+  run zips key > /dev/null
+  check "a new zips key throws away what the old one sent and hadn't got in, and leaves the page's own alone" "0|different|same" "$(find "$server/look/zips/in" -type f | wc -l)|$([ "$(cat "$server/look/new-zips-key.txt")" = "$key" ] && echo same || echo different)|$([ "$(printf %s "$(cat "$server/look/new-key.txt")" | sha256sum | cut -d' ' -f1)" = "$(cat "$server/look/key/sha256")" ] && echo same)"
+  arrive batch-thief.zip thief
+  : > "$calls"
+  run zips off > /dev/null
+  check "off, its key and what was waiting are gone, and the page is made again without the folder" "no|no|0|1|0" "$(there "$server/look/key/zips-sha256")|$(there "$server/look/new-zips-key.txt")|$(find "$server/look/zips/in" -type f | wc -l)|$(grep -c '^docker compose up -d --force-recreate look look-tunnel' "$calls")|$(grep -c look-zips.yaml "$calls")"
+  check "and what's already in patches/ is left" "batch-later.zip" "$(in_store)"
+  arrive batch-left.zip left
+  : > "$calls"
+  output=$(UP_FAILS=yes run zips on)
+  check "if it can't start with zips, they're off again, the page is made without them, and one from before is gone" "1|no|1|0" "$?|$(there "$server/look/key/zips-sha256")|$(grep -c '^docker compose up -d --force-recreate look look-tunnel' "$calls")|$(find "$server/look/zips/in" -type f | wc -l)"
+  run zips on > /dev/null
+  output=$(UP_FAILS=yes run zips on)
+  check "but if they were on already, a failed second go leaves the key that works" "1|yes" "$?|$(there "$server/look/key/zips-sha256")"
+  cp "$server/look/new-zips-key.txt" "$server/patches/.last-run.txt"
+  run gather
+  check "and the key itself is never shown on the page" "0" "$(grep -rcF -- "$(cat "$server/look/new-zips-key.txt")" "$shown" | awk -F: '{ n += $2 } END { print n + 0 }')"
+}
+zips_tests
+
 backup_and_merge_tests() {
   local held brain
   turned_on
@@ -769,7 +952,7 @@ else echo "Not run: the two questions asked inside the hub's container, as there
 fi
 
 unit="$here/home-hub-look@.service"
-check "the timer's job runs as you, does nothing while it's off, and can write only in look/" "%i|/usr/bin/test -f look/on|strict|read-only|-/home/%i/docker/look|yes" "$(for one in User ExecCondition ProtectSystem ProtectHome ReadWritePaths NoNewPrivileges; do sed -n "s/^$one=//p" "$unit"; done | paste -sd'|')"
+check "the timer's job runs as you, does nothing while it's off, and can write only in look/ and patches/" "%i|/usr/bin/test -f look/on|strict|read-only|-/home/%i/docker/look -/home/%i/docker/patches|yes" "$(for one in User ExecCondition ProtectSystem ProtectHome ReadWritePaths NoNewPrivileges; do sed -n "s/^$one=//p" "$unit"; done | paste -sd'|')"
 if command -v systemd-analyze > /dev/null 2>&1; then
   mkdir "$work/unit"
   cp "$unit" "$here/home-hub-look@.timer" "$work/unit/"

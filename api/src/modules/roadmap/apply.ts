@@ -30,7 +30,7 @@ export const applyWhys = {
   notSaved: "The phone's key couldn't be saved",
 } as const;
 
-export type ApplyAsk = { kind: (typeof askKinds)[number]; text: string; until: string; zips: string[]; numbers: [number, number] | null; names: string[]; left: string[]; built: string[]; outside: string[]; data: number };
+export type ApplyAsk = { kind: (typeof askKinds)[number]; text: string; until: string; zips: string[]; sent: string[]; numbers: [number, number] | null; names: string[]; left: string[]; built: string[]; outside: string[]; data: number };
 export type ApplyDoing = { what: (typeof runKinds)[number]; stage: (typeof runStages)[number]; line: string | null; since: string };
 export type ApplyLast = { what: (typeof runKinds)[number]; how: (typeof runEnds)[number]; at: string; numbers: [number, number] | null; names: string[]; todo: string[]; said: string[] };
 export type ApplyView = { able: boolean; paired: string | null; code: string | null; quiet: boolean; unfinished: boolean; ask: ApplyAsk | null; doing: ApplyDoing | null; last: ApplyLast | null };
@@ -55,7 +55,7 @@ function readAsk(value: unknown): ApplyAsk | null {
   const kind = oneOf(askKinds, value.kind);
   if (kind === undefined || typeof value.text !== "string" || !textPattern.test(value.text) || !isAt(value.until)) return null;
   const about = isObject(value.about) ? value.about : {};
-  return { kind, text: value.text, until: value.until, zips: words(about.zips), numbers: numbersOf(about), names: words(about.in), left: words(about.left), built: words(about.built), outside: words(about.outside), data: counted(about.data) };
+  return { kind, text: value.text, until: value.until, zips: words(about.zips), sent: words(about.sent), numbers: numbersOf(about), names: words(about.in), left: words(about.left), built: words(about.built), outside: words(about.outside), data: counted(about.data) };
 }
 
 function readDoing(value: unknown): ApplyDoing | null {

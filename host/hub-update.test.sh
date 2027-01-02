@@ -1485,6 +1485,7 @@ look_repos() {
   printf '#!/bin/bash\necho "look.sh $*" >> "$DOCKER_LOG"\n' > "$work/laptop/host/look.sh"
   mkdir -p "$work/laptop/compose"
   echo one > "$work/laptop/compose/docker-compose.look-notes.yaml"
+  echo one > "$work/laptop/compose/docker-compose.look-zips.yaml"
   echo one > "$work/laptop/host/look-words.py"
   printf 'look/\n' > "$work/laptop/.gitignore"
   git -C "$work/laptop" add -A
@@ -1496,7 +1497,7 @@ look_repos
 change mcp/src/server.ts
 ANSWERS='y\n' update > /dev/null
 check "with Claude's page off, a change to the tools it's built with leaves it alone" "0" "$(grep -c '^look.sh' "$work/docker.log")"
-for one in mcp/src/server.ts docker-compose.yaml compose/docker-compose.look-notes.yaml; do
+for one in mcp/src/server.ts docker-compose.yaml compose/docker-compose.look-notes.yaml compose/docker-compose.look-zips.yaml; do
   look_repos
   mkdir "$work/server/look"
   touch "$work/server/look/on"

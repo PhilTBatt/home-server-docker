@@ -35,7 +35,7 @@ first_still=${PATCHES_STILL_FIRST:-180}
 then_still=${PATCHES_STILL_THEN:-120}
 
 usage() {
-  echo "Usage: bash host/patches.sh [list | apply [--yes] [--fix | --no-fix] | undo [--yes] | note \"words\" | stats | fit | asked [done]]" >&2
+  echo "Usage: bash host/patches.sh [list | apply [--yes] [--fix | --no-fix] | undo [--yes] | note \"words\" | stats | fit | asked [done] | check <zip>]" >&2
   exit 2
 }
 
@@ -94,6 +94,8 @@ for info in infos:
         refuse("it unpacks to more than 60 MB")
 if "batch.json" not in seen:
     refuse("it has no batch.json")
+if archive.getinfo("batch.json").file_size > 1024 * 1024:
+    refuse("its batch.json is over 1 MB")
 try:
     batch = json.loads(archive.read("batch.json").decode("utf-8"))
 except Exception:
@@ -154,6 +156,22 @@ for one in sorted(files):
 for line in lines:
     print("\t".join(line))
 PY
+}
+
+check_zip() {
+  local work got kind what
+  work=$(mktemp -d) || stop "Couldn't make a folder to unpack into."
+  got=$(read_zip "$1" "$work")
+  rm -rf "${work:?}"
+  IFS=$'\t' read -r kind what <<< "${got%%$'\n'*}"
+  [ "$kind" = name ] || { say "${what:-it could not be read}"; return 1; }
+  say "$what"
+}
+
+sent_by() {
+  local who=""
+  [ ! -s "$store/.delivered.tsv" ] || who=$(python3 -I "$root/host/zip-drop.py" sent "$store" "$1" 2> /dev/null)
+  [ -z "$who" ] || say "  Claude sent its zip here by itself. Who it says it's from: $who"
 }
 
 declare -A batch_zip batch_dir batch_chat batch_base batch_base_tree batch_needs batch_records batch_patches batch_settings batch_why
@@ -492,6 +510,7 @@ list() {
         elif [ "$(git rev-parse 'HEAD^{tree}')" = "${batch_base_tree[$name]}" ]; then say "Waiting: $name ($count patches${batch_chat[$name]:+, from ${batch_chat[$name]}}). It fits as it is."
         else say "Waiting: $name ($count patches${batch_chat[$name]:+, from ${batch_chat[$name]}}). Something else has gone in since it was made, so it'll be built on top."
         fi
+        sent_by "${batch_zip[$name]}"
         ;;
     esac
   done
@@ -2267,6 +2286,7 @@ case "$doing" in
   note) [ $# -eq 2 ] || usage; note "$2" ;;
   stats) [ $# -eq 1 ] || usage; stats ;;
   fit) [ $# -eq 1 ] || usage; fit ;;
+  check) [ $# -eq 2 ] || usage; check_zip "$2" ;;
   asked) [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = done ]; } || usage; asked "${2:-}" ;;
   *) usage ;;
 esac
