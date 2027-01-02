@@ -304,8 +304,9 @@ export function createHome(deps) {
     bar.classList.toggle("is-bad", needs.some((one) => one.bad));
     if (needs.length === 0 || !read) flip(false);
     drawNeeds(list, needs, deps.go);
-    byId("needs-card").hidden = !read || needs.length + known.length === 0;
-    drawNeeds(byId("needs-list"), needs, deps.go);
+    const others = needs.filter((one) => one.kind !== "patches");
+    byId("needs-card").hidden = !read || others.length + known.length === 0;
+    drawNeeds(byId("needs-list"), others, deps.go);
     drawNeeds(byId("known-list"), known, deps.go);
     byId("known-heading").hidden = known.length === 0;
   }

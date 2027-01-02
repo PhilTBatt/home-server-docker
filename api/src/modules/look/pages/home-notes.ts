@@ -15,7 +15,7 @@ import { appName, appsFrom } from "../apps.js";
 import { clockOf, cut } from "../parts.js";
 import type { LookNote } from "../types.js";
 
-export const noteKinds = ["server", "alerts", "backup", "print", "timer", "claude", "train", "bins", "reminder", "parcels", "jarvis", "countdown"] as const;
+export const noteKinds = ["server", "alerts", "backup", "print", "timer", "claude", "train", "bins", "reminder", "parcels", "jarvis", "countdown", "patches"] as const;
 export type NoteKind = (typeof noteKinds)[number];
 export type StoppedEvent = { at: string; kind: string; facts: Readonly<Record<string, unknown>> };
 export type ServerSeen = { state: "ok"; down: string[]; unwell: string[]; running: number; all: number; since: string | null; memoryPct: number | null} | { state: "failed" };
@@ -35,6 +35,7 @@ export type HomeNotesRead = {
   disruption: DisruptionCard | null;
   watched: readonly WallTrainWatch[];
   jarvis: { running: boolean } | null;
+  patches?: readonly { name: string; why: string }[];
 };
 
 export const whatMost = 80;
@@ -156,6 +157,12 @@ function parcelNote(card: DeliveriesCard | null): LookNote[] {
   return [{ tone: "next", what: card.count === 1 ? "A parcel’s due today" : `${card.count} parcels due today`, since: card.shops.length === 0 ? "Today" : `From ${listWords([...card.shops.map(sentence), ...(card.more > 0 ? [`${card.more} more`] : [])], 3)}`, tab: "parcels" }];
 }
 
+function patchesNote(waiting: HomeNotesRead["patches"]): LookNote[] {
+  const ready = (waiting ?? []).filter((one) => one.why === "ready" || one.why === "builds on").map((one) => capital(one.name.replace(/-/g, " ")));
+  if (ready.length === 0) return [];
+  return [{ tone: "next", what: ready.length === 1 ? "A zip’s ready to go in" : `${ready.length} zips are ready to go in`, since: listWords(ready), tab: "patches" }];
+}
+
 function countdownNote(countdowns: HomeNotesRead["countdowns"]): LookNote[] {
   const near = countdowns.filter((one) => one.days >= 0 && one.days <= countdownNear).sort((a, b) => a.days - b.days)[0];
   return near === undefined ? [] : [{ tone: "next", what: sentence(near.name), since: near.days === 0 ? "Today" : near.days === 1 ? "Tomorrow" : `In ${near.days} days`, tab: "countdown" }];
@@ -193,6 +200,7 @@ export function homeNotes(read: HomeNotesRead, now: Date, guest: boolean): LookN
         () => binsNote(read.bins),
         () => parcelNote(read.parcels),
         () => (read.jarvis !== null && !read.jarvis.running ? [{ tone: "next" as const, what: "Jarvis isn’t running", since: "Start him on the server", tab: "jarvis" }] : []),
+        () => patchesNote(read.patches),
         () => countdownNote(read.countdowns),
       );
   return [...all.filter((note) => note.tone === "bad"), ...all.filter((note) => note.tone === "next")].slice(0, notesMost).map(whole);

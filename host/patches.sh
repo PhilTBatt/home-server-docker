@@ -1272,7 +1272,7 @@ leave_out() {
 }
 
 tell_hub() {
-  local name why before lines=""
+  local name why before patch lines="" about=""
   mkdir -p "$data" 2> /dev/null || return 0
   load_subjects
   before=$(plain_file read "$data/waiting.json" 65536 2> /dev/null)
@@ -1293,9 +1293,12 @@ tell_hub() {
         ;;
     esac
     lines+="${lines:+,}{\"name\":\"$name\",\"patches\":$(wc -w <<< "${batch_patches[$name]}"),\"why\":\"$why\"}"
+    for patch in ${batch_patches[$name]}; do about+="$name"$'\t'"${patch_subject[$name/$patch]}"$'\n'; done
   done
   plain_file whole "$data/waiting.json" "$(printf '{"at":"%s","head":"%s","next":%s,"waiting":[%s]}' "$(now)" "$(git rev-parse HEAD)" "$(next_number)" "$lines")" 2> /dev/null
   told "$data/waiting.json" || true
+  plain_file whole "$data/subjects.tsv" "${about%$'\n'}" 2> /dev/null
+  told "$data/subjects.tsv" || true
 }
 
 apply_batch() {

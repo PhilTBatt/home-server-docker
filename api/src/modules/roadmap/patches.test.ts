@@ -3,10 +3,11 @@ import { mkdtemp, readFile, readlink, stat, symlink, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readWaiting, runResults, waitingWhys } from "./patches.js";
-import { askedByJarvis, askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest } from "./routes.js";
+import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readSubjects, readWaiting, runResults, waitingWhys } from "./patches.js";
+import { askedByJarvis, askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest, roadmapRoutes, waitingLocked, waitingReaders } from "./routes.js";
 
 const tip = (letter: string) => letter.repeat(40);
 const ran = (over: Record<string, unknown>) => JSON.stringify({ at: "2026-12-18T14:00:00Z", did: "apply", result: "ok", first: 516, last: 518, tip: tip("a"), ...over });
@@ -149,4 +150,50 @@ test("only Jarvis's token, or the hub's he uses without his own, adds to what wa
   assert.deepEqual([gone.statusCode, gone.json().removed.words], [200, "a third thing"]);
   const last = await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis });
   assert.deepEqual([last.statusCode, last.json().removed.words], [200, "a light for the desk"], "the login's delete took nothing off");
+});
+
+test("what each waiting zip changes is read as plain lines, and an odd name, an odd line or one too many is left out", () => {
+  assert.deepEqual(readSubjects("lights\tthe lights dim\nlights\tthe lights brighten\nheating\tthe heating has a page\n"), { lights: ["the lights dim", "the lights brighten"], heating: ["the heating has a page"] });
+  assert.deepEqual(readSubjects("Not A Name\tx y z\nlights\nlights\t\u202etxt\n\tno name\nlights\tab"), {});
+  assert.equal(readSubjects(Array.from({ length: 90 }, (_one, at) => `lights\tchange ${at}`).join("\n")).lights.length, patchesCaps.subjects);
+  assert.equal(Object.getPrototypeOf(readSubjects("constructor\ta line")), Object.prototype);
+  assert.deepEqual(readSubjects("constructor\ta line").constructor as unknown, ["a line"]);
+});
+
+test("the phone reads the zips and the brain notes waiting by name, and nobody else does: not a token, a guest or anyone in a lockdown", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "patches-"));
+  const inbox = await mkdtemp(join(tmpdir(), "inbox-"));
+  const secret = "what the note says inside";
+  await writeFile(join(inbox, "2026-12-30-0915-trains-home.md"), secret);
+  await writeFile(join(dir, "waiting.json"), JSON.stringify({ at: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating", patches: 1, why: "clashes" }, { name: "lights", patches: 1, why: "ready" }] }));
+  await writeFile(join(dir, "subjects.tsv"), "lights\tthe lights dim\nalready-gone\ta line\n");
+  const mode = { now: "normal" };
+  const modes = { view: () => ({ mode: mode.now }), set: () => ({}), load: async () => {} } as never;
+  const made = (brainInbox = inbox) => buildApp({ logger: false, config: readConfig({ ...env, MODES: "on" }), modes, patches: createPatches({ dir }), brainInbox });
+  const app = await made();
+  const phone = { hub_token: env.API_TOKEN };
+  const read = (from = app) => from.inject({ url: "/roadmap/waiting", cookies: phone });
+  const reply = await read();
+  assert.deepEqual(reply.json(), { seenAt: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating", patches: 1, why: "clashes", subjects: [] }, { name: "lights", patches: 1, why: "ready", subjects: ["the lights dim"] }], went: [], trouble: null, notes: { count: 1, notes: [{ title: "Trains home", day: "2026-12-30" }] } });
+  assert.equal(reply.headers["cache-control"], "no-store");
+  assert.equal(reply.body.includes(secret), false);
+  for (const headers of [tools, jarvis]) {
+    const refused = await app.inject({ url: "/roadmap/waiting", headers });
+    assert.deepEqual([refused.statusCode, refused.json()], [403, waitingReaders]);
+  }
+  assert.equal((await app.inject({ url: "/roadmap/waiting" })).statusCode, 401);
+  mode.now = "guest";
+  assert.deepEqual((await read()).json(), { guest: true });
+  mode.now = "normal";
+  assert.equal((await read(await made(join(inbox, "gone")))).json().notes, "failed");
+});
+
+test("in a lockdown the phone is told it's hidden, and nothing is read", async () => {
+  const app = Fastify();
+  app.decorateRequest("caller", null as never);
+  app.addHook("onRequest", async (request) => void (request.caller = "login"));
+  let reads = 0;
+  app.register(roadmapRoutes, { prefix: "/roadmap", roadmap: { read: async () => Promise.reject(new Error("unused")) } as never, patches: { view: async () => (reads++, noPatches), ask: async () => Promise.reject(new Error("unused")), unask: async () => null }, locked: () => true });
+  const refused = await app.inject({ url: "/roadmap/waiting" });
+  assert.deepEqual([refused.statusCode, refused.json(), reads], [423, waitingLocked, 0]);
 });

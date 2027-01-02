@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
 import { saveIdOf, saveKeyBad, saveKeyHeader, sentAgainMs } from "../../sent-again.js";
+import { tidyText } from "../network/network.js";
 import { londonTime } from "../notify/daily.js";
 
 const inboxDir = "/memory/inbox";
@@ -50,6 +51,25 @@ export async function inboxDays(dir = inboxDir, most = mostNoteDays): Promise<{ 
     return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day ? day : null;
   });
   return { count: names.length, days };
+}
+
+export const mostNamed = 40;
+export type WaitingNote = { title: string; day: string | null };
+export type WaitingNotes = { count: number; notes: WaitingNote[] };
+
+export function noteNamed(file: string): WaitingNote {
+  const match = /^(\d{4}-\d{2}-\d{2})-(?:\d{4}-)?(.+)\.md$/.exec(file);
+  const words = tidyText((match?.[2] ?? file.replace(/\.md$/, "")).replace(/[-_]+/g, " "), 80);
+  const title = words === "" ? "A note" : words.charAt(0).toUpperCase() + words.slice(1);
+  return { title, day: match === null || !Number.isFinite(Date.parse(`${match[1]}T12:00:00Z`)) ? null : match[1] };
+}
+
+export async function notesWaiting(dir = inboxDir, most = mostNamed): Promise<WaitingNotes> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => {
+    throw new Error("Couldn't read the brain inbox");
+  });
+  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md").map((entry) => entry.name).sort().reverse();
+  return { count: names.length, notes: names.slice(0, most).map(noteNamed) };
 }
 
 export function slugFor(title: string): string {

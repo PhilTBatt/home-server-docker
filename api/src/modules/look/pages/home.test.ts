@@ -590,3 +590,17 @@ test("a print's day and time to go come from when it finishes, not from a count 
 test("eBay keeps its own small letter at the start of a note's second line", () => {
   assert.equal(homeNotes({ ...quietRead, problems: [{ code: "deals-source", message: "The deal watcher can't check its searches: eBay refused the key." }] }, now, false)[0].since, "eBay refused the key");
 });
+
+test("zips that can go in are one note on Home, those that need a chat aren't, and a guest is never told", async () => {
+  const waiting = [{ name: "see-zips", why: "ready" }, { name: "heating", why: "clashes" }, { name: "late-trains", why: "builds on" }];
+  const said = (patches: typeof waiting, guest = false) => homeNotes({ ...quietRead, patches }, now, guest).map((note) => [note.what, note.since, note.tab, note.tone]);
+  assert.deepEqual(said(waiting), [["2 zips are ready to go in", "See zips and Late trains", "patches", "next"]]);
+  assert.deepEqual(said(waiting.slice(0, 2)), [["A zip’s ready to go in", "See zips", "patches", "next"]]);
+  assert.deepEqual(said(waiting.slice(1, 2)), []);
+  let reads = 0;
+  const home = homeLook({ ...all, patches: async () => (reads++, waiting) });
+  assert.ok(JSON.stringify(await home(ask)).includes("2 zips are ready to go in"));
+  assert.ok(!JSON.stringify(await home({ ...ask, guest: true })).includes("zips are ready"));
+  assert.equal(reads, 1);
+  assert.ok(!JSON.stringify(await homeLook({ ...all, patches: async () => Promise.reject(new Error("disk")) })(ask)).includes("ready to go in"));
+});

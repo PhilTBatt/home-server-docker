@@ -21,6 +21,11 @@ test("what's broken and what only he can do come first, and the rest is only goo
   assert.ok(forHim.every((kind) => needsHim(note("next", "x", "y", kind))));
 });
 
+test("zips ready to go in are his to do, and the row opens the build list", async () => {
+  const page = await read({ notes: async () => [note("next", "A zip’s ready to go in", "See zips", "patches")] });
+  assert.deepEqual(rowsIn(page, "inbox"), [{ tone: "next", name: "A zip’s ready to go in", line: "See zips", open: "roadmap", act: "The build list" }]);
+});
+
 test("every page a row opens is a real one, and a row whose page is off or binned opens nothing", async () => {
   for (const [kind, { open }] of Object.entries(noteOpens) as [string, { open: string }][]) {
     assert.ok((noteKinds as readonly string[]).includes(kind), kind);

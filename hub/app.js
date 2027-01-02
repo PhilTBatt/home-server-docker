@@ -64,6 +64,7 @@ import { createOpenThing } from "./open-thing.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
+import { loadPatches, showPatches } from "./patches-card.js";
 import { createFindBox } from "./find-box.js";
 import { loadInbox as loadPhoneInbox, showInbox, whenWords } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
@@ -3306,6 +3307,7 @@ function showHome(features) {
   showChanges(features.talk === true, followTalk);
   byId("talk-recent").hidden = features.talk !== true;
   showCantDo(features.phoneInbox === true);
+  showPatches(true);
   showInbox(features.phoneInbox === true, sheets, (count) => {
     inboxCount = count;
     levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`);
@@ -3409,6 +3411,7 @@ const cardLoads = {
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
   "shared-card": { every: 0, load: () => loadShared() },
   "cantdo-card": { every: 0, load: () => loadCantDo() },
+  "patches-card": { every: 0, load: () => loadPatches() },
   "deckbuilder-card": { every: 0, load: () => loadDeckbuilder() },
   "parts-card": { every: 0, load: () => loadParts() },
   "canvas-card": { every: 0, load: async () => !(await Promise.all([loadCanvasCards(), knownFeatures?.canvasPages === true ? loadClaudePages() : null])).includes(false) },

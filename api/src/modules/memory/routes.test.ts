@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Features } from "../../config.js";
-import { countWaiting, createSentNotes, inboxDays, memory, mostNoteDays, saveNote, slugFor } from "./routes.js";
+import { countWaiting, createSentNotes, inboxDays, memory, mostNoteDays, noteNamed, notesWaiting, saveNote, slugFor } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const made: string[] = [];
@@ -48,6 +48,15 @@ test("for the wall, the inbox gives how many notes are waiting and the day each 
   assert.equal(mostNoteDays, 12);
   assert.deepEqual([fifteen.count, fifteen.days.length, fifteen.days[0], fifteen.days.at(-1)], [15, 12, "2026-11-13", "2026-11-24"], "the newest twelve");
   await assert.rejects(inboxDays(join(dir, "missing")), /Couldn't read the brain inbox/);
+});
+
+test("for the phone, each note waiting has its title and day from its file's name, newest first, and only so many are named", async () => {
+  const dir = await inboxWith(["README.md", "2026-12-29-drive-on-the-tv.md", "2026-12-30-0915-trains-home.md", "no-day.md", "2026-12-28-x.txt"], ["2026-12-31-folder.md"]);
+  assert.deepEqual(await notesWaiting(dir), { count: 3, notes: [{ title: "No day", day: null }, { title: "Trains home", day: "2026-12-30" }, { title: "Drive on the tv", day: "2026-12-29" }] });
+  const few = await notesWaiting(dir, 1);
+  assert.deepEqual([few.count, few.notes.length], [3, 1]);
+  await assert.rejects(notesWaiting(join(dir, "gone")), { message: "Couldn't read the brain inbox" });
+  assert.deepEqual([noteNamed("2026-13-45-odd.md"), noteNamed("2026-12-30-\u202e.md")], [{ title: "Odd", day: null }, { title: "A note", day: "2026-12-30" }]);
 });
 
 test("an empty inbox has nothing waiting", async () => {

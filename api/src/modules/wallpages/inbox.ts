@@ -8,7 +8,7 @@ export type InboxRow = { tone: LookNote["tone"]; name: string; line: string; act
 
 export const rowsMost = 6;
 export const keptMs = 45_000;
-export const forHim: readonly string[] = ["claude", "bins", "reminder", "jarvis"] satisfies NoteKind[];
+export const forHim: readonly string[] = ["claude", "bins", "reminder", "jarvis", "patches"] satisfies NoteKind[];
 export const noteOpens: Readonly<Partial<Record<string, { open: string; act: string }>>> = {
   server: { open: "server", act: "The server" },
   alerts: { open: "health", act: "Health" },
@@ -18,6 +18,7 @@ export const noteOpens: Readonly<Partial<Record<string, { open: string; act: str
   reminder: { open: "reminder", act: "Reminders" },
   train: { open: "train", act: "Your trains" },
   jarvis: { open: "how", act: "How he works" },
+  patches: { open: "roadmap", act: "The build list" },
 } satisfies Partial<Record<NoteKind, { open: string; act: string }>>;
 
 export function needsHim(note: LookNote): boolean {

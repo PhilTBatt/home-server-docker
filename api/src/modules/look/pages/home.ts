@@ -77,6 +77,7 @@ export type HomeParts = {
   sessions?: () => readonly Session[];
   bins?: (now: Date, guest: boolean) => Promise<BinsCard | null>;
   parcels?: (guest: boolean) => DeliveriesCard | null;
+  patches?: () => Promise<readonly { name: string; why: string }[]>;
   countdowns?: (now: Date) => Promise<readonly Pick<CountdownView, "name" | "days">[]>;
   disruption?: (now: Date, guest: boolean) => DisruptionCard | null;
   watched?: (now: Date, guest: boolean) => readonly WallTrainWatch[];
@@ -427,7 +428,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
     const office = quietly(parts.officeDay === undefined ? undefined : () => parts.officeDay?.(now) ?? true, true);
     const trainsNow = parts.train !== undefined && !guest && (office || londonNow(now).minutes >= eveningFrom);
     const his = <T>(read: (() => Promise<T> | T) | undefined) => asked(guest ? undefined : read);
-    const [calendar, outing, score, train, containers, problems, looks, backup, print, bins, countdowns, goodnight, morning, leave] = await Promise.all([
+    const [calendar, outing, score, train, containers, problems, looks, backup, print, bins, countdowns, goodnight, morning, leave, patches] = await Promise.all([
       asked(parts.calendar),
       his(() => parts.outing?.(now) ?? null),
       his(() => parts.score?.(now) ?? null),
@@ -442,6 +443,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       his(() => parts.goodnight?.(nightOf(now)) ?? null),
       his(() => parts.morning?.(ask) ?? null),
       his(() => parts.leave?.(ask) ?? null),
+      his(parts.patches),
     ]);
     const last = calendar?.source.state === "ok" ? null : await asked(parts.calendarLast);
     const worked = last?.at ?? null;
@@ -479,6 +481,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
         disruption: guest ? null : quietly(() => parts.disruption?.(now, guest) ?? null, null),
         watched: guest ? [] : quietly(() => parts.watched?.(now, guest) ?? [], []),
         jarvis: guest || parts.jarvis === undefined ? null : quietly(parts.jarvis, { running: true }),
+        patches: patches ?? [],
       }, now, guest),
       morning,
       leave,

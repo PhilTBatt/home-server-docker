@@ -931,6 +931,21 @@
             <h3 id="known-heading" class="quiet-label" hidden>Good to know</h3>
             <ul id="known-list" class="needs is-quiet"></ul>
           </section>
+          <section id="patches-card" class="stack" aria-labelledby="patches-heading" hidden>
+            <h2 id="patches-heading" class="unseen">Zips and brain notes</h2>
+            <div id="patches-waiting" class="patches-waiting"></div>
+            <button id="patches-all" class="see-all" type="button" hidden></button>
+            <p id="patches-trouble" class="small" hidden></p>
+            <details id="patches-went-fold" class="fold" hidden>
+              <summary><span class="fold-words"><span class="fold-name">Zips that went in</span><span id="patches-went-sub" class="fold-sub"></span></span></summary>
+              <ul id="patches-went" class="rows"></ul>
+            </details>
+            <details id="patches-notes-fold" class="fold" hidden>
+              <summary><span class="fold-words"><span class="fold-name">Brain notes waiting</span><span id="patches-notes-sub" class="fold-sub"></span></span></summary>
+              <ul id="patches-notes" class="rows"></ul>
+            </details>
+            <p id="patches-status" class="small" aria-live="polite"></p>
+          </section>
           <section id="changes-card" aria-labelledby="changes-heading" hidden>
             <details class="fold">
               <summary><span class="fold-words"><h2 id="changes-heading" class="fold-name">What Jarvis changed</h2><span id="changes-sub" class="fold-sub">And putting it back</span></span></summary>

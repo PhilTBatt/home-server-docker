@@ -1060,6 +1060,7 @@ check_has "with the other two left out by name" "Left out:
   egg: it and another batch each need the other first." "$output"
 rm -f "$server/api/data/patches/waiting.json"
 run undo <<< y > /dev/null
+check "the hub is told what each waiting zip changes, one plain line for each change, without one that's in" "egg=the egg|hen=the hen" "$(sort "$server/api/data/patches/subjects.tsv" | tr '\t' '=' | paste -sd'|')"
 check "and an undo tells the hub the same about the two" "2" "$(grep -o '"why":"needs another"' "$server/api/data/patches/waiting.json" | wc -l)"
 
 fresh

@@ -5,13 +5,13 @@ import { wallPages } from "./place-map.js";
  * @typedef {import("./sections.js").Route} Route
  * @typedef {import("./place-map.js").Lead} Lead
  * @typedef {{ name: string, kick: string, big: string, sub: string, facts: [string, string][], bad: boolean, art: string | null }} Head
- * @typedef {{ name: string, line: string, bad: boolean, art: string, route: Route | null, act: string }} Need
+ * @typedef {{ name: string, line: string, bad: boolean, art: string, route: Route | null, act: string, kind: string }} Need
  * @typedef {{ tone: string, what: string, since: string, tab?: string }} Note
  * @typedef {{ leads: Map<string, Lead>, heads: Map<string, Head>, opens: string, lights: string, needs: Need[], known: Need[], asked: boolean }} Leads
  */
 
 export const factsMost = 3;
-export const forHim = ["claude", "bins", "reminder", "jarvis"];
+export const forHim = ["claude", "bins", "reminder", "jarvis", "patches"];
 
 /** @type {Readonly<Record<string, { art: string, route: Route | null, act: string }>>} */
 export const noteGoes = {
@@ -27,6 +27,7 @@ export const noteGoes = {
   claude: { art: "ask", route: { page: "jarvis", view: "claude" }, act: "Open Claude" },
   jarvis: { art: "ask", route: null, act: "" },
   countdown: { art: "calendar", route: { page: "lists", view: "countdowns" }, act: "Countdowns" },
+  patches: { art: "updates", route: { page: "jarvis", view: "inbox" }, act: "See them" },
 };
 
 /** @type {Readonly<Record<string, string>>} */
@@ -61,7 +62,7 @@ function headOf(body, name) {
  */
 function needOf(note) {
   const goes = noteGoes[note.tab ?? ""];
-  return { name: note.what, line: note.since, bad: note.tone === "bad", art: goes?.art ?? "ask", route: goes?.route ?? null, act: goes?.act ?? "" };
+  return { name: note.what, line: note.since, bad: note.tone === "bad", art: goes?.art ?? "ask", route: goes?.route ?? null, act: goes?.act ?? "", kind: note.tab ?? "" };
 }
 
 /**

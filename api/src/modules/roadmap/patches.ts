@@ -6,7 +6,7 @@ import { tidyText } from "../network/network.js";
 import { londonNow } from "../trains/alerts.js";
 
 export const patchesDir = "/data/patches";
-export const patchesCaps = { tail: 64 * 1024, small: 16 * 1024, waiting: 20, inShown: 8, asked: 30, askedWords: 140 } as const;
+export const patchesCaps = { tail: 64 * 1024, small: 16 * 1024, waiting: 20, inShown: 8, asked: 30, askedWords: 140, subjects: 40 } as const;
 export const waitingWhys = ["ready", "builds on", "needs another", "clashes", "fails a test", "damaged", "part in"] as const;
 export const runResults = ["ok", "jarvis", "put back", "rebuild failed", "tests failed", "download failed", "bad setting", "adds an ignored file", "nothing fitted"] as const;
 
@@ -17,11 +17,13 @@ export type BatchIn = { name: string | null; first: number; last: number; at: st
 export type Asked = { on: string; words: string };
 export type PatchesView = { seenAt: string | null; next: number | null; waiting: WaitingBatch[]; went: BatchIn[]; trouble: { result: RunResult; at: string } | null; asked: Asked[] };
 export type AskedResult = { added: true; asked: Asked } | { added: false; why: "already" | "full" };
-export type Patches = { view(): Promise<PatchesView>; ask(words: string, now: Date): Promise<AskedResult>; unask(): Promise<Asked | null> };
+export type Subjects = Readonly<Record<string, string[]>>;
+export type Patches = { view(): Promise<PatchesView>; subjects?(): Promise<Subjects>; ask(words: string, now: Date): Promise<AskedResult>; unask(): Promise<Asked | null> };
 
 const namePattern = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 const tipPattern = /^[0-9a-f]{40}$/;
+const subjectPattern = /^[ -~]{3,300}$/;
 const askedLine = /^(\d{4}-\d\d-\d\d) (.+)$/;
 
 export const noPatches: PatchesView = { seenAt: null, next: null, waiting: [], went: [], trouble: null, asked: [] };
@@ -47,6 +49,19 @@ export function readWaiting(text: string): Pick<PatchesView, "seenAt" | "next" |
   if (!isObject(value) || typeof value.at !== "string" || !atPattern.test(value.at) || !Array.isArray(value.waiting)) return { seenAt: null, next: null, waiting: [] };
   const waiting = value.waiting.slice(0, patchesCaps.waiting).flatMap((one): WaitingBatch[] => (isObject(one) && typeof one.name === "string" && namePattern.test(one.name) && isNumber(one.patches) && (waitingWhys as readonly unknown[]).includes(one.why) ? [{ name: one.name, patches: one.patches, why: one.why as WaitingWhy }] : []));
   return { seenAt: value.at, next: isNumber(value.next) ? value.next : null, waiting };
+}
+
+export function readSubjects(text: string): Subjects {
+  const found = new Map<string, string[]>();
+  for (const line of text.split("\n")) {
+    const at = line.indexOf("\t");
+    const name = line.slice(0, Math.max(0, at));
+    const subject = line.slice(at + 1);
+    if (!namePattern.test(name) || !subjectPattern.test(subject)) continue;
+    const list = found.get(name) ?? [];
+    if (list.length < patchesCaps.subjects) found.set(name, [...list, subject]);
+  }
+  return Object.fromEntries(found);
 }
 
 export function readRuns(log: string, numbers: string): Pick<PatchesView, "went" | "trouble"> {
@@ -138,6 +153,7 @@ export function createPatches(options: { dir?: string; save?: (path: string, tex
       const [waiting, log, numbers, wanted] = await Promise.all([tailOf(join(dir, "waiting.json"), patchesCaps.small), tailOf(join(dir, "log.jsonl"), patchesCaps.tail), tailOf(join(dir, "numbers.tsv"), patchesCaps.tail), asked().catch(() => [])]);
       return { ...readWaiting(waiting), ...readRuns(log, numbers), asked: wanted };
     },
+    subjects: async () => readSubjects(await tailOf(join(dir, "subjects.tsv"), patchesCaps.tail)),
     ask: (words, now) =>
       inTurn(async () => {
         const list = await asked();

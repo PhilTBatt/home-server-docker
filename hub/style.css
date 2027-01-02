@@ -784,6 +784,30 @@ details details {
   margin: 6px 2px 0 0;
 }
 
+.patches-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.patches-waiting:empty {
+  display: none;
+}
+
+.zip.is-ready {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.fold ul.zip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .fold .fold {
   margin: 0 14px 10px;
   border-radius: 12px;
