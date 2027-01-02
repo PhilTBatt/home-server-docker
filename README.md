@@ -46,7 +46,7 @@ Those pages are reached only through Caddy, by their `.home` names (record 0087)
 **Security-sensitive:** this narrows who reaches the admin pages; it doesn't change what's exposed beyond the LAN or the tailnet. Switching it on, from `~/docker` on the server, in this order:
 1. In Uptime Kuma (`uptime.home`), check each monitor's address. One that uses an admin name (like `http://sonarr.home`) would start getting 403s, since Kuma calls from inside Docker; change it to the container's name and port (`http://sonarr:8989`). Homepage's widgets already use container names.
 2. In AdGuard (`dns.home`), Filters, DNS rewrites: make each of the eight names answer with the server's Tailscale address (`tailscale ip -4` prints it) instead of its home one. Without this, a phone at home with Tailscale on still goes the home way and gets the 403. Done when, on your laptop with Tailscale on, `nslookup sonarr.home` (PowerShell) gives the Tailscale address.
-3. Add the line `ADMIN_REACH=tailnet` to the top-level `.env` in VS Code. Check it's exactly that, since a typo in the name would quietly leave it off and a typo in the value would stop Caddy starting: `grep -cx 'ADMIN_REACH=tailnet' .env` prints `1`. Then check Caddy reads the file with that value: `docker run --rm -e ADMIN_REACH=tailnet -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`.
+3. Add the line `ADMIN_REACH=tailnet` to the top-level `.env` in VS Code. Check it's exactly that, since a typo in the name would quietly leave it off and a typo in the value would stop Caddy starting: `grep -cx 'ADMIN_REACH=tailnet' .env` prints `1`. Then check Caddy reads the file with that value: `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`.
 4. `docker compose up -d caddy api` recreates Caddy with it, and the API too, which only says on the wall's Security page which way it is ("Tailscale only" or "Anyone on the Wi-Fi") and decides nothing.
 5. Done when: from the server itself, which isn't a Tailscale address to Caddy, `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: sonarr.home' http://127.0.0.1/` prints `403`, so the guard is on; with Tailscale on, each admin page opens as before; and the TV still plays from Jellyfin.
 
@@ -57,7 +57,7 @@ In plain words: with it on, Caddy squashes the hub's pages and code before sendi
 
 Switching it on, from `~/docker` on the server:
 1. Check it isn't in the top-level `.env` yet: `grep -c '^HUB_COMPRESS=' .env` prints `0`.
-2. Add the line `HUB_COMPRESS=on` to the top-level `.env` in VS Code. Check it's exactly that: `grep -cx 'HUB_COMPRESS=on' .env` prints `1`. Then check Caddy reads the file with that value: `docker run --rm -e HUB_COMPRESS=on -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`.
+2. Add the line `HUB_COMPRESS=on` to the top-level `.env` in VS Code. Check it's exactly that: `grep -cx 'HUB_COMPRESS=on' .env` prints `1`. Then check Caddy reads the file with that value: `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`.
 3. `docker compose up -d caddy` recreates Caddy with it.
 4. Done when: `curl -sk --resolve hub.home:443:127.0.0.1 -H 'Accept-Encoding: gzip' -o /dev/null -D - https://hub.home/app.js | grep -ci '^content-encoding: gzip'` prints `1` (the hub's code comes compressed; `-k` because the server itself doesn't trust Caddy's own certificate, `--resolve` sends it to Caddy on this machine), and `curl -sk --resolve hub.home:443:127.0.0.1 -H 'Accept-Encoding: gzip' -o /dev/null -D - https://hub.home/api/health | grep -ci '^content-encoding'` prints `0` (the API's replies never are).
 
@@ -85,7 +85,7 @@ What `on` switches on:
 Switching it on, from `~/docker` on the server:
 1. Check the wall is on, which it needs: `grep -c '^WALL_TOKEN=.' api/.env` prints `1`. If it prints `0`, stop here and see to that first ("The wall", below): with `HANDS=on` and no wall, the API won't start.
 2. Check it isn't in the top-level `.env` yet: `grep -c '^HANDS=' .env` prints `0`.
-3. Add the line `HANDS=on` to the top-level `.env` in VS Code. Check it's exactly that: `grep -cx 'HANDS=on' .env` prints `1`. Then check Caddy reads its file with that value: `docker run --rm -e HANDS=on -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`. If it doesn't, stop here and take the line out again: Caddy and the API are still running the old settings and nothing has changed.
+3. Add the line `HANDS=on` to the top-level `.env` in VS Code. Check it's exactly that: `grep -cx 'HANDS=on' .env` prints `1`. Then check Caddy reads its file with that value: `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` ends with `Valid configuration`. If it doesn't, stop here and take the line out again: Caddy and the API are still running the old settings and nothing has changed.
 4. `docker compose up -d` recreates Caddy and the API with it and leaves the rest running. Check both got it: `docker compose exec caddy printenv HANDS` prints `on`, and `docker compose exec api printenv HANDS` prints `on`.
 5. `bash host/hub-build.sh` builds the hub's pages, the hand tracker among them. It ends with `Built the wall's Preact pages into hub/dist.` `bash host/hub-update.sh` builds them itself after an update that changes them.
 6. Done when: `curl -sk --resolve hub.home:443:127.0.0.1 -o /dev/null -D - https://hub.home/hands.html | grep -c wasm-unsafe-eval` prints `1` (the camera page has its exception; `-k` because the server itself doesn't trust Caddy's own certificate, `--resolve` sends it to Caddy on this machine), `curl -sk --resolve hub.home:443:127.0.0.1 -o /dev/null -D - https://hub.home/ | grep -c wasm-unsafe-eval` prints `0` (no other page has), and `bash host/hub-get.sh /system/features | grep -c '"hands":true'` prints `1` (the API has it too).
@@ -4339,15 +4339,16 @@ The eleven ready-made apps below move to a newer version one at a time, each wit
 | Radarr | 7.1.2.11103 | `70ac2568d013` |
 | qBittorrent | 5.2.4 | `1ea873647c43` |
 | AdGuard | 1.0.3 | `3b4649c9b148` |
-| Caddy | 2.11.4 | `13ba145cba2f` |
+| Caddy | 2.11.9 | `ba5419d52b77` |
 | Jellyfin | 10.11.11 | `aefb67e6a7ff` |
 
 `bash host/images.test.sh` fails if a row and the digest in `docker-compose.yaml` don't agree.
 
 Held back on purpose, on 29 Dec 2026:
 - **Jellyfin**, at 10.11.11. The next one is 12, which rewrites the whole library database with no way back, had data-loss fixes in its first month, and couldn't be tried before it was offered here. When you want it: change its digest and, in `homepage/config/services.yaml`, add `version: 2` to the Jellyfin widget, since 12 turns off the way the widget asks now.
-- **Caddy**, at 2.11.4. From 2.11.6 it cuts off a reply nobody has read from for a minute, such as a film paused on the phone, and one that Jellyfin is converting can't pick up where it stopped. The setting that stops that (`write_idle` under `servers` and `timeouts`) is one 2.11.4 doesn't know, so if the new Caddy had to go back, the old one would refuse the file and every page would be gone.
 - **qBittorrent**, at 5.2 and not 5.3, which moves its key and password to new names 5.2 can't read, on a new version of the library underneath with open reports of it running out of memory.
+
+**Caddy's version has its own lines in the Caddyfile.** From 2.11.6 Caddy cuts off a reply nobody has read from for a minute, such as a film paused on the phone, and an upload that stalls as long. `idle_v2.11.9`, at the top of `caddy/Caddyfile`, makes both a day. 2.11.4 would refuse those lines, so `idle_v2.11.4` is empty, and Caddy picks the one named after the version it is (each image sets `CADDY_VERSION`): if the new one has to go back, the old one still starts. So a newer Caddy needs an `idle_v` of its own in the same change, or it refuses the file; `bash host/caddyfile.test.sh` fails until it has one. Add it and keep the one for the version being left, since Caddy restarts on the old version with the new file before it moves. An undo of the batch that brought 2.11.9 in leaves Caddy on 2.11.9 without its lines, so paused films are cut off again until `bash host/hub-apps.sh back caddy`. 2.11.4 was left because of holes that let any device on the Wi-Fi use up its memory and stop every `.home` page ([one of them](https://access.redhat.com/security/cve/CVE-2026-78659)).
 
 What happens, for each app:
 1. The hub is asked whether it can read the app now, with the same calls its pages make. One that isn't well to begin with, or that you've stopped, is left alone.
