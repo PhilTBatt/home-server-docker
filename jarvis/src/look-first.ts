@@ -118,7 +118,7 @@ export function looksWith(tool: string): boolean {
 
 export function lookFirstQuestion(heard: string): string {
   const already = heard.trim() === "" ? "He has heard none of that answer." : `All he has heard of that answer is "${heard.trim().replace(/"/g, "'")}", so carry on from there and never say it again.`;
-  return `[From your own code: you were about to tell Phil you can't, without looking at your tools first. ${already} Look for a tool that does what he asked or reads what you said you can't see, with ${toolSearch} if you have it, and if there is one, use it as you always would, asking him wherever it needs his yes. If there isn't one, or one of your rules is why, say so in a sentence, with no reason or place you haven't checked, and the command if it's something he can do on the server himself. If what he asked has nothing to do with a tool, just answer him, kindly if he's tired or worried. Don't mention this note.]`;
+  return `[From your own code: you were about to tell Phil you can't, without looking at your tools first. ${already} Look for a tool that does what he asked or reads what you said you can't see, with ${toolSearch} if you have it, and if there is one, use it as you always would, asking him wherever it needs his yes. If there isn't one, or one of your rules is why, say so in a sentence, with no reason or place you haven't checked, and the command if one of the few you may give for the server does it. If what he asked has nothing to do with a tool, just answer him, kindly if he's tired or worried. Don't mention this note.]`;
 }
 
 function added(one: number | null, two: number | null): number | null {

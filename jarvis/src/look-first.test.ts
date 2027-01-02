@@ -171,7 +171,7 @@ test("the note keeps his yes and his rules, and never asks for a made-up reason"
   assert.match(note, /no reason or place you haven't checked/);
   assert.match(note, /He has heard none of that answer/);
   assert.match(note, /or reads what you said you can't see/);
-  assert.match(note, /and the command if it's something he can do on the server himself/);
+  assert.match(note, /and the command if one of the few you may give for the server does it/);
   assert.match(note, /just answer him, kindly if he's tired or worried/);
 });
 
