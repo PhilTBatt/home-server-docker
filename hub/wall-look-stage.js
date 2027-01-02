@@ -157,9 +157,8 @@ export function createStage(context, parts, firstStep = 0) {
   const orbKey = () => `${mood.orb?.join("/") ?? ""}/${mood.dim}/${mood.awake}/${step}/${pen.fitted.s}/${pen.fitted.x}/${pen.fitted.y}`;
 
   /** @param {number} t @returns {[number, number, number, number] | null} */
-  const restBox = (t) => {
-    if (scene === null || underOrb === null || !sameScene(underOrb.scene, scene) || underOrb.at !== orbKey()) return null;
-    if (parts_ >= wholeEvery || scene.look?.moves === undefined || !fits(scene) || broken.has(sceneKey(scene))) return null;
+  const movingBox = (t) => {
+    if (scene === null || scene.look?.moves === undefined || !fits(scene) || broken.has(sceneKey(scene))) return null;
     try {
       const box = scene.look.moves(frameOf(scene, t, scene.tab, 1, 1));
       if (box === null) return null;
@@ -169,6 +168,12 @@ export function createStage(context, parts, firstStep = 0) {
     } catch {
       return null;
     }
+  };
+
+  /** @param {number} t @returns {[number, number, number, number] | null} */
+  const restBox = (t) => {
+    if (scene === null || underOrb === null || !sameScene(underOrb.scene, scene) || underOrb.at !== orbKey()) return null;
+    return parts_ >= wholeEvery ? null : movingBox(t);
   };
 
   /** @param {boolean} [whole] */
@@ -266,7 +271,7 @@ export function createStage(context, parts, firstStep = 0) {
       k.globalAlpha = 1;
     }
     underOrb = null;
-    if (!changing && !quiet && spun === spin && scene.look?.moves !== undefined && k.canvas !== undefined) {
+    if (!changing && !quiet && spun === spin && k.canvas !== undefined && movingBox(t) !== null) {
       const at = orbBox();
       if (orbSheet === null || orbSheet.width !== at.wide || orbSheet.height !== at.tall) orbSheet = parts.makeCanvas(at.wide, at.tall);
       const sheet = orbSheet.getContext("2d");

@@ -111,7 +111,7 @@ test("the names of what's stopped keep their order while the city sways, so none
 });
 
 test("it says which part of each tab moves while the page rests: the city, the heartbeat, the bands or the ring, and nothing it can say for the city going up, the code or a tab with no drawing", () => {
-  const city = [850, 150, 1700, 850], beat = [680, 455, 1840, 650], bands = [870, 180, 1490, 900], ring = [720, 80, 1640, 1000];
+  const city = [850, 130, 1700, 850], beat = [680, 455, 1840, 650], bands = [850, 180, 1490, 900], ring = [720, 80, 1640, 1000];
   /** @type {Record<string, number[] | null>} */
   const due = { none: null, city, health: beat, split: bands, ring, "ring flipped": bands, "ring with no other side": ring, growth: null, code: null };
   /** @type {Record<string, number>} */
