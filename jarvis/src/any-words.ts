@@ -77,7 +77,7 @@ const leftToClaude: readonly string[] = ["no-i-meant"];
 const answers: readonly string[] = ["lockdown-yes", "email-send"];
 const claudeKinds: readonly [RegExp, string][] = [[/looking through your brain/, "questions"], [/what's on the wall/, "looking"], [/what you missed|since you last spoke|catching up/i, "missed"], [/your day|the day so far/i, "day"], [/looking at/i, "looking"], [/can't-do/i, "improve"], [/put (?:it|that|them) right|your last answer changed|correct/i, "corrected"]];
 
-const details = /^(?:lights-|room-scene|tv-|projector|printer-light|music-volume|volume-set|say-word|forget-word|bedtime-at|away-until|mode-|office-|day-off|keep-up|show-every|slideshow|loop|page-for|note|list-|print-|build-add|routine|walk-(?:start|lesson|step|show|without)|pieces-named|model-|design-|part-|quiz$|email-|look-up|two-at-once|reminder-snooze|again-in|undo-some|tab-name|claude:|page:|tab:)/;
+const details = /^(?:lights-|room-scene|tv-|projector|printer-light|music-volume|volume-set|say-word|forget-word|bedtime-at|away-until|mode-|office-|day-off|keep-up|show-every|slideshow|loop|page-for|note|list-|print-|build-add|routine|walk-(?:start|lesson|step|show|without)|pieces-named|model-|design-|part-|drone$|quiz$|email-|look-up|two-at-once|reminder-snooze|again-in|undo-some|tab-name|claude:|page:|tab:)/;
 
 export function same(one: string, other: string): boolean {
   const fold = (text: string) =>

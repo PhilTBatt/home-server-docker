@@ -78,6 +78,7 @@ import { guestRenderNote, whyRender, type RenderEvent, type RenderNews } from ".
 import { pieceDoes, pieceWordIn, type PieceWord } from "./piece-words.js";
 import { printerDoes, printerWordIn, type PrinterWord } from "./printer-words.js";
 import { driveDoes, driveNotYoursSay, driveTimedSay, driveWordIn, type DriveWord } from "./drive-words.js";
+import { droneDoes, droneWordIn, type DroneWord } from "./drone-words.js";
 import { himselfNotSetOffSay, himselfNotYoursSay, himselfRoomOnlySay, himselfTimedSay, type Himself, type HimselfDeps, type HimselfSpoken } from "./drive-himself.js";
 import { besidesHim, himselfWordIn } from "./drive-himself-words.js";
 import { claudeAnswers, designAnswerIn, designAskMs, designDoes, designLeftSay, designSlowMs, designSlowSay, designWordIn, notASize, sizeAnswers, type DesignAnswer, type DesignAsks, type DesignReply, type DesignWord } from "./design-words.js";
@@ -464,6 +465,7 @@ export type ChatDeps = {
   bench?: Bench;
   printer?: (word: PrinterWord, signal: AbortSignal) => Promise<CodeWordReply>;
   drive?: (word: DriveWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  drone?: (word: DroneWord, signal: AbortSignal) => Promise<CodeWordReply>;
   himselfWords?: boolean;
   himself?: (room: HimselfRoom) => Himself;
   design?: (word: DesignWord | PartWord | Exclude<DesignAnswer, { kind: "no" }>, signal: AbortSignal) => Promise<DesignReply | null>;
@@ -531,7 +533,7 @@ export type WallWords = { page(id: string, signal: AbortSignal, by?: "words" | "
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "scenes" | "printer" | "drive" | "himselfWords" | "lockdown" | "lockdownYes" | "thinking" | "photos" | "email" | "setPhrase" | "loosely">;
+export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "scenes" | "printer" | "drive" | "drone" | "himselfWords" | "lockdown" | "lockdownYes" | "thinking" | "photos" | "email" | "setPhrase" | "loosely">;
 
 export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; phraseTool?: ChatDeps["phraseTool"]; philSaid?: ChatDeps["philSaid"]; outside?: ChatDeps["outside"]; factsChange?: () => string | null | Promise<string | null> } & HubParts;
 
@@ -1756,7 +1758,15 @@ function typedHalt(deps: ChatDeps, state: ChatState): void {
   if (next?.typed !== undefined) haltNow(deps, state, next.typed, next.id);
 }
 
+const droning = new WeakSet<ChatState>();
+
+function droneHalt(deps: ChatDeps, state: ChatState, said: string): void {
+  if (deps.drone === undefined || !droning.has(state) || !(haltIn(said) || ["stop", "land"].includes(droneWordIn(said)?.word ?? ""))) return;
+  void deps.drone({ kind: "fly", word: "stop" }, deps.closing ?? new AbortController().signal).catch(() => undefined);
+}
+
 function haltNow(deps: ChatDeps, state: ChatState, said: string, id: string | number): void {
+  droneHalt(deps, state, said);
   if (deps.stopMoving === undefined || !haltIn(said)) return;
   if (state.halts.size >= haltsKept) state.halts.clear();
   state.halts.set(id, deps.stopMoving(deps.closing ?? new AbortController().signal));
@@ -1767,6 +1777,15 @@ function haltOf(deps: ChatDeps, state: ChatState, said: string, id: string | num
   const started = id === null ? undefined : state.halts.get(id);
   if (id !== null) state.halts.delete(id);
   return started ?? deps.stopMoving(deps.closing ?? new AbortController().signal);
+}
+
+async function flown(deps: ChatDeps, state: ChatState, word: DroneWord): Promise<CodeWordReply> {
+  droning.add(state);
+  try {
+    return (await deps.drone?.(word, deps.closing ?? new AbortController().signal)) ?? { say: "" };
+  } finally {
+    droning.delete(state);
+  }
 }
 
 async function heardOrStop(deps: ChatDeps, state: ChatState, sent: Sent, id: number | null = null): Promise<"go" | "stop"> {
@@ -2010,6 +2029,7 @@ function specially(deps: ChatDeps, phrase: string): boolean {
 function loosened(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { ok: true }>): Extract<Sent, { ok: true }> {
   if (deps.loosely === undefined || state.awaitingBack) return sent;
   const chain = /\b(?:and|then) [a-z]/i.test(sent.heard.text) ? chainOf(deps, state, sent.heard.text) : null;
+  if (deps.drone !== undefined && droneWordIn(sent.heard.text) !== null) return sent;
   const his = !state.guest && !heldForGuest(state) && (deps.voices === undefined || sent.heard.voice?.owner === true || !voiced(sent.heard));
   const last = his && state.lastOwn !== null && nowMs(deps) - state.lastOwn.ms <= followOnMs ? { phrase: state.lastOwn.phrase, undoable: state.lastOwn.did !== null && state.journal.at(-1) === state.lastOwn.did && state.lastOwn.did.undo.kind !== "none" } : null;
   let back = false;
@@ -2419,6 +2439,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     const starts = driveWord.kind === "on";
     const refused = !starts ? null : state.guest ? notInGuestSay : heldForGuest(state) ? guestHeldSay : state.routineStep?.itself === true ? driveTimedSay : deps.voices !== undefined && voice?.owner !== true && voiced(sent.heard) ? driveNotYoursSay : null;
     await sayLine(deps, state, refused !== null ? { say: refused } : await deps.drive(driveWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
+  const droneWord = state.questions === null && deps.drone !== undefined ? droneWordIn(sent.heard.text) : null;
+  if (droneWord !== null && deps.drone !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await flown(deps, state, droneWord));
     return "go";
   }
   const himselfWord = state.questions === null && deps.himselfWords === true ? himselfWordIn(sent.heard.text) : null;
@@ -4229,6 +4257,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (favouriteWord !== null) return { does: favouriteDoes(favouriteWord) };
   const driveWord = deps.drive === undefined ? null : driveWordIn(text);
   if (driveWord !== null) return { does: driveDoes(driveWord), ...(driveWord.kind === "on" ? {} : { asks: true }) };
+  const droneWord = deps.drone === undefined ? null : droneWordIn(text);
+  if (droneWord !== null) return { does: droneDoes(droneWord) };
   const himselfWord = deps.himselfWords !== true ? null : himselfWordIn(text);
   if (himselfWord !== null && himselves.get(state)?.likely(himselfWord) === true) return { not: himselfRoomOnlySay };
   const printerWord = deps.printer === undefined ? null : printerWordIn(text);

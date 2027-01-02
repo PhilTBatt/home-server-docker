@@ -10,6 +10,7 @@ paths:
 
 - It's a real client of the real hub. Every word goes out through `createLink` in `hub/drive-pretend-link.js` to `/api/drive/robot` and the two camera routes. Never hand the drive screen anything directly, however handy: that's what makes it a test of the whole way round.
 - `hub/drive-pretend-room.js` is the one map. Bumping, the sensor and the drawing all read `things`, and `hub/drive-pretend-room.test.js` checks each one is drawn where the map says. A new thing goes there first, then in `furniture` in `hub/src/drive-pretend/room3d.ts`. It's made up: never make it look like anybody's real room.
+- `things` is what the robot can meet. `overhead` (the bed, the desk top, the curtains and so on) is for the light and the pretend drone, and `onTop` for the drone alone; the robot never bumps into either.
 - x is right, y is forwards, in millimetres, and turns are clockwise from above, as in the drive contract. Three.js is in metres with y up, so a place on the map is `(x, height, -y)`.
 - `mix` and every time and limit come from `hub/drive-shared.js`. Never write one of them again here, or practice stops being practice for the real one. The real robot's 40 cm and 15 cm are in `hub/drive-pretend-robot.js` (`slowFrom`, `stopAt`): change them if the real program's change.
 - The robot decides for itself to stop: `stopped` in `hub/drive-pretend-robot.js`, on its own clock. The link only hands it orders. An order that isn't exactly the contract's shape is no order (`readOrder`), so it goes quiet and stops.

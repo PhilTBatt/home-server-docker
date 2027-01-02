@@ -73,6 +73,7 @@ import { stepsDesk, stepsLook, stepsModel, watchPieces } from "./pieces-steps.js
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
 import { onDriveWord } from "./drive-words.js";
+import { onDroneWord } from "./drone-words.js";
 import { createHimself, himselfHub } from "./drive-himself.js";
 import { createManner } from "./drive-himself-manner.js";
 import { driveThinker, driveThinkModel } from "./drive-himself-think.js";
@@ -344,6 +345,7 @@ try {
       scenes: his.lights === true ? (word, signal) => sceneAction(config.hubToken, word, signal) : undefined,
       printer: his.printer === true ? (word, signal) => onPrinterWord(config.hubToken, word, signal) : undefined,
       drive: his.driveMode === true ? (word, signal) => onDriveWord(config.hubToken, word, signal) : undefined,
+      drone: (word, signal) => onDroneWord(config.hubToken, word, signal),
       himselfWords: his.driveMode === true && his.jarvisDrives === true,
       wakeLight: his.lights === true && !guest ? (signal) => wakeLightAsk(config.hubToken, signal) : undefined,
       lockdown: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),

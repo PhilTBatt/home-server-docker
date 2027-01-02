@@ -28,7 +28,7 @@ class Thing extends EventTarget {
   remove() {}
 }
 
-/** @param {Partial<{ pads: any[], coarse: boolean, fine: boolean, angle: number, sensor: any }>} [has] */
+/** @param {Partial<{ pads: any[], coarse: boolean, fine: boolean, angle: number, sensor: any, lift: boolean }>} [has] */
 function openPage(has = {}) {
   mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1000 });
   const page = /** @type {any} */ (new EventTarget());
@@ -54,7 +54,7 @@ function openPage(has = {}) {
     if (hub.fails) throw new Error("no hub");
     return { v: 1, on: true, menu: hub.menu };
   };
-  const sticks = createSticks({ send, ageMs: () => hub.age, surface: /** @type {any} */ (surface) }, { page, now: () => Date.now() });
+  const sticks = createSticks({ send, ageMs: () => hub.age, surface: /** @type {any} */ (surface), ...(has.lift === true ? { lift: true } : {}) }, { page, now: () => Date.now() });
   const go = async (/** @type {number} */ ms) => {
     for (let gone = 0; gone < ms; gone += 5) {
       mock.timers.tick(5);
@@ -1128,4 +1128,53 @@ test("everything joined to the device is named in plain words, and one whose but
   assert.deepEqual([sticks.now(), sent.some((one) => one.body.go || one.body.buttons !== 0)], [null, false]);
   assert.equal(sticksRules.restMs, 500);
   assert.equal(times.sticksEveryMs, 50);
+});
+
+test("something that flies gets up and down too: the arrow keys, a pad's right stick and the right thumb, and a robot on wheels never does", async () => {
+  const keys = openPage({ lift: true });
+  keys.sticks.start();
+  keys.key("Space", true);
+  assert.equal(keys.key("ArrowUp", true).defaultPrevented, true, "the page doesn't scroll");
+  await keys.go(30);
+  assert.deepEqual([keys.sticks.now()?.go, keys.sticks.now()?.y], [true, 1]);
+  keys.key("ArrowUp", false);
+  keys.key("ArrowDown", true);
+  await keys.go(30);
+  assert.equal(keys.sticks.now()?.y, -1);
+  keys.sticks.stop();
+  mock.timers.reset();
+
+  const pad = xbox();
+  const held = openPage({ lift: true, pads: [pad] });
+  held.sticks.start();
+  await held.go(30);
+  press(pad, 7, true);
+  pad.axes[3] = -1;
+  await held.go(30);
+  assert.deepEqual([held.sticks.now()?.go, held.sticks.now()?.y], [true, 1]);
+  await held.go(sticksRules.stillMs + 100);
+  assert.equal(held.sticks.now()?.y, 0, "a pad that's gone quiet lets go of this as well");
+  held.sticks.stop();
+  mock.timers.reset();
+
+  const glass = openPage({ lift: true, coarse: true });
+  glass.sticks.start();
+  glass.touch(1, "pointerdown", 50, 50);
+  glass.touch(1, "pointermove", 50, 0);
+  await glass.go(30);
+  assert.deepEqual([glass.sticks.now()?.go, glass.sticks.now()?.y, glass.sticks.now()?.drive], [true, 1, 0]);
+  glass.touch(1, "pointerup");
+  await glass.go(30);
+  assert.deepEqual([glass.sticks.now()?.go, glass.sticks.now()?.y], [false, 0]);
+  glass.sticks.stop();
+  mock.timers.reset();
+
+  const wheels = openPage({ coarse: true, pads: [pad] });
+  wheels.sticks.start();
+  assert.equal(wheels.key("ArrowUp", true).defaultPrevented, false);
+  wheels.touch(1, "pointerdown", 50, 50);
+  wheels.touch(1, "pointermove", 50, 0);
+  await wheels.go(60);
+  assert.equal(wheels.sticks.now()?.go ?? false, false);
+  assert.equal(wheels.sticks.now()?.y, undefined);
 });

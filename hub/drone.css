@@ -1,0 +1,264 @@
+.dro-page {
+  --dro-glass: rgba(10, 16, 27, 0.78);
+  --dro-x: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --dro-y: max(12px, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #05070b;
+  color: var(--text);
+  overscroll-behavior: none;
+  user-select: none;
+}
+
+.dro-page [hidden] {
+  display: none;
+}
+
+.dro-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.dro-view {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dro-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dro-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--dro-glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dro-pill[aria-pressed="true"],
+.dro-pill[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dro-top {
+  position: absolute;
+  left: var(--dro-x);
+  right: var(--dro-x);
+  top: var(--dro-y);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.dro-back {
+  pointer-events: auto;
+}
+
+.dro-facts {
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dro-low-battery {
+  color: var(--warm);
+}
+
+.dro-side {
+  position: absolute;
+  right: var(--dro-x);
+  top: calc(var(--dro-y) + 54px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.dro-said {
+  position: absolute;
+  left: var(--dro-x);
+  top: calc(var(--dro-y) + 54px);
+  max-width: min(24rem, calc(100% - 2 * var(--dro-x) - 124px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--dro-glass);
+  font-size: 0.9375rem;
+}
+
+.dro-said[data-warn="true"] {
+  color: var(--warm);
+}
+
+.dro-low {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--dro-y);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.dro-hint {
+  max-width: calc(100% - 2 * var(--dro-x));
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--dro-glass);
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.dro-go {
+  min-width: 132px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #04222b;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.dro-go:disabled {
+  opacity: 0.5;
+}
+
+.dro-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  width: min(100%, 420px);
+  max-height: min(100%, 640px);
+  overflow-y: auto;
+  padding: 18px max(18px, var(--dro-x)) max(18px, var(--dro-y));
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  background: var(--panel);
+  user-select: text;
+}
+
+.dro-panel h2 {
+  margin: 0 0 6px;
+  font-family: var(--heading);
+  font-size: 1.0625rem;
+}
+
+.dro-how {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.dro-how dt {
+  color: var(--muted);
+}
+
+.dro-how dd {
+  margin: 0;
+}
+
+.dro-jarvis {
+  margin: 10px 0 18px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.dro-fault {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.dro-fault input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dro-fault b {
+  display: block;
+  font-weight: 600;
+}
+
+.dro-fault small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.dro-ends {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dro-ends button {
+  flex: 1;
+  min-height: 46px;
+}
+
+@media (any-pointer: coarse) and (orientation: portrait) {
+  .dro-thumbs .dro-low {
+    bottom: calc(5% + min(36vmin, 168px) + 16px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .dro-pill,
+  .dro-said {
+    font-size: 1.125rem;
+  }
+
+  .dro-hint {
+    font-size: 1rem;
+  }
+
+  .dro-panel {
+    right: 24px;
+    bottom: 24px;
+    border-radius: 20px;
+  }
+}

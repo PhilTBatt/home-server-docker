@@ -52,6 +52,23 @@ export const things = Object.freeze([
   thing("ball", 1180, 130, [220, 220, 220], { round: true, soft: 0.15 }),
 ]);
 
+export const overhead = Object.freeze([
+  thing("bed", -1030, 1270, [900, 2000, 200], { z: 230, soft: 1 }),
+  thing("headboard", -1030, 2275, [940, 50, 840], { z: 200 }),
+  thing("desk", 1390, 1550, [620, 1360, 30], { z: 720 }),
+  thing("screen", 1500, 1620, [50, 600, 340], { z: 890 }),
+  thing("chair", 700, 1660, [420, 410, 30], { z: 435, turn: 14 }),
+  thing("curtain-1", -420, 2240, [200, 90, 1360], { z: 820, soft: 1 }),
+  thing("curtain-2", 1020, 2240, [200, 90, 1360], { z: 820, soft: 1 }),
+  thing("leaves", -400, 2130, [300, 260, 450], { z: 395, soft: 1 }),
+]);
+export const onTop = Object.freeze([
+  thing("duvet", -1020, 1050, [950, 1500, 70], { z: 430, soft: 1 }),
+  thing("pillows", -1030, 2020, [840, 320, 140], { z: 430, soft: 1 }),
+  thing("chair-back", 516, 1706, [30, 370, 430], { z: 440, turn: 14 }),
+  thing("desk-lamp", 1510, 2050, [150, 150, 380], { z: 750, round: true }),
+]);
+
 export const inTheWay = Object.freeze(things.filter((one) => one.z < robotHigh));
 export const inEarshot = Object.freeze(things.filter((one) => one.z <= heard.high && one.z + one.h >= heard.low));
 

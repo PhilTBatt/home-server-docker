@@ -3379,6 +3379,9 @@ What the robot sees while you drive it (Workshop, then Drive mode; "show me the 
 ### The pretend robot
 A made-up robot in a made-up room, to try drive mode with nothing built (`https://hub.home/drive-pretend.html`, or the pretend robot in Drive mode). It runs in the browser that opened it and talks to the hub as the real one does. It needs `DRIVE_MODE`. Everything else is in [`docs/drive-pretend.md`](docs/drive-pretend.md).
 
+### The pretend drone
+A made-up small drone in the same made-up room, to learn to fly with nothing bought (`https://hub.home/drone.html`, or The pretend drone in Drive mode). It takes the words a Ryze Tello takes. Fly it with the sticks on the glass, a Nunchuk, a game controller or the keyboard, or say "drone, take off" to Jarvis while its page is open. It has no switch: it moves nothing real, costs nothing and keeps nothing. Guests and a lockdown stop Jarvis reaching it. Everything else is in [`docs/drone.md`](docs/drone.md).
+
 ### The tiny AI
 In plain words: a very small language model, about a quarter of a million weights of one byte each, trained from nothing to write short dinosaur stories, and a page that runs that same model in the browser and lights up its parts as it chooses each word, with ten short lessons. It's hidden in the app for now: nothing in the app opens it and search doesn't find it, but its page is still there at `/tiny.html`. On the wall, say "show me the tiny AI" (or "open the tiny AI", "put the tiny AI on the TV"), and it fills the screen. It has no switch and no settings: it costs nothing, holds nothing of yours, asks the hub for nothing but its own files and sends nothing anywhere.
 

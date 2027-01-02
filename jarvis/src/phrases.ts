@@ -27,6 +27,7 @@ import { lightOffWords, lightOnWords, needsWords, printerWordIn, statusWords, wh
 import { designWordIn, sizeAnswerIn, type DesignWord } from "./design-words.js";
 import { exampleTitles, partWordIn } from "./known-parts.js";
 import { cameraOffWords, driveOffWords, driveOnWords, driveWordIn, type DriveWord } from "./drive-words.js";
+import { droneWordIn, droneWords, type DroneWord } from "./drone-words.js";
 import { himselfWordIn, himselfWords } from "./drive-himself-words.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords, notGoingIn, workAnswerIn } from "./day-off.js";
@@ -129,6 +130,7 @@ export const matchers = {
   "buildWalk.wordIn": { run: (said) => { const word = walkWordIn(said); return word === null ? null : word.kind === "move" ? { kind: word.to } : { kind: word.kind }; }, kinds: { lesson: true, start: true, mine: true, resume: true, next: true, back: true, again: true, where: true, step: true, apart: true, together: true, later: true, without: true, show: true, stop: true, pick: false } satisfies Record<Exclude<WalkWord["kind"], "move"> | Extract<WalkWord, { kind: "move" }>["to"], boolean> },
   printerWordIn: { run: (said) => printerWordIn(said), kinds: { status: true, what: true, when: true, needs: true, light: true } satisfies Record<PrinterWord["kind"], boolean> },
   driveWordIn: { run: (said) => driveWordIn(said), kinds: { on: true, off: true, "camera off": true } satisfies Record<DriveWord["kind"], boolean> },
+  droneWordIn: { run: (said) => droneWordIn(said), kinds: { fly: true } satisfies Record<DroneWord["kind"], boolean> },
   himselfWordIn: { run: (said) => { const word = himselfWordIn(said); return word === null ? null : { ...word, kind: "go" }; }, kinds: { go: true } },
   designWordIn: { run: (said) => designWordIn(said), kinds: { new: true, change: true } satisfies Record<DesignWord["kind"], boolean> },
   partOf: { run: (said) => partWordIn(said, exampleTitles), kinds: { part: true } },
@@ -276,6 +278,7 @@ export const phrases: readonly Phrase[] = [
   { id: "drive-on", matcher: "driveWordIn", kind: "on", does: "turn drive mode on for the real robot, if it's been heard in the last minute, and put it on the wall", says: driveOnWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["DRIVE_MODE"] },
   { id: "drive-off", matcher: "driveWordIn", kind: "off", does: "turn drive mode off", says: driveOffWords, phone: "as a question", typed: "to Claude", switches: [], viaHub: true, hub: ["DRIVE_MODE"] },
   { id: "drive-cameras-off", matcher: "driveWordIn", kind: "camera off", does: "turn the robot's cameras off, and drive mode", says: cameraOffWords, phone: "as a question", typed: "to Claude", switches: [], viaHub: true, hub: ["DRIVE_MODE"] },
+  { id: "drone", matcher: "droneWordIn", kind: "fly", does: "fly the pretend drone one move at a time, while its page is open; it goes 50 centimetres or turns 90 degrees unless you say how far", says: droneWords, parts: "drone, take off, land, stop, forward, back, left, right, up or down [a distance], or turn left, right or round", phone: "asks first", typed: "to Claude", switches: [], viaHub: true },
   { id: "drive-himself", matcher: "himselfWordIn", kind: "go", does: "drive the robot himself, one short move at a time, and tell you what he sees; say stop, whoa or wait to stop him", says: himselfWords, parts: "robot, have a look round, find [a thing in the room], come back, or go forward a little", phone: "says why", typed: "to Claude", when: "without saying robot, only while drive mode is on", switches: [], viaHub: true, hub: ["DRIVE_MODE", "JARVIS_DRIVES"] },
   { id: "routine-next", matcher: "startWordOf", kind: "next", does: "say which routine starts itself next, and when", says: nextRoutineWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["ROUTINES"] },
   { id: "routines-due", matcher: "startWordOf", kind: "due", does: "say the next three routines due to start themselves, and any skipped today", says: dueRoutineWords, phone: "asks first", typed: "to Claude", switches: [], viaHub: true, hub: ["ROUTINES"] },

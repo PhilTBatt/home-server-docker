@@ -57,7 +57,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | drive mode's cameras: `hub/drive-camera.*`, `cameras/esp32/` | `drive-cameras.md`, then `docs/drive-cameras.md` |
 | drive mode's controllers and the Nunchuk | `drive-controllers.md`, then `docs/drive-controllers.md` |
 | the robot's own program (`part_wheels.py`, `part_sweep.py`) | `drive-robot.md`, then `docs/drive-robot.md` |
-| the pretend robot and its room, `hub/drive-pretend*` | `drive-pretend.md`, then `docs/drive-pretend.md` |
+| the pretend robot and its room; drone (pretend too) | `drive-pretend.md`, `drone.md`, then their `docs/` |
 | away from home: a gadget's second Wi-Fi, the relay (`away/`), the controller that drives | `drive-away.md`, then `docs/drive-away.md` |
 | the 3DS app that drives the robot (`handheld/3ds/`) | `drive-3ds.md`, then `docs/drive-3ds.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |

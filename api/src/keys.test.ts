@@ -338,6 +338,7 @@ const whoMayUse = {
     PUT /drive/hand
     DELETE /drive/logs/:id /drive/logs/:id/film
     POST /drive/cameras/:id/frame /drive/cameras/:id/ready /drive/film /drive/hand /drive/menu /drive/race /drive/robot /drive/sticks /drive/view /drive/wiring
+    POST /drone/did /drone/next
     PUT /drive/setup
     GET /email /email/draft/:id /email/lately /email/message/:key /email/picture/:id /email/reminded/:id /email/senders /email/told /email/undo
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
@@ -458,6 +459,7 @@ const whoMayUse = {
     GET /voice/next
     POST /voice/:id/done /voice/:id/sound /voice/told
     POST /wall/jarvis/volumes
+    POST /drone/say
     POST /drive/himself/go /drive/himself/hold /drive/himself/look /drive/himself/move /drive/himself/plan
   `,
   "its own key": `

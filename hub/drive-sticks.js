@@ -26,6 +26,8 @@ export const unknownPad = "A controller this browser doesn't know";
 
 /** @type {Readonly<Record<string, keyof typeof keyWays | ButtonName>>} */
 export const keyDoes = Object.freeze({ Space: "go", KeyW: "ahead", KeyS: "back", KeyQ: "left", KeyE: "right", KeyA: "turnLeft", KeyD: "turnRight", KeyV: "swap", Minus: "slower", Equal: "faster", KeyM: "menu", Escape: "leave" });
+/** @type {Readonly<Record<string, string>>} */
+export const liftKeys = Object.freeze({ ArrowUp: "up", ArrowDown: "down" });
 export const keyWays = Object.freeze({ go: 0, ahead: 0, back: 0, left: 0, right: 0, turnLeft: 0, turnRight: 0 });
 const padDoes = Object.freeze(/** @type {[number, number][]} */ ([[3, buttons.swap], [9, buttons.menu], [4, buttons.slower], [5, buttons.faster], [1, buttons.leave]]));
 const nunchukAt = Object.freeze(/** @type {Record<"computer" | "phone", { go: number, does: [number, number][] }>} */ ({
@@ -183,17 +185,17 @@ function readHubNunchuk(pad) {
 /** @param {Pad} pad @returns {boolean} */
 const coded = (pad) => extraOf(pad) !== 0 || (hubOnly(pad) && beatTaps[beatSize(pad)] !== undefined);
 
-/** @param {Pad} pad @param {boolean} was @returns {Omit<Held, "kind" | "name">} */
-export function readPad(pad, was) {
+/** @param {Pad} pad @param {boolean} was @param {boolean} [lift] @returns {Omit<Held, "kind" | "name">} */
+export function readPad(pad, was, lift = false) {
   const { left, right, rt } = sticksOf(pad);
-  return { go: rt > (was ? sticksRules.goOut : sticksRules.goIn), drive: tidy(-left.y), slide: tidy(left.x), spin: tidy(right.x), buttons: bitsOf(pad.buttons, padDoes) };
+  return { go: rt > (was ? sticksRules.goOut : sticksRules.goIn), drive: tidy(-left.y), slide: tidy(left.x), spin: tidy(right.x), buttons: bitsOf(pad.buttons, padDoes), ...(lift ? { y: tidy(-right.y) } : {}) };
 }
 
-/** @param {ReadonlySet<string>} down @returns {Omit<Held, "kind" | "name">} */
-export function readKeys(down) {
+/** @param {ReadonlySet<string>} down @param {boolean} [lift] @returns {Omit<Held, "kind" | "name">} */
+export function readKeys(down, lift = false) {
   const has = (/** @type {string} */ name) => Number(down.has(name));
   const pressed = Object.entries(buttons).reduce((all, [name, bit]) => (down.has(name) ? all | bit : all), 0);
-  return { go: down.has("go"), drive: has("ahead") - has("back"), slide: has("right") - has("left"), spin: has("turnRight") - has("turnLeft"), buttons: pressed };
+  return { go: down.has("go"), drive: has("ahead") - has("back"), slide: has("right") - has("left"), spin: has("turnRight") - has("turnLeft"), buttons: pressed, ...(lift ? { y: has("up") - has("down") } : {}) };
 }
 
 /** @param {number} x @param {number} y @returns {{ x: number, y: number }} */
@@ -206,8 +208,9 @@ export function thumbOf(x, y) {
 /**
  * @param {HTMLElement} surface
  * @param {Document} page
+ * @param {boolean} [lift]
  */
-function drawThumbs(surface, page) {
+function drawThumbs(surface, page, lift = false) {
   const look = {
     ring: { position: "absolute", bottom: "5%", height: "min(36vmin, 168px, 90%)", aspectRatio: "1", borderRadius: "50%", border: "2px solid currentColor", background: "rgb(0 0 0 / 0.25)", opacity: "0.55", touchAction: "none", userSelect: "none", boxSizing: "border-box", zIndex: "2" },
     knob: { position: "absolute", left: "29%", top: "29%", width: "42%", height: "42%", borderRadius: "50%", background: "currentColor", pointerEvents: "none" },
@@ -258,8 +261,8 @@ function drawThumbs(surface, page) {
     on("contextmenu", (event) => event.preventDefault());
     return { thumb, drop, ring };
   };
-  const left = make("left", "Left stick: hold it to go, push it to drive");
-  const right = make("right", "Right stick: push it to turn");
+  const left = make("left", lift ? "Left stick: push it to fly forwards, back or sideways" : "Left stick: hold it to go, push it to drive");
+  const right = make("right", lift ? "Right stick: push it to go up, down or round" : "Right stick: push it to turn");
   return {
     left: left.thumb,
     right: right.thumb,
@@ -284,10 +287,10 @@ function drawThumbs(surface, page) {
 }
 
 /**
- * @param {{ send: (sticks: Sticks) => Promise<Answer> | Answer, hand?: (sticks: HandSticks) => Promise<Answer> | Answer, drawn?: (move: Drawn) => void, only?: boolean, ageMs?: () => number | null, surface?: HTMLElement | null }} parts
+ * @param {{ send: (sticks: Sticks) => Promise<Answer> | Answer, hand?: (sticks: HandSticks) => Promise<Answer> | Answer, drawn?: (move: Drawn) => void, only?: boolean, lift?: boolean, ageMs?: () => number | null, surface?: HTMLElement | null }} parts
  * @param {{ page?: Window & typeof globalThis, now?: () => number }} [around]
  */
-export function createSticks({ send, hand, drawn, only = false, ageMs = () => null, surface = null }, { page = window, now = () => performance.now() } = {}) {
+export function createSticks({ send, hand, drawn, only = false, lift = false, ageMs = () => null, surface = null }, { page = window, now = () => performance.now() } = {}) {
   const rules = sticksRules;
   const boot = bootWord();
   const beside = { boot: bootWord(), n: 0, at: -Infinity };
@@ -333,6 +336,8 @@ export function createSticks({ send, hand, drawn, only = false, ageMs = () => nu
   const matches = (/** @type {string} */ query) => page.matchMedia?.(query).matches === true;
   const awake = () => page.document.visibilityState === "visible" && page.document.hasFocus();
   const padsHere = () => /** @type {Pad[]} */ ([...(page.navigator.getGamepads?.() ?? [])].filter((pad) => pad !== null && pad.connected !== false));
+
+  const doesOf = (/** @type {string} */ code) => keyDoes[code] ?? (lift ? liftKeys[code] : undefined);
 
   const plugged = () => padsHere().some((pad) => isNunchuk(pad.id));
 
@@ -385,20 +390,21 @@ export function createSticks({ send, hand, drawn, only = false, ageMs = () => nu
         if (!heard || !coded(pad)) pushes.set(key, says.y ?? 0);
         all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...says, ...(heard ? { y: pushes.get(key) ?? 0 } : {}), quiet: !heard });
       }
-      if (!only && !isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0 } : {}) });
+      if (!only && !isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true, lift), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0, ...(lift ? { y: 0 } : {}) } : {}) });
     }
-    if (!only) all.push({ key: "keys", kind: "keys", name: kindNames.keys, ...readKeys(down) });
+    if (!only) all.push({ key: "keys", kind: "keys", name: kindNames.keys, ...readKeys(down, lift) });
     const bare = !plugged();
     thumbs?.show(bare);
     if (thumbs !== null && bare) {
       const { left, right } = thumbs;
       const push = thumbOf(left.x, left.y);
-      const spin = thumbOf(right.x, right.y).x;
+      const turn = thumbOf(right.x, right.y);
+      const spin = turn.x;
       if (!left.held) lean.level = null;
       else if (lean.on && lean.level === null && lean.smooth !== null) lean.level = levelOf(lean.smooth);
       const tilt = lean.level === null || lean.smooth === null ? null : tiltOf(lean.level, lean.smooth);
       if (lean.on) all.push({ key: "thumbs", kind: "tilt", name: kindNames.tilt, go: left.held && tilt !== null, drive: bend(tilt?.fore ?? 0, rules.tiltDead, rules.tiltFull), slide: bend(tilt?.lean ?? 0, rules.tiltDead, rules.tiltFull), spin, buttons: 0 });
-      else all.push({ key: "thumbs", kind: "touch", name: kindNames.touch, go: left.held, drive: tidy(-push.y), slide: push.x, spin, buttons: 0 });
+      else all.push({ key: "thumbs", kind: "touch", name: kindNames.touch, go: left.held || (lift && right.held), drive: tidy(-push.y), slide: push.x, spin, buttons: 0, ...(lift ? { y: tidy(-turn.y) } : {}) });
     }
     for (const key of gates.keys()) if (!all.some((one) => one.key === key)) gates.delete(key);
     for (const key of beats.keys()) if (!all.some((one) => one.key === key)) {
@@ -575,10 +581,10 @@ export function createSticks({ send, hand, drawn, only = false, ageMs = () => nu
   /** @param {KeyboardEvent} event */
   function pressed(event) {
     if (event.key === "Meta") return letKeysGo();
-    const does = keyDoes[event.code];
+    const does = doesOf(event.code);
     if (does === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     if (/** @type {Element | null} */ (event.target)?.closest?.(typing)) return;
-    if (event.code === "Space") event.preventDefault();
+    if (event.code === "Space" || event.code in liftKeys) event.preventDefault();
     if (event.repeat) return;
     typed = true;
     down.add(does);
@@ -588,7 +594,7 @@ export function createSticks({ send, hand, drawn, only = false, ageMs = () => nu
   /** @param {KeyboardEvent} event */
   function released(event) {
     if (event.key === "Meta") return letKeysGo();
-    const does = keyDoes[event.code];
+    const does = doesOf(event.code);
     if (does === undefined || !down.delete(does)) return;
     if (event.code === "Space") event.preventDefault();
     step();
@@ -621,7 +627,7 @@ export function createSticks({ send, hand, drawn, only = false, ageMs = () => nu
       }
       for (const type of ["blur", "pagehide"]) page.addEventListener(type, forget, { signal });
       page.document.addEventListener("visibilitychange", () => page.document.visibilityState !== "visible" && forget(), { signal });
-      if (surface !== null && matches("(any-pointer: coarse)")) thumbs = drawThumbs(surface, page.document);
+      if (surface !== null && matches("(any-pointer: coarse)")) thumbs = drawThumbs(surface, page.document, lift);
       timer = setInterval(step, rules.pollMs);
       step();
     },

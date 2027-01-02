@@ -17,9 +17,10 @@ export const ownTools: Readonly<Record<string, string>> = { page: "open_wall_pag
 const shortParts: Readonly<Record<string, string>> = { quiz: "quiz me on [my server or a part, like trains or security]", "day-off": "I'm off [today or tomorrow]", "room-scene": "room to [gaming, film, bed or a scene's name]", "list-add": "add [up to five things] to the [shopping] list", "keep-up-for": "keep [a page] up for [a minute to 12 hours]", "part-new": "make me a [part]", "routine-skip": "skip [a routine] [today or tomorrow], or not today", "found-phone": "stop ringing my phone", trains: "train times", "see-screen": "I can see the screen for [any time]", "reminder-snooze": "remind me again in [any time up to a day]", loop: "loop it", "day-off-undo": "cancel my day off [today or tomorrow]", page: "show me [a page's or a tab's name]", "walk-lesson": "show me lesson [a number] step [a number]", "walk-start": "walk me through [a board or the door opener], or let's build [a name] circuit", "pieces-named": "help me put the [model] together", "lights-power": "turn [the lights or one light] on or off", "lights-look": "make [the lights or one light] warm, cool or [a colour]" };
 
 export const emailNone: readonly string[] = ["email-send", "email-gone"];
+export const droneNone: readonly string[] = ["drone"];
 
 export function wayOfId(id: string): PhraseWay | null {
-  if (emailNone.includes(id)) return "none";
+  if (emailNone.includes(id) || droneNone.includes(id)) return "none";
   return (Object.keys(phraseWays) as PhraseWay[]).find((way) => (phraseWays[way] as readonly string[]).includes(id)) ?? null;
 }
 

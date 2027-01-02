@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#05070b">
+    <title>Pretend drone</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drone.css">
+    <script type="module" src="drone.js"></script>
+  </head>
+  <body class="dro-page">
+    <h1 class="dro-hidden">Pretend drone</h1>
+    <canvas id="dro-view" class="dro-view" role="img" aria-label="A small drone in a made-up bedroom"></canvas>
+    <p id="dro-wait" class="dro-wait">Making the room</p>
+    <div class="dro-top">
+      <a class="dro-pill dro-back" href="drive.html" aria-label="Back to Drive mode">Drive mode</a>
+      <span class="dro-pill dro-facts"><span id="dro-high">0 cm up</span><span id="dro-battery">100%</span></span>
+    </div>
+    <p id="dro-said" class="dro-said" role="status" hidden></p>
+    <div class="dro-side">
+      <button id="dro-eyes" class="dro-pill" type="button" aria-pressed="false">Its camera</button>
+      <button id="dro-pace" class="dro-pill" type="button" aria-label="Speed: Slow">Slow</button>
+      <button id="dro-more" class="dro-pill" type="button" aria-expanded="false" aria-controls="dro-panel">More</button>
+    </div>
+    <div class="dro-low">
+      <p id="dro-hint" class="dro-hint"></p>
+      <button id="dro-go" class="dro-go" type="button" disabled>Take off</button>
+    </div>
+    <section id="dro-panel" class="dro-panel" aria-label="More" hidden>
+      <h2>How to fly it</h2>
+      <dl id="dro-how" class="dro-how"></dl>
+      <p id="dro-jarvis" class="dro-jarvis"></p>
+      <h2>Make something go wrong</h2>
+      <label class="dro-fault"><input type="checkbox" data-fault="lost"><span><b>Lost signal</b><small>It stops where it is, then lands itself</small></span></label>
+      <label class="dro-fault"><input type="checkbox" data-fault="flat"><span><b>Flat battery</b><small>It lands itself and won't take off</small></span></label>
+      <label class="dro-fault"><input type="checkbox" data-fault="draught"><span><b>A draught</b><small>It gets pushed about and fights back</small></span></label>
+      <label class="dro-fault"><input type="checkbox" data-fault="blind"><span><b>Plain floor or dim light</b><small>It can't see where it is, so it wanders</small></span></label>
+      <div class="dro-ends">
+        <button id="dro-again" type="button">Start again</button>
+        <button id="dro-close" type="button">Close</button>
+      </div>
+    </section>
+  </body>
+</html>

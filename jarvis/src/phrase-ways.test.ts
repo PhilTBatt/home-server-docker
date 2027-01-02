@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { himselfWords } from "./drive-himself-words.js";
 import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
-import { isSetPhrase, changesThings, emailNone, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
+import { isSetPhrase, changesThings, droneNone, emailNone, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 import { followedNames, hubThere } from "./twins.js";
 
@@ -13,7 +13,7 @@ const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8"
 const everything = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames, hubThere].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
 
 test("every set phrase is in exactly one group, so a new one has to be given a group before it can be used through the tool", () => {
-  const listed = [...Object.values(phraseWays).flat(), ...emailNone] as string[];
+  const listed = [...Object.values(phraseWays).flat(), ...emailNone, ...droneNone] as string[];
   assert.equal(new Set(listed).size, listed.length, "none is in two groups");
   assert.deepEqual(phrases.map((phrase) => phrase.id).filter((id) => !listed.includes(id)), [], "add it to phraseWays in jarvis/src/phrase-ways.ts");
   assert.deepEqual(listed.filter((id) => !phrases.some((phrase) => phrase.id === id)), [], "a phrase that's gone");
@@ -53,7 +53,7 @@ test("the list has what he can do with the settings that are on, never what only
   const all = phraseList(everything);
   const ids = new Set([...phraseWays.does, ...phraseWays.asks, ...phraseWays.after]);
   assert.equal(all.length, ids.size);
-  for (const id of [...phraseWays.never, ...phraseWays.none, ...emailNone]) {
+  for (const id of [...phraseWays.never, ...phraseWays.none, ...emailNone, ...droneNone]) {
     const phrase = phrases.find((one) => one.id === id);
     assert.ok(!all.some((line) => line.endsWith(`: ${phrase?.does}`)), id);
   }

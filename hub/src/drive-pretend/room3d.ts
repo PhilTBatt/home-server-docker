@@ -1,5 +1,5 @@
 import { BufferAttribute, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, SRGBColorSpace, type Material, type Texture } from "three";
-import { door, glass, room, rug, things, type Thing } from "../../drive-pretend-room.js";
+import { door, glass, overhead, room, rug, things, type Thing } from "../../drive-pretend-room.js";
 import { createMould, hex, type Mould, type V3 } from "./build.js";
 import { createLight, pane, shell, sunlight, type Block, type Light, type Rgb } from "./light.js";
 import { boards, carpet, cloth, createDice, duvet, grain, monitor, outdoors, pictures, plaster } from "./paint.js";
@@ -17,21 +17,10 @@ const named = (id: string): Thing => {
   return found;
 };
 
-const high: readonly (Block & { from?: string })[] = [
-  { x: -1.03, y: 0.33, z: -1.27, w: 0.9, h: 0.2, d: 2 },
-  { x: -1.03, y: 0.62, z: -2.275, w: 0.94, h: 0.84, d: 0.05 },
-  { x: 1.39, y: 0.735, z: -1.55, w: 0.62, h: 0.03, d: 1.36 },
-  { x: 1.5, y: 1.06, z: -1.62, w: 0.05, h: 0.34, d: 0.6 },
-  { x: 0.7, y: 0.45, z: -1.66, w: 0.42, h: 0.03, d: 0.41, turn: radians(14) },
-  { x: -0.42, y: 1.5, z: -2.24, w: 0.2, h: 1.36, d: 0.09 },
-  { x: 1.02, y: 1.5, z: -2.24, w: 0.2, h: 1.36, d: 0.09 },
-  { x: -0.4, y: 0.62, z: -2.13, w: 0.3, h: 0.45, d: 0.26 },
-];
-
 export function blocksOf(): Block[] {
   return [
     ...things.map((one) => ({ x: m(one.x), y: m(one.z + one.h / 2), z: -m(one.y), w: m(one.w) * (one.round ? 0.86 : 0.97), h: m(one.h), d: m(one.d) * (one.round ? 0.86 : 0.97), turn: radians(one.turn) })),
-    ...high,
+    ...overhead.map((one) => ({ x: m(one.x), y: m(one.z + one.h / 2), z: -m(one.y), w: m(one.w), h: m(one.h), d: m(one.d), turn: radians(one.turn) })),
   ];
 }
 

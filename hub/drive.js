@@ -23,7 +23,7 @@ import { createWander, pickHeld, wanderId } from "./drive-wander.js";
 
 const sticksFile = "./drive-sticks.js";
 const pretendFile = "./drive-pretend.js";
-const pagesOf = { "drv-past": "drive-log.html", "drv-camera": "drive-camera.html", "drv-try": "drive-try.html", "drv-room": "drive-pretend.html" };
+const pagesOf = { "drv-past": "drive-log.html", "drv-camera": "drive-camera.html", "drv-try": "drive-try.html", "drv-room": "drive-pretend.html", "drv-drone": "drone.html" };
 const sendMostMs = 1000;
 const tellMostMs = 5000;
 const filmSettledMs = 1000;
