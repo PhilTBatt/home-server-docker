@@ -316,3 +316,8 @@ test("a refusal's problem lines come after its words, each on one line, at most 
   fakeApi(400, JSON.stringify({ error: "Nope", problems: "not a list" }));
   await assert.rejects(createApiPost(token)("/canvas", {}), { message: "The API replied 400 to /canvas: Nope" });
 });
+
+test("a refused station name comes with the names he can use", async () => {
+  fakeApi(404, JSON.stringify({ error: "I don't know that station", names: ["home", "wor\nk", 7] }));
+  await assert.rejects(createApiGet(token)("/stations/board?name=Lab"), { message: "The API replied 404 to /stations/board?name=Lab: I don't know that station (names: home, wor k)" });
+});

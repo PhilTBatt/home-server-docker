@@ -64,7 +64,9 @@ test("the butler persona that comes with Jarvis reads, fits, and says how Phil a
     "make none when something's broken or he sounds tired or stressed",
     "Never say you've done something you haven't, or can't.",
     "If an idea won't work, or there's a better way, say so.",
-    "Never mention films.",
+    "Never quote a film or bring one up yourself.",
+    "When he asks about films, what to watch or what's downloading, talk about them plainly.",
+    "I'm knackered. Do I have to do the ironing? You don't have to.",
   ]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes('"'), "no double quotes, which the Agent SDK's request would escape");
   assert.equal(text, (await readFile(new URL("../persona/butler.md", import.meta.url), "utf8")).trim());

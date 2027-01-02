@@ -1,5 +1,5 @@
 import type { AgentSession, AnswerListener } from "./agent.js";
-import { refusesIn } from "./cant-do.js";
+import { answersNothing, refusesIn, refusesToDoIn } from "./cant-do.js";
 import { toolSearch } from "./hub-tools.js";
 import { brainToolNames } from "./look-up-tool.js";
 import type { Answer, AnswerStats } from "./timing.js";
@@ -66,12 +66,15 @@ export function createDenialHold(): DenialHold {
   let judged = 0;
   let kept: number | null = null;
   let denied = false;
+  let answered = false;
 
   const release = (to: number): string => {
     const given = text.slice(released, Math.max(released, to));
     released = Math.max(released, to);
     return given;
   };
+
+  const refuses = (sentence: string) => (answered ? refusesToDoIn(sentence) : refusesIn(sentence));
 
   return {
     push(delta) {
@@ -85,25 +88,26 @@ export function createDenialHold(): DenialHold {
           return release(rest.slice(0, from).trim() === "" ? (kept ?? start) : start + from);
         }
         const sentence = rest.slice(0, end.index + end[0].length);
-        if (refusesIn(sentence)) {
+        if (refuses(sentence)) {
           denied = true;
           return release(kept ?? start);
         }
         kept = onlyLeadIn(sentence) ? (kept ?? start) : null;
+        answered ||= kept === null && !answersNothing(sentence);
         start += sentence.length;
         judged++;
       }
       return release(text.length);
     },
     end() {
-      if (!denied && judged < judgedSentences) denied = refusesIn(hisWords(text).slice(start));
+      if (!denied && judged < judgedSentences) denied = refuses(hisWords(text).slice(start));
       return { denied, held: release(text.length) };
     },
     reset() {
       text = "";
       released = start = judged = 0;
       kept = null;
-      denied = false;
+      denied = answered = false;
     },
   };
 }
@@ -113,8 +117,8 @@ export function looksWith(tool: string): boolean {
 }
 
 export function lookFirstQuestion(heard: string): string {
-  const already = heard.trim() === "" ? "He has heard none of that answer." : `All he has heard of that answer is "${heard.trim().replace(/"/g, "'")}", so carry on from there.`;
-  return `[From your own code: you were about to tell Phil you can't, without looking at your tools first. ${already} Look for a tool that does what he asked, with ${toolSearch} if you have it, and if there is one, use it as you always would, asking him wherever it needs his yes. If there isn't one, or one of your rules is why, say so in a sentence, with no reason or place you haven't checked. If what he asked has nothing to do with a tool, just answer him. Don't mention this note.]`;
+  const already = heard.trim() === "" ? "He has heard none of that answer." : `All he has heard of that answer is "${heard.trim().replace(/"/g, "'")}", so carry on from there and never say it again.`;
+  return `[From your own code: you were about to tell Phil you can't, without looking at your tools first. ${already} Look for a tool that does what he asked or reads what you said you can't see, with ${toolSearch} if you have it, and if there is one, use it as you always would, asking him wherever it needs his yes. If there isn't one, or one of your rules is why, say so in a sentence, with no reason or place you haven't checked, and the command if it's something he can do on the server himself. If what he asked has nothing to do with a tool, just answer him, kindly if he's tired or worried. Don't mention this note.]`;
 }
 
 function added(one: number | null, two: number | null): number | null {

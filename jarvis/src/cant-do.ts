@@ -21,7 +21,8 @@ export const nothingCantDoSay = "Nothing on the can't-do list this week.";
 export const clearedCantDoSay = "The can't-do list is empty now, sir.";
 
 const cantPattern = /\b(?:i can(?:'|’)?t|i cannot|i'm not able to|i am not able to|i'm unable to|i am unable to|i don't have (?:a |any )?(?:way|tool|access)|there's no way for me|that's not something i can)\b/i;
-const figureOfSpeech = /\b(?:can(?:'|’)?t|cannot) (?:wait|complain|promise|guarantee|recommend|argue|believe|blame|fault|imagine|resist|help (?:but|noticing|feeling|thinking)|think of)\b/i;
+const figureOfSpeech = /\b(?:can(?:'|’)?t|cannot) (?:wait|complain|promise|guarantee|recommend|argue|believe|blame|fault|imagine|resist|judge|vouch|speak for|help (?:but|noticing|feeling|thinking)|think of)\b/i;
+const notKnowing = /\b(?:can(?:'|’)?t|cannot|not able to|unable to) (?:actually |really |quite |yet |even )?(?:(?:see|hear)(?! (?:or|and|how to|(?:a|any) (?:way|tool))\b)|(?:tell|say)(?=[.,!?]|$| (?:you )?(?:if|whether|what|why|who|where|how|which|when|from|for (?:sure|certain)|much|more|exactly|yet)\b)|know|be (?:sure|certain)|rule (?:it |that |this )?out|work out (?:if|whether|what|why|which|where))/i;
 export const listWords = ["what couldn't you do", "what can't you do", "what couldn't you do this week", "read me the can't do list", "what's on the can't do list", "the can't do list", "read the can't do list"];
 export const improveWords = ["how could you improve", "how can you improve", "what should you learn", "what should you learn to do", "how could you get better", "what would make you better"];
 export const clearWords = ["clear the can't do list", "empty the can't do list", "forget the can't do list", "wipe the can't do list"];
@@ -40,6 +41,16 @@ export function cantDoIn(answer: string): string | null {
 
 export function refusesIn(sentence: string): boolean {
   return cantPattern.test(sentence.replace(new RegExp(figureOfSpeech, "gi"), ""));
+}
+
+const notAnswered = /^\s*(?:(?:sorry|sir|no),? )*(?:i(?:'|’)m not (?:sure|certain)|i don(?:'|’)t know|not sure|no idea|let me|checking|one moment|i(?:'|’)ll (?:check|look))\b/i;
+
+export function answersNothing(sentence: string): boolean {
+  return notAnswered.test(sentence);
+}
+
+export function refusesToDoIn(sentence: string): boolean {
+  return refusesIn(sentence.replace(new RegExp(notKnowing, "gi"), ""));
 }
 
 export function cantDoWordIn(said: string): CantDoWord | null {

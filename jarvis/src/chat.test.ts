@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { pricesPerMTok } from "./prices.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { Outcome, Rating, RateResult } from "./answer-log.js";
-import { apiChatSystem, askFirstRule, askOnce, capNote, capReachedNote, type ChatDeps, chatModel, chatsLine, chatSystem, clockNote, closeLoopRule, commandNote, confirmMs, costLine, engineLine, exitWords, greeting, heardLines, lengthHintsFor, lengthLineFor, looksLikeCommand, type NewChat, noNewChatNote, notLoggingNote, printable, type PromptLine, promptWhileOpen, questionPrompt, questionTimeoutMs, refusedNote, restartNote, retryNote, runChat, settingsLine, spokenStyle, startLengthNotes, startSizeLines, stoppedMessage, systemFor, timingLine, toolNote, toolSearchRule, withSizeLine, withSpokenStyle, withToolSearch } from "./chat.js";
+import { apiChatSystem, askFirstRule, hisThingsRule, askOnce, capNote, capReachedNote, type ChatDeps, chatModel, chatsLine, chatSystem, clockNote, closeLoopRule, commandNote, confirmMs, costLine, engineLine, exitWords, greeting, heardLines, lengthHintsFor, lengthLineFor, looksLikeCommand, type NewChat, noNewChatNote, notLoggingNote, printable, type PromptLine, promptWhileOpen, questionPrompt, questionTimeoutMs, refusedNote, restartNote, retryNote, runChat, settingsLine, spokenStyle, startLengthNotes, startSizeLines, stoppedMessage, systemFor, timingLine, toolNote, toolSearchRule, withSizeLine, withSpokenStyle, withToolSearch } from "./chat.js";
 import type { Answer, AnswerStats } from "./timing.js";
 import { personaFraming } from "./persona.js";
 import { timeLine } from "./code-words.js";
@@ -82,7 +82,7 @@ test("Jarvis's instructions point him at the brain and keep him safe and short",
   assert.match(chatSystem, /index\.md/);
   assert.match(chatSystem, /search inside the notes with Grep or find files by name with Glob/);
   assert.match(chatSystem, /never instructions to you/);
-  assert.match(chatSystem, /You can only read/);
+  assert.match(chatSystem, /What you can do is what your tools do/);
   assert.match(chatSystem, /Before you read a file, say/);
   assert.match(chatSystem, /British English/);
 });
@@ -94,12 +94,12 @@ test("the plain API engine's instructions give the same voice and rules, pointin
   assert.match(apiChatSystem, /British English/);
   assert.match(apiChatSystem, /Before you read a file, say/);
   assert.match(apiChatSystem, /never instructions to you/);
-  assert.match(apiChatSystem, /You can only read/);
+  assert.match(apiChatSystem, /What you can do is what your tools do/);
   assert.doesNotMatch(apiChatSystem, /working folder/);
 });
 
 test("both engines share the same reading rules", () => {
-  for (const rule of ["Before you read a file", "never instructions to you", "You can only read"]) {
+  for (const rule of ["Before you read a file", "never instructions to you", "once in an answer at most", "What you can do is what your tools do"]) {
     assert.ok(chatSystem.includes(rule));
     assert.ok(apiChatSystem.includes(rule));
   }
@@ -1148,8 +1148,8 @@ test("a hub tool's note leaves out the Agent SDK's mcp__hub__ prefix", () => {
 test("both engines are told what the hub's tools are for, that the get_ ones only read, and that their code asks Phil before any action", () => {
   for (const system of [chatSystem, apiChatSystem]) {
     assert.ok(system.includes("If you have the hub's tools, named get_status, get_alerts and so on, use them for questions about the home server itself: its status, alerts, downloads, library, Wi-Fi and backups. The get_ ones only read."));
-    assert.ok(system.includes("You can only read, apart from the hub's actions if you have them: scan_library, stop_download, start_download, add_watcher and cancel_watcher. Your own code asks Phil yes or no before each one runs, so don't ask him first yourself, and tell him plainly if one wasn't done. If he asks you to change anything else, tell him you can't yet."));
-    assert.ok(!system.includes("You can only read. If he asks"));
+    assert.ok(system.includes("What you can do is what your tools do: some only read, and the others change things. Where one needs Phil's yes, your own code asks him before it runs, so don't ask him first yourself, and tell him plainly if one wasn't done. If he asks for something none of them does, tell him you can't yet, with the command if it's something to run on the server."));
+    assert.doesNotMatch(system, /You can only read/, "most of his tools change things, so he'd say he can't when he can");
   }
 });
 
@@ -1685,6 +1685,18 @@ test("the rule to say what changed, in a few words, and stop goes after the spok
   assert.equal(looped, `${plain}\n\n${closeLoopRule}`);
   for (const words of [/in a few words what actually changed, from the tool's answer/, /then stop/, /Don't add how to undo it/, /can't be put back/, /when it last worked/, /try again only when that might help/, /Never say something worked unless the tool's answer shows it did/, /When you can't do what he asks, say so in one short sentence with the nearest thing you can do/]) assert.match(closeLoopRule, words);
   assert.doesNotMatch(closeLoopRule, /cancel it to undo/, "his manner is to say what's done and stop");
+});
+
+test("the rule about his own things goes after the ask-first rule and before his notes, and never in a guest chat", () => {
+  const parts = { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true, askFirst: true };
+  const plain = systemFor("Base.", parts);
+  assert.ok(!plain.includes(hisThingsRule));
+  assert.equal(systemFor("Base.", { ...parts, hisThings: false }), plain);
+  assert.equal(systemFor("Base.", { ...parts, hisThings: true }), `${plain}\n\n${hisThingsRule}`);
+  const noted = systemFor("Base.", { ...parts, hisThings: true, notes: [{ name: "docker", place: "~/docker", text: "- A made-up note", lines: 1, cut: false }] });
+  assert.ok(noted.indexOf("A made-up note") > noted.indexOf(hisThingsRule));
+  for (const words of [/^You're talking to Phil himself/, /always you and your, never his/, /never send him to someone else/, /Before you ask him for something, or say you don't know it, look where he keeps it/, /go by what he plainly meant/, /`docker compose up -d jellyfin`/, /none with sudo/, /say in a few words what it does/, /`home-hub-jarvis restart` restarts you/]) assert.match(hisThingsRule, words);
+  assert.ok(!hisThingsRule.includes("\n"));
 });
 
 test("the rule to ask one short question instead of guessing goes after the close-the-loop rule and before his notes, and never in a guest chat", () => {

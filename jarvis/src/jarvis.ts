@@ -358,7 +358,7 @@ try {
     const told = factsTold(atHub);
     const factsChange = hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withMakeIdeas(withDigest(systemFor(guest ? guestChatSystem : base, { persona: guest ? personaForGuest(persona) : persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: true, wallRules: guest ? null : wallRules, closeLoop: !guest, askFirst: !guest, tapAnswers: his.phone && tapAnswers !== undefined && !guest }), digest), makeIdeasIn(config, guest));
+    const instructions = (base: string) => withMakeIdeas(withDigest(systemFor(guest ? guestChatSystem : base, { persona: guest ? personaForGuest(persona) : persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: true, wallRules: guest ? null : wallRules, closeLoop: !guest, askFirst: !guest, hisThings: !guest, tapAnswers: his.phone && tapAnswers !== undefined && !guest }), digest), makeIdeasIn(config, guest));
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);

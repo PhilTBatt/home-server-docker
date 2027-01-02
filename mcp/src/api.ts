@@ -77,7 +77,7 @@ async function saidWhy(response: Response): Promise<string> {
   const text = oneLine(error);
   const problems = Array.isArray(fields.problems) ? fields.problems.filter((one): one is string => typeof one === "string").slice(0, mostProblems).map(oneLine).filter((one) => one !== "") : [];
   if (text === "") return "";
-  for (const list of ["projects", "things"]) {
+  for (const list of ["projects", "things", "names"]) {
     const names = namesIn(fields[list]);
     if (names.length > 0) problems.push(`${list}: ${names.join(", ")}`);
   }
