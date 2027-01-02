@@ -97,6 +97,7 @@ export type Listener = {
   update(): void;
   waiting(judge?: boolean): () => void;
   asking(): Asking | null;
+  early(): Asking | null;
   judge(n: number, verdict: "done" | "more"): boolean;
   hold(by: string): void;
   release(by: string): void;
@@ -648,6 +649,7 @@ export function createListener(deps: ListenerDeps): Listener {
       };
     },
     asking: () => tap?.asking() ?? null,
+    early: () => tap?.early() ?? null,
     judge: (n, verdict) => tap?.judge(n, verdict) ?? false,
     hold(by) {
       holds.set(by, now() + (deps.holdMs ?? holdMs));

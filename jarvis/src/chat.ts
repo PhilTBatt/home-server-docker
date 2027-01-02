@@ -4946,6 +4946,7 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
     deps.prompt();
     return "go";
   }
+  if (event.kind === "early") return "go";
   if (event.kind === "turn") {
     if (!state.listening || state.wakeId !== event.id) return "go";
     deps.interrupt?.();

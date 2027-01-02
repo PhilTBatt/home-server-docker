@@ -122,7 +122,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
   const asked = () => {
     const asking = listener?.asking() ?? null;
     const current = ears.current();
-    return asking === null || current === null ? {} : { asking: { id: current.id, ...asking } };
+    const early = listener?.early() ?? null;
+    return current === null ? {} : { ...(asking === null ? {} : { asking: { id: current.id, ...asking } }), ...(early === null ? {} : { early: { id: current.id, ...early } }) };
   };
   const wakeView = () => {
     const view = listener?.view() ?? wakeOff;

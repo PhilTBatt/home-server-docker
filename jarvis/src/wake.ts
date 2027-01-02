@@ -8,7 +8,7 @@ export const retryMs = 2_000;
 export const holdEveryMs = 5_000;
 export const busyClaimMs = 1_000;
 
-export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number; again?: true } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "noise" } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
+export type WakeEvent = { kind: "early"; id: number; text: string | null } | { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number; again?: true } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "noise" } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
 
 export const mutedLine = `off while ears is muted, so ${unmuteHint}`;
 export const onLine = "on: say Hey Jarvis";
@@ -76,7 +76,7 @@ async function dropStrayFollow(call: EarsCall): Promise<void> {
   } catch {}
 }
 
-export type WatchDeps = { call: EarsCall; signal: AbortSignal; first?: string | null; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; busy?: () => boolean; busyClaimMs?: number; follow?: FollowAsk; judge?: TurnCheck; speaking?: () => boolean; timed?: boolean };
+export type WatchDeps = { call: EarsCall; signal: AbortSignal; first?: string | null; now?: () => number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; retryMs?: number; busy?: () => boolean; busyClaimMs?: number; follow?: FollowAsk; judge?: TurnCheck; speaking?: () => boolean; timed?: boolean; early?: boolean };
 
 export function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -101,6 +101,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
   let noiseSeen: { run: string | null; count: number } | null = null;
   let taken: { id: number; endedAt: number | null } | null = null;
   let judged: { id: number; n: number } | null = null;
+  let offered: { id: number; n: number } | null = null;
   let hushed: number | null = null;
   const judgements: { id: number; verdict: TurnVerdict | null; ms: number; counted: boolean }[] = [];
   const waitPath = deps.judge === undefined ? "" : "&judge=on";
@@ -209,6 +210,18 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
       if (deps.judge !== undefined && asking !== null && asking.id === taken.id && (judged === null || judged.id !== asking.id || judged.n !== asking.n)) {
         judged = { id: asking.id, n: asking.n };
         void answerEars(deps.judge, asking.id, asking.n, asking.text);
+      }
+      if (deps.early === true) {
+        const early = answer.early ?? null;
+        const here = answer.state === "recording" && answer.current?.id === taken.id;
+        const given = here && early !== null && early.id === taken.id ? early : null;
+        if (given !== null && (offered === null || offered.id !== given.id || offered.n !== given.n)) {
+          offered = { id: given.id, n: given.n };
+          yield { kind: "early", id: taken.id, text: given.text };
+        } else if (given === null && here && offered !== null && offered.id === taken.id) {
+          offered = null;
+          yield { kind: "early", id: taken.id, text: null };
+        }
       }
       if (answer.state === "recording" && answer.current?.id === taken.id) continue;
       taken.endedAt ??= now();

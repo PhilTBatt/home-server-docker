@@ -681,6 +681,59 @@ test("with the wake word on and EARS_WAKE_END=silero, the speech detector is loa
   });
 });
 
+test("with EARS_TURN_WORDS on, words that read as finished are offered to a waiting chat as early, before the recording ends, and the recording ends with the same words", { timeout: 30_000 }, async (t) => {
+  const stand = await standInWakeServer();
+  t.after(() => stand.close());
+  const switchAt = await quietSwitch();
+  const speakNow = `${switchAt}-speak`;
+  const mic = `const fs = require("node:fs"); let left = -1; setInterval(() => { if (left === -1 && fs.existsSync(${JSON.stringify(speakNow)})) left = 6; const level = left > 0 ? 6000 : 50; if (left > 0) left--; const sound = Buffer.alloc(3200); for (let index = 0; index < 1600; index++) sound.writeInt16LE(index % 2 === 0 ? level : -level, index * 2); process.stdout.write(sound); }, 100);`;
+  const lines: string[] = [];
+  const turned: number[] = [];
+  const service = await startService({
+    config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "loudness", wakePauseMs: 1500, turnWords: true, interrupt: "off", voiceId: { mode: "off" as const, threshold: 0.5 } },
+    log: (line) => lines.push(line),
+    switchAt,
+    everyMs: 20,
+    port: 0,
+    host: "127.0.0.1",
+    recorder: { command: process.execPath, args: ["-e", mic] },
+    toText: async (sound) => (turned.push(sound.length), "What time is my train?"),
+    wake: { connect: stand.connect, settleMs: 0, presenceMs: 400 },
+  });
+  services.push(service);
+  const base = `http://127.0.0.1:${(service.server.address() as AddressInfo).port}`;
+  const call = async (method: string, path: string) => {
+    const response = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}` } });
+    return { status: response.status, body: await response.json() };
+  };
+  await writeFile(switchAt, "unmuted 1\n");
+  await until(() => service.ears.view().state === "idle");
+  let waiting = true;
+  t.after(() => void (waiting = false));
+  const keepWaiting = (async () => {
+    while (waiting) await call("GET", "/wait?after=1000000").catch(() => pause(20));
+  })();
+  await until(() => stand.heard.bytes > 6400, 5000);
+  stand.fire();
+  await until(() => service.ears.current() !== null);
+  const id = service.ears.current()?.id ?? 0;
+  const claimed = (await call("POST", `/wake/claim?id=${id}`)).body;
+  assert.deepEqual([claimed.current.claimed, "early" in claimed], [true, false]);
+  const waited = call("GET", `/wait?after=${claimed.version}`);
+  await writeFile(speakNow, "");
+  let offered: { state: string; early?: unknown; version: number } = (await waited).body;
+  while (offered.early === undefined && offered.state === "recording") offered = (await call("GET", `/wait?after=${offered.version}`)).body;
+  assert.deepEqual([offered.state, offered.early], ["recording", { id, n: 1, text: "What time is my train?" }], "the waiting chat is woken with the words while ears is still recording");
+  await until(() => service.ears.view().state === "idle", 5000);
+  const done = (await call("GET", "/wait?after=0")).body;
+  assert.deepEqual([done.state, done.last.text, done.last.reason, "early" in done], ["idle", "What time is my train?", "it went quiet for 0.7 seconds after you spoke", false]);
+  assert.equal(turned.length, 1, "Whisper was asked once");
+  assert.equal(lines.some((line) => line.includes("train")), false, "the words never reach the log");
+  waiting = false;
+  await service.close();
+  await keepWaiting;
+});
+
 test("with EARS_TURN_WORDS on, a wake-word recording looks at your words in a pause, asks a judging chat when unsure, ends on its answer, and uses the text it already made", { timeout: 30_000 }, async (t) => {
   const stand = await standInWakeServer();
   t.after(() => stand.close());

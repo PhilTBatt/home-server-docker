@@ -10,7 +10,7 @@ export type By = "push" | "wake" | "follow" | "button";
 
 export type Asking = { n: number; text: string };
 
-export type Tap = Recording & { readonly by: By; push(sound: Uint8Array): void; fail(reason: string): void; asking(): Asking | null; judge(n: number, verdict: "done" | "more"): boolean };
+export type Tap = Recording & { readonly by: By; push(sound: Uint8Array): void; fail(reason: string): void; asking(): Asking | null; early(): Asking | null; judge(n: number, verdict: "done" | "more"): boolean };
 
 export type Words = { toText: (sound: Uint8Array, signal: AbortSignal) => Promise<string>; usualMs: number; softAbove?: number; judging?: () => boolean; changed?: () => void };
 
@@ -114,12 +114,16 @@ export function startTap(options: TapOptions): Tap {
     );
   }
 
+  function offered(): boolean {
+    return over === null && verdict === "done" && judgedBy === "rules" && text !== null && soft < softFrames;
+  }
+
   function afterFrame() {
     if (words === null || pausing === null || over !== null) return;
     const quiet = pausing.quietMs();
     if (quiet === null) return;
     if (quiet === 0) {
-      const asked = ask !== null;
+      const asked = ask !== null || offered();
       looking?.abort();
       looking = null;
       looked = false;
@@ -144,6 +148,7 @@ export function startTap(options: TapOptions): Tap {
     fail: (reason) => void end(reason, true),
     speechHeard: () => (options.judged?.end.heard() ?? options.quiet?.heard() ?? null) !== null,
     asking: () => (ask === null || over !== null ? null : { n: ask.n, text: ask.text }),
+    early: () => (offered() && text !== null ? { n: looks, text } : null),
     judge(n, given) {
       if (over !== null || ask === null || ask.n !== n || words === null || pausing === null) return false;
       verdict = given;
@@ -162,7 +167,11 @@ export function startTap(options: TapOptions): Tap {
       }
       pieces.push(new Uint8Array(sound));
       kept += sound.length;
-      if (looked && words?.softAbove !== undefined) for (const level of sinceLook.push(sound)) if (level > words.softAbove) soft++;
+      if (looked && words?.softAbove !== undefined) {
+        const was = offered();
+        for (const level of sinceLook.push(sound)) if (level > words.softAbove) soft++;
+        if (was && !offered()) words.changed?.();
+      }
       const judged = options.judged;
       if (judged !== undefined && judged !== null) {
         const settle = (speech: boolean) => {

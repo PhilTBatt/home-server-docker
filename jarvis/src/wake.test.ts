@@ -1005,3 +1005,35 @@ test("a second Hey Jarvis while a spoken yes is being worked out ends the yes as
   signal.abort();
   for await (const _ of events) break;
 });
+
+test("asked for early words, the watcher passes on the words ears offers while it's still recording, once for each offer, says when an offer is taken back, and says nothing of them otherwise", { timeout: 5_000 }, async () => {
+  const recording = (version: number, early?: { id: number; n: number; text: string }) => view({ version, state: "recording", current: { id: 7, by: "wake", claimed: true }, lastId: 7, ...(early === undefined ? {} : { early }) });
+  const views = () =>
+    pretendEars(
+      [
+        view({ version: 1, state: "recording", current: { id: 7, by: "wake", claimed: false } }),
+        recording(3, { id: 7, n: 1, text: "What time is my train?" }),
+        recording(4, { id: 7, n: 1, text: "What time is my train?" }),
+        recording(5),
+        recording(6, { id: 8, n: 1, text: "Another recording's words." }),
+        recording(7, { id: 7, n: 2, text: "What time is my train tomorrow?" }),
+        view({ version: 8, state: "idle", lastId: 7, last: last("What time is my train tomorrow?") }),
+      ],
+      [view({ version: 2, state: "recording", current: { id: 7, by: "wake", claimed: true } })],
+    );
+  const signal = new AbortController();
+  const events = watchWake({ call: views().call, signal: signal.signal, wait: noPause, now: () => 1_000, early: true });
+  assert.deepEqual(await take(events, 6), [
+    { kind: "status", line: "on: say Hey Jarvis" },
+    { kind: "wake", id: 7 },
+    { kind: "early", id: 7, text: "What time is my train?" },
+    { kind: "early", id: 7, text: null },
+    { kind: "early", id: 7, text: "What time is my train tomorrow?" },
+    { kind: "done", id: 7, answer: view({ version: 8, state: "idle", lastId: 7, last: last("What time is my train tomorrow?") }), textMs: 0 },
+  ]);
+  signal.abort();
+  const quiet = new AbortController();
+  const plain = watchWake({ call: views().call, signal: quiet.signal, wait: noPause, now: () => 1_000 });
+  assert.deepEqual((await take(plain, 3)).map((event) => event.kind), ["status", "wake", "done"], "a watcher that didn't ask for them never gives early words");
+  quiet.abort();
+});
