@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { readLeads } from "./app-leads.js";
 import { lookHome, lookPlaces } from "./app-look-replies.js";
 import { actionWide, elseWords, low, lowFor, lowOnItsSide, saidFor, trainSaid } from "./app-tops.js";
+import { pageEvent } from "./page-dom.js";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage } from "./page-rig.js";
 import { pageOf, tabIds } from "./sections.js";
@@ -138,6 +139,66 @@ test("a shut top is drawn once and rests, however often the page is read again, 
     assert.ok((await run()) < 25, `${count} frames with nobody touching it`);
     await page.click(page.page.querySelector('[data-top="more"] .top-press'));
     assert.ok((await run()) > 50, `${count} frames with it open`);
+  } finally {
+    delete glass.requestAnimationFrame;
+  }
+});
+
+test("a shut top's picture is drawn even when the browser's time for a frame is from just before it was asked for, and a scroll doesn't draw it again", async () => {
+  /** @type {(() => void)[]} */
+  const frames = [];
+  const glass = /** @type {any} */ (globalThis);
+  glass.requestAnimationFrame = (/** @type {(at: number) => void} */ step) => {
+    const at = performance.now() - 16;
+    frames.push(() => step(at));
+  };
+  try {
+    const page = await openPage({ motion: "on", hash: "#more", features: featuresOf("all"), replies: { ...pageReplies(), "/api/wall/look/places": lookPlaces, "/api/wall/look/home": lookHome } });
+    let drawn = 0;
+    const top = /** @type {any} */ (page.page.querySelector('[data-top="more"]'));
+    top.box = { left: 0, top: 0, width: 380, height: low };
+    top.querySelector(".top-scene").getContext = () => {
+      drawn += 1;
+      return null;
+    };
+    const run = async () => {
+      await page.settle();
+      const waiting = frames.splice(0);
+      for (const step of waiting) step();
+      return waiting.length;
+    };
+    await run();
+    assert.equal(drawn, 1);
+    page.page.dispatchEvent(pageEvent("scroll"));
+    assert.equal(await run(), 1);
+    assert.equal(drawn, 1);
+  } finally {
+    delete glass.requestAnimationFrame;
+  }
+});
+
+test("Travel's top is drawn again once its train line has loaded, and a picture opened with motion off is drawn open", async () => {
+  const glass = /** @type {any} */ (globalThis);
+  glass.requestAnimationFrame = (/** @type {(at: number) => void} */ step) => step(performance.now() - 16);
+  try {
+    const best = { leaves: "09:10", expected: "On time", platform: "4", arrives: "09:30", arrivesExpected: "On time", change: 8, bus: false };
+    const trains = { from: "Home", via: "Middle", to: "City", walk: 3, journeys: [{ ...leg, bus: false, reason: null, arrives: "09:02", arrivesExpected: "On time", best, tight: null, fallback: null }], messages: [] };
+    const page = await openPage({ motion: "reduced", features: featuresOf("all"), replies: { ...pageReplies(), "/api/trains": trains } });
+    const top = /** @type {any} */ (page.page.querySelector('[data-top="travel"]'));
+    top.box = { left: 0, top: 0, width: 380, height: low };
+    /** @type {string[]} */
+    const by = [];
+    top.querySelector(".top-scene").getContext = () => {
+      by.push(/drawTrack/.test(new Error().stack ?? "") ? "line" : "picture");
+      return null;
+    };
+    await page.click("tab-button-travel");
+    await page.settle();
+    assert.equal(by.at(-1), "line");
+    by.length = 0;
+    await page.click(top.querySelector(".top-press"));
+    await page.settle();
+    assert.deepEqual(by, ["line"]);
   } finally {
     delete glass.requestAnimationFrame;
   }

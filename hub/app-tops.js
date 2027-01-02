@@ -154,6 +154,7 @@ export function createTops(deps) {
   let last = 0;
   let woke = 0;
   let running = false;
+  let due = true;
 
   const heads = new Map([.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-top]"))].map((node) => {
     const id = /** @type {TabId} */ (node.dataset.top);
@@ -230,6 +231,7 @@ export function createTops(deps) {
   function tell(head) {
     const said = saidFor(head.id, deps);
     head.said = said;
+    due = true;
     const moved = head.line !== null && head.x > start + 0.1 ? tripAt(head.line, head.x) : null;
     const words = moved ?? said;
     for (const part of /** @type {const} */ (["kick", "big", "sub"])) if (head[part].textContent !== words[part]) head[part].textContent = words[part];
@@ -271,6 +273,7 @@ export function createTops(deps) {
     head.node.style.setProperty("--high", `${tall.toFixed(1)}px`);
     const wide = head.node.clientWidth;
     if (!(wide > 0) || art === null) return;
+    if (head.id === showing) due = false;
     const sharp = sharpNow();
     if (head.line !== null && track !== null) {
       const away = track.drawTrack(head.canvas, head.line, { wide, tall, low, high, sharp, p: head.p, x: head.x + (head.held || !moves() ? 0 : 0.06 * Math.sin(time)), held: head.held });
@@ -307,7 +310,7 @@ export function createTops(deps) {
     const between = Math.min(0.05, Math.max(0, (at - last) / 1000));
     const goal = head.open ? 1 : 0;
     const busy = head.p !== goal || head.held;
-    if (busy || at - last >= drawEveryMs) {
+    if (due || busy || at - last >= drawEveryMs) {
       last = at;
       if (moves()) time += between;
       if (head.p !== goal) {
@@ -344,6 +347,7 @@ export function createTops(deps) {
       head.line = lineFrom(deps.seen("train-card")?.read, londonMinutes(now()));
       if (head.line !== null && track === null) void import("./app-track.js").then((got) => {
         track = got;
+        due = true;
         draw();
       }, () => undefined);
       if (head.open) set(head, true);
