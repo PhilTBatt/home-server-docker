@@ -22,6 +22,17 @@ import { mayDrive, notYourKey } from "./who.js";
 
 const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("not a real picture")]);
 const nap = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const until = async (there: () => Promise<boolean>) => {
+  for (let i = 0; i < 1000 && !(await there()); i += 1) await nap(10);
+};
+const arrived = (app: Awaited<ReturnType<typeof buildApp>>, many: number) =>
+  new Promise<void>((done) => {
+    let seen = 0;
+    app.server.on("request", () => {
+      seen += 1;
+      if (seen === many) done();
+    });
+  });
 type Ask = { code: number; body: unknown; headers: Record<string, unknown>; raw: Buffer };
 
 async function hubWith(t: TestContext, options: { settings?: Record<string, string>; dir?: string; log?: string[]; driveFile?: string } = {}) {
@@ -73,7 +84,7 @@ async function hubWith(t: TestContext, options: { settings?: Record<string, stri
     return typeof saved === "object" && "id" in saved ? saved.id : assert.fail("not saved");
   };
   const guests = (come: boolean) => modes.set({ mode: come ? "guest" : "normal", by: "phone", until: null }, new Date());
-  return { app, dir, driveFile, lockdown, ask, hand, robot, camera, look, start, padSticks, press, onWall, studio, guests };
+  return { app, dir, driveFile, lockdown, key, ask, hand, robot, camera, look, start, padSticks, press, onWall, studio, guests };
 }
 
 const bodies: Record<string, unknown> = { "POST /drive/start": { robot: "real" }, "PUT /drive/setup": usualSetup, "POST /drive/view": { to: "next" }, "POST /drive/menu": { open: true }, "POST /drive/wiring": { on: true }, "POST /drive/film": { on: true }, "POST /drive/race": { do: "start" }, "POST /drive/cameras/:id/ready": { v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 } };
@@ -311,7 +322,12 @@ test("a lockdown turns it off and shuts all of it but stop, whoever asks", async
   const order = await robot()(0);
   await camera("robot", "Robot", 99);
   const watching = ask("login", "GET", "/drive/cameras/robot/frame");
-  const live = ask("login", "GET", `/drive/live?after=${(await look()).n}`);
+  const { n } = await look();
+  const live = (async () => {
+    let reply = await ask("login", "GET", `/drive/live?after=${n}`);
+    for (let more = 0; reply.code === 200 && (reply.body as Look).on && more < 20; more += 1) reply = await ask("login", "GET", `/drive/live?after=${(reply.body as Look).n}`);
+    return reply;
+  })();
   await nap(20);
   await lockdown.lock("phone", new Date());
   assert.equal((await watching).code, 423);
@@ -348,8 +364,9 @@ test("the set-up is saved before it's said to be, the speed a button chose is sa
   const push = hand();
   await push(false);
   assert.equal((await push(false, 0, { buttons: buttons.faster })).top, 100);
-  await nap(50);
-  assert.equal((JSON.parse(await readFile(driveFile, "utf8")) as { top: number }).top, 100);
+  const keptTop = async () => (JSON.parse(await readFile(driveFile, "utf8")) as { top: number }).top;
+  await until(async () => (await keptTop()) !== 80);
+  assert.equal(await keptTop(), 100);
   assert.equal((await look()).on, true);
   await app.close();
   const again = await hubWith(t, { dir });
@@ -363,7 +380,8 @@ test("a set-up that couldn't be saved is put back and said so", async (t) => {
 });
 
 test("the server's pad drives the real robot: right trigger to go, bumpers slower and faster, Y the next view, Menu the menu and B leaves, and the wall hears none of it", async (t) => {
-  const { start, padSticks, press, look, robot, camera, onWall, ask } = await hubWith(t);
+  const { start, padSticks, press, look, robot, camera, onWall, ask, key } = await hubWith(t);
+  await key("robot");
   await ask("jarvis", "POST", "/wall/page", { page: "server", by: "jarvis" });
   const before = await onWall();
   const waiting = ask("pad", "GET", "/gadgets/sticks?after=0");
@@ -485,7 +503,8 @@ test("the two kinds of driving never run at once: starting one ends the other", 
 });
 
 test("while the wall's menu or a question of Jarvis's is up the pad is the wall's again, and the robot stops", async (t) => {
-  const { ask, start, padSticks, press, robot } = await hubWith(t);
+  const { ask, start, padSticks, press, robot, key } = await hubWith(t);
+  await key("robot");
   const screen = (says = "") => ask("wall", "GET", `/wall/jarvis?after=-1&screen=tvscreen01${says}`);
   await screen();
   await start();
@@ -506,6 +525,7 @@ test("while the wall's menu or a question of Jarvis's is up the pad is the wall'
 test("the log says it went on and off and how much was sent, and never a stick, a picture, a name or an address with words in it", async (t) => {
   const log: string[] = [];
   const { ask, start, camera, robot, hand, padSticks } = await hubWith(t, { log });
+  const at = performance.now();
   await start();
   const push = hand();
   await push(false, 0.123);
@@ -518,8 +538,11 @@ test("the log says it went on and off and how much was sent, and never a stick, 
   await watching;
   await ask("login", "POST", "/drive/start", '{"robot":"broken');
   await ask("login", "POST", "/drive/stop", {});
+  const most = Math.round((performance.now() - at) / 1000);
   const lines = log.map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => "drive" in line);
-  assert.deepEqual(lines.map((line) => line.drive), [{ event: "on", want: "real" }, { event: "off", why: "asked", seconds: 0, sticks: 3, reports: 1, pictures: 1 }]);
+  const { seconds } = lines[1]?.drive as { seconds: number };
+  assert.ok(Number.isInteger(seconds) && seconds >= 0 && seconds <= most, `${seconds} of ${most}`);
+  assert.deepEqual(lines.map((line) => line.drive), [{ event: "on", want: "real" }, { event: "off", why: "asked", seconds, sticks: 3, reports: 1, pictures: 1 }]);
   assert.doesNotMatch(log.join(""), /0\.123|0\.321|1234|corner|\/drive|My nunchuk|not a real picture/i);
 });
 
@@ -530,10 +553,12 @@ test("closing the hub lets go of everyone who's waiting, so a restart isn't held
   await app.listen({ port: 0, host: "127.0.0.1" });
   const { port } = app.server.address() as AddressInfo;
   const headers = { cookie: testPhoneCookie, ...page, "content-type": "application/json" };
+  const both = arrived(app, 2);
   const waiting = [
     fetch(`http://127.0.0.1:${port}/drive/live?after=${(await look()).n}`, { headers }),
     fetch(`http://127.0.0.1:${port}/drive/cameras/robot/ready`, { method: "POST", headers, body: JSON.stringify({ v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 }) }),
   ];
+  await both;
   await nap(100);
   const at = performance.now();
   await app.close();
@@ -546,7 +571,9 @@ test("a camera that was waiting when a lockdown came is told so when it's answer
   const { app, lockdown } = await hubWith(t);
   await app.listen({ port: 0, host: "127.0.0.1" });
   const { port } = app.server.address() as AddressInfo;
+  const asked = arrived(app, 1);
   const waiting = fetch(`http://127.0.0.1:${port}/drive/cameras/robot/ready`, { method: "POST", headers: { cookie: testPhoneCookie, ...page, "content-type": "application/json" }, body: JSON.stringify({ v: 1, boot: "77aa01fe", name: "Robot", kind: "phone", after: 0 }) });
+  await asked;
   await nap(100);
   await lockdown.lock("phone", new Date());
   await app.close();
@@ -577,7 +604,6 @@ test("a drive is there to read once it's over, whole for his own page and only i
   }
   assert.deepEqual((await ask("login", "GET", "/drive/logs")).body, { logs: [], films: {} }, "not while it's going");
   await ask("login", "POST", "/drive/stop", {});
-  await nap(50);
   const { logs } = (await ask("login", "GET", "/drive/logs")).body as { logs: { id: string; robot: string; guessed: { distanceMm: number } }[] };
   assert.deepEqual([logs.length, logs[0]?.robot], [1, "My robot"]);
   const whole = (await ask("login", "GET", `/drive/logs/${logs[0]?.id}`)).body as { head: object; body: { rows: unknown[]; echoes: unknown[] } };
@@ -630,7 +656,6 @@ test("video is kept only while Record is on, belongs to that drive, plays back a
   await drive(200, 5);
   await ask("login", "POST", "/drive/film", { on: true });
   await ask("login", "POST", "/drive/stop", {});
-  await nap(80);
   const { logs, films } = (await ask("login", "GET", "/drive/logs")).body as { logs: { id: string }[]; films: Record<string, { frames: number; bytes: number }> };
   const id = logs[0]?.id ?? "";
   assert.ok((films[id]?.frames ?? 0) >= 5 && (films[id]?.frames ?? 0) <= 8, JSON.stringify(films));

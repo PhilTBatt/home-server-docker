@@ -83,7 +83,10 @@ export function createFilmStore(options: { folder?: string; free?: (folder: stri
     return loading;
   };
   return {
-    list: async () => new Map([...(await loaded())].map(([id, film]) => [id, { frames: film.frames.length, bytes: film.bytes }])),
+    async list() {
+      await queue;
+      return new Map([...(await loaded())].map(([id, film]) => [id, { frames: film.frames.length, bytes: film.bytes }]));
+    },
     times: async (id) => (await loaded()).get(id)?.frames.map(([t]) => t) ?? null,
     async frame(id, n) {
       const film = (await loaded()).get(id);

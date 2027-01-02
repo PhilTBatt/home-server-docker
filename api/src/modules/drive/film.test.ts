@@ -20,6 +20,7 @@ test("a video is read back a picture at a time, after a restart too, and only it
   const film = films.write(one);
   assert.deepEqual([film.add(0, Buffer.from("first")), film.add(80, Buffer.from("second one")), film.add(160, Buffer.from("3"))], ["kept", "kept", "kept"]);
   film.end(true);
+  assert.deepEqual([...(await films.list()).keys()], [one], "one that's still being saved is waited for, not left out");
   await films.settled();
   assert.deepEqual([(await stat(join(folder, `${one}.film`))).mode & 0o777, (await stat(folder)).mode & 0o777], [0o600, 0o700]);
   for (const store of [films, createFilmStore({ folder })]) {

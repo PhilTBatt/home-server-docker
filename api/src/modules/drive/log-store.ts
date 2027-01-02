@@ -108,7 +108,10 @@ export function createLogStore(options: { folder?: string; note?: (bad: number) 
     (await loaded()).delete(id);
   };
   return {
-    list: async () => [...(await loaded()).values()].sort(newestFirst),
+    async list() {
+      await queue;
+      return [...(await loaded()).values()].sort(newestFirst);
+    },
     async get(id) {
       const head = (await loaded()).get(id);
       if (head === undefined) return null;

@@ -409,6 +409,11 @@ test("the store keeps the newest, reads them back after a restart, leaves out a 
   assert.deepEqual(await store.list(), []);
   for (let index = 1; index <= mostLogs + 2; index += 1) await store.add(like(index));
   assert.equal((await readdir(folder)).length, mostLogs);
+  const adding = store.add(like(mostLogs + 3));
+  assert.equal((await store.list())[0]?.id, like(mostLogs + 3).head.id, "one that's still being saved is waited for, not left out");
+  await adding;
+  await store.remove(like(mostLogs + 3).head.id);
+  await store.add(like(3));
   const bad: number[] = [];
   await writeFile(join(folder, "deadbeef.json"), "{}\n");
   const again = createLogStore({ folder, note: (count) => void bad.push(count) });
